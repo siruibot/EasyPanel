@@ -8,7 +8,7 @@ SHELL := /bin/bash
 ARGS  ?=
 
 .DEFAULT_GOAL := help
-.PHONY: help install upgrade uninstall add-php backup lint shellcheck php-lint php8-audit sql-audit exec-audit compose-config os-test dns-test kangle-test platform-test ui-test security-test security security-apply bbr bbr-revert cdn status reconcile smoke smoke-up doctor test
+.PHONY: help install upgrade uninstall add-php backup lint shellcheck php-lint php8-audit sql-audit exec-audit compose-config os-test dns-test kangle-test platform-test ui-test security-test security security-apply bbr bbr-revert cdn status reconcile smoke smoke-up doctor test auto-update auto-update-check auto-update-status auto-update-schedule site-sync site-sync-check site-sync-status
 
 help: ## 显示可用目标
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -59,12 +59,12 @@ backup: ## 离线一致性备份（短暂停机 + 完整性校验）
 lint: shellcheck php-lint php8-audit sql-audit exec-audit compose-config ## 全量静态校验
 
 shellcheck: ## Shell 语法与静态检查（仅 error 级阻断）
-	@for f in install.sh upgrade.sh uninstall.sh add_php.sh mirror.sh dns.sh cdn.sh ep.sh security.sh auto-update.sh lib/*.sh tools/*.sh tests/*.sh mysql/init/*.sh kangle/entrypoint.sh kangle/healthcheck.sh; do \
+	@for f in install.sh upgrade.sh uninstall.sh add_php.sh mirror.sh dns.sh cdn.sh ep.sh security.sh auto-update.sh site-sync.sh lib/*.sh tools/*.sh tests/*.sh mysql/init/*.sh kangle/entrypoint.sh kangle/healthcheck.sh; do \
 		bash -n "$$f" || exit 1; \
 	done
 	@if command -v shellcheck >/dev/null 2>&1; then \
 		shellcheck -x -S error install.sh upgrade.sh uninstall.sh add_php.sh \
-			mirror.sh dns.sh cdn.sh ep.sh security.sh auto-update.sh lib/*.sh tools/*.sh tests/*.sh mysql/init/*.sh kangle/entrypoint.sh kangle/healthcheck.sh; \
+			mirror.sh dns.sh cdn.sh ep.sh security.sh auto-update.sh site-sync.sh lib/*.sh tools/*.sh tests/*.sh mysql/init/*.sh kangle/entrypoint.sh kangle/healthcheck.sh; \
 	else echo "shellcheck 未安装，已跳过（bash -n 已通过）"; fi
 
 php-lint: ## 面板 PHP 语法检查
@@ -150,5 +150,14 @@ auto-update-status: ## 查看自动更新调度与最近结果
 
 auto-update-schedule: ## 安装 / 更新每日定时任务
 	@./auto-update.sh --install-schedule
+
+site-sync: ## 发布官网静态页到 SITE_SYNC_TARGET（make site-sync ARGS="--check"）
+	@./site-sync.sh $(ARGS)
+
+site-sync-check: ## 只检查官网与目标目录差异（不改动文件）
+	@./site-sync.sh --check $(ARGS)
+
+site-sync-status: ## 查看最近一次官网发布结果
+	@./site-sync.sh --status
 
 test: lint os-test dns-test kangle-test platform-test ui-test security-test smoke ## 兼容别名

@@ -12,6 +12,7 @@
 - SSL 支持：集成 acme.sh，可在容器内申请与自动续期 Let's Encrypt 证书。
 - 数据持久化：所有业务数据通过 bind 挂载保存在 `./data` 目录，容器重建不丢失。
 - 自动更新：安装后默认每日检查 `origin` 并快进同步，失败自动回滚；可用 `AUTO_UPDATE=0` 关闭。
+- 官网自动发布：`official-web/` 与代码同仓，配置 `SITE_SYNC_TARGET` 后随自动更新发布到站点，发布前备份、失败回滚、保留 `.well-known`。
 - 平台控制面：`ep.sh status` 聚合 Kangle / 面板 / MySQL / CDN / DNS / 自动更新 / 安全状态，`reconcile` 幂等收敛系统状态。
 - CDN 运维：`cdn.sh` + 容器内 `cdn_ctl.php` 提供节点状态、全量/单节点同步、缓存清理与连通性探测；主从同步已做结果聚合与载荷校验。
 - DNS 双栈：`dns.sh` 支持 IPv4/IPv6、DoT、多网络管理器适配、`chattr`/守护锁定、一键还原，且**默认不改**系统 DNS。
@@ -178,6 +179,7 @@ cd /opt/kangle-build
 ./install.sh --no-registry-mirror   # 不配置 Docker registry 镜像加速
 ./install.sh --no-auto-update       # 不安装每日自动更新任务
 ./install.sh --auto-update-time=05:30  # 自定义自动更新时间（默认 04:30）
+./install.sh --site-sync-target=/var/www/site  # 官网发布到指定站点目录
 ./install.sh --allow-unsupported    # 在 UNSUPPORTED 系统上强制继续（风险自负）
 ```
 
@@ -215,6 +217,47 @@ make auto-update-status              # 同上（Makefile 封装）
 ```
 
 > 自动更新只对 **git 克隆部署** 生效；以压缩包方式部署时没有 `origin`，该任务会明确跳过。生产环境若不希望自动变更版本，设置 `AUTO_UPDATE=0` 即可。
+
+## 官网自动发布（site-sync.sh）
+
+仓库内的 `official-web/` 是项目官网的唯一样板。配置目标网站目录后，`auto-update.sh` 每次成功同步代码都会自动把官网发布过去，也可以在安装时完成首次发布。
+
+配置写在 `.env`：
+
+```bash
+SITE_SYNC_ENABLED=1
+SITE_SYNC_SOURCE=official-web              # 相对项目根，或可读的绝对路径（必须在项目内）
+SITE_SYNC_TARGET=/home/ftp/t/example/wwwroot  # 必须是已存在的绝对路径
+SITE_SYNC_KEEP=3                           # 保留最近几份发布前备份，0 表示不清理
+```
+
+安装时直接指定目标：
+
+```bash
+./install.sh --site-sync-target=/home/ftp/t/example/wwwroot
+./install.sh --site-sync-target=/var/www/site --site-sync-keep=5
+./install.sh --no-site-sync                # 不启用官网发布
+```
+
+发布行为：
+
+- 使用 `rsync -a --delete --delay-updates` 收敛目标目录：仓库里删除的文件会同步删除；没有 rsync 时退回 `cp` 全量覆盖。
+- 默认排除 `.git/`、`.DS_Store`，并**保留目标的 `.well-known/`**，不影响 ACME HTTP 校验。
+- 每次发布前先 `tar.gz` 备份到 `/var/lib/kangle-net/site-sync-backups/`（`0600`），发布后校验 `index.html`，失败自动回滚。
+- 目标目录必须是已存在的绝对路径；拒绝 `/`、`/etc`、`/usr`、项目根等目录；目标非空且没有 `index.html` 时需 `--force`，防止误删其他站点。
+- 单实例 `flock` 锁，可与自动更新、手动发布并行调用而不互相冲突。
+
+常用命令：
+
+```bash
+./site-sync.sh                 # 按 .env 发布
+./site-sync.sh --check         # 只查看差异，不修改
+./site-sync.sh --status        # 最近一次发布结果
+./ep.sh site-sync --check      # 控制面入口
+make site-sync                 # Makefile 封装
+```
+
+> 官网内容与代码同仓同版本：更新仓库里的 `official-web/` 后，下一次自动更新即可发布到站点；无需登录服务器手工上传。
 
 ## CDN-only 模式（纯 CDN 部署）
 
@@ -383,6 +426,7 @@ make auto-update-status              # 同上（Makefile 封装）
 ├── install.sh              # 一键安装入口（流程编排：检测 → 换源/DNS → Docker → 编排 → 初始化）
 ├── upgrade.sh              # 数据安全升级（备份 → 升级 → 健康检查 → 失败回滚）
 ├── auto-update.sh          # 每日自动同步 origin（定时器安装 / 状态 / 失败抑制）
+├── site-sync.sh            # 官网静态页发布（备份 / 回滚 / 保留 .well-known）
 ├── uninstall.sh            # 卸载脚本
 ├── add_php.sh              # 动态接入额外 PHP 版本容器
 ├── mirror.sh               # EOL 换源 + Docker registry 镜像加速
@@ -468,6 +512,8 @@ make reconcile            # 幂等收敛 cron / 自动更新 / 健康检查
 make auto-update          # 立即检查并同步 origin 最新代码
 make auto-update-check    # 只检查是否有更新
 make auto-update-status   # 查看自动更新调度与最近结果
+make site-sync            # 发布官网到 SITE_SYNC_TARGET
+make site-sync-check      # 只检查官网与目标目录差异
 ```
 
 ## 质量门禁与发布

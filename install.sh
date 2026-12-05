@@ -169,6 +169,9 @@ NO_REGISTRY=0        # 1 = 不配置 Docker registry 镜像加速
 ALLOW_UNSUPPORTED=0  # 1 = 允许在 UNSUPPORTED 系统上强制继续
 AUTO_UPDATE_ON=1     # 1 = 安装每日自动更新任务
 AUTO_UPDATE_TIME="04:30"
+SITE_SYNC_TARGET=""  # 官网发布目标目录；留空 = 不自动发布
+SITE_SYNC_SOURCE="official-web"  # 仓库内存放官网静态页的目录
+SITE_SYNC_KEEP=3     # 站点发布备份保留份数
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -189,6 +192,10 @@ while [[ $# -gt 0 ]]; do
     --no-registry-mirror) NO_REGISTRY=1 ;;
     --no-auto-update) AUTO_UPDATE_ON=0 ;;
     --auto-update-time=*) AUTO_UPDATE_TIME="${1#*=}" ;;
+    --site-sync-target=*) SITE_SYNC_TARGET="${1#*=}" ;;
+    --site-sync-source=*) SITE_SYNC_SOURCE="${1#*=}" ;;
+    --site-sync-keep=*) SITE_SYNC_KEEP="${1#*=}" ;;
+    --no-site-sync) SITE_SYNC_TARGET="" ;;
     --allow-unsupported) ALLOW_UNSUPPORTED=1 ;;
     -h|--help)
       help_header "$0"
@@ -206,6 +213,13 @@ esac
 
 if [[ "$AUTO_UPDATE_ON" -eq 1 && ! "$AUTO_UPDATE_TIME" =~ ^([01][0-9]|2[0-3]):[0-5][0-9]$ ]]; then
   die "--auto-update-time 格式非法: $AUTO_UPDATE_TIME（应为 HH:MM，如 04:30）"
+fi
+
+if [[ -n "$SITE_SYNC_TARGET" ]]; then
+  [[ "$SITE_SYNC_TARGET" == /* ]] || die "--site-sync-target 必须是绝对路径：$SITE_SYNC_TARGET"
+  [[ -d "$SITE_SYNC_TARGET" ]] || die "--site-sync-target 目录不存在：$SITE_SYNC_TARGET"
+  [[ -f "$PROJECT_DIR/$SITE_SYNC_SOURCE/index.html" ]] || die "--site-sync-source 缺少 index.html：$PROJECT_DIR/$SITE_SYNC_SOURCE"
+  [[ "$SITE_SYNC_KEEP" =~ ^[0-9]+$ ]] || die "--site-sync-keep 必须是非负整数：$SITE_SYNC_KEEP"
 fi
 
 # .env 采用双引号值，以下字符会破坏解析或引发命令替换，提前明确拒绝
@@ -546,6 +560,14 @@ MIRROR_BASE="$MIRROR_BASE"
 AUTO_UPDATE=$AUTO_UPDATE_ON
 # 每日检查时间（24 小时制 HH:MM，服务器本地时区）
 AUTO_UPDATE_TIME="$AUTO_UPDATE_TIME"
+
+# ── 官网静态页自动发布 ──
+# 仓库 auto-update 成功或手动执行 ./site-sync.sh 时，把 SITE_SYNC_SOURCE
+# 发布到 SITE_SYNC_TARGET；留空表示不发布。
+SITE_SYNC_ENABLED=$([[ -n "$SITE_SYNC_TARGET" ]] && echo 1 || echo 0)
+SITE_SYNC_SOURCE="$SITE_SYNC_SOURCE"
+SITE_SYNC_TARGET="$SITE_SYNC_TARGET"
+SITE_SYNC_KEEP="$SITE_SYNC_KEEP"
 EOF
 ok ".env 已生成（权限 600）"
 
@@ -668,6 +690,23 @@ else
   log "已按 --no-auto-update 跳过自动更新任务"
 fi
 
+# ───────────────────────── 首次发布官网 ─────────────────────────
+# 未指定 --site-sync-target 时整段跳过；失败不阻断安装，后续可手动补跑。
+SITE_SYNC_DONE=0
+if [[ -n "$SITE_SYNC_TARGET" ]]; then
+  if [[ -x ./site-sync.sh ]]; then
+    log "首次发布官网到 $SITE_SYNC_TARGET ..."
+    if ./site-sync.sh --quiet; then
+      SITE_SYNC_DONE=1
+      ok "官网已发布到 $SITE_SYNC_TARGET"
+    else
+      warn "官网首次发布失败，可稍后运行 ./site-sync.sh 查看详情"
+    fi
+  else
+    warn "site-sync.sh 不存在或不可执行，跳过官网发布"
+  fi
+fi
+
 # ───────────────────────── 完成摘要 ─────────────────────────
 echo
 echo "=================================================================="
@@ -676,6 +715,11 @@ echo "=================================================================="
 echo -e "  安装模式: \033[1;32m$INSTALL_MODE\033[0m $( [[ "$INSTALL_MODE" == "cdn" ]] && echo "（仅 CDN，不装网站环境）" || echo "（全量：面板 + 网站环境）" )"
 echo "  编排文件: $MAIN_COMPOSE"
 echo "  自动更新: $( [[ "$AUTO_UPDATE_ON" -eq 1 ]] && echo "已启用（每日 $AUTO_UPDATE_TIME）" || echo "未启用" )"
+if [[ -n "$SITE_SYNC_TARGET" ]]; then
+  echo "  官网发布: $([[ "$SITE_SYNC_DONE" -eq 1 ]] && echo "已发布到 $SITE_SYNC_TARGET" || echo "未完成（可运行 ./site-sync.sh 重试）")"
+else
+  echo "  官网发布: 未启用（加 --site-sync-target=/path 开启）"
+fi
 echo -e "  面板管理员 (kangle 3311 / easypanel 3312): \033[1;33m$KANGLE_PASS\033[0m"
 if [[ "$INSTALL_MODE" != "cdn" ]]; then
   echo -e "  MySQL root 密码:                          \033[1;33m$MYSQL_PASS\033[0m"

@@ -97,6 +97,38 @@ else
   has kangle/entrypoint.sh 'chmod 1777' && ok "会话目录 sticky 1777" || bad "会话目录权限缺失"
 fi
 
+# ── site-sync：官网发布接线 / 发布 / 备份 / 保留 .well-known ──
+if bash -n "$ROOT/site-sync.sh" 2>/dev/null; then ok "site-sync.sh 语法通过"; else bad "site-sync.sh 语法错误"; fi
+has ep.sh 'site-sync|sitesync)' && ok "ep.sh 提供 site-sync 子命令" || bad "ep.sh 缺 site-sync 子命令"
+has auto-update.sh 'site-sync.sh --quiet' && ok "auto-update 串联官网发布" || bad "auto-update 未串联官网发布"
+has install.sh '--site-sync-target' && ok "install.sh 支持 --site-sync-target" || bad "install.sh 缺站点发布参数"
+has site-sync.sh 'restore_backup' && ok "site-sync 失败自动回滚" || bad "site-sync 缺回滚逻辑"
+has site-sync.sh "--exclude='.well-known/'" && ok "site-sync 保留 .well-known" || bad "site-sync 未保留 .well-known"
+has Makefile '^site-sync:' && ok "Makefile 提供 site-sync 目标" || bad "Makefile 缺 site-sync 目标"
+
+troot="$(mktemp -d 2>/dev/null || echo /tmp/ep-site-sync-test)"
+mkdir -p "$troot/target/.well-known" "$troot/state"
+printf 'stale\n' >"$troot/target/stale.txt"
+printf 'acme-token\n' >"$troot/target/.well-known/token"
+printf 'old index\n' >"$troot/target/index.html"
+if STATE_DIR="$troot/state" "$ROOT/site-sync.sh" --target="$troot/target" --source=official-web --quiet 2>"$troot/err"; then
+  [[ ! -e "$troot/target/stale.txt" ]] && ok "site-sync 清理目标旧文件" || bad "site-sync 未清理旧文件"
+  cmp -s "$ROOT/official-web/index.html" "$troot/target/index.html" \
+    && ok "site-sync 发布官网 index.html" || bad "site-sync index.html 不一致"
+  [[ -f "$troot/target/.well-known/token" ]] && ok "site-sync 保留 .well-known" || bad "site-sync 丢失 .well-known"
+  ls "$troot/state/site-sync-backups"/*.tar.gz >/dev/null 2>&1 \
+    && ok "site-sync 生成发布前备份" || bad "site-sync 未生成备份"
+  if STATE_DIR="$troot/state" "$ROOT/site-sync.sh" --check --target="$troot/target" --source=official-web >"$troot/check.out" 2>&1 \
+     && grep -q '已是最新' "$troot/check.out"; then
+    ok "site-sync --check 发布后无差异"
+  else
+    bad "site-sync --check 结果异常"
+  fi
+else
+  bad "site-sync 发布执行失败: $(tail -1 "$troot/err" 2>/dev/null)"
+fi
+rm -rf "$troot"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

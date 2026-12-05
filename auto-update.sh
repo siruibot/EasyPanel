@@ -299,6 +299,10 @@ run_update() {
     rm -f "$FAILED_FILE"
     ok "自动更新完成：$(git rev-parse --short HEAD)"
     write_status "success" "$(git rev-parse --short HEAD)" "updated from $(git rev-parse --short "$LOCAL_HEAD")"
+    # 仓库更新后同步发布官网静态页（未配置 SITE_SYNC_TARGET 时自动跳过）
+    if [[ -x ./site-sync.sh && -n "$(env_get SITE_SYNC_TARGET "")" && "$(env_get SITE_SYNC_ENABLED 1)" != "0" ]]; then
+      ./site-sync.sh --quiet || warn "站点发布失败，请运行 ./site-sync.sh 查看详情"
+    fi
     return 0
   else
     local code=$?

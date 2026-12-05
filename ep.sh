@@ -11,6 +11,7 @@
 #   ./ep.sh reconcile --cdn     同上，并执行一次 CDN 全量同步
 #   ./ep.sh doctor [参数]       转调 tools/doctor.sh
 #   ./ep.sh security [参数]     转调 security.sh（安全体检 / BBR / 一键加固）
+#   ./ep.sh site-sync [参数]    转调 site-sync.sh（发布官网 / 差异检查 / 查看结果）
 #   ./ep.sh version             项目 / 面板 / 模式版本
 #
 # 退出码：status 在 kangle 未运行或面板端口不可达时返回 1，其余 0。
@@ -90,6 +91,14 @@ status_cmd() {
     printf 'disk_free_kb\t%s\n' "$(df -Pk . 2>/dev/null | awk 'NR==2{print $4}' || echo 0)"
     printf 'disk_total_kb\t%s\n' "$(df -Pk . 2>/dev/null | awk 'NR==2{print $2}' || echo 0)"
   } >"$tmp/meta.kv"
+
+  # 仅在配置了 SITE_SYNC_TARGET 时展示官网发布状态，避免未启用时的噪声
+  if [[ -n "$(dotenv_get SITE_SYNC_TARGET "$ROOT/.env" 2>/dev/null)" && -x "$ROOT/site-sync.sh" ]]; then
+    local site_line=""
+    site_line="$("$ROOT/site-sync.sh" --status 2>/dev/null \
+      | awk -F= '/^STATE=/{s=$2} /^TIME=/{t=$2; sub(/T/," ",t)} END{if(s) printf "%s  %s", t, s; else print "尚未执行"}' || true)"
+    printf 'site_sync\t%s\n' "$site_line" >>"$tmp/meta.kv"
+  fi
 
   if container_running "$CONTAINER"; then
     docker exec "$CONTAINER" "$PHP_BIN" "$PLATFORM_CTL" status --json >"$tmp/platform.json" 2>"$tmp/platform.json.err" || true
@@ -196,6 +205,7 @@ out = {
         "cdn": cdn,
         "dns": dns,
         "auto_update": {"status_text": auto},
+        "site_sync": {"status_text": meta.get("site_sync", "")},
         "security": security,
     },
 }
@@ -243,6 +253,8 @@ print("  磁盘  : 可用 %s / 总 %s" % (human_bytes(disk_free), human_bytes(di
 if auto:
     first = auto.splitlines()[0]
     print("  自动更新: %s" % first)
+if meta.get("site_sync"):
+    print("  官网同步: %s" % meta.get("site_sync"))
 if isinstance(security, dict) and "cc" in security:
     print("  安全  : BBR=%s/%s  fail2ban=%s  防火墙=%s  基线=%s" % (
         security.get("cc", "-"), security.get("qdisc", "-"),
@@ -358,6 +370,7 @@ case "$cmd" in
   reconcile)  reconcile_cmd "$@" ;;
   doctor)     exec "$ROOT/tools/doctor.sh" "$@" ;;
   security)   exec "$ROOT/security.sh" "$@" ;;
+  site-sync|sitesync) exec "$ROOT/site-sync.sh" "$@" ;;
   version)    version_cmd ;;
   -h|--help|help) usage ;;
   *) usage; exit 2 ;;
