@@ -65,6 +65,10 @@ has data/kangle/nodewww/webftp/framework/runtime.php 'chmod($file, 0600)' && ok 
 # ── 备份 / 恢复口令链路 ─────────────────────────────────
 has data/kangle/nodewww/webftp/framework/api/backup.api.php 'function mysqlEnv' && ok "备份使用 MYSQL_PWD 环境变量" || bad "备份未使用 MYSQL_PWD"
 has data/kangle/nodewww/webftp/framework/api/restore.api.php 'function mysqlEnv' && ok "恢复使用 MYSQL_PWD 环境变量" || bad "恢复未使用 MYSQL_PWD"
+has data/kangle/nodewww/webftp/framework/api/backup.api.php "putenv('MYSQL_PWD')" && ok "备份结束后清理 MYSQL_PWD" || bad "备份未清理 MYSQL_PWD"
+has data/kangle/nodewww/webftp/framework/api/restore.api.php "putenv('MYSQL_PWD')" && ok "恢复结束后清理 MYSQL_PWD" || bad "恢复未清理 MYSQL_PWD"
+has data/kangle/nodewww/webftp/framework/api/backup.api.php 'function __destruct' && ok "备份析构释放进程环境" || bad "备份缺析构清理"
+has data/kangle/nodewww/webftp/framework/api/restore.api.php 'function __destruct' && ok "恢复析构释放进程环境" || bad "恢复缺析构清理"
 if grep -q "passwd=' \. \$this->db_passwd" data/kangle/nodewww/webftp/framework/api/restore.api.php; then
   bad "恢复日志仍打印数据库口令"
 else

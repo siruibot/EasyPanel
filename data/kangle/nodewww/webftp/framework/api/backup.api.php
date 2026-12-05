@@ -65,6 +65,26 @@ class BackupAPI extends API
 		load_api('remotestorage');
 	}
 
+	public function __destruct()
+	{
+		/* mysqlEnv() 把数据库口令写进进程环境变量（避免出现在 exec/ps 的 argv）。
+		 * PHP-FPM 工作进程的 environ 会在请求之间复用，不清理就会让口令残留在
+		 * 后续请求里；请求结束（对象析构）时立即清除。 */
+		if ($this->os != 'win') {
+			@putenv('MYSQL_PWD');
+		}
+
+		/* 释放并发备份互斥锁：正常退出时由进程回收，但显式解锁可避免
+		 * 长生命周期（常驻）环境下锁句柄悬挂。 */
+		if ($this->lockfp) {
+			@flock($this->lockfp, LOCK_UN);
+			@fclose($this->lockfp);
+			$this->lockfp = null;
+		}
+
+		parent::__destruct();
+	}
+
 	public function backup($argv = null)
 	{
 		/* T-BRI：本单元新增 /etc/cron.d/ep_backup_remote（hourly）后，一次耗时超过

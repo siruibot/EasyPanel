@@ -61,6 +61,18 @@ class RestoreAPI extends API
 		load_lib('pub:process');
 	}
 
+	public function __destruct()
+	{
+		/* mysqlEnv() 把数据库口令写进进程环境变量（避免出现在 exec/ps 的 argv）。
+		 * PHP-FPM 工作进程的 environ 会在请求之间复用，不清理就会让口令残留在
+		 * 后续请求里；请求结束（对象析构）时立即清除。 */
+		if ($this->os != 'win') {
+			@putenv('MYSQL_PWD');
+		}
+
+		parent::__destruct();
+	}
+
 	public function restore($dir, $vhname = null)
 	{
 		$this->dir = $dir;
