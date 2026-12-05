@@ -1,6 +1,8 @@
 # EasyPanel Heavy
 
-基于 EasyPanel Heavy 的网站管理面板 Docker 化部署方案。项目将 Kangle Web 服务器、EasyPanel 管理后台、MySQL 数据库以及多个 PHP-FPM 版本封装为 Docker Compose 编排，支持一键安装、自动初始化与灵活扩展。
+基于 EasyPanel Heavy 的网站管理面板 Docker 化部署方案。项目将 Kangle Web 服务器、EasyPanel 管理后台、MySQL 数据库以及多个 PHP-FPM 版本封装为 Docker Compose 编排，并提供统一的宿主控制面、CDN 主从同步、DNS 双栈管理与轻量化的 Atelier 后台界面。
+
+当前面板版本以 `data/kangle/nodewww/webftp/framework/runtime.php` 中的 `EASYPANEL_VERSION` 为准（当前 `2.6.30`）。
 
 ## 主要特性
 
@@ -10,8 +12,21 @@
 - SSL 支持：集成 acme.sh，可在容器内申请与自动续期 Let's Encrypt 证书。
 - 数据持久化：所有业务数据通过 bind 挂载保存在 `./data` 目录，容器重建不丢失。
 - 自动更新：安装后默认每日检查 `origin` 并快进同步，失败自动回滚；可用 `AUTO_UPDATE=0` 关闭。
+- 平台控制面：`ep.sh status` 聚合 Kangle / 面板 / MySQL / CDN / DNS / 自动更新，`reconcile` 幂等收敛系统状态。
+- CDN 运维：`cdn.sh` + 容器内 `cdn_ctl.php` 提供节点状态、全量/单节点同步、缓存清理与连通性探测；主从同步已做结果聚合与载荷校验。
+- DNS 双栈：`dns.sh` 支持 IPv4/IPv6、DoT、多网络管理器适配、`chattr`/守护锁定、一键还原，且**默认不改**系统 DNS。
+- 轻量界面：全站 Atelier 主题、静态主题缓存、`?v=` 资源版本号、自研 7KB SVG 图表；登录页跳过约 500KB 非必要脚本。
 
-### v3 新增能力
+### 近期升级
+
+- **平台融合**：新增 `ep.sh` 与 `crontab/platform_ctl.php`，宿主/面板统一状态口径；`install.sh` 完成后直接输出 `ep.sh` 运维入口。
+- **CDN 深构**：主节点按节点聚合 `sync/del/url` 结果，辅节点对 nodename、站点名、证书文件名做白名单校验，证书/访问文件原子写入；新增 `cdn.sh` 运维命令与更严格的 compose 健康检查。
+- **DNS 深构**：抽出纯函数 `lib/dns.sh`，覆盖 `systemd-resolved`、NetworkManager、ifcfg、ifupdown、SUSE、cloud-init；支持 `--doctor`、`--test`、`--status --json`、`--family=auto|4|6|both`、`--dot`。
+- **Kangle 运行时**：entrypoint 在 kangle 退出后主动退出、凭据注入支持任意特殊字符、启动前校验 `config.xml`、MySQL 就绪探测不再暴露口令；新增统一 `healthcheck.sh`。
+- **面板内核**：请求 ID 与 PHP fatal 落盘、会话空闲超时、CSRF/SQLite/执行审计、文件管理路径防护、证书任务退避重试。
+- **界面与轻量化**：Atelier 主题、左右分栏登录页、artDialog 换肤；主题单一来源 `style/ep-theme.css`；移除 Highcharts/Bootstrap/旧模板图片等约 2.3MB 静态资源。
+
+### 系统适配能力
 
 - **EOL 老系统自动换源**（`mirror.sh`）：检测到系统已 EOL 时自动切换至可用的归档源（实测 2026-09 各站可达性），避免 `yum` / `apt` 因官方源下线而失败；非 EOL 系统也可用 `--mirror=` 主动选择国内镜像站（阿里 / 腾讯 / 华为 / 清华 / 中科大 / 字节）。
 - **DNS 修改与锁定**（`dns.sh`）：默认**不改**系统 DNS；仅在显式指定 `--dns-set` 时修改，且"改必加锁"（`chattr +i` 或守护进程看护），防止被 `dhclient` / `NetworkManager` 还原（防 DNS 污染）。
@@ -68,7 +83,7 @@
 
 ### 支持边界（EOL / 换源 / 装 Docker 三栏对照）
 
-> 对外承诺以此为最终标准，详见 `v3更新方案.md` §2.8。
+> 对外承诺以此为最终标准，完整矩阵见 [docs/compatibility.md](docs/compatibility.md)。
 
 | 系统 | 换源 | 装 Docker CE | 结论 |
 |---|---|---|---|
@@ -77,10 +92,10 @@
 | Oracle Linux 6 / 7 / 8 | ⬜ 官方源仍 200，无需换 | ✅ | **完整支持** |
 | AlmaLinux / Rocky 8 / 9 / 10、Fedora | ⬜ 未 EOL | ✅ | **完整支持** |
 | RHEL 8 / 9 / 10 | ⬜ 订阅源 | ✅ | **完整支持** |
-| 阿里云 Linux 3（Alibaba Cloud Linux） | ⬜ 未 EOL | ✅（RHEL 8 兼容，走 centos/8 仓库，v3 已修误判） | **完整支持** |
+| 阿里云 Linux 3（Alibaba Cloud Linux） | ⬜ 未 EOL | ✅（RHEL 8 兼容，走 centos/8 仓库，已修误判） | **完整支持** |
 | Anolis OS 8 | ⬜ 未 EOL | ✅（RHEL 8 兼容，走 centos/8 仓库） | **完整支持** |
 | RHEL 6 / 7 | ⚠️ 映射 CentOS vault + `gpgcheck=0` | ✅（7 走 centos/7） | **尽力而为，明确告知风险** |
-| Amazon Linux 2023 | ⬜ 未 EOL | 🔴 需 releasever 修正（v3 已修） | **支持** |
+| Amazon Linux 2023 | ⬜ 未 EOL | 🔴 需 releasever 修正（已修） | **支持** |
 | **CentOS 6、Debian ≤ 8、Ubuntu < 16.04** | ✅ 自动（archive） | ❌ Docker CE 官方无对应仓库 | **UNSUPPORTED：命中即终止**（除非 `--allow-unsupported` 或本机已有 Docker） |
 
 > 说明：少数系统（CentOS 6 / Debian ≤ 8 / Ubuntu < 16.04）Docker CE 官方已无对应仓库，装上源也装不了 Docker，安装脚本会**明确打印原因后终止**，不会卡在半路让用户猜。确需继续可用 `--allow-unsupported`，风险自负。
@@ -117,6 +132,7 @@ cd /opt/kangle-build
 - 构建并启动服务：`--mode=full` 含 kangle + mysql + phpMyAdmin；`--mode=cdn` 仅含面板与 CDN（无 MySQL / phpMyAdmin）。
 - 自动登录 easypanel 完成首次初始化。
 - 集成 acme.sh 并注册证书续期任务。
+- 按 `.env` 的 `AUTO_UPDATE` 安装每日自动更新任务（默认 04:30）。
 
 3. 安装完成后，根据终端输出的密码访问面板：
 
@@ -125,6 +141,14 @@ cd /opt/kangle-build
 | kangle 管理后台 | `http://<服务器IP>:3311/` | admin / 安装时设置的密码 |
 | EasyPanel 管理后台 | `http://<服务器IP>:3312/admin/` | admin / 同上 |
 | phpMyAdmin | `http://<服务器IP>:3313/` | MySQL root / 安装时设置的密码 |
+
+4. 看一眼整体状态，再按需收敛调度或体检：
+
+```bash
+./ep.sh status          # Kangle / 面板 / MySQL / CDN / DNS / 自动更新
+./ep.sh reconcile       # 幂等重建 cron、校准自动更新、DNS 守护与面板健康
+./tools/doctor.sh       # 容器 / 数据库 / 日志 / 磁盘 / 备份完整性
+```
 
 ## 安装脚本参数
 
@@ -136,7 +160,7 @@ cd /opt/kangle-build
 ./install.sh --enable-bbr           # 非交互启用 TCP BBR
 ./install.sh --force-recreate       # 先停止并移除旧容器，再重新创建
 
-# ── v3 新增 ──
+# ── 系统适配 / 安全能力 ──
 ./install.sh --mode=cdn             # CDN-only：只装面板 + CDN，不装网站环境（MySQL / php-fpm / phpMyAdmin）
 ./install.sh --mirror=alibaba       # 镜像站：auto|keep|official|alibaba|tencent|huawei|tuna|ustc|volces
 ./install.sh --dns-set=alidns       # 修改并锁定 DNS：alidns|dnspod|cloudflare|google|114|mixed|custom
@@ -147,7 +171,7 @@ cd /opt/kangle-build
 ./install.sh --allow-unsupported    # 在 UNSUPPORTED 系统上强制继续（风险自负）
 ```
 
-> **DNS 默认不修改**：v3 引入的 `--dns-set` 需显式指定才生效，不传则保持系统 DNS 不变（防 DNS 污染是可选增强，而非强制行为）。一旦指定，会自动加锁防止被还原。
+> **DNS 默认不修改**：`--dns-set` 需显式指定才生效，不传则保持系统 DNS 不变（防 DNS 污染是可选增强，而非强制行为）。一旦指定，会自动加锁防止被还原。
 >
 > **换源默认自动**：`--mirror` 缺省为 `auto` —— 仅当检测到系统已 EOL 才换源，非 EOL 系统保持官方源（国家局域网用户可显式 `--mirror=alibaba` 提速）。
 
@@ -250,7 +274,7 @@ make auto-update-status              # 同上（Makefile 封装）
 - 副节点对 nodename、站点名、证书文件名做白名单校验；文件写入改为同目录临时文件 + `rename` 原子替换（0600），base64 严格解码，单条非法载荷不影响其它站点。
 - `docker-compose.cdn.yml` 增加日志轮转、`nofile` ulimit、30s 优雅停止，并同时探测 3311 与 80。
 
-## 系统源 / DNS / 镜像加速（v3 能力）
+## 系统源 / DNS / 镜像加速
 
 三件能力都由独立脚本实现，安装脚本在装 Docker **之前**自动调用，也可单独运行。
 
@@ -304,7 +328,7 @@ make auto-update-status              # 同上（Makefile 封装）
 | 幂等收敛 cron / 自动更新 / 健康 | `./ep.sh reconcile [--cdn]` |
 | 部署体检（容器/DB/日志） | `./tools/doctor.sh` |
 | 系统源还原到修改前 | `./mirror.sh --restore` |
-| 删除 registry 加速 | `./dns.sh --restore`（其一并移除 `registry-mirrors`）或手改 `/etc/docker/daemon.json` |
+| 删除 registry 加速 | `./mirror.sh --restore`（会一并移除 `registry-mirrors`）或手改 `/etc/docker/daemon.json` |
 
 > 注意：`uninstall.sh` **不会**还原 DNS 与系统源（这是宿主机级配置，且卸载时已失活容器），如曾修改 DNS 请按需手动 `--unlock` / `--restore`。
 
@@ -339,21 +363,27 @@ make auto-update-status              # 同上（Makefile 封装）
 ├── official-web/           # 项目官网静态页
 ├── tools/
 │   ├── doctor.sh           # 部署体检（容器 / 数据库 / 日志 / 磁盘 / 备份）
-│   └── php8-audit.sh       # PHP 8 兼容性静态审计（--strict 阻断高危项）
+│   ├── php8-audit.sh       # PHP 8 兼容性静态审计（--strict 阻断高危项）
+│   ├── sql-audit.sh        # SQL 拼接审计（--strict）
+│   └── exec-audit.sh       # exec/system 命令审计（--strict）
 ├── tests/
 │   ├── smoke.sh            # 冒烟测试：--static 静态 / --up 真实起容器
-│   ├── dns-test.sh         # DNS 预设/校验/渲染夹具
-│   └── kangle-test.sh      # 容器入口与凭据注入回归
+│   ├── dns-test.sh         # DNS 预设 / 校验 / 渲染 / 守护夹具
+│   ├── kangle-test.sh      # 容器入口、凭据注入、compose 接线回归
+│   ├── platform-test.sh    # ep.sh / platform_ctl.php 状态与 JSON 回归
+│   ├── os-detect.sh        # 发行版识别与包管理器矩阵
+│   └── ui-test.sh          # 主题单一来源 / 资源版本号 / 登录页轻量化
 ├── docs/
 │   ├── architecture.md     # 分层架构、请求链路、数据与安全边界
 │   ├── compatibility.md    # 国际 / 国产发行版兼容矩阵
 │   └── migration-plan.md   # CentOS 7 / PHP 8 / 编排去重演进方案
 ├── data/                   # 持久化数据（bind 挂载）
 │   ├── kangle/             # Kangle / EasyPanel 配置与站点数据
+│   │   └── nodewww/webftp/ # 面板代码：admin / vhost / crontab / style / framework
 │   ├── mysql/              # MySQL 数据文件
 │   ├── acme/               # acme.sh 数据
 │   └── homeftp/            # 站点家目录（/home/ftp）
-├── Makefile                # 运维入口：make install/upgrade/backup/lint/smoke
+├── Makefile                # 运维入口：make install/upgrade/backup/lint/test/smoke
 ├── CHANGELOG.md            # 版本变更记录（tag 发布时校验版本一致）
 ├── .github/workflows/      # CI / integration / release
 └── .editorconfig           # 统一缩进与行尾
@@ -367,7 +397,13 @@ make install              # 等同 ./install.sh
 make upgrade ARGS="--yes" # 等同 ./upgrade.sh --yes
 make add-php PHP=8.2      # 等同 ./add_php.sh 8.2
 make backup               # 离线一致性备份（短暂停机，含 tar 校验 + sha256）
-make lint                 # bash -n + shellcheck + php -l + PHP8 审计 + compose config
+make lint                 # bash -n + shellcheck + php -l + PHP8/SQL/exec 审计 + compose config
+make test                 # lint + os/dns/kangle/platform/ui 回归 + 静态冒烟
+make os-test              # 发行版识别与包管理器矩阵
+make dns-test             # DNS 预设 / 校验 / 渲染 / 守护
+make kangle-test          # 容器入口、凭据注入、compose 接线
+make platform-test        # ep.sh 状态 / JSON / 无 Docker 降级
+make ui-test              # 主题单一来源、资源版本号、登录页轻量化
 make smoke                # 静态冒烟（无 Docker 也可跑）
 make smoke-up             # 真实起容器冒烟（构建 + 健康 + HTTP + SQLite）
 make doctor               # 只读部署体检（容器 / 端口 / 磁盘 / 备份完整性）
@@ -381,7 +417,10 @@ make auto-update-status   # 查看自动更新调度与最近结果
 ## 质量门禁与发布
 
 - CI 每次 push/PR：`bash -n`、`shellcheck(error)`、`php -l`、`php8-audit --strict`、
-  `sql-audit --strict`、`exec-audit --strict`、`compose config`、静态冒烟。
+  `sql-audit --strict`、`exec-audit --strict`、`compose config`、静态冒烟，以及
+  `os-detect / dns-test / kangle-test / platform-test / ui-test`。
+- 本地无 Docker 时可先跑 `make test`；真实容器链路用 `make smoke-up` 或手动触发
+  `integration` 工作流。
 - `integration` 工作流每周一自动起真实容器做端到端冒烟，也可手动触发。
 - 发布：打 `vX.Y.Z` 标签，工作流会校验 `EASYPANEL_VERSION` 与标签一致后创建 Release。
 
@@ -500,14 +539,17 @@ rm -rf data/kangle/nodewww/webftp/framework/templates_c/*
 
 ### SSL 证书
 
-进入 kangle 容器后使用 acme.sh 申请：
+推荐直接使用 EasyPanel 后台的「SSL 证书」页面：填写域名并选择校验方式（HTTP-01 文件校验或 DNS API），面板会调用容器内 acme.sh 完成签发，并自动部署到虚拟主机、登记到证书台账，无需手动搬运证书文件。
+
+如需命令行手动申请，必须在容器内使用站点真实的 webroot（Kangle 不是 nginx，不存在 `--nginx` 插件模式）：
 
 ```bash
 docker exec -it kangle bash
-acme.sh --issue -d example.com --nginx
+/root/.acme.sh/acme.sh --issue -d example.com \
+  --webroot /vhs/kangle/nodewww/<站点目录>/wwwroot
 ```
 
-续期任务已默认注册到容器 crontab，每日自动检查。
+证书续期任务已由 `entrypoint.sh` 写入容器 crontab（每日 03:00），容器重建后会自动重新注册。
 
 ## 安全提示
 
