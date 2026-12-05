@@ -125,6 +125,11 @@ fi
 for f in docker-compose.yml docker-compose.cdn.yml add_php.sh; do
   has "$f" 'pids_limit: 4096' && ok "$f 设置 PID 上限" || bad "$f 缺 PID 上限"
 done
+if grep -Fq -- '-p${MYSQL_ROOT_PASSWORD}' "$ROOT/docker-compose.yml"; then
+  bad "MySQL 健康检查口令仍进 argv / docker inspect"
+else
+  has docker-compose.yml 'MYSQL_PWD' && ok "MySQL 健康检查口令经环境变量" || bad "MySQL 健康检查口令链路未加固"
+fi
 if grep -Fq 'chmod 600 "$LOG_FILE"' "$ROOT/auto-update.sh"; then
   ok "自动更新日志权限 0600"
 else
@@ -136,6 +141,7 @@ if bash -n "$ROOT/site-sync.sh" 2>/dev/null; then ok "site-sync.sh 语法通过"
 has ep.sh 'site-sync|sitesync)' && ok "ep.sh 提供 site-sync 子命令" || bad "ep.sh 缺 site-sync 子命令"
 has auto-update.sh 'site-sync.sh --quiet' && ok "auto-update 串联官网发布" || bad "auto-update 未串联官网发布"
 has auto-update.sh 'STATUS_FILE.tmp' && ok "自动更新状态文件原子写入" || bad "自动更新状态文件非原子写入"
+has site-sync.sh 'STATUS_FILE.tmp' && ok "站点发布状态文件原子写入" || bad "站点发布状态文件非原子写入"
 if [[ "$(grep -c 'sync_site' "$ROOT/auto-update.sh")" -ge 3 ]]; then
   ok "自动更新已最新时仍重试官网发布"
 else

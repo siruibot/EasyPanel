@@ -69,6 +69,8 @@ done
 say() { [[ "$QUIET" -eq 1 ]] || log "$*"; }
 
 write_status() {   # $1=state $2=message
+  # 原子写：监控 / ep.sh status 可能并发读取，直接覆盖会读到半截内容。
+  local tmp="$STATUS_FILE.tmp.$$"
   {
     echo "TIME=$(date -Is 2>/dev/null || date '+%Y-%m-%dT%H:%M:%S%z')"
     echo "STATE=$1"
@@ -76,7 +78,7 @@ write_status() {   # $1=state $2=message
     echo "SOURCE=${SOURCE_DIR:-}"
     echo "TARGET=${TARGET_DIR:-}"
     echo "HEAD=$(git -C "$PROJECT_DIR" rev-parse --short HEAD 2>/dev/null || echo '')"
-  } > "$STATUS_FILE" 2>/dev/null || true
+  } > "$tmp" 2>/dev/null && mv -f "$tmp" "$STATUS_FILE" 2>/dev/null || rm -f "$tmp" 2>/dev/null
 }
 
 show_status() {
