@@ -105,7 +105,7 @@ PHP 请求 → runtime.php
 admin/view/default + vhost/view/default
   ├─ common/head.html   静态 <link> 主题（mtime 版本）+ 侧栏 / 顶栏
   ├─ login.html         左右分栏登录页（品牌叙事 + 表单）
-  ├─ common/ep-theme.css Atelier 主题（纸感 / 墨色 / 朱砂，深色暖炭灰）
+  ├─ style/ep-theme.css 唯一主题来源（纸感 / 墨色 / 朱砂，深色暖炭灰，admin/vhost 共用）
   └─ style/js/ep-chart.js 轻量 SVG 图表（替代 Highcharts）
 ```
 

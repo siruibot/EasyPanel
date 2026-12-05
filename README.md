@@ -208,7 +208,9 @@ make auto-update-status              # 同上（Makefile 封装）
 
 - 管理端与用户端共用一套 “Atelier” 主题：暖纸底、墨色侧栏、朱砂强调色与衬线标题，避免默认 SaaS 的机械感；深色模式为暖炭灰而非纯黑。
 - 登录页为左右分栏：左侧品牌叙事与手绘弧线，右侧表单；移动端自动收成单列。
-- `ep-theme.css` 改为静态 `<link>` + mtime 版本号，浏览器可缓存；不再把约 50KB CSS 内联到每个响应。
+- `ep-theme.css` 收敛为唯一来源 `style/ep-theme.css`，管理端/用户端共用；改为静态 `<link>` + mtime 版本号，浏览器可缓存，不再把约 50KB CSS 内联到每个响应。
+- 头部 JS/CSS 统一追加 `?v=` 资源版本号，配合 1 年静态缓存，升级后不会继续命中旧文件。
+- 登录页仅加载主题 CSS，跳过 jQuery/artDialog/Lucide 等约 500KB 脚本，首屏更轻。
 - 流量/性能图改用自研 `ep-chart.js`（约 7KB，SVG + 悬停提示），移除 Highcharts 及其 modules/adapters/themes；同时清理未引用的 Bootstrap、旧版模板图片/CSS、闲置 artDialog 皮肤，静态资源合计减少约 2.3MB。
 - Lucide 图标脚本改为 `defer`，不阻塞首屏；全部图标仍在 DOMContentLoaded 后渲染。
 

@@ -10,12 +10,17 @@
 - 全站 “Atelier” 主题：暖纸底纹、墨色书脊侧栏、朱砂强调色、衬线标题、手作感卡片与按钮；
   深色模式改为暖炭灰；artDialog 弹层同步换肤。
 - 管理端 / 用户端登录页改为左右分栏（品牌叙事 + 手绘弧线 / 表单），移动端单列。
-- 主题 CSS 从逐页内联改为静态 `<link>` + mtime 版本号，可被浏览器/CDN 缓存。
+- 主题 CSS 从逐页内联改为静态 `<link>` + mtime 版本号，可被浏览器/CDN 缓存；
+  主题收敛为唯一来源 `style/ep-theme.css`，管理端/用户端共用，删除两份 58KB 副本。
+- 头部 JS/CSS 统一追加 `?v=` 资源版本号，配合 Kangle 的 1 年 max-age，升级后不会继续
+  命中旧缓存；删除 `vhost/view/default/js/jquery.js` 重复 jQuery（97KB）。
 - 新增 `style/js/ep-chart.js`（约 7KB）替代 Highcharts：流量、连接数、速率图保留网格、
   图例、悬停提示与实时追加；移除 Highcharts 及 modules/adapters/themes。
 - 删除未引用的 Bootstrap、`style2.css`、`gray.css`、旧版 admin/vhost 模板图片与 CSS、
   闲置 artDialog 皮肤（仅保留 twitter + icons）；Lucide 改为 `defer`。静态资源合计减少约 2.3MB。
-- 新增 `tests/ui-test.sh`（32 项）覆盖资源存在性、主题一致性、登录页结构与图表语法。
+- 登录页只加载主题 CSS，跳过 jQuery / artDialog / CSRF 全局钩子 / Lucide（约 500KB JS），
+  登录按钮改用内联 SVG；普通页面不受影响。
+- 新增 `tests/ui-test.sh`（39 项）覆盖资源存在性、主题单一来源、登录页结构、版本号与图表语法。
 
 ### Added
 - `ep.sh` 平台统一控制面：`status [--json]` 聚合 Kangle/面板/MySQL/CDN/DNS/自动更新，

@@ -27,7 +27,7 @@ missing=0
 while IFS= read -r p; do
   [[ -f "$WEB$p" ]] || { bad "缺少资源: $p"; missing=$((missing + 1)); }
 done < <(grep -rho 'src="/style/[^"]*"' "$WEB/admin/view" "$WEB/vhost/view" 2>/dev/null \
-  | sed 's/.*"\(.*\)"/\1/' | sort -u)
+  | sed 's/.*"\(.*\)"/\1/' | sed 's/?.*//' | sort -u)
 [[ "$missing" -eq 0 ]] && ok "模板引用的 /style 资源全部存在"
 
 # 2) 重型/旧资源已下线
@@ -35,6 +35,7 @@ for p in style/js/highcharts.js style/js/modules style/js/themes style/js/adapte
          style/bootstrap style/style2.css style/gray.css \
          admin/view/default/style vhost/view/default/style \
          admin/view/default/images vhost/view/default/images vhost/view/default/imgs \
+         vhost/view/default/js/jquery.js \
          style/artdialog/skins/aero style/artdialog/skins/black style/artdialog/skins/blue \
          style/artdialog/skins/green style/artdialog/skins/idialog style/artdialog/skins/opera; do
   [[ ! -e "$WEB/$p" ]] && ok "已移除: $p" || bad "仍存在: $p"
@@ -51,14 +52,24 @@ has admin/view/default/common/head.html 'link rel="stylesheet" href="{{$ep_theme
 has vhost/view/default/common/head.html 'link rel="stylesheet" href="{{$ep_theme_url}}"' \
   && ok "vhost 主题走静态 link" || bad "vhost 主题仍内联"
 has framework/tpl.php 'ep_theme_url' && ok "tpl 注入主题版本 URL" || bad "tpl 未注入主题 URL"
+has framework/tpl.php 'ep_asset_ver' && ok "tpl 注入静态资源版本号" || bad "tpl 未注入资源版本号"
+has admin/view/default/common/head.html '?v={{$ep_asset_ver}}' && ok "admin 静态资源带版本号" || bad "admin 资源无版本号"
+has vhost/view/default/common/head.html '?v={{$ep_asset_ver}}' && ok "vhost 静态资源带版本号" || bad "vhost 资源无版本号"
+has admin/view/default/common/head.html "layout_type != 'login'" && ok "登录页跳过重型 JS" || bad "登录页仍加载重型 JS"
+has admin/view/default/login.html 'data-lucide' && bad "登录按钮仍依赖图标库" || ok "登录按钮使用内联 SVG"
 
-# 4) 两套主题一致 + Atelier 覆写存在
-if cmp -s "$WEB/admin/view/default/common/ep-theme.css" "$WEB/vhost/view/default/common/ep-theme.css"; then
-  ok "admin / vhost 主题一致"
+# 4) 主题单一来源 + Atelier 覆写存在
+if [[ -f "$WEB/style/ep-theme.css" ]]; then
+  ok "共享主题 style/ep-theme.css 存在"
 else
-  bad "admin / vhost 主题不一致"
+  bad "缺少共享主题"
 fi
-has admin/view/default/common/ep-theme.css 'Atelier' && ok "Atelier 主题存在" || bad "缺少 Atelier 主题"
+if [[ ! -e "$WEB/admin/view/default/common/ep-theme.css" && ! -e "$WEB/vhost/view/default/common/ep-theme.css" ]]; then
+  ok "admin / vhost 无重复主题副本"
+else
+  bad "仍存在重复主题副本"
+fi
+has style/ep-theme.css 'Atelier' && ok "Atelier 主题存在" || bad "缺少 Atelier 主题"
 
 # 5) 登录页与图表
 for f in admin/view/default/login.html vhost/view/default/login.html; do
