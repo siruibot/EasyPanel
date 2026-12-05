@@ -28,8 +28,8 @@ class AccessControl extends Control
 
 	public function readFile()
 	{
-		if ($_FILES['upfile']['name'] == '') {
-			exit('没有选择文件');
+		if (!isset($_FILES['upfile']['tmp_name']) || !is_uploaded_file($_FILES['upfile']['tmp_name'])) {
+			exit('非法的上传来源');
 		}
 
 		$lines = file($_FILES['upfile']['tmp_name']);

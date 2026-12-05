@@ -41,6 +41,7 @@
 - 修复审计脚本分隔符缺陷：正则内含 `|` 导致高危规则被截断（php8/sql/exec 三处）。
 - `utils.api.php` 的 WINDIR 命令拼接统一 `escapeshellarg`。
 - `sysinfo.lib.php` 用动态属性访问替代 `eval`，并对属性名做标识符校验。
+- zip 解压增加 zip-slip 预校验与解压后符号链接检测；上传导入增加 `is_uploaded_file` 校验。
 - 修正 `define(TPL_ROOT)` 常量名与重复拼接的页面标题。
 
 ## [2.6.30]

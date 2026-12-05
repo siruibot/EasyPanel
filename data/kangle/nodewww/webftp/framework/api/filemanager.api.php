@@ -1143,13 +1143,66 @@ class FilemanagerApi extends API
 	}
 
 	/**
-	 * 解压 zip 到目标目录（extract 在 csrf 清单为 GRACE 档：解压可覆盖既有文件）
-	 *
-	 * 仅支持 zip（与 compress 对称，统一走 7z）。目标目录必须是 ROOT 之内，
-	 * 默认解压到压缩包所在目录；若提供 dest 则解压到 dest（dest 自身也受 L2 校验）。
-	 *
-	 * 先解压到随机临时目录、再整体 rename 进目标目录，避免 7z 解压过程中
-	 * 部分文件已落地、校验阶段却把半成品暴露在 Web 可访问目录下的时序窗口。
+	 * 校验 zip 条目路径：拒绝绝对路径、Windows 盘符与 .. 穿越。
+	 * 解析失败或格式异常时按不安全处理（fail-closed）。
+	 */
+	private function zipEntriesSafe($zip)
+	{
+		$cmd = escapeshellarg(self::BIN_7Z) . ' l -slt ' . escapeshellarg($zip) . ' 2>&1';
+		$lines = array();
+		$code = 0;
+		@exec($cmd, $lines, $code);
+
+		if ($code !== 0) {
+			return false;
+		}
+
+		$inEntries = false;
+		foreach ($lines as $line) {
+			if (strpos($line, '----------') === 0) {
+				$inEntries = true;
+				continue;
+			}
+			if (!$inEntries || strpos($line, 'Path = ') !== 0) {
+				continue;
+			}
+			$p = str_replace('\\', '/', substr($line, 7));
+			if ($p === '' || $p[0] === '/' || preg_match('#^[A-Za-z]:#', $p) || preg_match('#(^|/)\.\.(/|$)#', $p)) {
+				return false;
+			}
+		}
+
+		// 必须有条目区；否则说明输出格式不可识别，不能放行
+		return $inEntries;
+	}
+
+	/**
+	 * 递归检测目录中是否存在符号链接；无法判定时按不安全处理。
+	 */
+	private function containsSymlink($dir)
+	{
+		try {
+			$it = new RecursiveIteratorIterator(
+				new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS),
+				RecursiveIteratorIterator::SELF_FIRST
+			);
+
+			foreach ($it as $f) {
+				if ($f->isLink()) {
+					return true;
+				}
+			}
+		}
+		catch (Exception $e) {
+			return true;
+		}
+
+		return false;
+	}
+
+	/**
+	 * 解压 zip 到目标目录（仅支持 zip；目标目录必须在 ROOT 内）。
+	 * 解压前做条目路径校验，解压后做符号链接校验。
 	 *
 	 * @param string $dir   压缩包所在目录
 	 * @param string $name  压缩包文件名
@@ -1202,6 +1255,11 @@ class FilemanagerApi extends API
 			return $this->fail('目标目录属于受保护区域');
 		}
 
+		// zip-slip 防护：先解析条目，拒绝绝对路径 / 盘符 / .. 穿越
+		if (!$this->zipEntriesSafe($src)) {
+			return $this->fail('压缩包包含非法路径（疑似路径穿越），已拒绝解压');
+		}
+
 		$tmp = $outDir . '/.ep_extract_' . md5($src . microtime(true));
 
 		$cmd = escapeshellarg(self::BIN_7Z) . ' x -y -o' . escapeshellarg($tmp) . ' ' . escapeshellarg($src) . ' 2>&1';
@@ -1212,6 +1270,12 @@ class FilemanagerApi extends API
 		if ($code !== 0 || !is_dir($tmp)) {
 			$this->cleanupDir($tmp);
 			return $this->fail('解压失败：' . implode(' ', array_slice($lines, -3)));
+		}
+
+		// 符号链接防护：解压产物含软链时可能被用于越界读取，直接拒绝
+		if ($this->containsSymlink($tmp)) {
+			$this->cleanupDir($tmp);
+			return $this->fail('压缩包包含符号链接，已拒绝解压');
 		}
 
 		$ok = true;
