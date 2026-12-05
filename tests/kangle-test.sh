@@ -133,6 +133,21 @@ has data/kangle/nodewww/webftp/api/control/da.ctl.php 'isset($_SERVER' \
 has data/kangle/nodewww/webftp/framework/runtime.php 'Permissions-Policy' \
   && ok "面板下发 Permissions-Policy" || bad "面板缺 Permissions-Policy"
 
+# ── 迁移入口：主机/前缀/账号名校验与直接调用防护 ──────────
+has data/kangle/nodewww/webftp/admin/control/migrate.ctl.php '_safeMigrateHost' \
+  && ok "迁移目标主机白名单校验" || bad "迁移目标主机未校验"
+has data/kangle/nodewww/webftp/admin/control/migrate.ctl.php '_safeMigratePrefix' \
+  && ok "迁移账号前缀白名单校验" || bad "迁移账号前缀未校验"
+has data/kangle/nodewww/webftp/admin/control/migrate.ctl.php '65535' \
+  && ok "迁移端口范围校验" || bad "迁移端口未限制范围"
+for fn in migrateWeb migrateComplete; do
+  if awk "/public function $fn\\(/,/^[[:space:]]*}/" "$ROOT/data/kangle/nodewww/webftp/admin/control/migrate.ctl.php" | grep -q '_safeMigrateName'; then
+    ok "$fn 直接调用前校验账号名"
+  else
+    bad "$fn 可绕过账号名校验"
+  fi
+done
+
 if command -v php >/dev/null 2>&1; then
   if ROOT="$ROOT" php -r '
 $d = sys_get_temp_dir() . "/ep-lg-" . getmypid();

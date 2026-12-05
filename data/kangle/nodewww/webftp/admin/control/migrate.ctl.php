@@ -15,26 +15,26 @@ class MigrateControl extends Control
 		parent::__construct();
 		$setting = daocall('setting', 'getAll', array());
 
-		if ($_SESSION['migrate_host'] != '') {
+		if (isset($_SESSION['migrate_host']) && $_SESSION['migrate_host'] != '') {
 			$this->migrate_host = $setting['migrate_host'] = $_SESSION['migrate_host'];
 		}
 
-		if ($_SESSION['migrate_port'] != '') {
+		if (isset($_SESSION['migrate_port']) && $_SESSION['migrate_port'] != '') {
 			$this->migrate_port = $setting['migrate_port'] = $_SESSION['migrate_port'];
 		}else{
 			$_SESSION['migrate_port'] = 3312;
 		}
 
-		if ($_SESSION['migrate_skey'] != '') {
+		if (isset($_SESSION['migrate_skey']) && $_SESSION['migrate_skey'] != '') {
 			$this->migrate_skey = $setting['migrate_skey'] = $_SESSION['migrate_skey'];
 		}
 
-		if ($_SESSION['migrate_change_uid'] != '') {
+		if (isset($_SESSION['migrate_change_uid']) && $_SESSION['migrate_change_uid'] != '') {
 			$setting['migrate_change_uid'] = $_SESSION['migrate_change_uid'];
 		}
 
-		$setting['migrate_prefix'] = $_SESSION['migrate_prefix'];
-		$this->migrate_nolog = intval($_SESSION['migrate_nolog']);
+		$setting['migrate_prefix'] = isset($_SESSION['migrate_prefix']) ? $_SESSION['migrate_prefix'] : '';
+		$this->migrate_nolog = isset($_SESSION['migrate_nolog']) ? intval($_SESSION['migrate_nolog']) : 0;
 		$this->setting = $setting;
 	}
 
@@ -87,32 +87,70 @@ class MigrateControl extends Control
 		return $vh;
 	}
 
+	/* 迁移目标主机同时用于 URL 与 WhmCall，限制为 IPv4/IPv6/域名允许字符，
+	 * 拒绝空白、CRLF、@、/、?、# 等可改变 URL 语义的字符。 */
+	private function _safeMigrateHost($host)
+	{
+		$host = trim(is_scalar($host) ? strval($host) : '');
+
+		if ($host === '' || strlen($host) > 255) {
+			return '';
+		}
+
+		return preg_match('/^[A-Za-z0-9.\-:\[\]]+$/', $host) ? $host : '';
+	}
+
+	/* 迁移前缀会拼进数据库名与站点目录，限制为短字母数字下划线。 */
+	private function _safeMigratePrefix($prefix)
+	{
+		$prefix = trim(is_scalar($prefix) ? strval($prefix) : '');
+
+		if ($prefix === '') {
+			return '';
+		}
+
+		return preg_match('/^[A-Za-z0-9_]{1,16}$/', $prefix) ? $prefix : '';
+	}
+
 	public function add()
 	{
 		ep_session_start();
-		$migrate_host = trim($_REQUEST['migrate_host']);
-		$migrate_port = intval($_REQUEST['migrate_port']);
+		$migrate_host = $this->_safeMigrateHost(isset($_REQUEST['migrate_host']) ? $_REQUEST['migrate_host'] : '');
+		$migrate_port = isset($_REQUEST['migrate_port']) ? intval($_REQUEST['migrate_port']) : 0;
 
 		if (!$migrate_host) {
-			exit('目标服务器IP未设置');
+			exit('目标服务器IP未设置或格式非法');
 		}
-		if (!$migrate_port) $migrate_port = 3312;
+		if ($migrate_port < 1 || $migrate_port > 65535) {
+			$migrate_port = 3312;
+		}
 
 		$_SESSION['migrate_host'] = $migrate_host;
 		$_SESSION['migrate_port'] = $migrate_port;
-		$migrate_skey = trim($_REQUEST['migrate_skey']);
+		$migrate_skey = isset($_REQUEST['migrate_skey']) && is_scalar($_REQUEST['migrate_skey'])
+			? trim(strval($_REQUEST['migrate_skey'])) : '';
 
 		if (!$migrate_skey) {
 			exit('目标服务器安全码未设置');
 		}
+		if (preg_match('/[\x00-\x1F\x7F]/', $migrate_skey)) {
+			exit('目标服务器安全码格式非法');
+		}
 
 		$_SESSION['migrate_skey'] = $migrate_skey;
-		$_SESSION['migrate_temp_del'] = $_REQUEST['migrate_temp_del'];
-		$_SESSION['migrate_change_uid'] = $_REQUEST['migrate_change_uid'];
-		$_SESSION['migrate_prefix'] = $_REQUEST['migrate_prefix'];
-		$this->migrate_nolog = $_SESSION['migrate_nolog'] = intval($_REQUEST['migrate_nolog']);
+		$_SESSION['migrate_temp_del'] = isset($_REQUEST['migrate_temp_del']) ? intval($_REQUEST['migrate_temp_del']) : 0;
+		$_SESSION['migrate_change_uid'] = isset($_REQUEST['migrate_change_uid']) ? intval($_REQUEST['migrate_change_uid']) : 0;
+		$raw_prefix = isset($_REQUEST['migrate_prefix']) ? $_REQUEST['migrate_prefix'] : '';
+		$migrate_prefix = $this->_safeMigratePrefix($raw_prefix);
 
-		if ($_REQUEST['type'] == 1) {
+		if ($raw_prefix !== '' && $migrate_prefix === '') {
+			exit('账号前缀只能包含字母、数字与下划线，且不超过 16 位');
+		}
+
+		$_SESSION['migrate_prefix'] = $migrate_prefix;
+		$this->migrate_nolog = $_SESSION['migrate_nolog'] = isset($_REQUEST['migrate_nolog']) ? intval($_REQUEST['migrate_nolog']) : 0;
+
+		if (isset($_REQUEST['type']) && $_REQUEST['type'] == 1) {
 			header('Location:?c=migrate&a=migrateProductFrom');
 			exit();
 		}
@@ -269,6 +307,13 @@ class MigrateControl extends Control
 
 	public function migrateWeb($vh = null)
 	{
+		/* 可被直接请求，进入远程调用前必须先过账号名白名单。 */
+		$vh = $this->_safeMigrateName($vh);
+
+		if ($vh === '') {
+			$this->migrate_result(500, '账号不能为空');
+		}
+
 		$arr['vh'] = $vh;
 		$arr['nolog'] = $this->migrate_nolog;
 		$result = $this->callWhm('migrate_domain', $arr);
@@ -425,6 +470,13 @@ class MigrateControl extends Control
 
 	public function migrateComplete($vh = null)
 	{
+		/* 可被直接请求；先白名单化，再进远程调用与本地清理。 */
+		$vh = $this->_safeMigrateName($vh);
+
+		if ($vh === '') {
+			$this->migrate_result(500, '账号不能为空');
+		}
+
 		$arr['vh'] = $vh;
 		$result = $this->callWhm('migrate_complete', $arr);
 		$this->migrateDelFile($vh);
