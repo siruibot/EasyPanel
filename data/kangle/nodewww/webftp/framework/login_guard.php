@@ -1,0 +1,128 @@
+<?php
+/**
+ * login_guard.php —— 按来源 IP 的登录节流（管理端 / 用户端共用）
+ *
+ * 会话级失败计数可被「丢弃 Cookie 重新开始」绕过；本实现把计数落到
+ * safe_dir/login_guard/<sha1(scope|ip)>，用 flock 串行更新，成功登录或窗口
+ * 过期后自动解除。文件权限 0600，目录 0700，不记录明文 IP。
+ */
+if (!defined('EP_LOGIN_GUARD_LOADED')) {
+	define('EP_LOGIN_GUARD_LOADED', 1);
+
+	function ep_login_guard_dir()
+	{
+		$base = !empty($GLOBALS['safe_dir']) ? rtrim($GLOBALS['safe_dir'], '/\\') : sys_get_temp_dir();
+		$dir = $base . '/login_guard';
+
+		if (!is_dir($dir) && !@mkdir($dir, 0700, true) && !is_dir($dir)) {
+			return '';
+		}
+
+		@chmod($dir, 0700);
+		return $dir;
+	}
+
+	function ep_login_guard_file($scope)
+	{
+		$dir = ep_login_guard_dir();
+
+		if ($dir === '') {
+			return '';
+		}
+
+		$ip = isset($_SERVER['REMOTE_ADDR']) ? $_SERVER['REMOTE_ADDR'] : 'unknown';
+
+		/* 1% 概率清理 24 小时前的记录，避免长期运行后文件数量无限增长。 */
+		if (mt_rand(1, 100) === 1) {
+			foreach ((array) @glob($dir . '/*') as $old) {
+				if (@filemtime($old) < time() - 86400) {
+					@unlink($old);
+				}
+			}
+		}
+
+		return $dir . '/' . sha1($scope . '|' . $ip);
+	}
+
+	/**
+	 * 返回剩余锁定秒数；0 表示未锁定。
+	 */
+	function ep_login_guard_check($scope, $limit = 15, $window = 300)
+	{
+		$file = ep_login_guard_file($scope);
+
+		if ($file === '' || !is_file($file)) {
+			return 0;
+		}
+
+		$fp = @fopen($file, 'r');
+
+		if (!$fp) {
+			return 0;
+		}
+
+		@flock($fp, LOCK_SH);
+		$raw = stream_get_contents($fp);
+		@flock($fp, LOCK_UN);
+		fclose($fp);
+
+		$data = json_decode((string) $raw, true);
+
+		if (!is_array($data)) {
+			return 0;
+		}
+
+		$count = isset($data['n']) ? intval($data['n']) : 0;
+		$last = isset($data['t']) ? intval($data['t']) : 0;
+
+		if ($count >= $limit && $last > 0 && (time() - $last) < $window) {
+			return $window - (time() - $last);
+		}
+
+		return 0;
+	}
+
+	function ep_login_guard_fail($scope, $window = 300)
+	{
+		$file = ep_login_guard_file($scope);
+
+		if ($file === '') {
+			return;
+		}
+
+		$fp = @fopen($file, 'c+');
+
+		if (!$fp) {
+			return;
+		}
+
+		@flock($fp, LOCK_EX);
+		$raw = stream_get_contents($fp);
+		$data = json_decode((string) $raw, true);
+		$count = is_array($data) && isset($data['n']) ? intval($data['n']) : 0;
+		$last = is_array($data) && isset($data['t']) ? intval($data['t']) : 0;
+
+		/* 窗口过期后重新计数，避免旧失败累积导致正常用户被永久锁定。 */
+		if ($last <= 0 || (time() - $last) >= $window) {
+			$count = 0;
+		}
+
+		$count++;
+		ftruncate($fp, 0);
+		rewind($fp);
+		fwrite($fp, json_encode(array('n' => $count, 't' => time())));
+		fflush($fp);
+		@flock($fp, LOCK_UN);
+		fclose($fp);
+		@chmod($file, 0600);
+	}
+
+	function ep_login_guard_clear($scope)
+	{
+		$file = ep_login_guard_file($scope);
+
+		if ($file !== '' && is_file($file)) {
+			@unlink($file);
+		}
+	}
+}

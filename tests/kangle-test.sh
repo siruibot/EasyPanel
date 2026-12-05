@@ -102,6 +102,37 @@ for pat in 'ep_request_id' 'UNCAUGHT' 'EP_SESSION_IDLE' 'session.use_only_cookie
     && ok "runtime 含: $pat" || bad "runtime 缺: $pat"
 done
 
+# ── 登录防暴破（IP 落盘节流，防丢 Cookie 绕过）────────────
+for pat in 'ep_login_guard_check' 'ep_login_guard_fail' 'ep_login_guard_clear' 'LOCK_EX' 'REMOTE_ADDR' 'sha1($scope'; do
+  has data/kangle/nodewww/webftp/framework/login_guard.php "$pat" \
+    && ok "登录节流含: $pat" || bad "登录节流缺: $pat"
+done
+has data/kangle/nodewww/webftp/admin/control/session.ctl.php "ep_login_guard_check('admin')" \
+  && ok "管理端接入 IP 节流" || bad "管理端未接入 IP 节流"
+has data/kangle/nodewww/webftp/vhost/control/session.ctl.php "ep_login_guard_check('vhost')" \
+  && ok "用户端接入 IP 节流" || bad "用户端未接入 IP 节流"
+
+if command -v php >/dev/null 2>&1; then
+  if ROOT="$ROOT" php -r '
+$d = sys_get_temp_dir() . "/ep-lg-" . getmypid();
+@mkdir($d, 0700, true);
+$GLOBALS["safe_dir"] = $d . "/";
+require getenv("ROOT") . "/data/kangle/nodewww/webftp/framework/login_guard.php";
+$_SERVER["REMOTE_ADDR"] = "203.0.113.9";
+for ($i = 0; $i < 15; $i++) { ep_login_guard_fail("selftest"); }
+$blocked = ep_login_guard_check("selftest") > 0;
+ep_login_guard_clear("selftest");
+$cleared = ep_login_guard_check("selftest") === 0;
+foreach ((array) @glob($d . "/login_guard/*") as $f) { @unlink($f); }
+@rmdir($d . "/login_guard"); @rmdir($d);
+exit(($blocked && $cleared) ? 0 : 1);
+' 2>/dev/null; then
+    ok "登录节流：15 次失败锁定 / 成功清除"
+  else
+    bad "登录节流逻辑异常"
+  fi
+fi
+
 # ── 凭据注入特殊字符夹具（需要 php）────────────────────
 if command -v php >/dev/null 2>&1; then
   PHP_BIN="$(command -v php)"

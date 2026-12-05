@@ -1,4 +1,6 @@
 <?php
+require_once dirname(dirname(dirname(__FILE__))) . '/framework/login_guard.php';
+
 class SessionControl extends Control
 {
 	public function __construct()
@@ -158,6 +160,15 @@ class SessionControl extends Control
 			return $this->_tpl->display('login_error.html');
 		}
 
+		/* 会话级计数可被丢弃 Cookie 绕过，这里再按来源 IP 做一层落盘节流：
+		 * 15 次失败 / 5 分钟窗口，成功登录或窗口过期后自动解除。 */
+		$guard_wait = ep_login_guard_check('admin');
+
+		if ($guard_wait > 0) {
+			$this->_tpl->assign('msg', '登录尝试过于频繁，请 ' . $guard_wait . ' 秒后再试');
+			return $this->_tpl->display('login_error.html');
+		}
+
 		/* 验证码：开启 admin_login_img，或触发暴破防护时强制校验（避免验证码“裸奔”可被绕过）。 */
 		$need_captcha = !empty($setting['admin_login_img']) || !empty($_SESSION['login_force_captcha']);
 		if ($need_captcha) {
@@ -173,6 +184,7 @@ class SessionControl extends Control
 		if (!$info) {
 			// 登录失败统一提示账号或密码错误，避免“kangle 通信失败”误导
 			$this->_noteLoginFail();
+			ep_login_guard_fail('admin');
 			$this->_tpl->assign('msg', '用户名或密码错误');
 			return $this->_tpl->display('login_error.html');
 		}
@@ -253,6 +265,7 @@ class SessionControl extends Control
 		}
 
 		/* T05-H4：登录成功后立即轮换会话 ID，消除 Session Fixation。 */
+		ep_login_guard_clear('admin');
 		session_regenerate_id(true);
 		registerRole('admin', $_REQUEST['username']);
 		unset($_SESSION['login_fail'], $_SESSION['login_force_captcha'], $_SESSION['login_fail_time']);

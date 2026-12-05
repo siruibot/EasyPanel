@@ -25,7 +25,7 @@
 - **CDN 深构**：主节点按节点聚合 `sync/del/url` 结果，辅节点对 nodename、站点名、证书文件名做白名单校验，证书/访问文件原子写入；新增 `cdn.sh` 运维命令与更严格的 compose 健康检查。
 - **DNS 深构**：抽出纯函数 `lib/dns.sh`，覆盖 `systemd-resolved`、NetworkManager、ifcfg、ifupdown、SUSE、cloud-init；支持 `--doctor`、`--test`、`--status --json`、`--family=auto|4|6|both`、`--dot`。
 - **Kangle 运行时**：entrypoint 在 kangle 退出后主动退出、凭据注入支持任意特殊字符、启动前校验 `config.xml`、MySQL 就绪探测不再暴露口令；新增统一 `healthcheck.sh`。
-- **面板内核**：请求 ID 与 PHP fatal 落盘、会话空闲超时、CSRF/SQLite/执行审计、文件管理路径防护、证书任务退避重试。
+- **面板内核**：请求 ID 与 PHP fatal 落盘、会话空闲超时、管理端/用户端登录失败按来源 IP 落盘节流（防丢 Cookie 绕过）、CSRF/SQLite/执行审计、文件管理路径防护、证书任务退避重试。
 - **安全加固与 BBR**：新增 `security.sh` 与 `lib/bbr.sh` / `lib/security.sh`；网络内核基线（syncookies、宽松 rp_filter、重定向/源路由、资源保护）、fail2ban、可选防火墙；BBR 自动检测内核 / 模块 / 虚拟化，按内存自适应队列与缓冲区，写入 `sysctl.d` 并支持回滚。
 - **运维安全**：升级 / 卸载备份创建即 `0600`（含 `.env` 与数据库文件）、`backups/` 目录 `700`；`daemon.json` 与安装模式原子写；Kangle 会话目录改 `1777`（sticky）；各入口脚本统一日志与 `--help`，未知参数直接报错。
 - **运行时硬化**：模块加载增加名称白名单、会话目录自动兜底、错误日志 `0600`；升级检查与 MySQL 初始化改走 `MYSQL_PWD`，初始化 SQL 对单引号口令做转义；备份 / 恢复的数据库口令改由环境变量传递，命令日志自动打码。

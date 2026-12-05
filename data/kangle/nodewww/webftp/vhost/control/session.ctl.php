@@ -1,4 +1,6 @@
 <?php
+require_once dirname(dirname(dirname(__FILE__))) . '/framework/login_guard.php';
+
 class SessionControl extends Control
 {
 	public function __construct()
@@ -91,6 +93,15 @@ class SessionControl extends Control
 		session_start();
 		$setting = daocall('setting', 'getAll', array());
 
+		/* 用户端同样按来源 IP 节流，防会话丢弃绕过与撞库。 */
+		$guard_wait = ep_login_guard_check('vhost');
+
+		if ($guard_wait > 0) {
+			$tpl = tpl::singleton();
+			$tpl->assign('errormsg', '登录尝试过于频繁，请 ' . $guard_wait . ' 秒后再试');
+			exit($tpl->fetch('loginerror.html'));
+		}
+
 		if ($setting['vhost_login_img']) {
 			if (empty($_SESSION['vhost_img_number']) || $_REQUEST['imgnumber'] != $_SESSION['vhost_img_number']) {
 				$tpl = tpl::singleton();
@@ -103,12 +114,14 @@ class SessionControl extends Control
 		$user = apicall('vhost', 'checkPassword', array(filterParam($_REQUEST['username']), filterParam($_REQUEST['passwd'])));
 
 		if (!$user) {
+			ep_login_guard_fail('vhost');
 			$tpl = tpl::singleton();
 			$tpl->assign('errormsg', '账号密码错误');
 			$html = $tpl->fetch('loginerror.html');
 			exit($html);
 		}
 
+		ep_login_guard_clear('vhost');
 		registerRole('vhost', $user['name']);
 		$_SESSION['login_from'] = 'vhost';
 		header('Location: index.php');
