@@ -69,6 +69,8 @@ has data/kangle/nodewww/webftp/framework/api/backup.api.php "putenv('MYSQL_PWD')
 has data/kangle/nodewww/webftp/framework/api/restore.api.php "putenv('MYSQL_PWD')" && ok "恢复结束后清理 MYSQL_PWD" || bad "恢复未清理 MYSQL_PWD"
 has data/kangle/nodewww/webftp/framework/api/backup.api.php 'function __destruct' && ok "备份析构释放进程环境" || bad "备份缺析构清理"
 has data/kangle/nodewww/webftp/framework/api/restore.api.php 'function __destruct' && ok "恢复析构释放进程环境" || bad "恢复缺析构清理"
+has data/kangle/nodewww/webftp/framework/api/backup.api.php 'orig_cwd' && ok "备份记录并还原工作目录" || bad "备份未还原工作目录"
+has data/kangle/nodewww/webftp/framework/api/restore.api.php 'orig_cwd' && ok "恢复记录并还原工作目录" || bad "恢复未还原工作目录"
 if grep -q "passwd=' \. \$this->db_passwd" data/kangle/nodewww/webftp/framework/api/restore.api.php; then
   bad "恢复日志仍打印数据库口令"
 else

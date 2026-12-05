@@ -31,6 +31,8 @@ class RestoreAPI extends API
 	private $z7outtmpdirname = 'tmp';
 	private $error;
 	private $process;
+	/* 构造时的进程工作目录，析构时恢复，避免 chdir 泄漏到后续请求/任务 */
+	private $orig_cwd = null;
 
 	public function __construct()
 	{
@@ -59,6 +61,9 @@ class RestoreAPI extends API
 		$this->backup_dir = $this->setting['backup_dir'];
 		$this->z7outtmpdir = $this->backup_dir . $this->z7outtmpdirname . '/';
 		load_lib('pub:process');
+		/* 恢复过程会多次 chdir（mysqlbinlog / 7z / mysql 客户端），
+		 * 记录进入时的工作目录，析构时还原。 */
+		$this->orig_cwd = @getcwd();
 	}
 
 	public function __destruct()
@@ -68,6 +73,12 @@ class RestoreAPI extends API
 		 * 后续请求里；请求结束（对象析构）时立即清除。 */
 		if ($this->os != 'win') {
 			@putenv('MYSQL_PWD');
+		}
+
+		/* 还原工作目录：chdir 是进程级状态，PHP-FPM 工作进程跨请求复用，
+		 * 不还原会让后续请求/任务在错误目录下解析相对路径。 */
+		if ($this->orig_cwd && is_dir($this->orig_cwd)) {
+			@chdir($this->orig_cwd);
 		}
 
 		parent::__destruct();

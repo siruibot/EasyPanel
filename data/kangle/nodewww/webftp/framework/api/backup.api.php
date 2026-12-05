@@ -31,6 +31,8 @@ class BackupAPI extends API
 	private $isbackup_mysql;
 	/* T-BRI：并发备份互斥锁句柄（本单元新增 hourly cron 后才可能出现重叠） */
 	private $lockfp = null;
+	/* 构造时的进程工作目录，析构时恢复，避免 chdir 泄漏到后续请求/任务 */
+	private $orig_cwd = null;
 
 	public function __construct()
 	{
@@ -63,6 +65,9 @@ class BackupAPI extends API
 		load_lib('pub:process');
 		/* T-BRI：远程存储适配器工厂（SFTP/WebDAV/S3），仅远程保存场景使用 */
 		load_api('remotestorage');
+		/* 备份过程会多次 chdir（7z 清单相对路径、mysql datadir 等），
+		 * 记录进入时的工作目录，析构时还原。 */
+		$this->orig_cwd = @getcwd();
 	}
 
 	public function __destruct()
@@ -80,6 +85,12 @@ class BackupAPI extends API
 			@flock($this->lockfp, LOCK_UN);
 			@fclose($this->lockfp);
 			$this->lockfp = null;
+		}
+
+		/* 还原工作目录：chdir 是进程级状态，PHP-FPM 工作进程跨请求复用，
+		 * 不还原会让后续请求/任务在错误目录下解析相对路径。 */
+		if ($this->orig_cwd && is_dir($this->orig_cwd)) {
+			@chdir($this->orig_cwd);
 		}
 
 		parent::__destruct();
@@ -286,7 +297,7 @@ class BackupAPI extends API
 				}
 
 				closedir($op);
-				chdir($this->setting['backup_dir']);
+				/* 目录为空且 rmdir 使用绝对路径，无需 chdir（原实现会改变进程工作目录）。 */
 				rmdir($this->setting['backup_dir'] . $dir);
 			}
 		}
