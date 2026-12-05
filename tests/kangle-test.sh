@@ -97,6 +97,13 @@ for f in docker-compose.yml docker-compose.cdn.yml; do
 done
 has docker-compose.yml 'stop_grace_period: 1m' \
   && ok "MySQL 优雅停机 1m" || bad "MySQL 未配置优雅停机"
+has kangle/entrypoint.sh 'chmod 600 /vhs/kangle/etc/config.xml' \
+  && ok "config.xml 启动后收紧 600" || bad "config.xml 未收紧权限"
+if [[ ! -x "$ROOT/data/kangle/etc/config.xml" ]]; then
+  ok "仓库 config.xml 无可执行位"
+else
+  bad "config.xml 仍带可执行位"
+fi
 
 # ── runtime 可观测性 / 会话 ─────────────────────────────
 for pat in 'ep_request_id' 'UNCAUGHT' 'EP_SESSION_IDLE' 'session.use_only_cookies' 'X-Request-Id'; do

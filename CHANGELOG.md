@@ -173,6 +173,8 @@
 - 固定基础镜像小版本：`centos:7.9.2009`、`mysql:8.0`。
 
 ### Fixed
+- Kangle `config.xml` 启动后强制 `chmod 600`，并移除仓库文件的可执行位；避免宿主
+  多用户环境读取明文管理员口令。
 - DA API 鉴权缺口：`CMD_API_MODIFY_USER` 未调用 `checkAuth()`，未授权请求可直接修改站点
   产品；`CMD_API_MANAGE_RESELLER_PACKAGES` / `CMD_ACCOUNT_RESELLER` 同步补鉴权；登录与
   改包关键参数改为标量校验，畸形数组输入不再触发警告或 500。

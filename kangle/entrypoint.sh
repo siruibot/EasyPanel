@@ -261,6 +261,10 @@ if [ -n "$MYSQL_ROOT_PASSWORD" ] && [ -f /vhs/kangle/etc/node.cfg.php ]; then
     log "db password injected"
 fi
 
+# config.xml / node.cfg.php 含明文口令，收紧为仅 root 可读写；
+# 容器内 Kangle 以 root 运行（config.xml <run user=''/>），不影响服务。
+chmod 600 /vhs/kangle/etc/config.xml /vhs/kangle/etc/node.cfg.php 2>/dev/null || true
+
 # 注册 easypanel sync_flow 定时任务（内嵌 php，自带 mysql 驱动，可连 mysql 容器）
 if [ -n "$PHP_BIN" ] && [ -f /vhs/kangle/nodewww/webftp/framework/shell.php ]; then
 cat > /etc/cron.d/ep_sync_flow <<EOF
