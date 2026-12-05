@@ -12,6 +12,7 @@
 - `tools/doctor.sh`：只读部署体检（运行时 / .env / 容器健康 / 端口 / 磁盘 / 备份完整性）。
 - `tools/sql-audit.sh`：SQL 注入面静态审计，`--strict` 作为 CI 门禁。
 - `tools/exec-audit.sh`：命令 / 文件 / 反序列化攻击面审计，含 shell 拼接人工复核清单。
+- `docs/architecture.md`：分层架构、请求链路、数据与安全边界总览。
 - `upgrade.sh`：升级后优先等待容器 healthcheck 变为 healthy，旧镜像自动回退端口探测。
 - `tools/php8-audit.sh`：PHP 8 兼容性静态审计，`--strict` 可作为迁移门禁。
 - CI：`bash -n`、`shellcheck(error)`、`php -l`、`compose config`、PHP 8 审计。
@@ -42,6 +43,7 @@
 - `utils.api.php` 的 WINDIR 命令拼接统一 `escapeshellarg`。
 - `sysinfo.lib.php` 用动态属性访问替代 `eval`，并对属性名做标识符校验。
 - zip 解压增加 zip-slip 预校验与解压后符号链接检测；上传导入增加 `is_uploaded_file` 校验。
+- 面板全局增加 `X-Content-Type-Options` / `X-Frame-Options` / `Referrer-Policy` 安全响应头。
 - 修正 `define(TPL_ROOT)` 常量名与重复拼接的页面标题。
 
 ## [2.6.30]

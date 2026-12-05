@@ -1595,6 +1595,16 @@ session_set_cookie_params(array(
 ));
 session_start();
 register_shutdown_function('session_write_close');
+/* 基础安全响应头（低风险、全局生效）：
+ * - nosniff：阻止浏览器把声明类型之外的内容当脚本/样式执行
+ * - SAMEORIGIN：禁止第三方站点通过 frame 嵌套面板（面板自身未使用 iframe）
+ * - Referrer-Policy：跨站跳转不泄露完整面板 URL
+ * 具体接口若需覆盖，可在输出前自行 header()，同值重复设置不影响。 */
+if (PHP_SAPI !== 'cli' && !headers_sent()) {
+	header('X-Content-Type-Options: nosniff');
+	header('X-Frame-Options: SAMEORIGIN');
+	header('Referrer-Policy: same-origin');
+}
 @include_once SYS_ROOT . '/../config.php';
 $__core_env['DEBUG'] = false;
 load_lng('zh');

@@ -17,6 +17,12 @@
 - **CDN-only 安装模式**（`--mode=cdn`）：只装面板与 CDN 能力（Kangle 反向代理 + 缓存 + easypanel 后台 + CDN 主从同步），不装 MySQL / php-fpm / phpMyAdmin。面板自身数据层是 sqlite，故不装数据库不影响面板与 CDN 功能，适合纯 CDN 用户。
 - **Docker registry 镜像加速**：多站三步探测（`/v2/` → 取该站自身 token → 拉真实 manifest）后择优写入 `daemon.json`，避免只探 `/v2/` 的"假可达"站点。
 
+## 文档
+
+- [架构总览](docs/architecture.md)：分层、请求链路、数据与安全边界
+- [迁移与演进方案](docs/migration-plan.md)：CentOS 7 / PHP 8 / 编排去重
+- [变更记录](CHANGELOG.md)
+
 ## 支持的发行版
 
 本项目仅支持 **deb 系** 与 **rhel 系** 发行版（包管理器为 `apt` / `dnf` / `yum`）。**不支持 Alpine、不支持 openSUSE。**
@@ -222,6 +228,7 @@ cd /opt/kangle-build
 ├── tests/
 │   └── smoke.sh            # 冒烟测试：--static 静态 / --up 真实起容器
 ├── docs/
+│   ├── architecture.md     # 分层架构、请求链路、数据与安全边界
 │   └── migration-plan.md   # CentOS 7 / PHP 8 / 编排去重演进方案
 ├── data/                   # 持久化数据（bind 挂载）
 │   ├── kangle/             # Kangle / EasyPanel 配置与站点数据
