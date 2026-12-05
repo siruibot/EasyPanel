@@ -117,6 +117,20 @@ for pat in "ep_login_guard_check('vhost')" "ep_login_guard_fail('vhost')" "ep_lo
   has data/kangle/nodewww/webftp/api/control/da.ctl.php "$pat" \
     && ok "DA API 登录含: $pat" || bad "DA API 登录缺: $pat"
 done
+# DA API 除 CMD_LOGIN 外的写操作必须鉴权，防止未授权改站点/产品
+for fn in CMD_API_MODIFY_USER CMD_API_MANAGE_RESELLER_PACKAGES CMD_ACCOUNT_RESELLER; do
+  if awk "/public function $fn\\(/,/^[[:space:]]*}/" "$ROOT/data/kangle/nodewww/webftp/api/control/da.ctl.php" | grep -q 'checkAuth()'; then
+    ok "$fn 已鉴权"
+  else
+    bad "$fn 缺少 checkAuth"
+  fi
+done
+if grep -Fq "is_scalar(\$_REQUEST['username'])" "$ROOT/data/kangle/nodewww/webftp/api/control/da.ctl.php" \
+   && grep -Fq "is_scalar(\$_REQUEST['package'])" "$ROOT/data/kangle/nodewww/webftp/api/control/da.ctl.php"; then
+  ok "DA API 关键参数标量校验"
+else
+  bad "DA API 关键参数未做标量校验"
+fi
 if awk '/^function registerRole\(/,/^}/' "$ROOT/data/kangle/nodewww/webftp/framework/runtime.php" | grep -q 'session_regenerate_id(true)'; then
   ok "registerRole 统一轮换会话 ID（防会话固定）"
 else

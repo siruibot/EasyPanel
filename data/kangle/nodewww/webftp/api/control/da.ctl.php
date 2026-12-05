@@ -25,11 +25,13 @@ class DaControl extends Control
 
 	public function CMD_API_MANAGE_RESELLER_PACKAGES()
 	{
+		$this->checkAuth();
 		exit('error=0 text=Saved');
 	}
 
 	public function CMD_ACCOUNT_RESELLER()
 	{
+		$this->checkAuth();
 		exit('error=0 created successfully');
 	}
 
@@ -46,7 +48,9 @@ class DaControl extends Control
 			exit('登录错误：尝试过于频繁，请 ' . $guard_wait . ' 秒后再试');
 		}
 
-		$user = apicall('vhost', 'checkPassword', array(filterParam($_REQUEST['username']), filterParam($_REQUEST['password'])));
+		$username = (isset($_REQUEST['username']) && is_scalar($_REQUEST['username'])) ? strval($_REQUEST['username']) : '';
+		$password = (isset($_REQUEST['password']) && is_scalar($_REQUEST['password'])) ? strval($_REQUEST['password']) : '';
+		$user = apicall('vhost', 'checkPassword', array(filterParam($username), filterParam($password)));
 
 		if (!$user) {
 			ep_login_guard_fail('vhost');
@@ -159,14 +163,15 @@ class DaControl extends Control
 
 	public function CMD_API_MODIFY_USER()
 	{
-		$product_name = intval($_REQUEST['package']);
+		$this->checkAuth();
+		$product_name = (isset($_REQUEST['package']) && is_scalar($_REQUEST['package'])) ? intval($_REQUEST['package']) : 0;
 		$product_info = daocall('product', 'getProductByName', array($product_name));
 
 		if (!$product_info) {
 			exit('product not found');
 		}
 
-		$vhost = trim($_REQUEST['user']);
+		$vhost = (isset($_REQUEST['user']) && is_scalar($_REQUEST['user'])) ? trim(strval($_REQUEST['user'])) : '';
 
 		if (!$vhost) {
 			exit('param error');
