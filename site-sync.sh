@@ -153,7 +153,7 @@ show_diff() {
   if command -v rsync >/dev/null 2>&1; then
     rsync -ani --delete \
       --exclude='.git/' --exclude='.DS_Store' --exclude='.well-known/' \
-      "$SOURCE_DIR/" "$TARGET_DIR/" 2>/dev/null || true
+      "$SOURCE_DIR/" "$TARGET_DIR/" 2>/dev/null
   else
     diff -qr \
       -x '.git' -x '.DS_Store' -x '.well-known' \
@@ -162,7 +162,9 @@ show_diff() {
 }
 
 if [[ "$ACTION" == "check" ]]; then
-  out="$(show_diff)"
+  if ! out="$(show_diff)"; then
+    die "无法比较站点差异（请检查 rsync 与目标目录权限）"
+  fi
   if [[ -z "$out" ]]; then
     ok "站点已是最新：$TARGET_DIR"
   else
@@ -176,6 +178,18 @@ fi
 if command -v flock >/dev/null 2>&1; then
   exec 9>"$LOCK_FILE"
   flock -n 9 || die "已有站点同步任务在运行"
+fi
+
+# 无差异且未强制时直接返回：避免每日自动更新产生无意义的备份与写入。
+if [[ "$FORCE" -ne 1 ]]; then
+  if ! diff_out="$(show_diff)"; then
+    die "无法比较站点差异（请检查 rsync 与目标目录权限）"
+  fi
+  if [[ -z "$diff_out" ]]; then
+    say "站点已是最新：$TARGET_DIR"
+    write_status "up-to-date" "no changes"
+    exit 0
+  fi
 fi
 
 mkdir -p "$BACKUP_DIR" 2>/dev/null || die "无法创建备份目录：$BACKUP_DIR"

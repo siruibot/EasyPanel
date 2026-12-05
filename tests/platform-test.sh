@@ -186,6 +186,11 @@ if STATE_DIR="$troot/state" "$ROOT/site-sync.sh" --target="$troot/target" --sour
   else
     bad "site-sync --check 结果异常"
   fi
+  __bk_before="$(ls "$troot/state/site-sync-backups"/*.tar.gz 2>/dev/null | wc -l)"
+  STATE_DIR="$troot/state" "$ROOT/site-sync.sh" --target="$troot/target" --source=official-web --quiet >/dev/null 2>&1 || true
+  __bk_after="$(ls "$troot/state/site-sync-backups"/*.tar.gz 2>/dev/null | wc -l)"
+  [[ "$__bk_before" == "$__bk_after" ]] \
+    && ok "site-sync 无差异不重复备份" || bad "site-sync 无差异仍生成备份"
 else
   bad "site-sync 发布执行失败: $(tail -1 "$troot/err" 2>/dev/null)"
 fi
