@@ -123,6 +123,15 @@ has data/kangle/nodewww/webftp/framework/lib/flow.lib.php 'intval($count)' && ok
 has data/kangle/nodewww/webftp/framework/api/filemanager.api.php "' a -tzip -y '" && ok "打包命令仍为 7z a -tzip" || bad "打包命令异常"
 has data/kangle/nodewww/webftp/framework/api/filemanager.api.php ' -- ' && ok "打包命令以 -- 终止开关解析" || bad "打包命令缺少 -- 隔离"
 has data/kangle/nodewww/webftp/framework/lib/vhostProduct.lib.php '@mkdir($webalizer_dir, 0700)' && ok "日志分析目录权限 0700" || bad "日志分析目录权限异常"
+# ── 认证 / 随机数 ────────────────────────────────────────
+has data/kangle/nodewww/webftp/vhost/control/sso.ctl.php 'random_int(0, $base_len - 1)' && ok "站点端 SSO 密钥用 CSPRNG" || bad "站点端 SSO 密钥用可预测随机"
+has data/kangle/nodewww/webftp/vhost/control/sso.ctl.php '#^/(?!/)#' && ok "站点端 SSO 拦截 //host 跳转" || bad "站点端 SSO 未拦截 //host 跳转"
+has data/kangle/nodewww/webftp/vhost/control/sso.ctl.php '[\x00-\x1F\x7F]' && ok "站点端 SSO 拒绝控制字符跳转" || bad "站点端 SSO 未拒绝控制字符"
+if grep -rq 'srand((double)' "$ROOT/data/kangle/nodewww/webftp" --include='*.php' 2>/dev/null; then
+  bad "仍存在 srand()（污染进程随机种子）"
+else
+  ok "已无 srand() 进程级种子污染"
+fi
 if grep -q "passwd=' \. \$this->db_passwd" data/kangle/nodewww/webftp/framework/api/restore.api.php; then
   bad "恢复日志仍打印数据库口令"
 else

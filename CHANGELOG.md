@@ -229,6 +229,11 @@
   管理端 `count` 参数同步取整；用户端流量图在 `t` 非法时直接返回，不再带着
   未赋值变量渲染模板。
 - Webalizer 日志分析目录 `mkdir` 权限由十进制 `700` 修正为 `0700`。
+- 站点端 SSO（`vhost/control/sso.ctl.php`）与 admin 端对齐：`sess_key` 改为
+  CSPRNG 32 位并轮换会话 ID；`_safeSsoRedirect` 增加控制字符/反斜杠/`//host`
+  拦截与主机名大小写归一，修复可被用于钓鱼的开放重定向；签名参数强制标量化。
+- 移除 `srand()` 对进程级随机种子的污染（迁移、`shell.api` 同步流量），
+  `WhmCall` 签名随机数与 `shell.api` 请求 nonce 改用 `random_int`。
 - Kangle `config.xml` 启动后强制 `chmod 600`，并移除仓库文件的可执行位；避免宿主
   多用户环境读取明文管理员口令。
 - `vhs.db` 启动及每次连接时收紧为 `0600`（含 WAL/journal），避免宿主多用户读取口令

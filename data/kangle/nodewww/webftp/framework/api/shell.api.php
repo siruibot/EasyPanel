@@ -262,7 +262,6 @@ class ShellAPI extends API
 	array('synctime' => time(), 'syncstatus' => 0)
 	));
 		$url = 'http://' . $node['host'] . ':'.$node['port'].'/api/?c=cdn&a=getflow';
-		srand((double) microtime() * 1000000);
 		$setting = daocall('setting', 'getAll', array());
 		$skey = $node['skey'];
 
@@ -272,7 +271,7 @@ class ShellAPI extends API
 
 		$nodename = $setting['local_cdn_name'];
 		$url .= '&nodename=' . $nodename;
-		$r = time() . rand();
+		$r = time() . (function_exists('random_int') ? random_int(100000, 999999) : rand());
 		$s = md5('getflow' . $skey . $r);
 		$url .= '&r=' . $r . '&s=' . $s;
 		echo 'url=';

@@ -44,7 +44,8 @@ class WhmCall
 
 	public function buildEpanelUrl($skey)
 	{
-		$r = rand();
+		/* 随机数参与签名：rand() 可预测且共用进程级种子，改用 CSPRNG（老环境回退）。 */
+		$r = function_exists('random_int') ? random_int(100000000, 999999999) : rand();
 		$src = $this->callName . $skey . $r;
 		$s = md5($src);
 		$url = $this->package . '?a=' . $this->callName . '&r=' . $r . '&s=' . $s;

@@ -4,15 +4,21 @@ class SsoControl extends Control
 	public function hello()
 	{
 		header('p3p: CP="CAO DSP COR CUR ADM DEV TAI PSA PSD IVAi IVDi CONi TELo OTPi OUR DELi SAMi OTRi UNRi PUBi IND PHY ONL UNI PUR FIN COM NAV INT DEM CNT STA POL HEA PRE GOV"');
+		ep_session_start();
 		session_unset();
+		/* 轮换会话 ID：SSO 入口是新的认证上下文，避免被预先固定的会话续用。 */
+		if (session_status() === PHP_SESSION_ACTIVE && !headers_sent()) {
+			@session_regenerate_id(true);
+		}
 		$base_passwd = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_0123456789';
 		$base_len = strlen($base_passwd);
-		$len = 16;
+		$len = 32;
 		$sess_key = '';
 		$i = 0;
 
+		/* rand() 可预测，SSO 临时密钥必须用 CSPRNG 生成（与 admin 端一致）。 */
 		while ($i < $len) {
-			$sess_key .= $base_passwd[rand() % $base_len];
+			$sess_key .= $base_passwd[random_int(0, $base_len - 1)];
 			++$i;
 		}
 
@@ -28,13 +34,15 @@ class SsoControl extends Control
 
 	public function login()
 	{
-		if ($_SESSION['sess_key'] == '') {
+		$sess_key = isset($_SESSION['sess_key']) && is_string($_SESSION['sess_key']) ? $_SESSION['sess_key'] : '';
+
+		if ($sess_key === '') {
 			exit('error,sess_key is empty');
 		}
 
-		$name = trim($_REQUEST['name']);
+		$name = is_scalar($_REQUEST['name']) ? trim(strval($_REQUEST['name'])) : '';
 
-		if (!$name) {
+		if ($name === '') {
 			exit('param error');
 		}
 
@@ -45,7 +53,7 @@ class SsoControl extends Control
 		}
 
 		$r = isset($_REQUEST['r']) ? strval($_REQUEST['r']) : '';
-		$str = $r . $name . $_SESSION['sess_key'] . $skey;
+		$str = $r . $name . $sess_key . $skey;
 		$md5str = md5($str);
 		/* B6（上游 vhost/control/sso.ctl.php:59 对齐）：签名比较改用 hash_equals 恒定时间，
 		 * 原 `===` 逐字节短路，耗时差可用于时序爆破 s。dnsmgr 侧 kangle.php:148 仍按
@@ -69,13 +77,19 @@ class SsoControl extends Control
 	private function _safeSsoRedirect($url)
 	{
 		/* 仅允许同源相对路径或 setting sso_allowed_hosts 配置的受信主机；
-		 * 其余一律回退到面板首页，杜绝任意外部跳转（钓鱼）。 */
+		 * 其余一律回退到面板首页，杜绝任意外部跳转（钓鱼）。
+		 * 与 admin/control/sso.ctl.php 保持同一口径（含 //host 与反斜杠绕过）。 */
 		if (!is_string($url) || $url === '') {
 			return 'index.php';
 		}
 
-		/* 同源相对路径（以 / ? # 开头）直接放行 */
-		if (preg_match('#^[?/#]#', $url)) {
+		/* 控制字符可截断响应头；反斜杠在部分浏览器中等价于斜杠，可绕过前缀判断。 */
+		if (preg_match('#[\x00-\x1F\x7F]#', $url) || strpos($url, '\\') !== false) {
+			return 'index.php';
+		}
+
+		/* 仅放行 ? / # 相对路径与单斜杠路径；//host 是协议相对绝对 URL，必须走主机白名单。 */
+		if (preg_match('#^[?#]#', $url) || preg_match('#^/(?!/)#', $url)) {
 			return $url;
 		}
 
@@ -91,11 +105,12 @@ class SsoControl extends Control
 			return 'index.php';
 		}
 
-		/* 无 host 的相对路径（如 dashboard）视为同源放行。 */
+		/* 无 host：仅允许无协议的相对路径；http:/evil.com 这类畸形绝对 URL 必须拒绝。 */
 		if (empty($parts['host'])) {
-			return $url;
+			return isset($parts['scheme']) ? 'index.php' : $url;
 		}
 
+		$host = strtolower($parts['host']);
 		$allowed = array();
 
 		if ($cfg = daocall('setting', 'get', array('sso_allowed_hosts'))) {
@@ -103,14 +118,15 @@ class SsoControl extends Control
 				$h = trim($h);
 
 				if ($h !== '') {
-					$allowed[] = $h;
+					$allowed[] = strtolower($h);
 				}
 			}
 		}
 
-		$allowed[] = isset($_SERVER['HTTP_HOST']) ? $_SERVER['HTTP_HOST'] : '';
+		$allowed[] = (isset($_SERVER['HTTP_HOST']) && is_string($_SERVER['HTTP_HOST']))
+			? strtolower($_SERVER['HTTP_HOST']) : '';
 
-		if (in_array($parts['host'], $allowed, true)) {
+		if (in_array($host, $allowed, true)) {
 			return $url;
 		}
 
