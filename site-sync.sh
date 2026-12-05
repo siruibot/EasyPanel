@@ -131,11 +131,17 @@ esac
 TARGET_DIR="$(cd "$TARGET_DIR" && pwd -P)"
 
 case "$TARGET_DIR" in
-  /|/root|/etc|/usr|/bin|/sbin|/lib|/lib64|/boot|/dev|/proc|/sys)
+  /|/root|/root/*|/etc|/etc/*|/usr|/usr/*|/bin|/bin/*|/sbin|/sbin/*|/lib|/lib/*|/lib64|/lib64/*|/boot|/boot/*|/dev|/dev/*|/proc|/proc/*|/sys|/sys/*|/var/lib|/var/lib/*|/var/log|/var/log/*|/var/run|/var/run/*|/var/spool|/var/spool/*)
     die "拒绝发布到系统目录：$TARGET_DIR" ;;
 esac
 [[ "$TARGET_DIR" != "$PROJECT_DIR" ]] || die "目标目录不能是项目根目录"
 [[ "$TARGET_DIR" != "$SOURCE_DIR" ]] || die "源目录与目标目录不能相同"
+case "$PROJECT_DIR/" in
+  "$TARGET_DIR"/*) die "目标目录不能包含项目目录：$TARGET_DIR" ;;
+esac
+case "$TARGET_DIR/" in
+  "$PROJECT_DIR"/*) die "目标目录不能位于项目内：$TARGET_DIR" ;;
+esac
 
 # 目标非空且没有 index.html 时，需 --force，避免清空其他站点
 if [[ "$FORCE" -ne 1 && -n "$(ls -A "$TARGET_DIR" 2>/dev/null)" && ! -f "$TARGET_DIR/index.html" ]]; then

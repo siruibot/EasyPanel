@@ -131,6 +131,20 @@ has install.sh '--site-sync-target' && ok "install.sh 支持 --site-sync-target"
 has site-sync.sh 'restore_backup' && ok "site-sync 失败自动回滚" || bad "site-sync 缺回滚逻辑"
 has site-sync.sh "--exclude='.well-known/'" && ok "site-sync 保留 .well-known" || bad "site-sync 未保留 .well-known"
 has Makefile '^site-sync:' && ok "Makefile 提供 site-sync 目标" || bad "Makefile 缺 site-sync 目标"
+if out="$("$ROOT/site-sync.sh" --target=/etc/ssl 2>&1)"; then
+  bad "site-sync 允许发布到系统子目录"
+elif echo "$out" | grep -q '系统目录'; then
+  ok "site-sync 拒绝系统子目录"
+else
+  bad "site-sync 系统目录错误信息不符"
+fi
+if out="$("$ROOT/site-sync.sh" --target="$(dirname "$ROOT")" 2>&1)"; then
+  bad "site-sync 允许发布到项目父目录"
+elif echo "$out" | grep -q '包含项目目录'; then
+  ok "site-sync 拒绝项目父目录"
+else
+  bad "site-sync 父目录错误信息不符"
+fi
 
 # ── PHP 安全默认值 ──
 PHP_INI=data/kangle/ext/tpl_php74/php-templete.ini

@@ -27,12 +27,13 @@
 - 新增 `tests/ui-test.sh`（39 项）覆盖资源存在性、主题单一来源、登录页结构、版本号与图表语法。
 
 ### Added
-- 官网与代码同仓自动发布：`official-web/` 纳入仓库，新增 `site-sync.sh`
-  按 `.env` 的 `SITE_SYNC_TARGET` 发布到网站根目录；`rsync -a --delete` 收敛、
+- 官网与代码同仓自动发布：`official-web/` 纳入仓库，新增 `site-sync.sh`  按 `.env` 的 `SITE_SYNC_TARGET` 发布到网站根目录；`rsync -a --delete` 收敛、
   发布前 `tar.gz` 备份、失败自动回滚、保留 `.well-known/`，并拒绝系统目录。
   `auto-update.sh` 每次成功升级后自动发布；`install.sh` 新增
   `--site-sync-target` / `--site-sync-source` / `--site-sync-keep` / `--no-site-sync`
   并完成首次发布；`ep.sh site-sync` 与 `make site-sync` / `site-sync-check` 同步接线。
+- `site-sync.sh` 发布目标增加深度防护：解析软链接后拒绝系统目录及其子目录、
+  项目根、项目父目录与项目内路径，避免 `--delete` 误删关键文件。
 - 登录防暴破增加来源 IP 落盘节流（15 次失败 / 5 分钟，`flock` 原子计数、
   `0600` 权限、成功登录即清除）：管理端与用户端共用 `framework/login_guard.php`；
   即使攻击者丢弃 Cookie 重置会话计数，仍会被 IP 维度拦截；目录按 1% 概率清理
