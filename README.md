@@ -20,6 +20,7 @@
 
 ### 近期升级
 
+- **脚本内核**：`.env` 解析统一为 `dotenv_get`（单双引号 / CRLF），自动更新、编排选型、模式探测共用一套；未知参数直接报错，`doctor` 切换目录失败即退出。
 - **平台融合**：新增 `ep.sh` 与 `crontab/platform_ctl.php`，宿主/面板统一状态口径；`install.sh` 完成后直接输出 `ep.sh` 运维入口。
 - **CDN 深构**：主节点按节点聚合 `sync/del/url` 结果，辅节点对 nodename、站点名、证书文件名做白名单校验，证书/访问文件原子写入；新增 `cdn.sh` 运维命令与更严格的 compose 健康检查。
 - **DNS 深构**：抽出纯函数 `lib/dns.sh`，覆盖 `systemd-resolved`、NetworkManager、ifcfg、ifupdown、SUSE、cloud-init；支持 `--doctor`、`--test`、`--status --json`、`--family=auto|4|6|both`、`--dot`。

@@ -88,6 +88,11 @@
 - CI 增加 PHP 8.2 语法矩阵，与 7.4 并行验证。
 
 ### Changed
+- `.env` 解析统一为 `lib/common.sh` 的 `dotenv_get`：`auto-update.sh`、`lib/compose.sh`
+  与模式探测不再各写一套 sed / grep，统一支持单双引号并剔除 CRLF；`ep.sh` / 安装
+  流程读取配置时行为一致。
+- `tools/doctor.sh` 在项目根切换失败时立即退出，避免后续检查在错误目录执行。
+- DAO 连接缓存改用 `isset` 判断，消除 PHP 8 下未定义数组键告警。
 - 备份 / 恢复的数据库口令改由 `MYSQL_PWD` 环境变量传递，Linux 下不再出现在
   `exec` 的 argv / `ps`；命令日志统一打码 `-p...` / `MYSQL_PWD=...`，恢复失败
   日志不再回显口令；`runCmd` 的数组参数改用 `escapeshellarg`，避免库名/口令含

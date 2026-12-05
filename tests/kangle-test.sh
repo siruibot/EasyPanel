@@ -71,6 +71,7 @@ else
   ok "恢复日志不打印数据库口令"
 fi
 has data/kangle/nodewww/webftp/framework/api/restore.api.php 'escapeshellarg($val)' && ok "恢复命令参数已转义" || bad "恢复命令参数未转义"
+grep -Fq '!isset($dbs[$this->_DBFILE])' data/kangle/nodewww/webftp/framework/dao.php && ok "DAO 连接缓存无未定义索引" || bad "DAO 仍读取未定义缓存键"
 if grep -q 'cmd2\[7\]' data/kangle/nodewww/webftp/framework/api/backup.api.php; then
   bad "备份仍引用未初始化 cmd2"
 else

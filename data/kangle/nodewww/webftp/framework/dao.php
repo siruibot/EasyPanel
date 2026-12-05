@@ -43,7 +43,7 @@ class DAO
 		global $default_db;
 		global $dbs;
 
-		if ($dbs[$this->_DBFILE] == null) {
+		if (!isset($dbs[$this->_DBFILE]) || $dbs[$this->_DBFILE] === null) {
 			$dsn = 'sqlite:' . $GLOBALS['safe_dir'] . $this->_DBFILE . '.db';
 			$dbs[$this->_DBFILE] = db_connect($dsn);
 		}

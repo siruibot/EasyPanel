@@ -31,6 +31,22 @@ has ep.sh 'platform_ctl.php' && ok "ep.sh 复用容器内 platform_ctl" || bad "
 has lib/common.sh 'atomic_write' && ok "common 提供 atomic_write" || bad "common 缺 atomic_write"
 has lib/common.sh 'dotenv_get' && ok "common 提供 dotenv_get" || bad "common 缺 dotenv_get"
 
+# ── dotenv_get：引号 / CRLF（Windows 编辑过的 .env）──
+tmpd="$(mktemp -d 2>/dev/null || echo /tmp/ep-dotenv-test)"
+mkdir -p "$tmpd"
+printf 'A="x y"\r\nB=\x27z\x27\r\nC=plain\r\n' > "$tmpd/env"
+(
+  # shellcheck source=lib/common.sh
+  . "$ROOT/lib/common.sh"
+  [[ "$(dotenv_get A "$tmpd/env")" == "x y" ]]
+) && ok "dotenv_get 解析双引号 + CRLF" || bad "dotenv_get 双引号/CRLF 解析异常"
+(
+  . "$ROOT/lib/common.sh"
+  [[ "$(dotenv_get B "$tmpd/env")" == "z" ]]
+) && ok "dotenv_get 解析单引号" || bad "dotenv_get 单引号解析异常"
+rm -rf "$tmpd"
+has lib/compose.sh 'dotenv_get "\$1" .env' && ok ".env 读取统一走 dotenv_get" || bad ".env 读取仍重复实现"
+
 # ── 真实执行：无 Docker 时应优雅降级，JSON 仍合法 ──
 if command -v python3 >/dev/null 2>&1; then
   out="$(mktemp 2>/dev/null)"

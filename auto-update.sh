@@ -69,9 +69,11 @@ done
 # 从 .env 读取配置项；不 source，避免执行任意内容
 env_get() {   # $1=key $2=default
   local key="$1" def="$2" v=""
-  if [[ -f "$PROJECT_DIR/.env" ]]; then
+  if declare -F dotenv_get >/dev/null 2>&1; then
+    v="$(dotenv_get "$key" "$PROJECT_DIR/.env")"
+  elif [[ -f "$PROJECT_DIR/.env" ]]; then
     v="$(sed -n "s/^[[:space:]]*${key}[[:space:]]*=[[:space:]]*//p" "$PROJECT_DIR/.env" | tail -1)"
-    v="${v%\"}"; v="${v#\"}"; v="${v%\'}"; v="${v#\'}"
+    v="${v%$'\r'}"; v="${v%\"}"; v="${v#\"}"; v="${v%\'}"; v="${v#\'}"
   fi
   [[ -n "$v" ]] && printf '%s' "$v" || printf '%s' "$def"
 }

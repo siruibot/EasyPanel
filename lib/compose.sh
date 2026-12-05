@@ -86,15 +86,11 @@ compose_mode_args() {
 }
 
 # ───────────────────────── .env 读取 ─────────────────────────
-# 读取指定变量（兼容带/不带双引号的历史格式）。不打印任何日志，避免泄密。
+# 统一委托 lib/common.sh 的 dotenv_get，避免两套解析在引号/CRLF 上分叉。
+# 不打印任何日志，避免泄密。
 read_env_var() {
   [[ -f .env ]] || return 1
-  local line
-  line="$(grep -E "^${1}=" .env | head -1 || true)"
-  line="${line#*=}"
-  line="${line%\"}"
-  line="${line#\"}"
-  printf '%s' "$line"
+  dotenv_get "$1" .env
 }
 
 # ───────────────────────── 端口就绪等待 ─────────────────────────

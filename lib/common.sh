@@ -128,6 +128,7 @@ dotenv_get() {
   line="$(grep -E "^[[:space:]]*${key}=" "$file" 2>/dev/null | tail -1 || true)"
   [[ -n "$line" ]] || return 0
   line="${line#*=}"
+  line="${line%$'\r'}"
   line="${line%\"}"
   line="${line#\"}"
   line="${line%\'}"
@@ -389,7 +390,7 @@ mode_detect() {
     m="$(tr -d '[:space:]' < "$MODE_FILE" 2>/dev/null || true)"
   fi
   if [[ -z "$m" && -f .env ]]; then
-    m="$(sed -n 's/^KANGLE_MODE=//p' .env 2>/dev/null | head -1 | tr -d '[:space:]' || true)"
+    m="$(dotenv_get KANGLE_MODE .env | tr -d '[:space:]')"
   fi
   case "$m" in
     full|cdn) printf '%s\n' "$m" ;;
