@@ -120,6 +120,8 @@
 - CI 增加 PHP 8.2 语法矩阵，与 7.4 并行验证。
 
 ### Changed
+- 容器增加 `pids_limit`（Kangle 4096 / MySQL 1024），防止站点或异常进程触发 fork 炸弹
+  耗尽宿主 PID。
 - 自动更新 / 升级的 `git fetch` 增加超时：`GIT_FETCH_TIMEOUT` 默认 180 秒，可写在 `.env`；
   网络黑洞或 DNS 挂起时不再长时间占住定时任务与升级流程。
 - 升级前备份新增保留策略：`BACKUP_KEEP`（默认 5，0=不清理）控制保留份数，

@@ -97,6 +97,10 @@ for f in docker-compose.yml docker-compose.cdn.yml; do
 done
 has docker-compose.yml 'stop_grace_period: 1m' \
   && ok "MySQL 优雅停机 1m" || bad "MySQL 未配置优雅停机"
+has docker-compose.yml 'pids_limit: 4096' && has docker-compose.cdn.yml 'pids_limit: 4096' \
+  && ok "Kangle 容器 PID 上限" || bad "Kangle 容器缺 PID 上限"
+has docker-compose.yml 'pids_limit: 1024' \
+  && ok "MySQL 容器 PID 上限" || bad "MySQL 容器缺 PID 上限"
 has kangle/entrypoint.sh 'chmod 600 /vhs/kangle/etc/config.xml' \
   && ok "config.xml 启动后收紧 600" || bad "config.xml 未收紧权限"
 if [[ ! -x "$ROOT/data/kangle/etc/config.xml" ]]; then
