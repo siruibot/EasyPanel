@@ -41,6 +41,7 @@ function collect_data(type)
     data.passwd = $("#webdav_passwd").val();
     data.dir = $("#webdav_dir").val();
     data.timeout = $("#webdav_timeout").val();
+    data.insecure = $("#webdav_insecure").prop('checked') ? '1' : '0';
   } else if (type === 's3') {
     data.endpoint = $("#s3_endpoint").val();
     data.region = $("#s3_region").val();
@@ -194,8 +195,9 @@ function backup_now_remote()
                 <span class="inline-item"><label>密码:</label><input name="webdav_passwd" id="webdav_passwd" type="password" size="12" value="{{if $setting.webdav_passwd}}{{$setting.webdav_passwd}}{{/if}}"></span>
                 <span class="inline-item"><label>远程目录:</label><input name="webdav_dir" id="webdav_dir" size="14" value="{{if $setting.webdav_dir}}{{$setting.webdav_dir}}{{/if}}"></span>
                 <span class="inline-item"><label>传输超时(秒):</label><input name="webdav_timeout" id="webdav_timeout" size="6" value="{{if $setting.webdav_timeout}}{{$setting.webdav_timeout}}{{else}}3600{{/if}}"></span>
+                <span class="inline-item"><label for="webdav_insecure">允许自签证书:</label><input type="checkbox" name="webdav_insecure" id="webdav_insecure" value="1" {{if $setting.webdav_insecure==1}}checked{{/if}}></span>
                 <button type="button" class="btn btn-sm" id="test-webdav" onclick="test_remote('webdav');"><i data-lucide="activity"></i> 测试连接</button>
-                <div class="form-hint">测试会向远端真实上传一个 <code>ep_remote_test_*.txt</code> 探针文件，用于验证写权限。</div>
+                <div class="form-hint">默认校验证书；仅当目标使用自签证书且无法更换时勾选“允许自签证书”（会降低传输安全性）。测试会向远端真实上传一个 <code>ep_remote_test_*.txt</code> 探针文件，用于验证写权限。</div>
               </div>
             </div>
           </div>

@@ -96,6 +96,8 @@ class BackupremoteControl extends Control
 		}
 
 		$webdav_timeout = $this->cleanTimeout('webdav_timeout');
+		// 默认校验证书；仅在明确提交 insecure=1 时允许自签证书。
+		$webdav_insecure = (string) $this->req('webdav_insecure') === '1' ? '1' : '0';
 
 		// ---- S3 ----
 		$s3_endpoint = rtrim(trim($this->req('s3_endpoint')), '/');
@@ -151,6 +153,7 @@ class BackupremoteControl extends Control
 		daocall('setting', 'add', array('webdav_passwd', $webdav_passwd));
 		daocall('setting', 'add', array('webdav_dir', $webdav_dir));
 		daocall('setting', 'add', array('webdav_timeout', $webdav_timeout));
+		daocall('setting', 'add', array('webdav_insecure', $webdav_insecure));
 		daocall('setting', 'add', array('s3_endpoint', $s3_endpoint));
 		daocall('setting', 'add', array('s3_region', $s3_region));
 		daocall('setting', 'add', array('s3_bucket', $s3_bucket));
@@ -212,13 +215,14 @@ class BackupremoteControl extends Control
 			'access_key' => $this->req('access_key'),
 			'secret_key' => $this->req('secret_key'),
 			'timeout' => $this->req('timeout'),
+			'insecure' => $this->req('insecure'),
 		);
 
 		// 表单未带凭据时回退用库里已保存的值，便于「保存后复测」
 		$fallback = array(
 			'ftp' => array('host' => 'ftp_host', 'port' => 'ftp_port', 'user' => 'ftp_user', 'passwd' => 'ftp_passwd', 'dir' => 'ftp_dir'),
 			'sftp' => array('host' => 'sftp_host', 'port' => 'sftp_port', 'user' => 'sftp_user', 'passwd' => 'sftp_passwd', 'key' => 'sftp_key', 'dir' => 'sftp_dir', 'timeout' => 'sftp_timeout'),
-			'webdav' => array('url' => 'webdav_url', 'user' => 'webdav_user', 'passwd' => 'webdav_passwd', 'dir' => 'webdav_dir', 'timeout' => 'webdav_timeout'),
+			'webdav' => array('url' => 'webdav_url', 'user' => 'webdav_user', 'passwd' => 'webdav_passwd', 'dir' => 'webdav_dir', 'timeout' => 'webdav_timeout', 'insecure' => 'webdav_insecure'),
 			's3' => array('endpoint' => 's3_endpoint', 'region' => 's3_region', 'bucket' => 's3_bucket', 'access_key' => 's3_access_key', 'secret_key' => 's3_secret_key', 'dir' => 's3_dir'),
 		);
 		$type = strtolower(trim($params['type']));

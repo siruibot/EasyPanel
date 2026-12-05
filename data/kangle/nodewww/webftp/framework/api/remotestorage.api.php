@@ -71,7 +71,7 @@ class RemotestorageAPI extends API
 		$map = array(
 			'ftp' => array('ftp_host' => 'host', 'ftp_port' => 'port', 'ftp_user' => 'user', 'ftp_passwd' => 'passwd', 'ftp_dir' => 'dir'),
 			'sftp' => array('sftp_host' => 'host', 'sftp_port' => 'port', 'sftp_user' => 'user', 'sftp_passwd' => 'passwd', 'sftp_key' => 'key', 'sftp_dir' => 'dir', 'sftp_timeout' => 'timeout'),
-			'webdav' => array('webdav_url' => 'url', 'webdav_user' => 'user', 'webdav_passwd' => 'passwd', 'webdav_dir' => 'dir', 'webdav_timeout' => 'timeout'),
+			'webdav' => array('webdav_url' => 'url', 'webdav_user' => 'user', 'webdav_passwd' => 'passwd', 'webdav_dir' => 'dir', 'webdav_timeout' => 'timeout', 'webdav_insecure' => 'insecure'),
 			's3' => array('s3_endpoint' => 'endpoint', 's3_region' => 'region', 's3_bucket' => 'bucket', 's3_access_key' => 'access_key', 's3_secret_key' => 'secret_key', 's3_dir' => 'dir'),
 		);
 		$setting = array('backup_remote_type' => $type);
@@ -84,6 +84,10 @@ class RemotestorageAPI extends API
 			}
 			elseif ($key == 'webdav_timeout' || $key == 's3_timeout' || $key == 'sftp_timeout') {
 				$value = intval($value);
+			}
+			elseif ($key == 'webdav_insecure') {
+				// 仅显式勾选（1/true/on）视为允许自签证书，其余一律按安全默认处理。
+				$value = in_array(strtolower($value), array('1', 'true', 'on'), true) ? '1' : '0';
 			}
 
 			$setting[$key] = $value;
@@ -1131,6 +1135,8 @@ class WebdavStorage extends RemoteStorage
 	private $user;
 	private $pass;
 	private $base;
+	/* 是否允许自签证书（设置项 webdav_insecure=1 时显式放开，默认校验） */
+	private $insecure = false;
 
 	public function __construct($setting)
 	{
@@ -1140,6 +1146,7 @@ class WebdavStorage extends RemoteStorage
 		$this->url = isset($setting['webdav_url']) ? trim($setting['webdav_url']) : '';
 		$this->user = isset($setting['webdav_user']) ? trim($setting['webdav_user']) : '';
 		$this->pass = isset($setting['webdav_passwd']) ? $setting['webdav_passwd'] : '';
+		$this->insecure = isset($setting['webdav_insecure']) && strval($setting['webdav_insecure']) === '1';
 		$this->base = rtrim($this->url, '/');
 	}
 
@@ -1212,9 +1219,10 @@ class WebdavStorage extends RemoteStorage
 			curl_setopt($ch, CURLOPT_USERPWD, $this->user . ':' . $this->pass);
 		}
 
-		// 自签证书靶（如本机测试 https WebDAV）默认不校验；正式环境可后续提供开关。
-		curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-		curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 0);
+		// 默认校验对端证书，避免备份数据与账号凭据在中间人攻击下泄露；
+		// 仅在管理员显式勾选“允许自签证书”时放开校验。
+		curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, !$this->insecure);
+		curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, $this->insecure ? 0 : 2);
 
 		if ($body !== null) {
 			curl_setopt($ch, CURLOPT_POSTFIELDS, $body);
@@ -1254,6 +1262,7 @@ class WebdavStorage extends RemoteStorage
 		$result = curl_exec($ch);
 		$code = intval(curl_getinfo($ch, CURLINFO_HTTP_CODE));
 		$errno = curl_errno($ch);
+		$errmsg = curl_error($ch);
 		$ret_body = is_string($result) ? $result : '';
 		curl_close_safe($ch);
 
@@ -1262,7 +1271,20 @@ class WebdavStorage extends RemoteStorage
 		}
 
 		if ($errno) {
-			return array('code' => $code, 'body' => '', 'error' => 'WebDAV 连接失败，请检查地址和网络');
+			// 证书类错误给出可操作提示：要么换有效证书，要么显式允许自签。
+			if ($errno == 51 || $errno == 60) {
+				return array('code' => $code, 'body' => '', 'error' => 'WebDAV TLS 证书校验失败（' . $errmsg . '）；如为自签证书，请在配置中显式勾选“允许自签证书”');
+			}
+
+			if ($errno == 6 || $errno == 7) {
+				return array('code' => $code, 'body' => '', 'error' => 'WebDAV 无法连接，请检查地址、端口与网络（' . $errmsg . '）');
+			}
+
+			if ($errno == 28) {
+				return array('code' => $code, 'body' => '', 'error' => 'WebDAV 连接超时，请检查地址与网络（' . $errmsg . '）');
+			}
+
+			return array('code' => $code, 'body' => '', 'error' => 'WebDAV 连接失败，请检查地址和网络（' . $errmsg . '）');
 		}
 
 		return array('code' => $code, 'body' => $ret_body, 'error' => '');

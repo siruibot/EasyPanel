@@ -189,6 +189,9 @@
   `process_control_timeout`（重载/停止时平滑收尾），并开启 `catch_workers_output`。
 - 可选 Docker Socket 代理增加 `no-new-privileges`、内存 / PID 上限与日志轮转，
   避免代理进程自身成为资源耗尽或提权放大点。
+- WebDAV 远程备份默认校验 TLS 证书（此前无条件 `SSL_VERIFYPEER=false`，备份数据
+  与账号凭据可能被中间人截获）；自签证书需在备份配置中显式勾选“允许自签证书”，
+  证书校验失败时返回可操作的错误提示。
 - Kangle `config.xml` 启动后强制 `chmod 600`，并移除仓库文件的可执行位；避免宿主
   多用户环境读取明文管理员口令。
 - `vhs.db` 启动及每次连接时收紧为 `0600`（含 WAL/journal），避免宿主多用户读取口令

@@ -71,6 +71,14 @@ has data/kangle/nodewww/webftp/framework/api/backup.api.php 'function __destruct
 has data/kangle/nodewww/webftp/framework/api/restore.api.php 'function __destruct' && ok "恢复析构释放进程环境" || bad "恢复缺析构清理"
 has data/kangle/nodewww/webftp/framework/api/backup.api.php 'orig_cwd' && ok "备份记录并还原工作目录" || bad "备份未还原工作目录"
 has data/kangle/nodewww/webftp/framework/api/restore.api.php 'orig_cwd' && ok "恢复记录并还原工作目录" || bad "恢复未还原工作目录"
+# ── 远程备份：WebDAV TLS 默认校验证书（自签需显式开关）──
+if grep -q 'CURLOPT_SSL_VERIFYPEER, false' "$ROOT/data/kangle/nodewww/webftp/framework/api/remotestorage.api.php"; then
+  bad "WebDAV 仍无条件关闭证书校验"
+else
+  grep -Fq 'CURLOPT_SSL_VERIFYPEER, !$this->insecure' "$ROOT/data/kangle/nodewww/webftp/framework/api/remotestorage.api.php" && ok "WebDAV 默认校验 TLS 证书" || bad "WebDAV 证书校验开关缺失"
+fi
+has data/kangle/nodewww/webftp/admin/control/backupremote.ctl.php 'webdav_insecure' && ok "WebDAV 自签证书为显式开关" || bad "WebDAV 自签证书开关未接线"
+has data/kangle/nodewww/webftp/admin/view/default/backup/remote.html 'webdav_insecure' && ok "远程备份页提供自签证书开关" || bad "远程备份页缺自签证书开关"
 if grep -q "passwd=' \. \$this->db_passwd" data/kangle/nodewww/webftp/framework/api/restore.api.php; then
   bad "恢复日志仍打印数据库口令"
 else
