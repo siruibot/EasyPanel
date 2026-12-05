@@ -89,7 +89,7 @@ class MigrateControl extends Control
 
 	public function add()
 	{
-		session_start();
+		ep_session_start();
 		$migrate_host = trim($_REQUEST['migrate_host']);
 		$migrate_port = intval($_REQUEST['migrate_port']);
 

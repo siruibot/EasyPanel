@@ -120,6 +120,18 @@ if awk '/^function registerRole\(/,/^}/' "$ROOT/data/kangle/nodewww/webftp/frame
 else
   bad "registerRole 未统一轮换会话 ID"
 fi
+has data/kangle/nodewww/webftp/framework/runtime.php 'function ep_session_start' \
+  && ok "runtime 提供会话幂等启动函数" || bad "runtime 缺 ep_session_start"
+for f in admin/control/session.ctl.php vhost/control/session.ctl.php admin/control/migrate.ctl.php api/control/da.ctl.php; do
+  has "data/kangle/nodewww/webftp/$f" 'ep_session_start()' \
+    && ok "$f 使用幂等会话启动" || bad "$f 仍重复 session_start"
+done
+has data/kangle/nodewww/webftp/api/control/da.ctl.php 'hash_equals($skey, $given)' \
+  && ok "DA API skey 恒定时间比较" || bad "DA API skey 仍非恒定时间比较"
+has data/kangle/nodewww/webftp/api/control/da.ctl.php 'isset($_SERVER' \
+  && ok "DA API 服务端变量判空" || bad "DA API 直接读取未定义变量"
+has data/kangle/nodewww/webftp/framework/runtime.php 'Permissions-Policy' \
+  && ok "面板下发 Permissions-Policy" || bad "面板缺 Permissions-Policy"
 
 if command -v php >/dev/null 2>&1; then
   if ROOT="$ROOT" php -r '

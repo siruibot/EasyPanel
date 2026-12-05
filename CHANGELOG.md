@@ -39,6 +39,10 @@
   24 小时前记录。DA API 登录复用同一 `vhost` 计数，堵住改走 API 入口绕过锁定。
 - 会话固定防护统一收敛到 `registerRole()`：管理端、用户端、SSO、模拟登录与 DA API
   任意角色授权都自动轮换会话 ID（响应已开始/会话未激活时跳过），新增入口不再遗漏。
+- DA API 的 `checkAuth()` 改用 `hash_equals` 恒定时间比较 skey，直接读取的服务端变量
+  统一判空；Basic Auth 绑定域名接入 `vhost` IP 节流，堵住绕过锁定的第二条口令入口。
+- 控制器统一使用幂等 `ep_session_start()`，避免 runtime 已启动会话后重复
+  `session_start()` 产生 notice 与错误日志噪声；面板响应头新增 `Permissions-Policy`。
 - 面板运行时 `load_mod()` 增加模块名白名单与「只 include 实存文件」校验，
   `modcall()` 校验回调函数名，避免被污染的模块值造成任意文件包含 / 函数调用。
 - phpMyAdmin 静态资源进一步裁剪：删除 `doc/`、`js/src/` 与全部 `*.map`，

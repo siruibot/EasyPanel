@@ -90,7 +90,7 @@ class SessionControl extends Control
 
 	public function login()
 	{
-		session_start();
+		ep_session_start();
 		$setting = daocall('setting', 'getAll', array());
 
 		/* 用户端同样按来源 IP 节流，防会话丢弃绕过与撞库。 */

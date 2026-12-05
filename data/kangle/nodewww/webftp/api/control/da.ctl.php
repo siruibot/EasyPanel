@@ -35,7 +35,7 @@ class DaControl extends Control
 
 	public function CMD_LOGIN()
 	{
-		session_start();
+		ep_session_start();
 
 		/* 与面板用户端共用 IP 节流计数：同一账号在任意入口失败都会累计，
 		 * 防止攻击者改走 API 入口绕过登录锁定。 */
@@ -181,14 +181,26 @@ class DaControl extends Control
 
 	private function checkAuth()
 	{
-		$skey = daocall('setting', 'get', array('skey'));
+		$skey = strval(daocall('setting', 'get', array('skey')));
 
-		if (!$skey) {
+		if ($skey === '') {
 			exit('skey cann\'t be empty');
 		}
 
-		if (trim($_SERVER['AUTH_PASSWORD']) == $skey || trim($_SERVER['PHP_AUTH_PW']) == $skey) {
-			return NULL;
+		/* 恒定时间比较，避免 == / === 逐字节短路造成时序侧信道；
+		 * AUTH_PASSWORD 与 PHP_AUTH_PW 都可能由网关注入，逐一比较。 */
+		$candidates = array();
+		if (isset($_SERVER['AUTH_PASSWORD'])) {
+			$candidates[] = trim(strval($_SERVER['AUTH_PASSWORD']));
+		}
+		if (isset($_SERVER['PHP_AUTH_PW'])) {
+			$candidates[] = trim(strval($_SERVER['PHP_AUTH_PW']));
+		}
+
+		foreach ($candidates as $given) {
+			if ($given !== '' && hash_equals($skey, $given)) {
+				return NULL;
+			}
 		}
 
 		exit('skey is error');
@@ -220,13 +232,20 @@ class DaControl extends Control
 
 	private function bindDomain()
 	{
-		$user = $_SERVER['PHP_AUTH_USER'];
-		$passwd = $_SERVER['PHP_AUTH_PW'];
+		$user = isset($_SERVER['PHP_AUTH_USER']) ? strval($_SERVER['PHP_AUTH_USER']) : '';
+		$passwd = isset($_SERVER['PHP_AUTH_PW']) ? strval($_SERVER['PHP_AUTH_PW']) : '';
 
-		if (!apicall('vhost', 'checkPassword', array($user, $passwd))) {
+		/* 与用户端登录共用 IP 节流，防止 Basic Auth 绕过登录锁定。 */
+		if (ep_login_guard_check('vhost') > 0) {
 			exit('login failed');
 		}
 
+		if ($user === '' || !apicall('vhost', 'checkPassword', array(filterParam($user), filterParam($passwd)))) {
+			ep_login_guard_fail('vhost');
+			exit('login failed');
+		}
+
+		ep_login_guard_clear('vhost');
 		exit('not support');
 	}
 }

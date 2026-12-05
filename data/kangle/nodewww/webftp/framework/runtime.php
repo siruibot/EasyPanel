@@ -1758,6 +1758,17 @@ session_set_cookie_params(array(
 ));
 session_start();
 
+/* 控制器内如需确保会话可用，统一走此函数：runtime 入口已启动会话，
+ * 重复 session_start() 会触发「A session had already been started」notice。 */
+function ep_session_start()
+{
+	if (session_status() === PHP_SESSION_NONE) {
+		@session_start();
+	}
+
+	return session_status() === PHP_SESSION_ACTIVE;
+}
+
 if (!empty($_SESSION['janbao_role'])) {
 	$__ep_last = isset($_SESSION['ep_last_activity']) ? intval($_SESSION['ep_last_activity']) : 0;
 
@@ -1784,6 +1795,7 @@ if (PHP_SAPI !== 'cli' && !headers_sent()) {
 	header('X-Content-Type-Options: nosniff');
 	header('X-Frame-Options: SAMEORIGIN');
 	header('Referrer-Policy: same-origin');
+	header('Permissions-Policy: geolocation=(), microphone=(), camera=()');
 	header('X-Request-Id: ' . ep_request_id());
 }
 @include_once SYS_ROOT . '/../config.php';

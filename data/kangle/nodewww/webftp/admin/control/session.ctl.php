@@ -274,7 +274,7 @@ class SessionControl extends Control
 
 	public function logout()
 	{
-		session_start();
+		ep_session_start();
 		session_unset();
 		session_destroy();
 		return $this->loginForm();
