@@ -34,8 +34,8 @@ class FlowControl extends control
 			break;
 		}
 
-		$page = $_REQUEST['page'] ? $_REQUEST['page'] : 1;
-		$count = $_REQUEST['count'] ? $_REQUEST['count'] : 25;
+		$page = intval($_REQUEST['page']) ? intval($_REQUEST['page']) : 1;
+		$count = intval($_REQUEST['count']) ? intval($_REQUEST['count']) : 25;
 		$flows = $flowobj->getAll($table, $t, $count);
 		$this->_tpl->assign('data', $data);
 		$this->_tpl->assign('t', $_REQUEST['t']);

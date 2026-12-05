@@ -116,6 +116,13 @@ grep -Fq 'preg_replace' "$ROOT/data/kangle/nodewww/webftp/admin/control/nodes.ct
 # ── 网页 FTP：符号链接穿越防护 ─────────────────────────
 has data/kangle/nodewww/webftp/vhost/control/webftp.ctl.php 'realpath($path)' && ok "网页 FTP 解析真实路径" || bad "网页 FTP 未解析真实路径"
 has data/kangle/nodewww/webftp/vhost/control/webftp.ctl.php '非法路径' && ok "网页 FTP 拒绝跨站点路径" || bad "网页 FTP 未拦截跨站点路径"
+# ── 日志独立 / 在线文件管理 ──────────────────────────────
+has data/kangle/nodewww/webftp/vhost/control/webftp.ctl.php 'denyLogWrite' && ok "网页 FTP 日志目录只读保护" || bad "网页 FTP 未保护日志目录"
+has data/kangle/nodewww/webftp/vhost/control/webftp.ctl.php '日志目录为只读' && ok "网页 FTP 拒绝篡改访问日志" || bad "网页 FTP 允许篡改访问日志"
+has data/kangle/nodewww/webftp/framework/lib/flow.lib.php 'intval($count)' && ok "流量排名条数已取整" || bad "流量排名条数可注入"
+has data/kangle/nodewww/webftp/framework/api/filemanager.api.php "' a -tzip -y '" && ok "打包命令仍为 7z a -tzip" || bad "打包命令异常"
+has data/kangle/nodewww/webftp/framework/api/filemanager.api.php ' -- ' && ok "打包命令以 -- 终止开关解析" || bad "打包命令缺少 -- 隔离"
+has data/kangle/nodewww/webftp/framework/lib/vhostProduct.lib.php '@mkdir($webalizer_dir, 0700)' && ok "日志分析目录权限 0700" || bad "日志分析目录权限异常"
 if grep -q "passwd=' \. \$this->db_passwd" data/kangle/nodewww/webftp/framework/api/restore.api.php; then
   bad "恢复日志仍打印数据库口令"
 else

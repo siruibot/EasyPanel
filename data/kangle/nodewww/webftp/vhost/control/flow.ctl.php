@@ -33,8 +33,7 @@ class FlowControl extends Control
 			break;
 
 		default:
-			echo 'No this time for flow';
-			break;
+			exit('No this time for flow');
 		}
 
 		$flow = 'name: \'总流量\', data: [';

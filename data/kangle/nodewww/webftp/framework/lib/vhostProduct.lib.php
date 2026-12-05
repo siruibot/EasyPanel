@@ -164,7 +164,7 @@ class VhostProduct extends Product
 	{
 		if (daocall('setting', 'get', array('webalizer'))) {
 			$webalizer_dir = $params['doc_root'] . '/webalizer';
-			@mkdir($webalizer_dir, 700);
+			@mkdir($webalizer_dir, 0700);
 		}
 	}
 

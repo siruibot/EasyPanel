@@ -51,6 +51,12 @@ class Flow
 		}
 
 		$sql .= ' = ' . $t . ' order by flow desc limit 0';
+		$count = intval($count);
+
+		if ($count < 1) {
+			$count = 25;
+		}
+
 		$sql .= ' ,' . $count;
 
 		if (!is_object($this->pdo)) {

@@ -1098,6 +1098,9 @@ class FilemanagerApi extends API
 
 		$zipName = preg_replace('/[^A-Za-z0-9_\-\.\x{4e00}-\x{9fa5}]/u', '_', $zipName);
 
+		// 去掉首尾的点/连字符：避免归档名被 7z 当成开关（如 -o/-tzip），也避免生成隐藏文件
+		$zipName = trim($zipName, '.-');
+
 		if ($zipName === '' || $zipName === '.' || $zipName === '..') {
 			$zipName = 'archive-' . date('Ymd-His');
 		}
@@ -1131,9 +1134,10 @@ class FilemanagerApi extends API
 			return $this->fail('没有可打包的有效文件');
 		}
 
-		// 在目标目录内执行，7z 只接收文件名（不含路径），避免路径被当作参数解析
+		// 在目标目录内执行，7z 只接收文件名（不含路径），避免路径被当作参数解析；
+		// `--` 终止开关解析，防止以 '-' 开头的文件名被 7z 当成选项（如 -o 输出目录）
 		$cmd = 'cd ' . escapeshellarg($base) . ' && ' . escapeshellarg(self::BIN_7Z)
-			. ' a -tzip -y ' . escapeshellarg(basename($out)) . ' ' . implode(' ', $args) . ' 2>&1';
+			. ' a -tzip -y ' . escapeshellarg(basename($out)) . ' -- ' . implode(' ', $args) . ' 2>&1';
 
 		$lines = array();
 		$code = 0;

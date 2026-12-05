@@ -98,6 +98,7 @@ class WebftpControl extends Control
 		}
 
 		$file = $this->getphyfile($filename);
+		$this->denyLogWrite($file);
 		$fp = fopen($file, 'wb');
 
 		if (!$fp) {
@@ -247,6 +248,23 @@ class WebftpControl extends Control
 		return is_win() ? (stripos($path, $prefix) === 0) : (strpos($path, $prefix) === 0);
 	}
 
+	/**
+	 * 日志目录只读：<docroot>/logs 是站点访问日志（审计依据），
+	 * 面板内允许查看/下载，但禁止编辑、删除、重命名、覆盖与打包解包写入，
+	 * 避免站点用户篡改自己的访问日志。
+	 */
+	private function denyLogWrite($path)
+	{
+		$logdir = rtrim($_SESSION['webftp_docroot'], '/\\') . DIRECTORY_SEPARATOR . 'logs';
+		$real = realpath($path);
+
+		foreach (array($path, $real === false ? '' : $real) as $p) {
+			if ($p !== '' && ($this->samePath($p, $logdir) || $this->insidePath($p, $logdir))) {
+				exit('日志目录为只读，禁止修改');
+			}
+		}
+	}
+
 	public function cd()
 	{
 		$this->setcwd($_REQUEST['file']);
@@ -273,7 +291,7 @@ class WebftpControl extends Control
 		}
 
 		Header('Content-type:application/octet-stream ');
-		Header('Content-Disposition: attachment; filename=' . basename($file_name));
+		Header('Content-Disposition: attachment; filename="' . str_replace('"', '', basename($file_name)) . '"');
 
 		while (true) {
 			$str = fread($file, 8192);
@@ -300,7 +318,10 @@ class WebftpControl extends Control
 				continue;
 			}
 
-			if (my_copy_upfile($file['tmp_name'], $this->getphyfile($file['name']))) {
+			$dest = $this->getphyfile($file['name']);
+			$this->denyLogWrite($dest);
+
+			if (my_copy_upfile($file['tmp_name'], $dest)) {
 				$total_size += $file['size'];
 				++$total_count;
 			}
@@ -397,6 +418,7 @@ class WebftpControl extends Control
 		if (is_array($_REQUEST['files'])) {
 			foreach ($_REQUEST['files'] as $file) {
 				$filename = $this->getphyfile($file);
+				$this->denyLogWrite($filename);
 
 				if (is_dir($filename)) {
 					myrmdir($filename, $success_count);
@@ -416,6 +438,7 @@ class WebftpControl extends Control
 	public function mkdir()
 	{
 		$dir = $this->getphyfile(filterParam($_REQUEST['dir'], 'dir'));
+		$this->denyLogWrite($dir);
 
 		if (@mkdir($dir)) {
 			$this->assign('msg', '成功创建目录');
@@ -457,6 +480,8 @@ class WebftpControl extends Control
 	{
 		$oldname = $this->getphyfile($_REQUEST['oldname']);
 		$newname = $this->getphyfile($_REQUEST['newname']);
+		$this->denyLogWrite($oldname);
+		$this->denyLogWrite($newname);
 
 		if (rename($oldname, $newname)) {
 			$this->assign('重命名成功');
@@ -486,6 +511,8 @@ class WebftpControl extends Control
 
 			$newfile = $this->getphyfile(basename($file));
 			$oldfile = $this->getphyfile($file, $clip['dir']);
+			$this->denyLogWrite($newfile);
+			$this->denyLogWrite($oldfile);
 
 			switch ($op) {
 			case 'cut':
@@ -531,7 +558,10 @@ class WebftpControl extends Control
 		$whm = apicall('nodes', 'makeWhm', array('localhost'));
 		$whmCall = new WhmCall('webapp.whm', $op);
 		$whmCall->addParam('vh', getRole('vhost'));
-		$whmCall->addParam('dst', $this->getusrfile($dst));
+		$root = rtrim($_SESSION['webftp_docroot'], '/\\');
+		$dstRel = $this->getusrfile($dst);
+		$this->denyLogWrite($root . $dstRel);
+		$whmCall->addParam('dst', $dstRel);
 
 		if ($arr) {
 			foreach ($arr as $k => $v) {
@@ -541,8 +571,10 @@ class WebftpControl extends Control
 
 		$index = 0;
 
-		foreach ($files as $file) {
-			$whmCall->addParam('file' . $index++, $this->getusrfile($file));
+		foreach ((array) $files as $file) {
+			$rel = $this->getusrfile($file);
+			$this->denyLogWrite($root . $rel);
+			$whmCall->addParam('file' . $index++, $rel);
 		}
 
 		$result = $whm->call($whmCall);
