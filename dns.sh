@@ -80,8 +80,8 @@ for a in "$@"; do
     --json)        JSON=1 ;;
     --no-restart)  NO_RESTART=1 ;;
     --yes|-y)      ASSUME_YES=1 ;;
-    -h|--help)     sed -n '3,37p' "$0"; exit 0 ;;
-    *) warn "未知参数: $a" ;;
+    -h|--help)     help_header "$0"; exit 0 ;;
+    *) die "未知参数: $a（可用 --help 查看全部参数）" ;;
   esac
 done
 

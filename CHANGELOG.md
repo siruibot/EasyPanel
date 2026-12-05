@@ -71,6 +71,16 @@
 - CI 增加 PHP 8.2 语法矩阵，与 7.4 并行验证。
 
 ### Changed
+- 运维脚本进一步收敛到 `lib/common.sh`：`upgrade.sh` / `uninstall.sh` / `auto-update.sh`
+  复用统一日志（stderr）与 `help_header`，删除各自重复的日志函数；未知参数直接报错，
+  `--help` 不再依赖易漂移的 `sed` 行号范围。
+- `mode_write` 与 `daemon.json` 的 jq 写入路径改为原子替换，避免并发读取到半截文件。
+- 备份安全：`upgrade.sh` / `uninstall.sh` / `make backup` 的 tar 与 sha256 以 `umask 077`
+  创建（0600），`backups/` 目录 700，避免同机其它用户读取 `.env` 与数据库文件。
+- Kangle 会话目录由 `777` 改为 `1777`（sticky），允许写入但防止跨站点用户删除/替换
+  session 文件。
+- `lib/os.sh` 发行版匹配改为「具体模式在前、`*ol*` 兜底在后」，修复短模式导致的
+  不可达分支（SC2221/SC2222），TencentOS 等衍生版识别更准确。
 - `http_code()` 在 curl 失败时不再把 `000` 与兜底值拼成 `000000`（影响所有端口/源探测）。
 - Kangle 容器入口重构：kangle 进程看护（退出即让容器重启）、TERM/INT 优雅收敛、
   启动前 XML 校验、MySQL 就绪探测口令改走环境变量（不再出现在 argv）、

@@ -24,6 +24,7 @@
 - **DNS 深构**：抽出纯函数 `lib/dns.sh`，覆盖 `systemd-resolved`、NetworkManager、ifcfg、ifupdown、SUSE、cloud-init；支持 `--doctor`、`--test`、`--status --json`、`--family=auto|4|6|both`、`--dot`。
 - **Kangle 运行时**：entrypoint 在 kangle 退出后主动退出、凭据注入支持任意特殊字符、启动前校验 `config.xml`、MySQL 就绪探测不再暴露口令；新增统一 `healthcheck.sh`。
 - **面板内核**：请求 ID 与 PHP fatal 落盘、会话空闲超时、CSRF/SQLite/执行审计、文件管理路径防护、证书任务退避重试。
+- **运维安全**：升级 / 卸载备份创建即 `0600`（含 `.env` 与数据库文件）、`backups/` 目录 `700`；`daemon.json` 与安装模式原子写；Kangle 会话目录改 `1777`（sticky）；各入口脚本统一日志与 `--help`，未知参数直接报错。
 - **界面与轻量化**：Atelier 主题、左右分栏登录页、artDialog 换肤；主题单一来源 `style/ep-theme.css`；移除 Highcharts/Bootstrap/旧模板图片等约 2.3MB 静态资源。
 
 ### 系统适配能力

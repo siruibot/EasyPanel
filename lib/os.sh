@@ -66,7 +66,7 @@ detect_pkg_manager() {
 
   # SUSE 系
   case "$hay" in
-    *suse*|*sles*|*sled*|*opensuse*)
+    *suse*|*sles*|*sled*)
       FAMILY="suse"
       PKG_MGR="zypper"
       return 0
@@ -91,11 +91,13 @@ detect_pkg_manager() {
       ;;
   esac
 
-  # RHEL 系：包含国际发行版与国内主流衍生版
+  # RHEL 系：包含国际发行版与国内主流衍生版。
+  # 顺序：具体关键词在前，`*ol*`（Oracle Linux 的 ID=ol）放最后，
+  # 避免短模式抢先匹配、使后面的具体模式永远不可达（SC2221/SC2222）。
   case "$hay" in
-    *rhel*|*centos*|*fedora*|*ol*|*oracle*|*amzn*|*alma*|*rocky*|\
-    *anolis*|*opencloudos*|*tencentos*|*openeuler*|*euleros*|*alinux*|*alibaba*|\
-    *kylin*|*neokylin*|*bclinux*|*hce*)
+    *rhel*|*tencentos*|*centos*|*fedora*|*oracle*|*amzn*|*alma*|*rocky*|\
+    *anolis*|*opencloudos*|*openeuler*|*euleros*|*alinux*|*alibaba*|\
+    *neokylin*|*kylin*|*bclinux*|*hce*|*ol*)
       FAMILY="rhel"
       if command -v dnf >/dev/null 2>&1; then
         PKG_MGR="dnf"

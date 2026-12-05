@@ -64,6 +64,23 @@ else
   printf '\033[1;33m[SKIP]\033[0m 无 python3，跳过 JSON 结构校验\n'
 fi
 
+# ── 共享能力收敛 / 备份与写入安全 ──────────────────────────
+has lib/common.sh 'help_header()' && ok "common 提供统一 help_header" || bad "common 缺 help_header"
+has lib/common.sh 'atomic_write "$MODE_FILE"' && ok "mode_write 原子写" || bad "mode_write 非原子"
+has lib/common.sh 'atomic_write "$DAEMON_JSON"' && ok "daemon.json 原子写" || bad "daemon.json 非原子"
+for f in upgrade.sh uninstall.sh auto-update.sh; do
+  has "$f" 'LOG_TAG=' && ok "$f 复用 common 日志" || bad "$f 未设置 LOG_TAG"
+  has "$f" 'help_header "$0"' && ok "$f 统一 help" || bad "$f 未统一 help"
+done
+for f in upgrade.sh uninstall.sh Makefile; do
+  has "$f" 'umask 077' && ok "$f 备份创建即 0600" || bad "$f 备份权限未收紧"
+done
+if grep -q 'chmod 777 /vhs/kangle' "$ROOT/kangle/entrypoint.sh"; then
+  bad "会话目录仍为 777（应加 sticky）"
+else
+  has kangle/entrypoint.sh 'chmod 1777' && ok "会话目录 sticky 1777" || bad "会话目录权限缺失"
+fi
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

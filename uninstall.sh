@@ -25,15 +25,17 @@ set -euo pipefail
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$PROJECT_DIR"
 
-log()  { echo -e "\033[1;36m[uninstall]\033[0m $*" >&2; }
-ok()   { echo -e "\033[1;32m[ ok ]\033[0m $*" >&2; }
-warn() { echo -e "\033[1;33m[warn]\033[0m $*" >&2; }
-die()  { echo -e "\033[1;31m[error]\033[0m $*" >&2; exit 1; }
-
-# 共享能力（日志函数已在上方定义，common.sh 不会覆盖）
+# 日志与公共原语统一由 lib/common.sh 提供；库缺失时退化为最小实现。
+LOG_TAG="uninstall"
 if [[ -f lib/common.sh ]]; then
   # shellcheck source=lib/common.sh
   . lib/common.sh
+else
+  log()  { echo -e "\033[1;36m[$LOG_TAG]\033[0m $*" >&2; }
+  ok()   { echo -e "\033[1;32m[ ok ]\033[0m $*" >&2; }
+  warn() { echo -e "\033[1;33m[warn]\033[0m $*" >&2; }
+  die()  { echo -e "\033[1;31m[error]\033[0m $*" >&2; exit 1; }
+  help_header() { awk 'NR>2 { if ($0 ~ /^set -euo pipefail/) exit; sub(/^# ?/, ""); print }' "${1:-$0}"; }
 fi
 if [[ -f lib/compose.sh ]]; then
   # shellcheck source=lib/compose.sh
@@ -54,8 +56,8 @@ for a in "$@"; do
     --purge-images) PURGE_IMAGES=1 ;;
     --keep-images) KEEP_IMAGES=1 ;;
     --purge-docker) PURGE_DOCKER=1 ;;
-    -h|--help) sed -n '3,21p' "$0"; exit 0 ;;
-    *) warn "未知参数: $a" ;;
+    -h|--help) help_header "$0"; exit 0 ;;
+    *) die "未知参数: $a（可用 --help 查看全部参数）" ;;
   esac
 done
 
@@ -114,6 +116,7 @@ if [[ "$DO_BACKUP" -eq 1 ]]; then
   if [[ "$any_data" -eq 1 ]]; then
     BK_DIR="backups"
     mkdir -p "$BK_DIR"
+    chmod 700 "$BK_DIR" 2>/dev/null || true
     TS="$(date '+%Y%m%d-%H%M%S')"
     BK_FILE="$BK_DIR/uninstall-backup-$TS.tar.gz"
     # 只打包实际存在的目录：CDN-only 模式没有 data/mysql，
@@ -123,9 +126,12 @@ if [[ "$DO_BACKUP" -eq 1 ]]; then
       [[ -d "$d" ]] && EXISTING_PATHS+=("$d")
     done
     log "卸载前备份业务数据 -> $BK_FILE"
-    tar -czf "$BK_FILE" "${EXISTING_PATHS[@]}" 2>/dev/null \
-      && ok "备份完成: $BK_FILE" \
-      || warn "备份失败，请手动检查 ./data"
+    if ( umask 077; tar -czf "$BK_FILE" "${EXISTING_PATHS[@]}" 2>/dev/null ); then
+      chmod 600 "$BK_FILE" 2>/dev/null || true
+      ok "备份完成: $BK_FILE"
+    else
+      warn "备份失败，请手动检查 ./data"
+    fi
   else
     log "未发现 ./data 业务数据，跳过备份"
   fi

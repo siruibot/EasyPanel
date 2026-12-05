@@ -28,7 +28,9 @@ fi
 # 即 /vhs/kangle/nodewww/tmp，该目录必须存在否则会话无法落盘、
 # 后台登录后会被踢回登录页。一并预建 /vhs/kangle/sessions 作为通用兜底。
 mkdir -p /vhs/kangle/var /vhs/kangle/tmp /vhs/kangle/nodewww/tmp /vhs/kangle/sessions
-chmod 777 /vhs/kangle/nodewww/tmp /vhs/kangle/sessions 2>/dev/null || true
+# 会话目录需要多用户可写，但必须加 sticky（等价 /tmp 语义）：
+# 防止其它站点用户删除 / 替换别人的 session 文件（会话劫持 / 篡改）。
+chmod 1777 /vhs/kangle/nodewww/tmp /vhs/kangle/sessions 2>/dev/null || true
 chown -R root:root /vhs/kangle 2>/dev/null || true
 chmod -R u+w /vhs/kangle 2>/dev/null || true
 

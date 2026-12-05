@@ -54,6 +54,13 @@ require_root() {
   [[ "${EUID:-$(id -u)}" -eq 0 ]] || die "请以 root 运行本脚本（需要修改系统级配置）。"
 }
 
+# 打印脚本头部注释作为 --help 内容（截止到 set -euo pipefail 之前）。
+# 各入口脚本统一用它，避免 sed 行号范围随注释增删而失准。
+help_header() {
+  local file="${1:-$0}"
+  awk 'NR>2 { if ($0 ~ /^set -euo pipefail/) exit; sub(/^# ?/, ""); print }' "$file"
+}
+
 # ───────────────────────── HTTP 探测 ─────────────────────────
 http_code() {
   # $1=URL, $2=超时秒数(默认 8)；输出 HTTP 状态码，失败输出 000
@@ -186,7 +193,11 @@ daemon_json_set() {
     tmp="$(mktemp)" || return 1
     if jq --argjson v "$val" ". + {(\$k): \$v}" --arg k "$key" "$DAEMON_JSON" >"$tmp" 2>/dev/null \
        && [[ -s "$tmp" ]] && jq -e . "$tmp" >/dev/null 2>&1; then
-      cat "$tmp" > "$DAEMON_JSON"; rm -f "$tmp"; return 0
+      local mode="644"
+      mode="$(stat -c '%a' "$DAEMON_JSON" 2>/dev/null || echo 644)"
+      if atomic_write "$DAEMON_JSON" "$mode" < "$tmp"; then
+        rm -f "$tmp"; return 0
+      fi
     fi
     rm -f "$tmp"
     return 1
@@ -229,7 +240,11 @@ daemon_json_del() {
   if [[ "$tool" == "jq" ]]; then
     tmp="$(mktemp)" || return 1
     if jq "del(.[\"$key\"])" "$DAEMON_JSON" >"$tmp" 2>/dev/null && [[ -s "$tmp" ]]; then
-      cat "$tmp" > "$DAEMON_JSON"; rm -f "$tmp"; return 0
+      local mode="644"
+      mode="$(stat -c '%a' "$DAEMON_JSON" 2>/dev/null || echo 644)"
+      if atomic_write "$DAEMON_JSON" "$mode" < "$tmp"; then
+        rm -f "$tmp"; return 0
+      fi
     fi
     rm -f "$tmp"; return 1
   fi
@@ -326,7 +341,7 @@ ver_major() { # 取版本号主版本
 
 # ───────────────────────── 输入校验 ─────────────────────────
 is_ipv4() {
-  local ip="$1" IFS=. a b c d
+  local ip="$1" IFS=. a b c d o
   [[ "$ip" =~ ^[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}$ ]] || return 1
   read -r a b c d <<< "$ip"
   for o in "$a" "$b" "$c" "$d"; do
@@ -398,8 +413,7 @@ mode_write() {
     full|cdn) ;;
     *) warn "未知安装模式: $m（仅支持 full / cdn）"; return 1 ;;
   esac
-  printf '%s\n' "$m" > "$MODE_FILE" 2>/dev/null || return 1
-  return 0
+  printf '%s\n' "$m" | atomic_write "$MODE_FILE" 0644
 }
 
 # ───────────────────────── 交互 ─────────────────────────

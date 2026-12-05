@@ -38,15 +38,18 @@ set -euo pipefail
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$PROJECT_DIR"
 
-log()  { echo -e "\033[1;36m[upgrade]\033[0m $*" >&2; }
-ok()   { echo -e "\033[1;32m[ ok ]\033[0m $*" >&2; }
-warn() { echo -e "\033[1;33m[warn]\033[0m $*" >&2; }
-die()  { echo -e "\033[1;31m[error]\033[0m $*" >&2; exit 1; }
-
-# 共享能力（日志函数已在上方定义，common.sh 不会覆盖）
+# 日志与公共原语统一由 lib/common.sh 提供；库缺失时退化为最小实现，
+# 保证极旧部署（仓库不完整）仍能完成升级自举。
+LOG_TAG="upgrade"
 if [[ -f lib/common.sh ]]; then
   # shellcheck source=lib/common.sh
   . lib/common.sh
+else
+  log()  { echo -e "\033[1;36m[$LOG_TAG]\033[0m $*" >&2; }
+  ok()   { echo -e "\033[1;32m[ ok ]\033[0m $*" >&2; }
+  warn() { echo -e "\033[1;33m[warn]\033[0m $*" >&2; }
+  die()  { echo -e "\033[1;31m[error]\033[0m $*" >&2; exit 1; }
+  help_header() { awk 'NR>2 { if ($0 ~ /^set -euo pipefail/) exit; sub(/^# ?/, ""); print }' "${1:-$0}"; }
 fi
 if [[ -f lib/compose.sh ]]; then
   # shellcheck source=lib/compose.sh
@@ -64,8 +67,8 @@ for a in "$@"; do
     --no-backup) DO_BACKUP=0 ;;
     --no-pull) DO_PULL=0 ;;
     --skip-health-check) DO_HEALTH=0 ;;
-    -h|--help) sed -n '3,35p' "$0"; exit 0 ;;
-    *) warn "未知参数: $a" ;;
+    -h|--help) help_header "$0"; exit 0 ;;
+    *) die "未知参数: $a（可用 --help 查看全部参数）" ;;
   esac
 done
 
@@ -233,6 +236,7 @@ ok "容器已停止"
 BK_FILE=""
 if [[ "$DO_BACKUP" -eq 1 ]]; then
   mkdir -p backups
+  chmod 700 backups 2>/dev/null || true
   BK_FILE="backups/upgrade-backup-$TS.tar.gz"
   BACKUP_TARGETS=()
   for d in data/kangle data/mysql data/homeftp data/acme; do
@@ -246,12 +250,15 @@ if [[ "$DO_BACKUP" -eq 1 ]]; then
     BK_FILE=""
   else
     log "升级前备份业务数据与本地配置 -> $BK_FILE"
-    if tar -czf "$BK_FILE" "${BACKUP_TARGETS[@]}" 2>/dev/null && tar -tzf "$BK_FILE" >/dev/null 2>&1; then
+    # 备份含 .env / 数据库文件，创建即 0600，避免同机其它用户读取
+    if ( umask 077; tar -czf "$BK_FILE" "${BACKUP_TARGETS[@]}" 2>/dev/null ) \
+       && tar -tzf "$BK_FILE" >/dev/null 2>&1; then
+      chmod 600 "$BK_FILE" 2>/dev/null || true
       # 附带校验和，便于异地留存后确认备份未被截断/篡改
       if command -v sha256sum >/dev/null 2>&1; then
-        sha256sum "$BK_FILE" > "$BK_FILE.sha256"
+        ( umask 077; sha256sum "$BK_FILE" > "$BK_FILE.sha256" )
       elif command -v shasum >/dev/null 2>&1; then
-        shasum -a 256 "$BK_FILE" > "$BK_FILE.sha256"
+        ( umask 077; shasum -a 256 "$BK_FILE" > "$BK_FILE.sha256" )
       fi
       ok "备份完成并已校验: $BK_FILE ($(du -h "$BK_FILE" | cut -f1))"
     else

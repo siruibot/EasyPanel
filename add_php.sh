@@ -190,6 +190,6 @@ else
   docker restart kangle >/dev/null
 fi
 
-echo "完成: PHP ${VERSION} 已接入。easypanel 后台“默认PHP版本”下拉现已可选 ${PHP_KEY}。"
+echo "完成: PHP ${VERSION} 已接入。easypanel 后台「默认PHP版本」下拉现已可选 ${PHP_KEY}。"
 echo "      在站点或节点设置中将 PHP 版本切换为 $PHP_KEY 即可生效。"
 echo "      面板「PHP扩展开关」落点: ./data/kangle/etc/php-fpm-ini/${PHP_KEY}/ -> 容器 ${FPM_INI_CONTAINER_PATH} (ro)"

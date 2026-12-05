@@ -28,13 +28,18 @@ set -euo pipefail
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$PROJECT_DIR"
 
-log()  { echo -e "\033[1;36m[auto-update]\033[0m $*"; }
-ok()   { echo -e "\033[1;32m[ ok ]\033[0m $*"; }
-warn() { echo -e "\033[1;33m[warn]\033[0m $*"; }
-die()  { echo -e "\033[1;31m[error]\033[0m $*" >&2; exit 1; }
-
-# shellcheck source=lib/common.sh
-[[ -f lib/common.sh ]] && . lib/common.sh
+# 日志统一走 lib/common.sh（stderr，避免被调用方 $() 捕获）；库缺失时退化为最小实现。
+LOG_TAG="auto-update"
+if [[ -f lib/common.sh ]]; then
+  # shellcheck source=lib/common.sh
+  . lib/common.sh
+else
+  log()  { echo -e "\033[1;36m[$LOG_TAG]\033[0m $*" >&2; }
+  ok()   { echo -e "\033[1;32m[ ok ]\033[0m $*" >&2; }
+  warn() { echo -e "\033[1;33m[warn]\033[0m $*" >&2; }
+  die()  { echo -e "\033[1;31m[error]\033[0m $*" >&2; exit 1; }
+  help_header() { awk 'NR>2 { if ($0 ~ /^set -euo pipefail/) exit; sub(/^# ?/, ""); print }' "${1:-$0}"; }
+fi
 STATE_DIR="${STATE_DIR:-/var/lib/kangle-net}"
 mkdir -p "$STATE_DIR" 2>/dev/null || STATE_DIR="$PROJECT_DIR/.state"
 
@@ -56,8 +61,8 @@ for a in "$@"; do
     --remove-schedule)  ACTION="remove-schedule" ;;
     --time=*)           SCHED_TIME="${a#*=}" ;;
     --yes|-y)           : ;;   # 兼容：自动模式本身就是非交互
-    -h|--help)          sed -n '3,24p' "$0"; exit 0 ;;
-    *) warn "未知参数: $a" ;;
+    -h|--help)          help_header "$0"; exit 0 ;;
+    *) die "未知参数: $a（可用 --help 查看全部参数）" ;;
   esac
 done
 

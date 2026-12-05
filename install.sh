@@ -120,6 +120,10 @@ if [[ -f "$COMMON_SH" ]]; then
 else
   warn "未找到 lib/common.sh，将跳过换源 / DNS / registry 加速（可选能力）"
 fi
+# lib/common.sh 缺失时提供最小 --help 实现
+if ! declare -F help_header >/dev/null 2>&1; then
+  help_header() { awk 'NR>2 { if ($0 ~ /^set -euo pipefail/) exit; sub(/^# ?/, ""); print }' "${1:-$0}"; }
+fi
 
 # ───────────────────────── 能力模块 ─────────────────────────
 # 发行版识别、Docker 安装、Compose 编排、面板初始化、MySQL 口令与 acme.sh
@@ -174,7 +178,7 @@ while [[ $# -gt 0 ]]; do
     --auto-update-time=*) AUTO_UPDATE_TIME="${1#*=}" ;;
     --allow-unsupported) ALLOW_UNSUPPORTED=1 ;;
     -h|--help)
-      awk 'NR>2 { if ($0 ~ /^set -euo pipefail/) exit; sub(/^# ?/, ""); print }' "$0"
+      help_header "$0"
       exit 0 ;;
     *) die "未知参数: $1（可用 --help 查看全部参数）" ;;
   esac
