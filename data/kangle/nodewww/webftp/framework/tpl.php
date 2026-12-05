@@ -64,7 +64,11 @@ class TPL
 
 			$theme_css_file = APPLICATON_ROOT . '/view/' . $view_dir . '/common/ep-theme.css';
 			if (file_exists($theme_css_file)) {
-				self::$instance->assign('ep_theme_css', file_get_contents($theme_css_file));
+				// 以静态资源 + mtime 版本号输出，交给浏览器/CDN 缓存：
+				// 之前把整份 CSS 内联进每个页面（约 50KB/请求），既无法缓存也拖慢首屏。
+				$theme_ver = @filemtime($theme_css_file);
+				self::$instance->assign('ep_theme_url', $static . 'common/ep-theme.css' . ($theme_ver ? '?v=' . $theme_ver : ''));
+				self::$instance->assign('ep_theme_css', '');
 			}
 		}
 

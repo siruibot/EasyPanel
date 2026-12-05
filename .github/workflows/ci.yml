@@ -53,6 +53,9 @@ jobs:
       - name: 平台控制面回归
         run: tests/platform-test.sh
 
+      - name: UI 主题与静态资源回归
+        run: tests/ui-test.sh
+
   php:
     name: PHP ${{ matrix.php }} 语法检查
     runs-on: ubuntu-latest

@@ -1,0 +1,83 @@
+#!/usr/bin/env bash
+#
+# tests/ui-test.sh — UI / 前端资源回归（离线）
+#
+# 覆盖：
+#   - 模板引用的 /style/... 脚本都存在
+#   - 已下线的 Highcharts / Bootstrap / 旧皮肤没有残留引用
+#   - 主题通过静态 link + mtime 版本输出，不再逐页内联
+#   - admin / vhost 两套主题保持一致
+#   - 登录页具备 hero 结构，ep-chart.js 语法有效
+#
+# shellcheck shell=bash
+set -uo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+WEB="$ROOT/data/kangle/nodewww/webftp"
+PASS=0
+FAIL=0
+
+ok()  { printf '\033[1;32m[PASS]\033[0m %s\n' "$*"; PASS=$((PASS + 1)); }
+bad() { printf '\033[1;31m[FAIL]\033[0m %s\n' "$*"; FAIL=$((FAIL + 1)); }
+has() { grep -q -- "$2" "$WEB/$1"; }
+not_has() { ! grep -q -- "$2" "$WEB/$1"; }
+
+# 1) 所有模板引用的 /style 资源存在
+missing=0
+while IFS= read -r p; do
+  [[ -f "$WEB$p" ]] || { bad "缺少资源: $p"; missing=$((missing + 1)); }
+done < <(grep -rho 'src="/style/[^"]*"' "$WEB/admin/view" "$WEB/vhost/view" 2>/dev/null \
+  | sed 's/.*"\(.*\)"/\1/' | sort -u)
+[[ "$missing" -eq 0 ]] && ok "模板引用的 /style 资源全部存在"
+
+# 2) 重型/旧资源已下线
+for p in style/js/highcharts.js style/js/modules style/js/themes style/js/adapters \
+         style/bootstrap style/style2.css style/gray.css \
+         admin/view/default/style vhost/view/default/style \
+         admin/view/default/images vhost/view/default/images vhost/view/default/imgs \
+         style/artdialog/skins/aero style/artdialog/skins/black style/artdialog/skins/blue \
+         style/artdialog/skins/green style/artdialog/skins/idialog style/artdialog/skins/opera; do
+  [[ ! -e "$WEB/$p" ]] && ok "已移除: $p" || bad "仍存在: $p"
+done
+if grep -rq 'highcharts\|style2\.css\|gray\.css\|style/bootstrap' "$WEB/admin/view" "$WEB/vhost/view" 2>/dev/null; then
+  bad "模板仍引用已移除资源"
+else
+  ok "模板无已移除资源引用"
+fi
+
+# 3) 主题静态化（可缓存）
+has admin/view/default/common/head.html 'link rel="stylesheet" href="{{$ep_theme_url}}"' \
+  && ok "admin 主题走静态 link" || bad "admin 主题仍内联"
+has vhost/view/default/common/head.html 'link rel="stylesheet" href="{{$ep_theme_url}}"' \
+  && ok "vhost 主题走静态 link" || bad "vhost 主题仍内联"
+has framework/tpl.php 'ep_theme_url' && ok "tpl 注入主题版本 URL" || bad "tpl 未注入主题 URL"
+
+# 4) 两套主题一致 + Atelier 覆写存在
+if cmp -s "$WEB/admin/view/default/common/ep-theme.css" "$WEB/vhost/view/default/common/ep-theme.css"; then
+  ok "admin / vhost 主题一致"
+else
+  bad "admin / vhost 主题不一致"
+fi
+has admin/view/default/common/ep-theme.css 'Atelier' && ok "Atelier 主题存在" || bad "缺少 Atelier 主题"
+
+# 5) 登录页与图表
+for f in admin/view/default/login.html vhost/view/default/login.html; do
+  has "$f" 'login-hero' && ok "$f 含 hero" || bad "$f 缺 hero"
+  has "$f" 'ep-brand-mark' && ok "$f 含品牌标记" || bad "$f 缺品牌标记"
+done
+has vhost/view/default/flow/index.html 'ep-chart.js' && ok "流量页使用轻量图表" || bad "流量页未切换"
+has vhost/view/default/capability/capabilityfrom.html 'ep-chart.js' && ok "性能页使用轻量图表" || bad "性能页未切换"
+
+if command -v node >/dev/null 2>&1; then
+  if node --check "$WEB/style/js/ep-chart.js" >/dev/null 2>&1; then
+    ok "ep-chart.js 语法通过"
+  else
+    bad "ep-chart.js 语法错误"
+  fi
+else
+  printf '\033[1;33m[SKIP]\033[0m 无 node，跳过 JS 语法检查\n'
+fi
+
+printf '\n----------------------------------------------\n'
+printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
+[[ "$FAIL" -eq 0 ]] || exit 1

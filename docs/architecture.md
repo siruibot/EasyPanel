@@ -100,6 +100,15 @@ PHP 请求 → runtime.php
   └─ 审计：audit.api.php（角色、目标、结果、详情）
 ```
 
+**界面层**
+```
+admin/view/default + vhost/view/default
+  ├─ common/head.html   静态 <link> 主题（mtime 版本）+ 侧栏 / 顶栏
+  ├─ login.html         左右分栏登录页（品牌叙事 + 表单）
+  ├─ common/ep-theme.css Atelier 主题（纸感 / 墨色 / 朱砂，深色暖炭灰）
+  └─ style/js/ep-chart.js 轻量 SVG 图表（替代 Highcharts）
+```
+
 **平台控制面（宿主 `ep.sh`）**
 ```
 ./ep.sh status [--json]

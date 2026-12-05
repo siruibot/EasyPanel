@@ -3,31 +3,76 @@
 {{include file='common/head.html'}}
 
 <div class="login-page">
-  <div class="login-card">
-    <h1>用户登录</h1>
-    <p>请输入您的账号和密码以继续</p>
-    <form action="index.php?c=session&amp;a=login" method="post" name="form1" class="ep-form">
-      {{* 与 admin 端一致：隐藏域服务端直出（vhost 侧守卫本轮未启用，接线保持两端统一，为后续纳入 enforce 做准备） *}}
-      {{$csrf_field}}
-      <div class="form-group">
-        <label>用户名</label>
-        <div class="controls"><input type="text" name="username" placeholder="请输入用户名" autofocus /></div>
+  <section class="login-hero">
+    <div class="login-brand">
+      <span class="ep-brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M5 4.5h13M5 4.5v15M5 19.5h13M5 12h9"/>
+          <path d="M18 4.5v4M14 12v7.5" opacity=".55"/>
+        </svg>
+      </span>
+      <div>
+        <strong>EasyPanel</strong>
+        <span>Site Console</span>
       </div>
-      <div class="form-group">
-        <label>密码</label>
-        <div class="controls"><input type="password" name="passwd" placeholder="请输入密码" /></div>
-      </div>
-      {{if $img}}
-      <div class="form-group">
-        <label>验证码</label>
-        <div class="controls">
-          <input type="text" name="imgnumber" placeholder="验证码" autocomplete="off" />
-          <img class="ep-captcha-img" src="?c=session&amp;a=initImg&amp;action=init" onclick="this.src='?c=session&amp;a=initImg&amp;action=init&amp;r='+Math.random()" />
+    </div>
+
+    <div class="login-hero-copy">
+      <div class="eyebrow">Your small studio</div>
+      <h1>网站的事，<br>在这里慢慢打理。</h1>
+      <p>文件、数据库、域名与证书都在一处。登录后，先看一眼今天的访问与备份。</p>
+    </div>
+
+    <div class="login-hero-meta">
+      <span>Website</span>
+      <span>FTP</span>
+      <span>Database</span>
+    </div>
+
+    <div class="login-hero-art" aria-hidden="true">
+      <svg viewBox="0 0 900 1000" preserveAspectRatio="xMidYMid slice" fill="none">
+        <circle cx="690" cy="300" r="270" stroke="#d08a63" stroke-opacity=".20" stroke-width="1.2"/>
+        <circle cx="690" cy="300" r="196" stroke="#e3b98f" stroke-opacity=".14" stroke-width="1"/>
+        <circle cx="690" cy="300" r="122" stroke="#d08a63" stroke-opacity=".10" stroke-width="1"/>
+        <path d="M-80 830C160 660 360 800 540 640S820 500 980 570" stroke="#e3b98f" stroke-opacity=".18" stroke-width="1.4"/>
+        <path d="M-80 890C180 740 380 860 560 720S840 600 980 660" stroke="#d08a63" stroke-opacity=".12" stroke-width="1"/>
+        <path d="M120 120c90 40 130 130 96 220" stroke="#f0d6b8" stroke-opacity=".12" stroke-width="1.2" stroke-dasharray="2 7"/>
+        <circle cx="216" cy="340" r="3.5" fill="#e3b98f" fill-opacity=".35"/>
+        <circle cx="798" cy="620" r="2.5" fill="#d08a63" fill-opacity=".35"/>
+        <circle cx="520" cy="210" r="2" fill="#f0d6b8" fill-opacity=".3"/>
+      </svg>
+    </div>
+  </section>
+
+  <div class="login-form-wrap">
+    <div class="login-card">
+      <span class="eyebrow">Site Console</span>
+      <h1>用户登录</h1>
+      <p>请输入您的账号和密码以继续</p>
+      <form action="index.php?c=session&amp;a=login" method="post" name="form1" class="ep-form">
+        {{* 与 admin 端一致：隐藏域服务端直出（vhost 侧守卫本轮未启用，接线保持两端统一，为后续纳入 enforce 做准备） *}}
+        {{$csrf_field}}
+        <div class="form-group">
+          <label>用户名</label>
+          <div class="controls"><input type="text" name="username" placeholder="请输入用户名" autofocus /></div>
         </div>
-      </div>
-      {{/if}}
-      <button type="submit" class="btn btn-login"><i data-lucide="log-in"></i> 登 录</button>
-    </form>
+        <div class="form-group">
+          <label>密码</label>
+          <div class="controls"><input type="password" name="passwd" placeholder="请输入密码" /></div>
+        </div>
+        {{if $img}}
+        <div class="form-group">
+          <label>验证码</label>
+          <div class="controls">
+            <input type="text" name="imgnumber" placeholder="验证码" autocomplete="off" />
+            <img class="ep-captcha-img" src="?c=session&amp;a=initImg&amp;action=init" onclick="this.src='?c=session&amp;a=initImg&amp;action=init&amp;r='+Math.random()" />
+          </div>
+        </div>
+        {{/if}}
+        <button type="submit" class="btn btn-login"><i data-lucide="log-in"></i> 登 录</button>
+      </form>
+      <div class="login-foot">EasyPanel · 网站用户中心</div>
+    </div>
   </div>
 </div>
 

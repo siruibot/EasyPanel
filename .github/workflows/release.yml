@@ -40,6 +40,7 @@ jobs:
           tests/dns-test.sh
           tests/kangle-test.sh
           tests/platform-test.sh
+          tests/ui-test.sh
 
       - name: PHP 门禁
         uses: shivammathur/setup-php@v2

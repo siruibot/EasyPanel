@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>{{$title|default:'用户控制面板'}}</title>
-<style>{{$ep_theme_css}}</style>
+{{if $ep_theme_url}}<link rel="stylesheet" href="{{$ep_theme_url}}">{{/if}}
 <script>
 (function(){
   var theme = localStorage.getItem('ep-theme') || 'auto';
@@ -20,7 +20,7 @@
 <script src="/style/public.js"></script>
 <script src="/style/artdialog/artDialog.js"></script>
 <link rel="stylesheet" href="/style/artdialog/skins/twitter.css">
-<script src="/style/lucide.min.js"></script>
+<script src="/style/lucide.min.js" defer></script>
 <script>
 document.addEventListener('DOMContentLoaded', function(){
   if(typeof lucide !== 'undefined') lucide.createIcons();
@@ -120,9 +120,15 @@ document.addEventListener('DOMContentLoaded', function(){
   <div class="ep-sidebar-overlay" id="epSidebarOverlay"></div>
   <aside class="ep-sidebar" id="epSidebar">
     <div class="ep-sidebar-logo">
+      <span class="ep-brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M5 4.5h13M5 4.5v15M5 19.5h13M5 12h9"/>
+          <path d="M18 4.5v4M14 12v7.5" opacity=".55"/>
+        </svg>
+      </span>
       <div class="ep-sidebar-logo-text">
         <h1>EasyPanel</h1>
-        <p>用户控制面板</p>
+        <p>Site Console</p>
       </div>
       <button type="button" class="sidebar-close" aria-label="关闭菜单"><i data-lucide="x"></i></button>
     </div>

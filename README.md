@@ -204,6 +204,14 @@ make auto-update-status              # 同上（Makefile 封装）
 
 > 模式以项目根 `.install_mode` 文件为准（同时写入 `.env` 的 `KANGLE_MODE`）。`upgrade.sh` / `uninstall.sh` / `add_php.sh` 均读取该标记：CDN 模式下 `add_php.sh` 会拒绝接入额外 PHP（该操作属于网站环境，放行后会"配置了却不生效"）。
 
+### 界面与主题
+
+- 管理端与用户端共用一套 “Atelier” 主题：暖纸底、墨色侧栏、朱砂强调色与衬线标题，避免默认 SaaS 的机械感；深色模式为暖炭灰而非纯黑。
+- 登录页为左右分栏：左侧品牌叙事与手绘弧线，右侧表单；移动端自动收成单列。
+- `ep-theme.css` 改为静态 `<link>` + mtime 版本号，浏览器可缓存；不再把约 50KB CSS 内联到每个响应。
+- 流量/性能图改用自研 `ep-chart.js`（约 7KB，SVG + 悬停提示），移除 Highcharts 及其 modules/adapters/themes；同时清理未引用的 Bootstrap、旧版模板图片/CSS、闲置 artDialog 皮肤，静态资源合计减少约 2.3MB。
+- Lucide 图标脚本改为 `defer`，不阻塞首屏；全部图标仍在 DOMContentLoaded 后渲染。
+
 ### 平台控制面（`ep.sh`）
 
 ```bash
