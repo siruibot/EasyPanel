@@ -11,10 +11,39 @@ if (!defined('EP_LOGIN_GUARD_LOADED')) {
 
 	function ep_login_guard_dir()
 	{
-		$base = !empty($GLOBALS['safe_dir']) ? rtrim($GLOBALS['safe_dir'], '/\\') : sys_get_temp_dir();
+		$uid = function_exists('posix_geteuid') ? posix_geteuid() : getmyuid();
+		$base = !empty($GLOBALS['safe_dir']) ? rtrim($GLOBALS['safe_dir'], '/\\') : '';
+
+		/* safe_dir 缺失时退到「按进程 uid 隔离」的私有目录，而不是直接用
+		 * 全局可写的 /tmp：后者的目录名可预测，站点用户可预置同名目录/符号
+		 * 链接来锁死管理员或重置失败计数。 */
+		if ($base === '') {
+			$base = rtrim(sys_get_temp_dir(), '/\\') . '/ep-login-guard-' . $uid;
+
+			if (!is_dir($base) && !@mkdir($base, 0700, true) && !is_dir($base)) {
+				return '';
+			}
+
+			/* 父目录同样要校验属主：站点用户可抢先创建同名父目录并保持可写，
+			 * 再把子目录替换掉。 */
+			$owner = @fileowner($base);
+			if ($owner === false || $owner !== $uid) {
+				return '';
+			}
+
+			@chmod($base, 0700);
+		}
+
 		$dir = $base . '/login_guard';
 
 		if (!is_dir($dir) && !@mkdir($dir, 0700, true) && !is_dir($dir)) {
+			return '';
+		}
+
+		/* 目录必须属于当前进程用户：/tmp 下站点用户可抢先创建同名目录，
+		 * 否则计数文件会被其读写（伪造锁定 / 清零失败次数）。 */
+		$owner = @fileowner($dir);
+		if ($owner === false || $owner !== $uid) {
 			return '';
 		}
 
@@ -96,6 +125,8 @@ if (!defined('EP_LOGIN_GUARD_LOADED')) {
 			return;
 		}
 
+		/* 创建后立即收紧权限（fopen 受 umask 影响可能先落成 0644）。 */
+		@chmod($file, 0600);
 		@flock($fp, LOCK_EX);
 		$raw = stream_get_contents($fp);
 		$data = json_decode((string) $raw, true);
@@ -114,7 +145,6 @@ if (!defined('EP_LOGIN_GUARD_LOADED')) {
 		fflush($fp);
 		@flock($fp, LOCK_UN);
 		fclose($fp);
-		@chmod($file, 0600);
 	}
 
 	function ep_login_guard_clear($scope)

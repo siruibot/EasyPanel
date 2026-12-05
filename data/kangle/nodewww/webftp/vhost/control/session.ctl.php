@@ -103,7 +103,9 @@ class SessionControl extends Control
 		}
 
 		if ($setting['vhost_login_img']) {
-			if (empty($_SESSION['vhost_img_number']) || $_REQUEST['imgnumber'] != $_SESSION['vhost_img_number']) {
+			/* 严格字符串比较：避免 "0123" == "123" 的数值比较与数组入参告警。 */
+			$img_input = (isset($_REQUEST['imgnumber']) && is_scalar($_REQUEST['imgnumber'])) ? (string) $_REQUEST['imgnumber'] : '';
+			if (empty($_SESSION['vhost_img_number']) || $img_input === '' || $img_input !== (string) $_SESSION['vhost_img_number']) {
 				$tpl = tpl::singleton();
 				$tpl->assign('errormsg', '验证码错误');
 				$html = $tpl->fetch('loginerror.html');

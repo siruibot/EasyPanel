@@ -104,6 +104,10 @@ has data/kangle/nodewww/webftp/admin/control/security.ctl.php 'chmod($keyfile, 0
 for f in framework/shell.php framework/crontab.php framework/cronresync.php; do
   has "data/kangle/nodewww/webftp/$f" "PHP_SAPI !== 'cli'" && ok "$(basename "$f") 拒绝 Web SAPI" || bad "$(basename "$f") 未在引导前拒绝 Web"
 done
+# ── 登录节流目录不可被 /tmp 预置，验证码严格比较 ──────
+has data/kangle/nodewww/webftp/framework/login_guard.php 'owner !== $uid' && ok "登录节流目录校验属主" || bad "登录节流目录可能被预置"
+has data/kangle/nodewww/webftp/admin/control/session.ctl.php 'img_input !== (string)' && ok "管理端验证码严格比较" || bad "管理端验证码仍用宽松比较"
+has data/kangle/nodewww/webftp/vhost/control/session.ctl.php 'img_input !== (string)' && ok "用户端验证码严格比较" || bad "用户端验证码仍用宽松比较"
 if grep -q "passwd=' \. \$this->db_passwd" data/kangle/nodewww/webftp/framework/api/restore.api.php; then
   bad "恢复日志仍打印数据库口令"
 else

@@ -172,7 +172,9 @@ class SessionControl extends Control
 		/* 验证码：开启 admin_login_img，或触发暴破防护时强制校验（避免验证码“裸奔”可被绕过）。 */
 		$need_captcha = !empty($setting['admin_login_img']) || !empty($_SESSION['login_force_captcha']);
 		if ($need_captcha) {
-			if (empty($_SESSION['admin_img_number']) || $_REQUEST['imgnumber'] != $_SESSION['admin_img_number']) {
+			/* 严格字符串比较：避免 "0123" == "123" 的数值比较与数组入参告警。 */
+			$img_input = (isset($_REQUEST['imgnumber']) && is_scalar($_REQUEST['imgnumber'])) ? (string) $_REQUEST['imgnumber'] : '';
+			if (empty($_SESSION['admin_img_number']) || $img_input === '' || $img_input !== (string) $_SESSION['admin_img_number']) {
 				$this->_tpl->assign('msg', '验证码错误');
 				return $this->_tpl->display('login_error.html');
 			}
