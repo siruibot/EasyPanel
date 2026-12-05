@@ -202,6 +202,11 @@
   种子写入、pure-ftpd 启动等非关键步骤改为失败仅告警，避免单点故障阻断容器启动。
 - ACME / 后台上传 / 面板级证书私钥写入后统一 `0600`（默认 umask 会落成 `0644`，
   同机其它站点用户可读）；启动时顺带修正历史 `server.key` / `default_ssl.key` 权限。
+- CLI 入口 `framework/shell.php`、`crontab.php`、`cronresync.php` 在引导
+  `runtime.php` **之前**直接拒绝非 CLI 请求（403），不再依赖 `register_argc_argv`
+  与 `$_REQUEST` 的组合判断，避免被 HTTP 触发。
+- `lib/mysql.sh` 口令重置时按 compose 服务名 `mysql` 停机（此前写 `mysql8`
+  是容器名，compose stop 必然失败后依赖 docker 兜底）。
 - Kangle `config.xml` 启动后强制 `chmod 600`，并移除仓库文件的可执行位；避免宿主
   多用户环境读取明文管理员口令。
 - `vhs.db` 启动及每次连接时收紧为 `0600`（含 WAL/journal），避免宿主多用户读取口令

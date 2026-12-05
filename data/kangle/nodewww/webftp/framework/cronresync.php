@@ -24,6 +24,12 @@
  */
 @set_time_limit(0);
 date_default_timezone_set('Asia/Shanghai');
+/* 先于 runtime.php 拒绝 Web SAPI：不依赖 register_argc_argv / $_REQUEST 语义，
+ * 任何 HTTP 触发都直接 403，避免 CLI 入口被 Web 意外引导。 */
+if (PHP_SAPI !== 'cli') {
+	http_response_code(403);
+	exit("cronresync cann't run in web model. please run in cli.\n");
+}
 $dir = dirname(__FILE__);
 define('SYS_ROOT', $dir);
 define('APPLICATON_ROOT', '');

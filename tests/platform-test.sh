@@ -58,6 +58,7 @@ has kangle/entrypoint.sh 'if openssl req -x509' && ok "默认证书失败不阻�
 has kangle/entrypoint.sh 'pure-ftpd start failed' && ok "FTP 启动失败不阻断 kangle" || bad "FTP 启动失败会中断容器"
 has kangle/entrypoint.sh 'sync_flow cron write failed' && ok "sync_flow cron 写失败仅告警" || bad "sync_flow cron 写失败会中断启动"
 has kangle/entrypoint.sh 'geo seed data write failed' && ok "geo 种子写失败仅告警" || bad "geo 种子写失败会中断启动"
+has lib/mysql.sh 'stop mysql ' && ok "MySQL 重置按 compose 服务名停机" || bad "MySQL 重置仍用容器名停机"
 
 # ── prune_backups：仅保留最近 N 份并清理 .sha256 ──
 bt="$(mktemp -d 2>/dev/null || echo /tmp/ep-prune-test)"

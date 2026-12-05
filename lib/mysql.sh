@@ -56,7 +56,8 @@ mysql_ensure_root_password() {
   warn "MySQL root 口令与 .env 不一致，将以 .env 口令重置（临时 --init-file 实例）..."
 
   # 停止常驻 mysql8，避免与临时实例争用同一数据目录
-  $DC ${COMPOSE_ARGS[@]+"${COMPOSE_ARGS[@]}"} stop mysql8 >/dev/null 2>&1 \
+  # compose 服务名是 mysql（container_name=mysql8），两者都兜底一次。
+  $DC ${COMPOSE_ARGS[@]+"${COMPOSE_ARGS[@]}"} stop mysql >/dev/null 2>&1 \
     || docker stop mysql8 >/dev/null 2>&1 || true
   docker rm -f mysql_reset_tmp >/dev/null 2>&1 || true
 

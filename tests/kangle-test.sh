@@ -100,6 +100,10 @@ fi
 has data/kangle/nodewww/webftp/admin/control/acmessl.ctl.php 'chmod($key_target, 0600)' && ok "ACME 私钥 0600" || bad "ACME 私钥权限未收紧"
 has data/kangle/nodewww/webftp/api/control/cert.ctl.php 'chmod($key_target, 0600)' && ok "证书上传私钥 0600" || bad "证书上传私钥权限未收紧"
 has data/kangle/nodewww/webftp/admin/control/security.ctl.php 'chmod($keyfile, 0600)' && ok "面板私钥 0600" || bad "面板私钥权限未收紧"
+# ── CLI 入口：引导 runtime 之前先拒绝 Web SAPI ─────────
+for f in framework/shell.php framework/crontab.php framework/cronresync.php; do
+  has "data/kangle/nodewww/webftp/$f" "PHP_SAPI !== 'cli'" && ok "$(basename "$f") 拒绝 Web SAPI" || bad "$(basename "$f") 未在引导前拒绝 Web"
+done
 if grep -q "passwd=' \. \$this->db_passwd" data/kangle/nodewww/webftp/framework/api/restore.api.php; then
   bad "恢复日志仍打印数据库口令"
 else
