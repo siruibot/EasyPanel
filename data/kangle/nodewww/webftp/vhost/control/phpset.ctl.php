@@ -268,6 +268,31 @@ class PhpsetControl extends Control
 	}
 
 	/**
+	 * 面板私有缓存目录（0700），位于 safe_dir 下。
+	 * 不使用 /tmp 下的可预测文件名：站点用户在 /tmp 可写，能预置符号链接，
+	 * 诱导面板（root）把缓存内容写到链接目标，造成越权覆盖。
+	 */
+	private function cacheDir()
+	{
+		$base = isset($GLOBALS['safe_dir']) ? rtrim($GLOBALS['safe_dir'], '/\\') : '';
+		if($base === '') return '';
+
+		$dir = $base.'/.ep-cache';
+		if(!is_dir($dir) && !@mkdir($dir, 0700, true) && !is_dir($dir)) return '';
+		@chmod($dir, 0700);
+		return $dir;
+	}
+
+	/** 当前 fpm 容器的扩展探测缓存文件；缓存目录不可用时返回空串（跳过缓存）。 */
+	private function fpmExtCacheFile($container)
+	{
+		$dir = $this->cacheDir();
+		if($dir === '') return '';
+		$name = preg_replace('/[^A-Za-z0-9_.-]/', '_', (string)$container);
+		return $dir.'/fpm_exts_'.$name.'.cache';
+	}
+
+	/**
 	 * 一次性探测容器内「已加载模块」与「扩展目录里的 .so」。
 	 * 返回 ['loaded'=>[..], 'sos'=>[name=>path], 'ok'=>bool]；docker 不可用/容器未跑时 ok=false。
 	 */
@@ -317,15 +342,15 @@ class PhpsetControl extends Control
 		$container = $this->containerNameFor($this->php_name);
 		if(!$container) return [];
 
-		$cache_file = '/tmp/ep_fpm_exts_'.$container.'.cache';
+		$cache_file = $this->fpmExtCacheFile($container);
 		$probe = null;
-		if(file_exists($cache_file) && (time() - filemtime($cache_file)) < 300){
+		if($cache_file !== '' && file_exists($cache_file) && (time() - filemtime($cache_file)) < 300){
 			$data = @json_decode(@file_get_contents($cache_file), true);
 			if(is_array($data) && !empty($data['ok'])) $probe = $data;
 		}
 		if($probe === null){
 			$probe = $this->probeFpmContainer($container);
-			if($probe['ok']) @file_put_contents($cache_file, json_encode($probe));
+			if($probe['ok'] && $cache_file !== '') @file_put_contents($cache_file, json_encode($probe));
 		}
 
 		// 面板已接管的扩展（enable 文件存在 = 开）
@@ -408,7 +433,8 @@ class PhpsetControl extends Control
 		}
 		if($changed){
 			$container = $this->containerNameFor($this->php_name);
-			@unlink('/tmp/ep_fpm_exts_'.$container.'.cache');
+			$cache_file = $this->fpmExtCacheFile($container);
+			if($cache_file !== '') @unlink($cache_file);
 		}
 		return $changed;
 	}
@@ -630,7 +656,8 @@ class PhpsetControl extends Control
 			}
 			if($deleted){
 				$container = $this->containerNameFor($this->php_name);
-				@unlink('/tmp/ep_fpm_exts_'.$container.'.cache');
+				$cache_file = $this->fpmExtCacheFile($container);
+				if($cache_file !== '') @unlink($cache_file);
 				$ok = $this->restartFpmContainer($container);
 				if(function_exists('audit')){
 					audit('docker', 'restart', $container, $ok ? 'success' : 'error',

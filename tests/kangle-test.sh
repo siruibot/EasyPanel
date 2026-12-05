@@ -79,6 +79,23 @@ else
 fi
 has data/kangle/nodewww/webftp/admin/control/backupremote.ctl.php 'webdav_insecure' && ok "WebDAV 自签证书为显式开关" || bad "WebDAV 自签证书开关未接线"
 has data/kangle/nodewww/webftp/admin/view/default/backup/remote.html 'webdav_insecure' && ok "远程备份页提供自签证书开关" || bad "远程备份页缺自签证书开关"
+# ── 面板私有缓存：不得使用 /tmp 可预测路径 ───────────────
+has data/kangle/nodewww/webftp/framework/api/filemanager.api.php 'is_link($target)' && ok "文件写入拒绝符号链接目标" || bad "文件写入未防符号链接写穿"
+if grep -Fq '/tmp/ep_fpm_exts_' "$ROOT/data/kangle/nodewww/webftp/vhost/control/phpset.ctl.php"; then
+  bad "PHP 扩展缓存仍用 /tmp 可预测路径"
+else
+  has data/kangle/nodewww/webftp/vhost/control/phpset.ctl.php 'fpmExtCacheFile' && ok "PHP 扩展缓存迁至私有目录" || bad "PHP 扩展缓存未接入私有目录"
+fi
+if grep -Fq '/tmp/php_versions.cache' "$ROOT/data/kangle/nodewww/webftp/modules/php/php.php"; then
+  bad "PHP 版本缓存仍用 /tmp 可预测路径"
+else
+  has data/kangle/nodewww/webftp/modules/php/php.php '.ep-cache' && ok "PHP 版本缓存迁至私有目录" || bad "PHP 版本缓存未迁移"
+fi
+if grep -Fq "sys_get_temp_dir() . '/ep_fm_'" "$ROOT/data/kangle/nodewww/webftp/framework/api/filemanager.api.php"; then
+  bad "分片上传仍用 /tmp 可预测目录"
+else
+  has data/kangle/nodewww/webftp/framework/api/filemanager.api.php 'function chunkDir' && ok "分片上传使用私有临时目录" || bad "分片上传未使用私有目录"
+fi
 if grep -q "passwd=' \. \$this->db_passwd" data/kangle/nodewww/webftp/framework/api/restore.api.php; then
   bad "恢复日志仍打印数据库口令"
 else

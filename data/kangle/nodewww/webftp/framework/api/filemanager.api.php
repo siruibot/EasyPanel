@@ -398,6 +398,13 @@ class FilemanagerApi extends API
 
 		$target = $r['real'] . '/' . $name;
 
+		/* 目标名已存在且是符号链接时拒绝：guardWrite 只校验了父目录，
+		 * 若直接在目标上 file_put_contents / fopen('wb') 会跟随 symlink，
+		 * 站点用户可在自己目录预置指向 ROOT 外的链接，诱导面板（root）写穿。 */
+		if (is_link($target)) {
+			return $this->fail('拒绝操作：目标路径是符号链接');
+		}
+
 		if (!$this->assertNotDenied($target)) {
 			return $this->fail('该路径属于受保护区域，禁止操作');
 		}
@@ -621,8 +628,14 @@ class FilemanagerApi extends API
 			return array('success' => true, 'msg' => '上传完成', 'saved' => basename($target), 'bytes' => $size);
 		}
 
-		// 多分片：写入以目标路径哈希命名的临时目录，避免并发上传互相覆盖
-		$tmpDir = sys_get_temp_dir() . '/ep_fm_' . md5($target);
+		// 多分片：写入以目标路径哈希命名的临时目录，避免并发上传互相覆盖。
+		// 目录放在 safe_dir 私有缓存区（0700）而非 /tmp：站点用户可写 /tmp，
+		// 预置同名目录/符号链接可读取或篡改分片内容。
+		$tmpDir = $this->chunkDir($target);
+
+		if ($tmpDir === '') {
+			return $this->fail('无法创建分片临时目录');
+		}
 
 		if (!is_dir($tmpDir) && !@mkdir($tmpDir, 0700, true)) {
 			return $this->fail('无法创建分片临时目录');
@@ -1413,6 +1426,33 @@ class FilemanagerApi extends API
 	{
 		$err = error_get_last();
 		return is_array($err) && isset($err['message']) ? $err['message'] : '未知错误';
+	}
+
+	/**
+	 * 分片上传的私有临时目录（safe_dir/.ep-cache/fm_uploads/<hash>）
+	 *
+	 * 不使用系统 /tmp：站点用户对 /tmp 可写，可预置同名目录或符号链接读取/篡改
+	 * 分片。safe_dir 由面板独占写入（站点用户仅可读），无法预置链接。
+	 *
+	 * @param string $target 目标文件绝对路径
+	 * @return string 目录路径；不可用时返回空串
+	 */
+	private function chunkDir($target)
+	{
+		$base = isset($GLOBALS['safe_dir']) ? rtrim($GLOBALS['safe_dir'], '/\\') : '';
+
+		if ($base === '') {
+			return '';
+		}
+
+		$dir = $base . '/.ep-cache/fm_uploads';
+
+		if (!is_dir($dir) && !@mkdir($dir, 0700, true) && !is_dir($dir)) {
+			return '';
+		}
+
+		@chmod($dir, 0700);
+		return $dir . '/' . md5(strval($target));
 	}
 
 	/**

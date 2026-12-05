@@ -65,9 +65,22 @@ function php_get_version()
 	}
 
 	// cache detection result for 5 minutes to avoid repeated fsockopen/exec
-	$cache_file = '/tmp/php_versions.cache';
+	// 缓存放在 safe_dir 私有目录（0700）而非 /tmp：/tmp 可预测文件名可被站点用户
+	// 预置符号链接，诱导面板（root）写入链接目标。缓存目录不可用时直接跳过缓存。
+	$cache_file = '';
+	$cache_base = isset($GLOBALS['safe_dir']) ? rtrim($GLOBALS['safe_dir'], '/\\') : '';
+	if ($cache_base !== '') {
+		$cache_dir = $cache_base . '/.ep-cache';
+		if (!is_dir($cache_dir) && !@mkdir($cache_dir, 0700, true) && !is_dir($cache_dir)) {
+			$cache_dir = '';
+		}
+		if ($cache_dir !== '') {
+			@chmod($cache_dir, 0700);
+			$cache_file = $cache_dir . '/php_versions.cache';
+		}
+	}
 	$cache_ttl = 300;
-	if (file_exists($cache_file) && (time() - filemtime($cache_file)) < $cache_ttl) {
+	if ($cache_file !== '' && file_exists($cache_file) && (time() - filemtime($cache_file)) < $cache_ttl) {
 		$data = @json_decode(@file_get_contents($cache_file), true);
 		if (is_array($data)) {
 			$cached = $data;
@@ -113,7 +126,9 @@ function php_get_version()
 	@closedir($opdir);
 	ksort($versions);
 
-	@file_put_contents($cache_file, json_encode($versions));
+	if ($cache_file !== '') {
+		@file_put_contents($cache_file, json_encode($versions));
+	}
 	$cached = $versions;
 	return $versions;
 }
