@@ -121,6 +121,14 @@ setup_log() {
   echo "[$(date '+%Y-%m-%d %H:%M:%S')] auto-update start"
 }
 
+# 官网发布：代码已最新时也执行一次，用于修复上一次发布失败后的自愈。
+sync_site() {
+  [[ -x ./site-sync.sh ]] || return 0
+  [[ -n "$(env_get SITE_SYNC_TARGET "")" ]] || return 0
+  [[ "$(env_get SITE_SYNC_ENABLED 1)" != "0" ]] || return 0
+  ./site-sync.sh --quiet || warn "站点发布失败，请运行 ./site-sync.sh 查看详情"
+}
+
 # ───────────────────────── 定时任务 ─────────────────────────
 valid_time() {
   [[ "$1" =~ ^([01][0-9]|2[0-3]):[0-5][0-9]$ ]]
@@ -264,6 +272,7 @@ run_update() {
     10)
       ok "已是最新版本（$(git rev-parse --short HEAD)），无需更新。"
       write_status "up-to-date" "$(git rev-parse --short HEAD)" "already latest"
+      sync_site
       return 0 ;;
     11)
       write_status "diverged" "$(git rev-parse --short HEAD)" "local and remote diverged"
@@ -308,9 +317,7 @@ run_update() {
     ok "自动更新完成：$(git rev-parse --short HEAD)"
     write_status "success" "$(git rev-parse --short HEAD)" "updated from $(git rev-parse --short "$LOCAL_HEAD")"
     # 仓库更新后同步发布官网静态页（未配置 SITE_SYNC_TARGET 时自动跳过）
-    if [[ -x ./site-sync.sh && -n "$(env_get SITE_SYNC_TARGET "")" && "$(env_get SITE_SYNC_ENABLED 1)" != "0" ]]; then
-      ./site-sync.sh --quiet || warn "站点发布失败，请运行 ./site-sync.sh 查看详情"
-    fi
+    sync_site
     return 0
   else
     local code=$?
