@@ -126,6 +126,13 @@ else
 fi
 has data/kangle/ext/tpl_php74/php-templete.ini 'session.cookie_samesite = Lax' \
   && ok "PHP 会话 Cookie SameSite=Lax" || bad "PHP 会话 Cookie 未设置 SameSite"
+if grep -Fq 'old_umask = @umask(0177)' "$ROOT/data/kangle/nodewww/webftp/framework/api/dnsapi.api.php" \
+   && grep -Fq '@umask($old_umask)' "$ROOT/data/kangle/nodewww/webftp/framework/api/dnsapi.api.php" \
+   && grep -Fq "fopen(\$f, 'x')" "$ROOT/data/kangle/nodewww/webftp/framework/api/dnsapi.api.php"; then
+  ok "DNS 凭据密钥独占创建且恢复 umask"
+else
+  bad "DNS 凭据密钥创建未隔离 umask/并发"
+fi
 if [[ ! -x "$ROOT/data/kangle/etc/config.xml" ]]; then
   ok "仓库 config.xml 无可执行位"
 else

@@ -296,11 +296,28 @@ class DnsapiApi extends API
 				return $k;
 			}
 			$secret = bin2hex(random_bytes(32));
-			@umask(0177);
-			if (@file_put_contents($f, $secret) === false) {
-				return $k;
+
+			/* 独占创建：并发首次保存时只有一个请求能写入密钥，
+			 * 其余请求读取同一份文件，避免各写各的导致已存凭据无法解密。
+			 * umask 仅在本段临时收紧，随后必须恢复，不能污染后续请求
+			 * 创建的上传文件/目录权限。 */
+			$old_umask = @umask(0177);
+			$fh = @fopen($f, 'x');
+
+			if ($fh !== false) {
+				$written = @fwrite($fh, $secret);
+				@fclose($fh);
+				@umask($old_umask);
+
+				if ($written === false || $written < strlen($secret)) {
+					@unlink($f);
+					return $k;
+				}
+				@chmod($f, 0600);
 			}
-			@chmod($f, 0600);
+			else {
+				@umask($old_umask);
+			}
 		}
 		$raw = @file_get_contents($f);
 		if (is_string($raw) && strlen(trim($raw)) >= 32) {
