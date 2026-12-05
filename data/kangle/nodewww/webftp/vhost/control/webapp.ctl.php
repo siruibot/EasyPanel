@@ -19,7 +19,8 @@ class WebappControl extends Control
 			exit('不能连接节点，请联系管理员');
 		}
 
-		$url = strcasecmp($_SERVER['HTTPS'], 'ON') == 0 ? 'https://' : 'http://';
+		$https = isset($_SERVER['HTTPS']) ? strval($_SERVER['HTTPS']) : '';
+		$url = strcasecmp($https, 'ON') == 0 ? 'https://' : 'http://';
 		$url .= $_SERVER['HTTP_HOST'];
 		$url .= $_SERVER['PHP_SELF'];
 		$url .= '?c=webapp';
@@ -157,11 +158,18 @@ class WebappControl extends Control
 	{
 		header('Content-Type: text/xml; charset=utf-8');
 		echo '<?xml version="1.0" encoding="utf-8"?>';
-		$appid = $_REQUEST['appid'];
-		$appname = $_REQUEST['appname'];
-		$appver = $_REQUEST['appver'];
-		$domain = $_REQUEST['domain'];
-		$dir = $_REQUEST['dir'];
+		$appid = isset($_REQUEST['appid']) ? strval($_REQUEST['appid']) : '';
+		$appname = isset($_REQUEST['appname']) ? strval($_REQUEST['appname']) : '';
+		$appver = isset($_REQUEST['appver']) ? strval($_REQUEST['appver']) : '';
+		$domain = isset($_REQUEST['domain']) ? strval($_REQUEST['domain']) : '';
+		$dir = isset($_REQUEST['dir']) ? strval($_REQUEST['dir']) : '';
+
+		// 与 install() 的 step=1 保持同一约束：目录里不允许 ..，
+		// 否则 getPhyDir() 拼出的物理路径可能越出站点根目录。
+		if (strstr($dir, '..') !== false) {
+			exit('<result code=\'400\' msg=\'安装目录不合法\'/>');
+		}
+
 		$phy_dir = apicall('webapp', 'getPhyDir', array(getRole('vhost'), $domain, $dir));
 
 		if (!$phy_dir) {
@@ -200,13 +208,22 @@ class WebappControl extends Control
 
 			$url .= $dir;
 			$url .= $install;
-			$str .= ' install=\'' . $url . '\'';
+			$str .= ' install=\'' . $this->xmlAttr($url) . '\'';
 		}
 
-		$str .= ' id=\'' . $id . '\' ';
-		$str .= ' phy_dir=\'' . $phy_dir . '\' ';
+		$str .= ' id=\'' . intval($id) . '\' ';
+		$str .= ' phy_dir=\'' . $this->xmlAttr($phy_dir) . '\' ';
 		$str .= '/>';
 		exit($str);
+	}
+
+	/**
+	 * XML 属性转义：请求参数会回显到 text/xml 响应里，
+	 * 未转义的单引号可闭合属性、注入伪造节点。
+	 */
+	private function xmlAttr($v)
+	{
+		return htmlspecialchars(strval($v), ENT_QUOTES | ENT_XML1 | ENT_SUBSTITUTE, 'UTF-8');
 	}
 
 	public function ajaxCheckAppinstall()
@@ -216,10 +233,11 @@ class WebappControl extends Control
 		$str .= '<result code=\'';
 		$node_name = apicall('vhost', 'getNode', array(getRole('vhost')));
 		$whm = apicall('nodes', 'makeWhm', array($node_name));
-		$op = $_REQUEST['op'];
+		$op = isset($_REQUEST['op']) && $_REQUEST['op'] === 'install' ? 'install' : 'uninstall';
+		$phy_dir = isset($_REQUEST['phy_dir']) && is_scalar($_REQUEST['phy_dir']) ? strval($_REQUEST['phy_dir']) : '';
 		$whmcall = new WhmCall('webapp.whm', $op == 'install' ? 'query_install' : 'query_uninstall');
 		$whmcall->addParam('vh', getRole('vhost'));
-		$whmcall->addParam('phy_dir', $_REQUEST['phy_dir']);
+		$whmcall->addParam('phy_dir', $phy_dir);
 		$result = $whm->call($whmcall, 10);
 
 		if (!$result) {
@@ -237,11 +255,12 @@ class WebappControl extends Control
 	{
 		header('Content-Type: text/xml; charset=utf-8');
 		$str = '<?xml version="1.0" encoding="utf-8"?>';
-		$str .= '<result appid=\'' . $_REQUEST['appid'] . '\' code=\'';
+		$appid = isset($_REQUEST['appid']) ? strval($_REQUEST['appid']) : '';
+		$str .= '<result appid=\'' . $this->xmlAttr($appid) . '\' code=\'';
 		$node_name = apicall('vhost', 'getNode', array(getRole('vhost')));
 		$whm = apicall('nodes', 'makeWhm', array($node_name));
 		$whmcall = new WhmCall('webapp.whm', 'query_download');
-		$whmcall->addParam('appid', $_REQUEST['appid']);
+		$whmcall->addParam('appid', $appid);
 		$result = $whm->call($whmcall, 10);
 
 		if (!$result) {
@@ -265,13 +284,13 @@ class WebappControl extends Control
 
 	public function installComplete()
 	{
-		daocall('vhostwebapp', 'updateApp', array($_REQUEST['id'], getRole('vhost')));
+		daocall('vhostwebapp', 'updateApp', array(intval($_REQUEST['id']), getRole('vhost')));
 		return $this->index();
 	}
 
 	public function uninstallComplete()
 	{
-		daocall('vhostwebapp', 'remove', array($_REQUEST['id'], getRole('vhost')));
+		daocall('vhostwebapp', 'remove', array(intval($_REQUEST['id']), getRole('vhost')));
 		return $this->index();
 	}
 }

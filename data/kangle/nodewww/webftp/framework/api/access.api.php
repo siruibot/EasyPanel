@@ -9,7 +9,9 @@ class AccessAPI extends API
 	 */
 	public function checkAccess($type = null, $version = null)
 	{
-		if (!$_SESSION['user'][getRole('vhost')]['access']) {
+		$role = getRole('vhost');
+
+		if (!$role || !isset($_SESSION['user'][$role]['access']) || !$_SESSION['user'][$role]['access']) {
 			return '您的空间不支持该功能，请联系管理员';
 		}
 

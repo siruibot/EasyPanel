@@ -386,7 +386,7 @@ function getListDir($dir)
 
 function modlist()
 {
-	$model_dir = defined(MODULE_DIR) == true ? MODULE_DIR : dirname(dirname(__FILE__)) . '/modules/';
+	$model_dir = defined('MODULE_DIR') == true ? MODULE_DIR : dirname(dirname(__FILE__)) . '/modules/';
 	return getlistdir($model_dir);
 }
 

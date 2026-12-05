@@ -425,11 +425,11 @@ class DAO
 
 	protected function now()
 	{
-		if (defined(DAO_MYSQL_DRIVER)) {
+		if (defined('DAO_MYSQL_DRIVER')) {
 			return 'NOW()';
 		}
 
-		if (defined(DAO_SQLITE_DRIVER)) {
+		if (defined('DAO_SQLITE_DRIVER')) {
 			return 'datetime(\'now\')';
 		}
 

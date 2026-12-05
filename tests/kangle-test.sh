@@ -377,6 +377,44 @@ else
   printf '\033[1;33m[SKIP]\033[0m 无 php，跳过注入夹具\n'
 fi
 
+# ── 站点计划任务：XML 属性注入（runas 越权）防护 ─────────
+for pat in 'validCronField' 'skip invalid cron row'; do
+  grep -Fq "$pat" "$ROOT/data/kangle/nodewww/webftp/framework/api/cron.api.php" \
+    && ok "cron.api 含: $pat" || bad "cron.api 缺: $pat"
+done
+grep -Fq "xmlencode', array(strval(\$vhost))" "$ROOT/data/kangle/nodewww/webftp/framework/api/cron.api.php" \
+  && ok "cron 渲染转义 vhost 属性" || bad "cron 渲染未转义 vhost"
+if grep -Fq "' runas=\\'' . \$vhost" "$ROOT/data/kangle/nodewww/webftp/framework/api/cron.api.php"; then
+  bad "cron time 属性仍直接拼接未经校验/转义的输入"
+else
+  ok "cron time 属性不再直接拼接原始输入"
+fi
+
+# ── PHP 8：defined() 必须传常量名字符串 ─────────────────
+grep -Fq "defined('MODULE_DIR')" "$ROOT/data/kangle/nodewww/webftp/framework/runtime.php" \
+  && ok "modlist 的 defined 使用字符串常量名" || bad "modlist 仍传裸常量（PHP 8 致命）"
+if grep -Fq 'defined(MODULE_DIR)' "$ROOT/data/kangle/nodewww/webftp/framework/runtime.php"; then
+  bad "runtime 仍存在 defined(裸常量)"
+else
+  ok "runtime 无 defined(裸常量)"
+fi
+grep -Fq "defined('DAO_SQLITE_DRIVER')" "$ROOT/data/kangle/nodewww/webftp/framework/dao.php" \
+  && ok "DAO now() 的 defined 使用字符串常量名" || bad "DAO now() 仍传裸常量"
+if grep -Fq 'defined(DAO_MYSQL_DRIVER)' "$ROOT/data/kangle/nodewww/webftp/framework/dao.php"; then
+  bad "DAO 仍存在 defined(裸常量)"
+else
+  ok "DAO 无 defined(裸常量)"
+fi
+
+# ── 管理端 ACL / 站点入口 / 应用安装校验 ────────────────
+grep -Fq 'validIpOrCidr' "$ROOT/data/kangle/nodewww/webftp/admin/control/access.ctl.php" \
+  && ok "封禁 IP 校验 IP/CIDR" || bad "封禁 IP 未校验格式"
+grep -Fq "is_scalar(\$_REQUEST['c'])" "$ROOT/data/kangle/nodewww/webftp/vhost/index.php" \
+  && ok "站点入口对 c/a 做标量兜底" || bad "站点入口直接读取 c/a"
+grep -Fq 'xmlAttr' "$ROOT/data/kangle/nodewww/webftp/vhost/control/webapp.ctl.php" \
+  && grep -Fq "strstr(\$dir, '..')" "$ROOT/data/kangle/nodewww/webftp/vhost/control/webapp.ctl.php" \
+  && ok "应用安装输出转义且拒绝 .. 目录" || bad "应用安装输出/目录校验缺失"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

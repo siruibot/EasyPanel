@@ -38,9 +38,11 @@ class AccessControl extends Control
 			exit('导入失败');
 		}
 
+		// 建表/建链只需一次；放在循环里会随导入行数线性放大 WHM 调用。
+		$this->filterr();
+
 		foreach ($lines as $key) {
 			$key = trim($key);
-			$this->filterr();
 			$this->insertResponse($key);
 		}
 
@@ -197,8 +199,17 @@ class AccessControl extends Control
 
 	public function addip()
 	{
+		$ip = isset($_REQUEST['ip']) ? trim(strval($_REQUEST['ip'])) : '';
+
+		// ACL 目标是 kangle 的源地址表，必须只接受合法 IP / CIDR；
+		// 否则任意文本会原样进入访问控制配置，既可能破坏解析也可能误封。
+		if (!$this->validIpOrCidr($ip)) {
+			$this->_tpl->assign('msg', 'IP 地址格式不正确（示例：192.168.0.1 或 192.168.0.1/24）');
+			return $this->fetch('msg.html');
+		}
+
 		$arr['begin_sub_form'] = 'acl_src';
-		$arr['ip'] = $_REQUEST['ip'];
+		$arr['ip'] = $ip;
 		$arr['end_sub_form'] = 1;
 		$life_time = intval($_REQUEST['life_time']);
 
@@ -213,10 +224,43 @@ class AccessControl extends Control
 		exit();
 	}
 
+	/**
+	 * 校验单个 IP 或 CIDR（IPv4 / IPv6）
+	 *
+	 * @param string $ip
+	 * @return bool
+	 */
+	private function validIpOrCidr($ip)
+	{
+		if ($ip === '') {
+			return false;
+		}
+
+		$parts = explode('/', $ip);
+
+		if (count($parts) > 2 || !filter_var($parts[0], FILTER_VALIDATE_IP)) {
+			return false;
+		}
+
+		if (count($parts) === 2) {
+			if (!preg_match('/^[0-9]{1,3}$/', $parts[1])) {
+				return false;
+			}
+
+			$max = strpos($parts[0], ':') !== false ? 128 : 32;
+
+			if (intval($parts[1]) > $max) {
+				return false;
+			}
+		}
+
+		return true;
+	}
+
 	public function delip()
 	{
 		$access = new Access();
-		$id = $_REQUEST['id'];
+		$id = intval($_REQUEST['id']);
 
 		if (!$access->delChain(DENY_IP_TABLE, $id)) {
 			$this->_tpl->assign('msg', '删除失败!');

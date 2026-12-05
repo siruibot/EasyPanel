@@ -883,7 +883,10 @@ class AcmesslControl extends control
 	{
 		$domain = trim($_REQUEST['domain']);
 		$vhostName = trim($_REQUEST['vhost']);
-		if (empty($domain) || empty($vhostName)) {
+
+		// domain 会参与拼出 acme.sh 证书目录（$acmeHome/$domain）并读取私钥，
+		// 必须与申请/续期入口使用同一套域名白名单，禁止 ../ 之类的路径穿越。
+		if (empty($domain) || empty($vhostName) || !$this->checkDomainInput($domain)) {
 			$this->failOut('参数错误');
 		}
 		$dr = $this->deployCertToVhost($domain, $vhostName);
@@ -903,7 +906,7 @@ class AcmesslControl extends control
 	public function remove()
 	{
 		$domain = trim($_REQUEST['domain']);
-		if (empty($domain)) {
+		if (empty($domain) || !$this->checkDomainInput($domain)) {
 			$this->failOut('参数错误');
 		}
 		// 同时尝试删除 ECC 与普通目录

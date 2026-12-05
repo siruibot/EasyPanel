@@ -97,23 +97,49 @@ class SettingControl extends Control
 
 	public function add()
 	{
-		daocall('setting', 'add', array($_REQUEST['name'], $_REQUEST['value']));
+		$name = isset($_REQUEST['name']) && is_scalar($_REQUEST['name']) ? strval($_REQUEST['name']) : '';
+		$value = isset($_REQUEST['value']) && is_scalar($_REQUEST['value']) ? strval($_REQUEST['value']) : '';
+
+		if ($name === '') {
+			return;
+		}
+
+		daocall('setting', 'add', array($name, $value));
 	}
 
 	public function set()
 	{
 		@load_conf('pub:settingrule');
-		$names = $_REQUEST['name'];
-		$sub = $_REQUEST['sub'];
+
+		$names = isset($_REQUEST['name']) ? $_REQUEST['name'] : array();
+		$sub = isset($_REQUEST['sub']) ? strval($_REQUEST['sub']) : '';
+
+		// 请求体可能被构造为 name[]=... 或 sub=不存在的分组。
+		// 这里先做结构校验，避免 foreach 非数组、读取未定义分组键，
+		// 以及把数组值写进只接受字符串的配置表。
+		if (!is_array($names) || !isset($GLOBALS['settingrule'][$sub]) || !is_array($GLOBALS['settingrule'][$sub])) {
+			$this->_tpl->assign('msg', '参数错误');
+			return $this->index();
+		}
 
 		foreach ($names as $name) {
-			if ($GLOBALS['settingrule'][$sub][$name]['password']) {
-				if ($_REQUEST[$name] == '') {
-					continue;
-				}
+			if (!is_string($name) || !isset($GLOBALS['settingrule'][$sub][$name]) || !is_array($GLOBALS['settingrule'][$sub][$name])) {
+				continue;
 			}
 
-			$ret = apicall('tplenv', 'checkEnv', array($name, $_REQUEST[$name], $GLOBALS['settingrule'][$sub]));
+			$value = isset($_REQUEST[$name]) ? $_REQUEST[$name] : '';
+
+			if (!is_scalar($value)) {
+				continue;
+			}
+
+			$value = strval($value);
+
+			if (!empty($GLOBALS['settingrule'][$sub][$name]['password']) && $value === '') {
+				continue;
+			}
+
+			$ret = apicall('tplenv', 'checkEnv', array($name, $value, $GLOBALS['settingrule'][$sub]));
 
 			if ($ret != ENV_CHECK_SUCCESS) {
 				$this->_tpl->assign('msg', '设置:' . $GLOBALS['lang']['zh_CN'][$name] . ' 失败');
@@ -122,7 +148,7 @@ class SettingControl extends Control
 				return $this->index();
 			}
 
-			daocall('setting', 'add', array($name, $_REQUEST[$name]));
+			daocall('setting', 'add', array($name, $value));
 		}
 
 		$list = daocall('setting', 'getAll');

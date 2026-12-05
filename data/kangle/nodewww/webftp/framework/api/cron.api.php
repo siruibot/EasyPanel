@@ -4,6 +4,11 @@ class CronAPI extends API
 	public function add($vhost, $params)
 	{
 		$max_cron = 0 - 1;
+		$user = null;
+
+		if (!is_array($params)) {
+			return false;
+		}
 
 		if ($vhost) {
 			$user = daocall('vhost', 'getVhost', array($vhost));
@@ -22,7 +27,12 @@ class CronAPI extends API
 		}
 
 		if (isset($params['t'])) {
-			$t = preg_split('/\\s+/', $params['t']);
+			if (!is_scalar($params['t'])) {
+				trigger_error('time format is error(like crontab)');
+				return false;
+			}
+
+			$t = preg_split('/\\s+/', trim(strval($params['t'])));
 
 			if (count($t) != 5) {
 				trigger_error('time format is error(like crontab)');
@@ -41,11 +51,53 @@ class CronAPI extends API
 			return false;
 		}
 
+		// 每一段都必须能安全地写进 time='...' 这个 XML 属性。
+		// 不加校验时，站点用户提交 min="*' runas='system" 即可闭合属性，
+		// 向 kangle 的 cron XML 注入 runas='system'（以 root 执行），
+		// 从普通站点用户越权到系统命令执行。
+		foreach (array('min', 'hour', 'day', 'month', 'mday') as $field) {
+			if (!$this->validCronField($params[$field])) {
+				trigger_error('time format is error(like crontab)');
+				return false;
+			}
+
+			$params[$field] = trim(strval($params[$field]));
+		}
+
+		if (!isset($params['cmd']) || !is_scalar($params['cmd'])) {
+			trigger_error('cron command is missing');
+			return false;
+		}
+
 		if (daocall('cron', 'add', array($vhost, $params, $max_cron))) {
 			return $this->sync($user);
 		}
 
 		return false;
+	}
+
+	/**
+	 * 校验单个 crontab 字段（分/时/日/月/周）
+	 *
+	 * 只放行 crontab 语法会用到的字符：数字、* , - / ? 与英文月/周缩写。
+	 * 单引号、空格、尖括号等一律拒绝，避免闭合 XML 属性或注入新节点。
+	 *
+	 * @param mixed $v
+	 * @return bool
+	 */
+	private function validCronField($v)
+	{
+		if (!is_scalar($v)) {
+			return false;
+		}
+
+		$v = trim(strval($v));
+
+		if ($v === '' || strlen($v) > 32) {
+			return false;
+		}
+
+		return (bool) preg_match('/^[0-9A-Za-z*,\/?\-]+$/', $v);
 	}
 
 	public function del($vhost, $id)
@@ -99,18 +151,39 @@ class CronAPI extends API
 			$wget .= '.exe -O -';
 		}
 
+		// 属性值统一做 XML 转义：$vhost / doc_root 来自数据库，历史脏数据
+		// 仍可能带引号；转义后即便被篡改也只会成为字面量，无法闭合属性。
+		$runas = apicall('utils', 'xmlencode', array(strval($vhost)));
+		$stdout = apicall('utils', 'xmlencode', array(strval($user['doc_root']) . '/logs/cron.log'));
+
 		foreach ($crons as $cron) {
 			switch ($cron['cmd_type']) {
 			case 0:
+				// 老数据可能是在校验上线前写入的，渲染时再兜一层：
+				// 任一时间字段非法就跳过该行，绝不把可疑内容写进 kangle XML。
+				$ok = true;
+
+				foreach (array('min', 'hour', 'day', 'month', 'mday') as $field) {
+					if (!$this->validCronField($cron[$field])) {
+						$ok = false;
+						break;
+					}
+				}
+
+				if (!$ok || !isset($cron['cmd']) || !is_scalar($cron['cmd'])) {
+					trigger_error('skip invalid cron row id=' . intval($cron['id']));
+					break;
+				}
+
 				$str .= '	<cron time=\'';
-				$str .= $cron['min'] . ' ';
-				$str .= $cron['hour'] . ' ';
-				$str .= $cron['day'] . ' ';
-				$str .= $cron['month'] . ' ';
-				$str .= $cron['mday'];
+				$str .= trim(strval($cron['min'])) . ' ';
+				$str .= trim(strval($cron['hour'])) . ' ';
+				$str .= trim(strval($cron['day'])) . ' ';
+				$str .= trim(strval($cron['month'])) . ' ';
+				$str .= trim(strval($cron['mday']));
 				$str .= '\' stdout=\'+';
-				$str .= $user['doc_root'] . '/logs/cron.log';
-				$str .= '\' runas=\'' . $vhost . "'>\r\n";
+				$str .= $stdout;
+				$str .= '\' runas=\'' . $runas . "'>\r\n";
 				$str .= '		<command stderr_as_out=\'1\'>' . $wget . ' ' . apicall('utils', 'xmlencode', array($cron['cmd'])) . "</command>\r\n";
 				$str .= "\t</cron>\r\n";
 			default:

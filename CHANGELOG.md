@@ -176,6 +176,20 @@
 - 固定基础镜像小版本：`centos:7.9.2009`、`mysql:8.0`。
 
 ### Fixed
+- 站点计划任务的 `time` 属性存在 XML 注入（越权）：`min/hour/day/month/mday`
+  来自站点用户请求且未校验，可闭合属性注入 `runas='system'` 等节点，从普通站点
+  用户升级为容器内 root 命令执行。现按 crontab 字符白名单逐段校验，渲染时对
+  `vhost` / `doc_root` 做 XML 转义，并跳过历史脏数据行。
+- `runtime.php` `modlist()` 与 `dao.php` `now()` 中的 `defined(MODULE_DIR)` /
+  `defined(DAO_SQLITE_DRIVER)` 把裸常量传给 `defined()`：PHP 8 下抛致命错误，
+  PHP 7 下也因传入常量值而恒为 false（`now()` 从未返回预期的数据库时间表达式）。
+  统一改为传常量名字符串。
+- 管理端「禁止 IP」新增 IP / CIDR（IPv4/IPv6）格式校验，`delip` 的 id 取整；
+  批量导入过滤规则时把建表/建链移出循环，避免按行数线性放大 WHM 调用。
+- 系统设置保存对 `name` / `sub` 做结构校验，拒绝非数组字段、未知分组与数组值，
+  避免构造请求触发的未定义索引告警与配置写坏。
+- 站点入口 `vhost/index.php` 对 `c` / `a` 做标量兜底并补默认 action；应用市场
+  安装接口补齐 `..` 目录拒绝与 XML 属性转义，避免路径越界与响应节点注入。
 - 备份 / 恢复 API 在对象析构时清除 `MYSQL_PWD` 进程环境变量，避免数据库口令在
   PHP-FPM 工作进程中跨请求残留；备份同时显式释放并发互斥锁句柄。
 - 备份 / 恢复 API 记录进入时的进程工作目录并在析构时还原，避免 `chdir` 泄漏到
