@@ -612,6 +612,11 @@ class FilemanagerApi extends API
 			$totalChunks = 1;
 		}
 
+		// 上限保护：分片数过大会让合并循环长时间占用 PHP-FPM 工作进程
+		if ($totalChunks > 100000) {
+			return $this->fail('分片数量过多');
+		}
+
 		if ($chunkIndex < 0 || $chunkIndex >= $totalChunks) {
 			return $this->fail('非法的分片序号');
 		}
@@ -653,7 +658,18 @@ class FilemanagerApi extends API
 				'done' => false, 'bytes' => 0);
 		}
 
-		$out = @fopen($target, 'wb');
+		// 先合并到同目录临时文件，全部成功后再 rename 覆盖目标：
+		// 旧实现直接 fopen($target,'wb')，只要分片缺失/中途失败，目标文件已被
+		// 截断成半截且不会回滚（原有同名文件永久丢失）。临时名用随机串，
+		// 避免站点用户预置符号链接诱导 root 写穿。
+		$tmpOut = $target . '.ep_upload_' . $this->randToken();
+
+		if (file_exists($tmpOut) || is_link($tmpOut)) {
+			$this->cleanupDir($tmpDir);
+			return $this->fail('目标目录存在同名临时文件，请稍后重试');
+		}
+
+		$out = @fopen($tmpOut, 'xb');
 
 		if (!$out) {
 			$this->cleanupDir($tmpDir);
@@ -668,13 +684,22 @@ class FilemanagerApi extends API
 
 			if (!$in) {
 				fclose($out);
+				@unlink($tmpOut);
 				$this->cleanupDir($tmpDir);
 				return $this->fail('分片 ' . ($i + 1) . ' 缺失，合并中止');
 			}
 
 			while (!feof($in)) {
 				$buf = fread($in, 8192);
-				fwrite($out, $buf);
+
+				if ($buf === false || fwrite($out, $buf) === false) {
+					fclose($in);
+					fclose($out);
+					@unlink($tmpOut);
+					$this->cleanupDir($tmpDir);
+					return $this->fail('分片合并写入失败');
+				}
+
 				$bytes += strlen($buf);
 			}
 
@@ -682,6 +707,13 @@ class FilemanagerApi extends API
 		}
 
 		fclose($out);
+
+		if (!@rename($tmpOut, $target)) {
+			@unlink($tmpOut);
+			$this->cleanupDir($tmpDir);
+			return $this->fail('合并完成但写入目标失败：' . $this->lastError());
+		}
+
 		$this->cleanupDir($tmpDir);
 
 		$this->auditFile('upload', $target, 'success', array('bytes' => $bytes, 'chunks' => $totalChunks));
@@ -1090,25 +1122,37 @@ class FilemanagerApi extends API
 		}
 
 		// 白名单清洗：包名只允许中英文、数字、下划线、连字符与点
+		$defaultName = 'archive-' . date('Ymd-His');
 		$zipName = trim(strval($zipName));
 
 		if ($zipName === '') {
-			$zipName = 'archive-' . date('Ymd-His');
+			$zipName = $defaultName;
 		}
 
-		$zipName = preg_replace('/[^A-Za-z0-9_\-\.\x{4e00}-\x{9fa5}]/u', '_', $zipName);
+		$clean = preg_replace('/[^A-Za-z0-9_\-\.\x{4e00}-\x{9fa5}]/u', '_', $zipName);
+
+		// 输入不是合法 UTF-8 时 preg_replace 返回 null，不能让它继续参与路径拼接
+		if (!is_string($clean)) {
+			$clean = $defaultName;
+		}
 
 		// 去掉首尾的点/连字符：避免归档名被 7z 当成开关（如 -o/-tzip），也避免生成隐藏文件
-		$zipName = trim($zipName, '.-');
+		$zipName = trim($clean, '.-');
 
 		if ($zipName === '' || $zipName === '.' || $zipName === '..') {
-			$zipName = 'archive-' . date('Ymd-His');
+			$zipName = $defaultName;
 		}
 
 		$out = $this->guardWrite($dir, $zipName . '.zip');
 
 		if (is_array($out)) {
 			return $out;
+		}
+
+		// 7z 的 a 子命令会向已存在的归档追加/更新而不是重建：
+		// 同名包会把本次选择之外的历史内容留在包里，必须拒绝。
+		if (file_exists($out) || is_link($out)) {
+			return $this->fail('同名压缩包已存在，请更换名称后重试');
 		}
 
 		$args = array();
@@ -1277,7 +1321,14 @@ class FilemanagerApi extends API
 			return $this->fail('压缩包包含非法路径（疑似路径穿越），已拒绝解压');
 		}
 
-		$tmp = $outDir . '/.ep_extract_' . md5($src . microtime(true));
+		// 临时目录名用随机串并先 mkdir 占位：旧实现是 md5(路径+微秒)，站点用户
+		// 可在自己目录预置同名符号链接，诱导 root 把解压内容写到目标目录之外。
+		// mkdir 在目标已存在（含符号链接）时失败 → 直接拒绝，不做任何解压。
+		$tmp = $outDir . '/.ep_extract_' . $this->randToken();
+
+		if (file_exists($tmp) || is_link($tmp) || !@mkdir($tmp, 0700, true)) {
+			return $this->fail('无法创建解压临时目录');
+		}
 
 		$cmd = escapeshellarg(self::BIN_7Z) . ' x -y -o' . escapeshellarg($tmp) . ' ' . escapeshellarg($src) . ' 2>&1';
 		$lines = array();
@@ -1430,6 +1481,25 @@ class FilemanagerApi extends API
 	{
 		$err = error_get_last();
 		return is_array($err) && isset($err['message']) ? $err['message'] : '未知错误';
+	}
+
+	/**
+	 * 随机 token（临时文件/目录名用，避免可预测名被预置符号链接）
+	 *
+	 * @return string 十六进制串
+	 */
+	private function randToken()
+	{
+		if (function_exists('random_bytes')) {
+			try {
+				return bin2hex(random_bytes(8));
+			}
+			catch (Exception $e) {
+				// 退回 uniqid（仅在 CSPRNG 不可用时）
+			}
+		}
+
+		return str_replace('.', '', uniqid('', true)) . mt_rand(1000, 9999);
 	}
 
 	/**

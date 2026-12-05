@@ -206,6 +206,12 @@ function mycopydir($src, $dst, &$count)
 
 		$src_file = $src . '/' . $file;
 
+		// 不跟随符号链接：copy() 会读取链接目标内容，站点用户可预置
+		// link -> /etc/shadow 把目标内容复制到自己的可读目录。
+		if (is_link($src_file)) {
+			continue;
+		}
+
 		if (is_dir($src_file)) {
 			@mkdir($dst . '/' . $file);
 			mycopydir($src_file, $dst . '/' . $file, $count);
@@ -236,7 +242,14 @@ function myrmdir($dir, &$count)
 
 		$file = $dir . '/' . $file;
 
-		if (is_dir($file)) {
+		// 必须先判符号链接：is_dir() 会跟随链接，站点用户预置
+		// evil -> /etc 时，面板（root）删除站点目录会递归清空 /etc。
+		// 删除链接本身即可，绝不进入链接目标。
+		if (is_link($file)) {
+			++$count;
+			@unlink($file);
+		}
+		else if (is_dir($file)) {
 			myrmdir($file, $count);
 		}
 		else {

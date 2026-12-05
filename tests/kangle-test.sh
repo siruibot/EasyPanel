@@ -451,6 +451,62 @@ grep -Fq 'if ($out === false || count($out) === 0) {' "$ROOT/data/kangle/nodewww
 grep -Fq 'if (!is_array($vhosts) || count($vhosts) === 0) {' "$ROOT/data/kangle/nodewww/webftp/admin/control/product.ctl.php" \
   && ok "产品重建设置空列表兜底" || bad "产品重建未判空列表"
 
+# ── 文件管理：压缩 / 解压 / 分片上传 ─────────────────────
+FM_API="$ROOT/data/kangle/nodewww/webftp/framework/api/filemanager.api.php"
+grep -Fq '$tmpOut' "$FM_API" && grep -Fq 'rename($tmpOut, $target)' "$FM_API" \
+  && ok "分片上传先合并临时文件再原子替换" || bad "分片上传仍直接截断目标文件"
+if grep -Fq "fopen(\$target, 'wb')" "$FM_API"; then
+  bad "分片上传仍直接 fopen 目标（失败会留下半截文件）"
+else
+  ok "分片上传不再直接写目标"
+fi
+grep -Fq '分片数量过多' "$FM_API" \
+  && ok "分片数量有上限保护" || bad "分片数量无上限"
+grep -Fq '同名压缩包已存在' "$FM_API" \
+  && ok "打包拒绝追加到已存在归档" || bad "打包可能把内容并进旧归档"
+grep -Fq '!is_string($clean)' "$FM_API" \
+  && ok "打包名清洗处理 preg_replace 返回 null" || bad "打包名非 UTF-8 时可能写出 .zip"
+grep -Fq 'randToken' "$FM_API" && grep -Fq "'/.ep_extract_' . \$this->randToken()" "$FM_API" \
+  && ok "解压临时目录使用随机名并 mkdir 占位" || bad "解压临时目录名可预测/未占位"
+if grep -Fq 'md5($src . microtime(true))' "$FM_API"; then
+  bad "解压临时目录仍用可预测 md5 命名"
+else
+  ok "解压临时目录不再可预测"
+fi
+
+# 递归删除/复制不得跟随符号链接（root 下可清空 /etc）
+WEBFTP_LIB="$ROOT/data/kangle/nodewww/webftp/framework/lib/webftp.lib.php"
+grep -Fq 'if (is_link($file)) {' "$WEBFTP_LIB" \
+  && ok "myrmdir 先判符号链接" || bad "myrmdir 仍跟随符号链接"
+grep -Fq 'if (is_link($src_file)) {' "$WEBFTP_LIB" \
+  && ok "mycopydir 跳过符号链接" || bad "mycopydir 仍跟随符号链接"
+
+if command -v php >/dev/null 2>&1; then
+  d=$(mktemp -d 2>/dev/null)
+  if [[ -n "$d" && -d "$d" ]]; then
+    mkdir -p "$d/site/sub" "$d/victim"
+    echo keep > "$d/victim/keep.txt"
+    ln -s "$d/victim" "$d/site/sub/evil"
+    php -r 'require $argv[1]; $c=0; myrmdir($argv[2], $c);' "$WEBFTP_LIB" "$d/site" >/dev/null 2>&1
+    if [[ -f "$d/victim/keep.txt" && ! -e "$d/site" ]]; then
+      ok "myrmdir 删除时不清空符号链接目标"
+    else
+      bad "myrmdir 跟随符号链接清空了目标"
+    fi
+
+    mkdir -p "$d/src2" "$d/dst2"
+    echo secret > "$d/secret.txt"
+    ln -s "$d/secret.txt" "$d/src2/leak"
+    php -r 'require $argv[1]; $c=0; mycopydir($argv[2], $argv[3], $c);' "$WEBFTP_LIB" "$d/src2" "$d/dst2" >/dev/null 2>&1
+    if [[ ! -e "$d/dst2/leak" ]]; then
+      ok "mycopydir 不复制符号链接目标"
+    else
+      bad "mycopydir 复制了符号链接目标"
+    fi
+    rm -rf "$d"
+  fi
+fi
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1
