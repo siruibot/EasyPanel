@@ -31,7 +31,7 @@ require_cmd() {
 static_check() {
   info "1/4 shell 语法"
   local f
-  for f in install.sh upgrade.sh uninstall.sh add_php.sh mirror.sh dns.sh cdn.sh auto-update.sh lib/*.sh tools/*.sh kangle/entrypoint.sh; do
+  for f in install.sh upgrade.sh uninstall.sh add_php.sh mirror.sh dns.sh cdn.sh auto-update.sh lib/*.sh tools/*.sh kangle/entrypoint.sh kangle/healthcheck.sh; do
     if bash -n "$f" 2>/dev/null; then ok "bash -n $f"; else bad "bash -n $f"; fi
   done
 
@@ -39,7 +39,7 @@ static_check() {
   if [[ -x auto-update.sh ]]; then ok "auto-update.sh 可执行"; else bad "auto-update.sh 不可执行"; fi
   if command -v shellcheck >/dev/null 2>&1; then
     if shellcheck -x -S error install.sh upgrade.sh uninstall.sh add_php.sh \
-        mirror.sh dns.sh cdn.sh auto-update.sh lib/*.sh tools/*.sh kangle/entrypoint.sh; then
+        mirror.sh dns.sh cdn.sh auto-update.sh lib/*.sh tools/*.sh kangle/entrypoint.sh kangle/healthcheck.sh; then
       ok "shellcheck"
     else
       bad "shellcheck"

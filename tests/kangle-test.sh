@@ -1,0 +1,100 @@
+#!/usr/bin/env bash
+#
+# tests/kangle-test.sh — Kangle 容器脚本回归测试（离线，不需要 Docker）
+#
+# 覆盖：
+#   - entrypoint / healthcheck 语法与关键结构（进程看护、配置校验、信号 trap）
+#   - 凭据注入在 & ' < $ \ 等特殊字符下不破坏 XML / PHP 配置
+#   - compose 已启用 init + 统一 healthcheck
+#   - runtime.php 含请求 ID / 未捕获异常 / 会话空闲超时
+#
+# shellcheck shell=bash
+set -uo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+PASS=0
+FAIL=0
+
+ok()  { printf '\033[1;32m[PASS]\033[0m %s\n' "$*"; PASS=$((PASS + 1)); }
+bad() { printf '\033[1;31m[FAIL]\033[0m %s\n' "$*"; FAIL=$((FAIL + 1)); }
+
+need_file() { [[ -f "$ROOT/$1" ]]; }
+has() { grep -q -- "$2" "$ROOT/$1"; }
+
+# ── 语法 ─────────────────────────────────────────────────
+for f in kangle/entrypoint.sh kangle/healthcheck.sh; do
+  if bash -n "$ROOT/$f" 2>/dev/null; then ok "$f 语法通过"; else bad "$f 语法错误"; fi
+done
+
+# ── entrypoint 关键结构 ─────────────────────────────────
+has kangle/entrypoint.sh 'trap .*TERM' && ok "entrypoint 注册 TERM trap" || bad "entrypoint 缺 TERM trap"
+has kangle/entrypoint.sh 'kangle_running' && ok "entrypoint 有进程看护" || bad "entrypoint 缺进程看护"
+has kangle/entrypoint.sh 'validate_kangle_config' && ok "entrypoint 启动前校验 config.xml" || bad "缺 config.xml 校验"
+has kangle/entrypoint.sh 'getenv("MYSQL_PWD")' && ok "MySQL 口令不经 argv" || bad "MySQL 口令仍可能进 argv"
+has kangle/entrypoint.sh 'sqlite3 -bail' && ok "vhs.db 重建失败可回滚" || bad "vhs.db 重建未 fail-closed"
+
+# ── healthcheck 关键检查 ─────────────────────────────────
+for pat in 'proc_running' '3311' 'http port 80' 'config.xml is not well-formed'; do
+  has kangle/healthcheck.sh "$pat" && ok "healthcheck 覆盖: $pat" || bad "healthcheck 缺: $pat"
+done
+
+# ── compose 接线 ────────────────────────────────────────
+for f in docker-compose.yml docker-compose.cdn.yml; do
+  has "$f" 'init: true' && ok "$f 启用 init" || bad "$f 未启用 init"
+  has "$f" '"/healthcheck.sh"' && ok "$f 使用统一 healthcheck" || bad "$f healthcheck 未接线"
+done
+
+# ── runtime 可观测性 / 会话 ─────────────────────────────
+for pat in 'ep_request_id' 'UNCAUGHT' 'EP_SESSION_IDLE' 'session.use_only_cookies' 'X-Request-Id'; do
+  has data/kangle/nodewww/webftp/framework/runtime.php "$pat" \
+    && ok "runtime 含: $pat" || bad "runtime 缺: $pat"
+done
+
+# ── 凭据注入特殊字符夹具（需要 php）────────────────────
+if command -v php >/dev/null 2>&1; then
+  PHP_BIN="$(command -v php)"
+  export PHP_BIN
+  warn() { :; }
+  export -f warn 2>/dev/null || true
+
+  # 仅加载注入函数，不执行入口脚本主体
+  eval "$(awk '/^inject_secret_php\(\)/{f=1} /^if \[ -n "\$KANGLE_ADMIN_PASSWORD" \]/{f=0} f{print}' \
+    "$ROOT/kangle/entrypoint.sh")"
+
+  d="$(mktemp -d)"
+  cat >"$d/config.xml" <<'XML'
+<config><admin user='admin' password='kangle' admin_ips='127.0.0.1|*'/></config>
+XML
+  cat >"$d/node.cfg.php" <<'PHP'
+<?php
+$GLOBALS['node_cfg']['localhost'] = array(
+	'passwd' => 'kangle',
+	'db_passwd' => 'olddb',
+);
+PHP
+
+  pw='p&s'"'"'w<d$\x'
+  inject_secret kangle "$d/config.xml" "$pw"
+  inject_secret admin "$d/node.cfg.php" "$pw"
+  inject_secret db "$d/node.cfg.php" 'db&pass'"'"'x'
+
+  if php -l "$d/node.cfg.php" >/dev/null 2>&1; then
+    ok "注入后 node.cfg.php 语法有效"
+  else
+    bad "注入后 node.cfg.php 语法错误"
+  fi
+
+  got="$(php -r '$x=simplexml_load_file($argv[1]); echo (string) $x->admin["password"];' "$d/config.xml" 2>/dev/null)"
+  [[ "$got" == "$pw" ]] && ok "config.xml 特殊字符口令完整" || bad "config.xml 口令被破坏: [$got]"
+
+  got="$(php -r 'include $argv[1]; $c=$GLOBALS["node_cfg"]["localhost"]; echo $c["passwd"] . "|" . $c["db_passwd"];' "$d/node.cfg.php" 2>/dev/null)"
+  [[ "$got" == "$pw|db&pass'x" ]] && ok "node.cfg.php admin/db 口令各自正确" || bad "node.cfg.php 口令错误: [$got]"
+
+  rm -rf "$d"
+else
+  printf '\033[1;33m[SKIP]\033[0m 无 php，跳过注入夹具\n'
+fi
+
+printf '\n----------------------------------------------\n'
+printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
+[[ "$FAIL" -eq 0 ]] || exit 1

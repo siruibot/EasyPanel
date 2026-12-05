@@ -454,13 +454,23 @@ function BaseCall($module, $className, $method, $args, $mul_mod = false, $is_sta
 function getRoles()
 {
 	global $_SESSION;
+
+	if (!isset($_SESSION['janbao_role']) || !is_array($_SESSION['janbao_role'])) {
+		return array();
+	}
+
 	return $_SESSION['janbao_role'];
 }
 
 function getRole($role)
 {
 	global $_SESSION;
-	return $_SESSION['janbao_role'][$role];
+
+	if (!isset($_SESSION['janbao_role']) || !is_array($_SESSION['janbao_role'])) {
+		return null;
+	}
+
+	return isset($_SESSION['janbao_role'][$role]) ? $_SESSION['janbao_role'][$role] : null;
 }
 
 function unregisterRole($role)
@@ -1536,6 +1546,112 @@ function audit($module, $action, $target, $result, $detail = array())
 }
 
 error_reporting(E_ERROR | E_PARSE | E_COMPILE_ERROR);
+
+/* ─────────────────────────────────────────────────────────────────────────
+ * 运行时可观测性 / 崩溃兜底（EP-KERNEL）
+ *
+ * 旧行为：display_errors 关闭后，未捕获异常与 fatal error 只留下 PHP 默认
+ * 错误日志（位置随 SAPI 变化，容器里经常根本没有），后台表现为白屏。
+ * 这里统一：
+ *   - 生成短 request id，写入日志并回传 X-Request-Id，便于按请求串联；
+ *   - 错误落到 /vhs/kangle/var/log/php-error.log（不可写则退回系统 error_log）；
+ *   - 未捕获异常返回 500 泛化页面，绝不把堆栈/路径回显给浏览器；
+ *   - shutdown 时补记 fatal（E_ERROR/E_PARSE 等 set_exception_handler 接不到的）。
+ * ───────────────────────────────────────────────────────────────────────── */
+function ep_request_id()
+{
+	static $id = null;
+
+	if ($id !== null) {
+		return $id;
+	}
+
+	try {
+		if (function_exists('random_bytes')) {
+			$id = bin2hex(random_bytes(8));
+		}
+	}
+	catch (Throwable $e) {
+		$id = null;
+	}
+
+	if ($id === null) {
+		$id = substr(md5(uniqid('', true) . mt_rand()), 0, 16);
+	}
+
+	return $id;
+}
+
+function ep_log_dir()
+{
+	$dir = dirname(SYS_ROOT) . '/../../var/log';
+
+	if (!is_dir($dir)) {
+		@mkdir($dir, 0755, true);
+	}
+
+	return is_dir($dir) ? $dir : null;
+}
+
+function ep_log_error($message)
+{
+	$line = '[' . date('Y-m-d H:i:s') . '][' . ep_request_id() . '] ' . $message . PHP_EOL;
+	$dir = ep_log_dir();
+
+	if ($dir !== null && is_writable($dir)) {
+		@error_log($line, 3, $dir . '/php-error.log');
+		return;
+	}
+
+	@error_log(rtrim($line));
+}
+
+$__ep_log_dir = ep_log_dir();
+
+if ($__ep_log_dir !== null) {
+	@ini_set('error_log', $__ep_log_dir . '/php-error.log');
+}
+
+@ini_set('log_errors', '1');
+
+if (PHP_SAPI !== 'cli') {
+	@ini_set('display_errors', '0');
+}
+
+set_exception_handler(function ($e) {
+	ep_log_error('UNCAUGHT ' . get_class($e) . ': ' . $e->getMessage()
+		. ' in ' . $e->getFile() . ':' . $e->getLine()
+		. "\n" . $e->getTraceAsString());
+
+	if (PHP_SAPI === 'cli') {
+		fwrite(STDERR, "Internal error (request " . ep_request_id() . ")\n");
+		exit(1);
+	}
+
+	if (!headers_sent()) {
+		http_response_code(500);
+		header('Content-Type: text/plain; charset=utf-8');
+		header('X-Request-Id: ' . ep_request_id());
+	}
+
+	echo "服务暂时不可用，请稍后重试（request " . ep_request_id() . "）\n";
+});
+
+register_shutdown_function(function () {
+	$err = error_get_last();
+
+	if (!is_array($err)) {
+		return;
+	}
+
+	$fatal = array(E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR, E_USER_ERROR);
+
+	if (in_array($err['type'], $fatal, true)) {
+		ep_log_error('FATAL [' . $err['type'] . '] ' . $err['message']
+			. ' in ' . $err['file'] . ':' . $err['line']);
+	}
+});
+
 define('EASYPANEL_VERSION', '2.6.30');
 define('PHP_DEFAULT_VERSION', 'php74');
 define('IIS_DEFAULT_VERSION', 'v2.0.50727');
@@ -1585,6 +1701,17 @@ session_save_path(SYS_ROOT . '/../../tmp/');
 /* 会话固定（session fixation）防护：use_strict_mode=1 拒绝未经服务端初始化的
  * session id，攻击者无法预置一个已知 id 诱导管理员登录后复用同一会话。 */
 @ini_set('session.use_strict_mode', '1');
+@ini_set('session.use_only_cookies', '1');
+@ini_set('session.use_trans_sid', '0');
+/* 服务端空闲超时：默认 2 小时，可用 EP_SESSION_IDLE 覆盖（秒，0=关闭）。
+ * 超时后清空会话并轮换 id，下一次受保护请求会自然回到登录页。 */
+$__ep_idle = intval(getenv('EP_SESSION_IDLE'));
+
+if ($__ep_idle <= 0) {
+	$__ep_idle = 7200;
+}
+
+@ini_set('session.gc_maxlifetime', (string) ($__ep_idle + 3600));
 session_set_cookie_params(array(
 	'lifetime' => 0,
 	'path' => '/',
@@ -1594,6 +1721,23 @@ session_set_cookie_params(array(
 	'samesite' => 'Lax'
 ));
 session_start();
+
+if (!empty($_SESSION['janbao_role'])) {
+	$__ep_last = isset($_SESSION['ep_last_activity']) ? intval($_SESSION['ep_last_activity']) : 0;
+
+	if ($__ep_last > 0 && (time() - $__ep_last) > $__ep_idle) {
+		$_SESSION = array();
+		@session_regenerate_id(true);
+
+		if (function_exists('ep_log_error')) {
+			ep_log_error('SESSION idle timeout: roles cleared');
+		}
+	}
+
+	$_SESSION['ep_last_activity'] = time();
+}
+
+unset($__ep_idle, $__ep_last);
 register_shutdown_function('session_write_close');
 /* 基础安全响应头（低风险、全局生效）：
  * - nosniff：阻止浏览器把声明类型之外的内容当脚本/样式执行
@@ -1604,6 +1748,7 @@ if (PHP_SAPI !== 'cli' && !headers_sent()) {
 	header('X-Content-Type-Options: nosniff');
 	header('X-Frame-Options: SAMEORIGIN');
 	header('Referrer-Policy: same-origin');
+	header('X-Request-Id: ' . ep_request_id());
 }
 @include_once SYS_ROOT . '/../config.php';
 $__core_env['DEBUG'] = false;

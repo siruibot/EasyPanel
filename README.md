@@ -204,6 +204,14 @@ make auto-update-status              # 同上（Makefile 封装）
 
 > 模式以项目根 `.install_mode` 文件为准（同时写入 `.env` 的 `KANGLE_MODE`）。`upgrade.sh` / `uninstall.sh` / `add_php.sh` 均读取该标记：CDN 模式下 `add_php.sh` 会拒绝接入额外 PHP（该操作属于网站环境，放行后会"配置了却不生效"）。
 
+### 容器健康与会话
+
+- 健康检查统一走 `kangle/healthcheck.sh`：kangle 进程、3311、80、`config.xml` 良构、会话目录可写；任一失败容器标记 unhealthy。
+- entrypoint 在 kangle 退出后会主动让容器退出，交给 `restart: unless-stopped` 干净重启，不再用 `tail -f` 假活。
+- 未捕获异常与 fatal 写入 `/vhs/kangle/var/log/php-error.log`，响应带 `X-Request-Id`，可在日志中按该 ID 串联请求。
+- 会话默认空闲 7200s 过期（`.env` 的 `EP_SESSION_IDLE` 可改），超时清空角色并轮换 Session ID。
+- 部署后可用 `./tools/doctor.sh` 体检容器、`vhs.db integrity_check`、错误日志与备份完整性。
+
 ### CDN 运维（`cdn.sh`）
 
 ```bash
@@ -270,6 +278,7 @@ make auto-update-status              # 同上（Makefile 封装）
 | DNS 还原到修改前 | `./dns.sh --restore` |
 | CDN 节点状态 | `./cdn.sh status` |
 | CDN 全量同步 / 清理缓存 | `./cdn.sh sync` / `./cdn.sh purge <url>` |
+| 部署体检（容器/DB/日志） | `./tools/doctor.sh` |
 | 系统源还原到修改前 | `./mirror.sh --restore` |
 | 删除 registry 加速 | `./dns.sh --restore`（其一并移除 `registry-mirrors`）或手改 `/etc/docker/daemon.json` |
 
@@ -297,13 +306,19 @@ make auto-update-status              # 同上（Makefile 封装）
 ├── docker-compose.socket-proxy.yml  # 可选：Docker Socket API 白名单代理
 ├── docker-compose.override.yml   # add_php.sh 生成的 PHP 扩展编排（本地生成，不入库）
 ├── kangle/                 # 主容器（kangle + easypanel + 内置 PHP 7.4）
+│   ├── entrypoint.sh       # 初始化、凭据注入、MySQL 等待、进程看护
+│   ├── healthcheck.sh      # 统一健康判定（进程 / 3311 / 80 / 配置 / 目录）
+│   └── Dockerfile          # 固定版本 + 校验和 + HEALTHCHECK
 ├── php-fpm/                # 额外 PHP-FPM 容器 Dockerfile
 ├── mysql/                  # MySQL 容器与初始化脚本
 ├── official-web/           # 项目官网静态页
 ├── tools/
+│   ├── doctor.sh           # 部署体检（容器 / 数据库 / 日志 / 磁盘 / 备份）
 │   └── php8-audit.sh       # PHP 8 兼容性静态审计（--strict 阻断高危项）
 ├── tests/
-│   └── smoke.sh            # 冒烟测试：--static 静态 / --up 真实起容器
+│   ├── smoke.sh            # 冒烟测试：--static 静态 / --up 真实起容器
+│   ├── dns-test.sh         # DNS 预设/校验/渲染夹具
+│   └── kangle-test.sh      # 容器入口与凭据注入回归
 ├── docs/
 │   ├── architecture.md     # 分层架构、请求链路、数据与安全边界
 │   ├── compatibility.md    # 国际 / 国产发行版兼容矩阵

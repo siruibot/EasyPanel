@@ -101,6 +101,42 @@ else
   warn "跳过：docker 不可用"
 fi
 
+# ───────────────────────── 面板运行时 ─────────────────────────
+sec "面板运行时"
+if docker inspect kangle >/dev/null 2>&1 \
+   && [[ "$(docker inspect --format '{{.State.Running}}' kangle 2>/dev/null)" == "true" ]]; then
+  if docker exec kangle test -x /usr/bin/php74 >/dev/null 2>&1; then
+    ok "容器内 PHP 运行时存在"
+  else
+    bad "容器内 /usr/bin/php74 不存在"
+  fi
+
+  INTEG="$(docker exec kangle sqlite3 /vhs/kangle/etc/vhs.db 'PRAGMA integrity_check;' 2>/dev/null | head -1 || true)"
+  if [[ "$INTEG" == "ok" ]]; then
+    ok "vhs.db integrity_check=ok"
+  elif [[ -n "$INTEG" ]]; then
+    bad "vhs.db 完整性异常: $INTEG"
+  else
+    warn "无法执行 vhs.db integrity_check（sqlite3 缺失或数据库被占用）"
+  fi
+
+  ERR_COUNT="$(docker exec kangle sh -c \
+    'tail -n 500 /vhs/kangle/var/log/php-error.log 2>/dev/null | grep -cE "FATAL|UNCAUGHT"' 2>/dev/null || echo 0)"
+  if [[ "$ERR_COUNT" =~ ^[0-9]+$ ]] && [[ "$ERR_COUNT" -gt 0 ]]; then
+    warn "最近 500 行面板错误日志含 $ERR_COUNT 条 FATAL/UNCAUGHT，见 /vhs/kangle/var/log/php-error.log"
+  else
+    ok "面板错误日志无近期 fatal（或尚未产生日志）"
+  fi
+
+  if docker exec kangle sh -c 'test -w /vhs/kangle/nodewww/tmp && test -w /vhs/kangle/var/log' >/dev/null 2>&1; then
+    ok "会话/日志目录可写"
+  else
+    bad "会话或日志目录不可写"
+  fi
+else
+  warn "跳过：kangle 容器未运行"
+fi
+
 # ───────────────────────── 端口探活 ─────────────────────────
 sec "端口探活"
 for p in 80 443 3311 3312; do

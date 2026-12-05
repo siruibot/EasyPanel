@@ -22,7 +22,7 @@ jobs:
       - name: bash 语法检查
         run: |
           for f in install.sh upgrade.sh uninstall.sh add_php.sh mirror.sh dns.sh cdn.sh auto-update.sh \
-                   lib/*.sh tools/*.sh tests/*.sh kangle/entrypoint.sh; do
+                   lib/*.sh tools/*.sh tests/*.sh kangle/entrypoint.sh kangle/healthcheck.sh; do
             echo "== bash -n $f"
             bash -n "$f"
           done
@@ -30,7 +30,7 @@ jobs:
       - name: shellcheck（error 级阻断）
         run: |
           shellcheck -x -S error install.sh upgrade.sh uninstall.sh add_php.sh \
-            mirror.sh dns.sh cdn.sh auto-update.sh lib/*.sh tools/*.sh tests/*.sh kangle/entrypoint.sh
+            mirror.sh dns.sh cdn.sh auto-update.sh lib/*.sh tools/*.sh tests/*.sh kangle/entrypoint.sh kangle/healthcheck.sh
 
       - name: PHP 8 兼容审计
         run: tools/php8-audit.sh --strict
@@ -46,6 +46,9 @@ jobs:
 
       - name: DNS 纯函数夹具测试
         run: tests/dns-test.sh
+
+      - name: Kangle 入口/健康检查回归
+        run: tests/kangle-test.sh
 
   php:
     name: PHP ${{ matrix.php }} 语法检查

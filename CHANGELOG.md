@@ -7,6 +7,12 @@
 ## [Unreleased]
 
 ### Added
+- `kangle/healthcheck.sh`：容器健康统一判定（kangle 进程 / 3311 / 80 / config.xml 良构 /
+  会话目录可写），Dockerfile 与两份 compose 复用。
+- 面板运行时内核：统一 `X-Request-Id`、PHP fatal/未捕获异常落盘到
+  `/vhs/kangle/var/log/php-error.log`，未捕获异常返回 500 泛化页，不再白屏或回显堆栈。
+- 面板会话空闲超时：默认 7200s（`EP_SESSION_IDLE` 可覆盖），超时清空角色并轮换 SID。
+- `tests/kangle-test.sh`：入口脚本结构、compose 接线、特殊字符凭据注入回归。
 - `lib/dns.sh`：DNS 预设 / 地址校验 / resolv 与守护脚本渲染的纯函数层；
   `dns.sh` 重写为多管理器（systemd-resolved / NetworkManager / ifcfg / ifupdown /
   SUSE / cloud-init）适配，新增 IPv6 感知（`--family`）、DoT（`--dot`）、
@@ -35,6 +41,11 @@
 - CI 增加 PHP 8.2 语法矩阵，与 7.4 并行验证。
 
 ### Changed
+- Kangle 容器入口重构：kangle 进程看护（退出即让容器重启）、TERM/INT 优雅收敛、
+  启动前 XML 校验、MySQL 就绪探测口令改走环境变量（不再出现在 argv）、
+  `vhs.db` 重建失败自动回滚、凭据注入改为 PHP 回调 + 原子替换（支持 `& ' < $ \`）。
+- 两份 compose 为 kangle 启用 `init: true`，统一使用 `/healthcheck.sh`；完整模式补充
+  日志轮转、`nofile` ulimit 与 30s 优雅停止。
 - CDN 主节点同步聚合各节点结果，失败节点单独标记 `syncstatus=2`；副节点对
   nodename / 站点名 / 证书文件名做白名单校验，文件写入改为原子替换（0600），
   base64 严格解码并限制载荷大小；`docker-compose.cdn.yml` 增加日志轮转、
@@ -52,6 +63,9 @@
 
 ### Fixed
 - `entrypoint.sh` 使用 `curl | sh` 安装 acme.sh → 固定版本 + sha256 校验。
+- `getRoles()` / `getRole()` 在未登录或角色缺失时不再触发 undefined index 警告。
+- 容器入口旧 sed 注入在口令含 `&`、`'`、`|` 时会破坏 `config.xml` / `node.cfg.php`
+  的问题；MySQL 等待口令也不再拼进 `php -r` 源码与进程命令行。
 - CDN 同步：修复 `sync` 在仅清理缓存时引用未初始化 `$lvhs`、空主机名触发
   `$name[0]` 警告、`sync_node_vhost` 未初始化 `$sync/$del/$url`、副节点缺站点时
   读取未定义索引等问题；节点状态写回统一按 `name` 而非 `host`。

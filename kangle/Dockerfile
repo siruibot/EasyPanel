@@ -183,7 +183,8 @@ RUN curl -fsSL https://download.docker.com/linux/static/stable/x86_64/docker-27.
     && rm -rf /tmp/docker /tmp/docker.tgz
 
 COPY entrypoint.sh /entrypoint.sh
-RUN chmod +x /entrypoint.sh
+COPY healthcheck.sh /healthcheck.sh
+RUN chmod 0755 /entrypoint.sh /healthcheck.sh
 
 # 预编译的 pure-ftpd 服务（v1.0.52，CentOS 7，--without-capabilities 编译，
 # 避免容器内 cap_set_proc 失败导致 extauth 启动崩溃）。
@@ -197,5 +198,11 @@ RUN chmod 755 /vhs/pure-ftpd/sbin/pure-ftpd /vhs/pure-ftpd/sbin/pure-authd
 
 # kangle 程序文件由 compose bind 挂载到 /vhs/kangle，不在镜像内打包
 EXPOSE 21 80 3311 3312 3313
+
+# 停止信号与健康检查：compose 会覆盖 test 为同一脚本，镜像层保留一份兜底，
+# 直接 docker run 时也能正确区分「进程活着」与「端口/配置就绪」。
+STOPSIGNAL SIGTERM
+HEALTHCHECK --interval=20s --timeout=5s --start-period=90s --retries=5 \
+    CMD ["/healthcheck.sh"]
 
 ENTRYPOINT ["/entrypoint.sh"]

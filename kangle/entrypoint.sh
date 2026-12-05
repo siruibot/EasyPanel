@@ -5,8 +5,22 @@
 #   2) 启动依赖服务：memcached + crond
 #   3) 可选注入 kangle admin 密码（覆盖默认 'kangle'）
 #   4) 注册 easypanel sync_flow 定时任务（用主容器内置 /usr/bin/php74 执行，自带 mysql 驱动）
-#   5) 拉起 kangle，并用 tail -f 保持容器存活
+#   5) 拉起 kangle，并在进程退出时让容器失败重启
 set -e
+set -o pipefail
+
+# 统一日志前缀，便于 docker logs / journald 里按时间线排查
+log()  { printf '%s [entrypoint] %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*"; }
+warn() { printf '%s [entrypoint] WARN: %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" >&2; }
+
+# 镜像内置 PHP（Remi 7.4，带 mysqli/sqlite），后面多处复用，先解析一次。
+PHP_BIN=""
+for cand in /usr/bin/php74 /usr/bin/php; do
+    if [ -x "$cand" ]; then PHP_BIN="$cand"; break; fi
+done
+if [ -z "$PHP_BIN" ]; then
+    warn "未找到 PHP 运行时（php74/php），部分初始化将被跳过"
+fi
 
 # 运行时目录（tar 包已排除，需重建）
 # 注意：easypanel 框架在 framework/runtime.php 中运行时强制
@@ -17,6 +31,15 @@ mkdir -p /vhs/kangle/var /vhs/kangle/tmp /vhs/kangle/nodewww/tmp /vhs/kangle/ses
 chmod 777 /vhs/kangle/nodewww/tmp /vhs/kangle/sessions 2>/dev/null || true
 chown -R root:root /vhs/kangle 2>/dev/null || true
 chmod -R u+w /vhs/kangle 2>/dev/null || true
+
+# 面板 fatal/未捕获异常日志：单文件超过 10MiB 时轮转一次，避免长期运行无限增长。
+PHP_ERR_LOG="/vhs/kangle/var/log/php-error.log"
+if [ -f "$PHP_ERR_LOG" ] && [ "$(stat -c%s "$PHP_ERR_LOG" 2>/dev/null || echo 0)" -gt 10485760 ]; then
+    mv -f "$PHP_ERR_LOG" "${PHP_ERR_LOG}.1" 2>/dev/null || true
+fi
+mkdir -p "$(dirname "$PHP_ERR_LOG")" 2>/dev/null || true
+touch "$PHP_ERR_LOG" 2>/dev/null || true
+chmod 640 "$PHP_ERR_LOG" 2>/dev/null || true
 
 # ── /vhs/kangle/bin MySQL 客户端与 wget 软链自愈（备份空壳缺陷修复的一部分）──
 # data/kangle/bin/{mysqldump,mysql,mysqlbinlog,wget} 是指向 /usr/bin/… 的绝对软链
@@ -55,9 +78,21 @@ if [ -f /usr/bin/sqlite3 ] && [ -f "$VHS_SQL" ]; then
     HAS_CERT=$(sqlite3 "$VHS_DB" "PRAGMA table_info(vhost);" 2>/dev/null | grep -c '|certificate|' || true)
     if [ "${HAS_CERT:-0}" -eq 0 ]; then
         echo "[entrypoint] vhs.db schema incomplete (missing certificate column), reinitializing from kangle.sql..."
-        [ -s "$VHS_DB" ] && cp "$VHS_DB" "$VHS_DB.bak.$(date +%s)"
-        sqlite3 "$VHS_DB" "DROP TABLE IF EXISTS vhost; DROP TABLE IF EXISTS vhost_info;" 2>/dev/null || true
-        sqlite3 "$VHS_DB" < "$VHS_SQL" 2>/dev/null || true
+        _vhs_backup=""
+        if [ -s "$VHS_DB" ]; then
+            _vhs_backup="${VHS_DB}.bak.$(date +%s)"
+            cp "$VHS_DB" "$_vhs_backup"
+        fi
+        if sqlite3 -bail "$VHS_DB" "DROP TABLE IF EXISTS vhost; DROP TABLE IF EXISTS vhost_info;" \
+            && sqlite3 -bail "$VHS_DB" < "$VHS_SQL"; then
+            log "vhs.db reinitialized (backup: ${_vhs_backup:-none})"
+        else
+            warn "vhs.db reinitialization failed"
+            if [ -n "$_vhs_backup" ] && [ -s "$_vhs_backup" ]; then
+                cp "$_vhs_backup" "$VHS_DB"
+                warn "vhs.db restored from ${_vhs_backup}"
+            fi
+        fi
     fi
 fi
 
@@ -134,27 +169,97 @@ fi
 memcached -u root -d -m 64 2>/dev/null || echo "[entrypoint] WARN: memcached start failed"
 /usr/sbin/crond 2>/dev/null || echo "[entrypoint] WARN: crond start failed"
 
-# 可选：通过环境变量注入 admin 密码，覆盖默认 'kangle'（幂等：无论当前值是什么都改写为目标值）
-if [ -n "$KANGLE_ADMIN_PASSWORD" ]; then
-    sed -i -E "s/(<admin [^>]*password=')[^']*(')/\1$KANGLE_ADMIN_PASSWORD\2/" /vhs/kangle/etc/config.xml 2>/dev/null || true
-    # 同步更新 easypanel 节点配置文件中的 WHM 密码
-    if [ -f /vhs/kangle/etc/node.cfg.php ]; then
-        sed -i -E "s#('passwd'=>')[^']*(')#\1$KANGLE_ADMIN_PASSWORD\2#g" /vhs/kangle/etc/node.cfg.php 2>/dev/null || true
+# ── 凭据注入（原子、不可被特殊字符破坏）──
+# 历史实现直接用 sed 替换：口令含 & / \ | 或 ' 时会污染配置，甚至把
+# 整个 node.cfg.php 写成语法错误。这里优先用 PHP 做「回调替换 + 临时文件 + rename」：
+#   - config.xml：按 XML 属性转义后写入；
+#   - node.cfg.php：用 var_export 生成安全单引号字面量；
+#   - PHP 不可用时才退回 sed，并对替换串做转义。
+inject_secret_php()
+{
+    local mode="$1" file="$2" value="$3"
+    [ -n "$PHP_BIN" ] && [ -f "$file" ] || return 1
+    "$PHP_BIN" -r '
+        $mode = $argv[1]; $file = $argv[2]; $value = $argv[3];
+        $data = @file_get_contents($file);
+        if ($data === false) { exit(1); }
+        $count = 0;
+        if ($mode === "kangle") {
+            $escaped = htmlspecialchars($value, ENT_QUOTES | ENT_XML1, "UTF-8");
+            if ($escaped === "" && $value !== "") { exit(5); }
+            $new = preg_replace_callback(
+                "/(<admin\b[^>]*\bpassword=\x27)[^\x27]*(\x27)/",
+                function ($m) use ($escaped) { return $m[1] . $escaped . $m[2]; },
+                $data, 1, $count
+            );
+        } else {
+            $key = ($mode === "db") ? "db_passwd" : "passwd";
+            $new = preg_replace_callback(
+                "/^(\\s*\\x27" . $key . "\\x27\\s*=>\\s*)\\x27(?:[^\\x27\\\\\\\\]|\\\\\\\\.)*\\x27/m",
+                function ($m) use ($value) { return $m[1] . var_export($value, true); },
+                $data, -1, $count
+            );
+        }
+        if ($new === null || $count < 1) { exit(2); }
+        $tmp = $file . ".tmp." . getmypid();
+        if (@file_put_contents($tmp, $new, LOCK_EX) === false) { exit(3); }
+        @chmod($tmp, fileperms($file) & 0777);
+        if (!@rename($tmp, $file)) { @unlink($tmp); exit(4); }
+        exit(0);
+    ' "$mode" "$file" "$value"
+}
+
+inject_secret_sed()
+{
+    local file="$1" mode="$2" value="$3"
+    [ -f "$file" ] || return 0
+    # 转义 sed 替换串中的 \ & 及分隔符 |
+    value="$(printf '%s' "$value" | sed -e 's/[\\&|]/\\&/g')"
+    if [ "$mode" = "kangle" ]; then
+        sed -i -E "s#(<admin [^>]*password=')[^']*(')#\1${value}\2#" "$file" 2>/dev/null || true
+    elif [ "$mode" = "db" ]; then
+        sed -i -E "s#('db_passwd'[[:space:]]*=>[[:space:]]*')[^']*(')#\1${value}\2#g" "$file" 2>/dev/null || true
+    else
+        sed -i -E "s#('passwd'[[:space:]]*=>[[:space:]]*')[^']*(')#\1${value}\2#g" "$file" 2>/dev/null || true
     fi
-    echo "[entrypoint] admin password injected"
+}
+
+inject_secret()
+{
+    local mode="$1" file="$2" value="$3" rc=0
+    [ -n "$value" ] || return 0
+    if inject_secret_php "$mode" "$file" "$value"; then
+        return 0
+    else
+        rc=$?
+    fi
+    if [ "$rc" -eq 1 ] || [ "$rc" -eq 2 ]; then
+        # PHP 不存在或未命中（例如老配置没有 admin 节点），才允许 sed 兜底
+        inject_secret_sed "$file" "$mode" "$value"
+        return 0
+    fi
+    warn "凭据写入失败（mode=$mode file=$file rc=$rc），保留原配置"
+    return 0
+}
+
+if [ -n "$KANGLE_ADMIN_PASSWORD" ]; then
+    inject_secret kangle /vhs/kangle/etc/config.xml "$KANGLE_ADMIN_PASSWORD"
+    inject_secret admin /vhs/kangle/etc/node.cfg.php "$KANGLE_ADMIN_PASSWORD"
+    case "$KANGLE_ADMIN_PASSWORD" in
+        kangle|admin|123456|password)
+            warn "KANGLE_ADMIN_PASSWORD 仍为弱口令，请修改 .env 后 recreate 容器"
+            ;;
+    esac
+    log "admin password injected"
 fi
 
 # 同步更新 easypanel 节点配置文件中的 MySQL root 密码
 if [ -n "$MYSQL_ROOT_PASSWORD" ] && [ -f /vhs/kangle/etc/node.cfg.php ]; then
-    sed -i -E "s#('db_passwd'=>')[^']*(')#\1$MYSQL_ROOT_PASSWORD\2#g" /vhs/kangle/etc/node.cfg.php 2>/dev/null || true
-    echo "[entrypoint] db password injected"
+    inject_secret db /vhs/kangle/etc/node.cfg.php "$MYSQL_ROOT_PASSWORD"
+    log "db password injected"
 fi
 
 # 注册 easypanel sync_flow 定时任务（内嵌 php，自带 mysql 驱动，可连 mysql 容器）
-PHP_BIN=""
-for cand in /usr/bin/php74 /usr/bin/php; do
-    if [ -x "$cand" ]; then PHP_BIN="$cand"; break; fi
-done
 if [ -n "$PHP_BIN" ] && [ -f /vhs/kangle/nodewww/webftp/framework/shell.php ]; then
 cat > /etc/cron.d/ep_sync_flow <<EOF
 */5 * * * * root $PHP_BIN /vhs/kangle/nodewww/webftp/framework/shell.php sync_flow
@@ -226,7 +331,10 @@ wait_for_mysql()
 	echo "[entrypoint] 等待 MySQL ($host:$port) 就绪（最多 ${max_attempts} 次）..."
 	while [ "$attempt" -lt "$max_attempts" ]; do
 		attempt=$((attempt + 1))
-		if "$php" -r "try { \$c = new mysqli('$host','root','$pass','','', (int)$port); if (\$c->connect_error) exit(1); \$c->query('SELECT 1'); exit(0);} catch (\Throwable \$e) { exit(1);}" >/dev/null 2>&1; then
+		# 口令经环境变量传入，不出现在 argv（/proc/<pid>/cmdline）里；
+		# PHP 代码本身也是静态的，避免口令中的引号/反斜杠破坏 -r 脚本。
+		if MYSQL_HOST="$host" MYSQL_PORT="$port" MYSQL_PWD="$pass" \
+			"$php" -r 'try { $c = new mysqli(getenv("MYSQL_HOST"), "root", getenv("MYSQL_PWD"), "", (int) getenv("MYSQL_PORT")); if ($c->connect_error) exit(1); $c->query("SELECT 1"); exit(0); } catch (Throwable $e) { exit(1); }' >/dev/null 2>&1; then
 			echo "[entrypoint] MySQL 已就绪（第 ${attempt} 次尝试）"
 			return 0
 		fi
@@ -341,8 +449,68 @@ GEODATA
 }
 ensure_geo_mark
 
-# 拉起 kangle（与上游镜像行为一致：先拉起 kangle，再用 tail 保持容器存活）
-echo "[entrypoint] starting kangle ..."
-/vhs/kangle/bin/kangle 2>&1 || echo "[entrypoint] WARN: kangle exited with code $?"
+# ── 启动前校验：config.xml 必须是良构 XML，坏配置直接拒绝启动 ──
+# 过去 sed 注入 / 手工编辑产生半截标签时，kangle 会以模糊错误退出，容器却继续
+# tail 存活，表现为「容器 running、端口全不通」。这里改为 fail-fast，让编排层重启。
+validate_kangle_config()
+{
+    local cfg="/vhs/kangle/etc/config.xml"
+    [ -s "$cfg" ] || { warn "config.xml 不存在，跳过校验"; return 0; }
+    [ -n "$PHP_BIN" ] || { warn "无 PHP，跳过 config.xml 校验"; return 0; }
+    if ! "$PHP_BIN" -r 'libxml_use_internal_errors(true); $x = simplexml_load_file($argv[1]); if (!$x) { foreach (libxml_get_errors() as $e) { fwrite(STDERR, "  xml: " . trim($e->message) . "\n"); } exit(1); } exit(0);' "$cfg"; then
+        return 1
+    fi
+    return 0
+}
 
-exec tail -f /dev/null
+if ! validate_kangle_config; then
+    warn "config.xml 校验失败，拒绝启动 kangle（请检查 /vhs/kangle/etc/config.xml 或从备份恢复）"
+    exit 1
+fi
+
+# ── kangle 进程看护 ──
+# kangle 自身会 daemonize，脚本必须盯住它：进程意外退出时让容器退出，
+# 由 restart: unless-stopped 触发干净重启，而不是 tail 假活。
+kangle_running()
+{
+    local f comm
+    for f in /proc/[0-9]*/comm; do
+        comm="$(cat "$f" 2>/dev/null)" || continue
+        [ "$comm" = "kangle" ] && return 0
+    done
+    return 1
+}
+
+stop_stack()
+{
+    log "收到停止信号，正在收敛服务 ..."
+    pkill -TERM -x kangle 2>/dev/null || true
+    pkill -TERM -x pure-ftpd 2>/dev/null || true
+    pkill -TERM -x pure-authd 2>/dev/null || true
+    pkill -TERM -x crond 2>/dev/null || true
+    pkill -TERM -x memcached 2>/dev/null || true
+    sleep 1
+    pkill -KILL -x kangle 2>/dev/null || true
+}
+trap 'stop_stack; exit 0' TERM INT
+
+log "starting kangle ..."
+/vhs/kangle/bin/kangle 2>&1 || warn "kangle launcher exited with code $?"
+
+# 给 daemonize 留出创建监听的时间，再确认进程真的在
+sleep 2
+if ! kangle_running; then
+    warn "kangle 未保持运行，容器将退出以便自动重启"
+    exit 1
+fi
+log "kangle is running"
+
+# 主循环：每 10s 检查一次，kangle 掉了就让容器退出
+while true; do
+    sleep 10
+    if ! kangle_running; then
+        warn "检测到 kangle 进程已退出"
+        stop_stack
+        exit 1
+    fi
+done

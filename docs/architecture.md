@@ -91,6 +91,24 @@ sequenceDiagram
 
 **管理面（3311 kangle 原生）** 与面板相互独立，健康检查以 3311 为准。
 
+**运行时内核**
+```
+PHP 请求 → runtime.php
+  ├─ X-Request-Id（响应头 + 日志前缀）
+  ├─ 未捕获异常 / fatal → /vhs/kangle/var/log/php-error.log（500 泛化页）
+  ├─ 会话：use_strict_mode + HttpOnly/SameSite + 空闲超时（EP_SESSION_IDLE）
+  └─ 审计：audit.api.php（角色、目标、结果、详情）
+```
+
+**容器健康**
+```
+docker HEALTHCHECK → kangle/healthcheck.sh
+  ├─ /proc/*/comm 中 kangle 存在
+  ├─ HTTP 3311 / 80 可建立连接（不要求 2xx，空站点 404 属正常）
+  ├─ config.xml 良构（simplexml）
+  └─ nodewww/tmp、sessions、var 可写
+```
+
 **DNS 两层**
 ```
 宿主层： dns.sh → lib/dns.sh（预设/校验/渲染）
