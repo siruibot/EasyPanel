@@ -136,7 +136,10 @@ class DAO
 		}
 
 		if ($order) {
-			$sql .= ' ORDER BY ' . $order;
+			$safe = $this->safeOrder($order);
+			if ($safe !== '') {
+				$sql .= ' ORDER BY ' . $safe;
+			}
 		}
 
 		return $this->executex($sql, $type);
@@ -375,6 +378,22 @@ class DAO
 		return str_replace('\'', '\'\'', $string);
 	}
 
+	/**
+	 * ORDER BY 白名单：只允许 列名 [ASC|DESC]，多项以逗号分隔。
+	 * 不合法时返回空串，由调用方回落到默认排序，避免标识符位置被注入。
+	 */
+	protected function safeOrder($order)
+	{
+		$order = trim((string) $order);
+		if ($order === '') {
+			return '';
+		}
+		if (!preg_match('/^[A-Za-z0-9_]+([[:space:]]+(ASC|DESC))?([[:space:]]*,[[:space:]]*[A-Za-z0-9_]+([[:space:]]+(ASC|DESC))?)*$/i', $order)) {
+			return '';
+		}
+		return $order;
+	}
+
 	protected function getFieldValue2($name, $value)
 	{
 		return '`' . $this->MAP_ARR[$name] . '`' . '=' . $this->getFieldValue($name, $value);
@@ -392,7 +411,13 @@ class DAO
 		case FIELD_TYPE_MD5:
 			return '\'' . md5($value) . '\'';
 		case FIELD_TYPE_DATETIME:
-			return $value;
+			// 仅放行 now() 产生的数据库表达式；其余一律按字符串转义，
+			// 防止未来把外部输入写进 DATETIME 字段时形成注入点。
+			$v = (string) $value;
+			if (in_array($v, array('NOW()', 'CURRENT_TIMESTAMP', 'datetime(\'now\')'), true)) {
+				return $v;
+			}
+			return '\'' . $this->daddslashes($v) . '\'';
 		}
 
 		return '\'' . $this->daddslashes($value) . '\'';

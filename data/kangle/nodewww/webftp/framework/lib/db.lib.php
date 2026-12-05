@@ -124,13 +124,16 @@ function db_debug()
 {
 }
 
+/**
+ * SQL 字符串转义：返回转义后的值，调用方需自行加引号。
+ *
+ * 历史实现只做 HTML 转义且没有返回值，任何调用都会得到 null，属于典型地雷。
+ * 这里按「单引号翻倍」收敛，与 DAO::daddslashes() 口径一致，MySQL / SQLite 通用。
+ * 注意：表名 / 列名 / ORDER BY 等标识符无法靠本函数转义，必须使用白名单。
+ */
 function db_escape($text)
 {
-	$text = str_replace('&', '&amp;', $text);
-	$text = str_replace('<', '&lt;', $text);
-	$text = str_replace('>', '&gt;', $text);
-	$text = str_replace('\'', '&apos;', $text);
-	$text = str_replace('"', '&quot;', $text);
+	return str_replace('\'', '\'\'', (string) $text);
 }
 
 function db_close($host = null)

@@ -155,7 +155,8 @@ class AuditDAO extends DAO
 			$sql .= ' WHERE ' . $where;
 		}
 
-		$sql .= ' ORDER BY ' . ($order != '' ? $order : 'id DESC');
+		$safe_order = $this->safeOrder($order);
+		$sql .= ' ORDER BY ' . ($safe_order !== '' ? $safe_order : 'id DESC');
 
 		$limit = intval($limit);
 

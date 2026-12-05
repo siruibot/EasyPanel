@@ -35,6 +35,7 @@ jobs:
           shellcheck -x -S error install.sh upgrade.sh uninstall.sh add_php.sh \
             mirror.sh dns.sh lib/*.sh tools/*.sh kangle/entrypoint.sh
           tools/php8-audit.sh --strict
+          tools/sql-audit.sh --strict
 
       - name: PHP 门禁
         uses: shivammathur/setup-php@v2

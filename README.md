@@ -251,7 +251,7 @@ make doctor               # 只读部署体检（容器 / 端口 / 磁盘 / 备�
 ## 质量门禁与发布
 
 - CI 每次 push/PR：`bash -n`、`shellcheck(error)`、`php -l`、`php8-audit --strict`、
-  `compose config`、静态冒烟。
+  `sql-audit --strict`、`compose config`、静态冒烟。
 - `integration` 工作流每周一自动起真实容器做端到端冒烟，也可手动触发。
 - 发布：打 `vX.Y.Z` 标签，工作流会校验 `EASYPANEL_VERSION` 与标签一致后创建 Release。
 

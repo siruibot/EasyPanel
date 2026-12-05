@@ -10,6 +10,7 @@
 - `Makefile`：`install / upgrade / uninstall / add-php / backup / lint / smoke` 统一入口。
 - `tests/smoke.sh`：静态校验（`--static`）与真实起容器冒烟（`--up`）。
 - `tools/doctor.sh`：只读部署体检（运行时 / .env / 容器健康 / 端口 / 磁盘 / 备份完整性）。
+- `tools/sql-audit.sh`：SQL 注入面静态审计，`--strict` 作为 CI 门禁。
 - `upgrade.sh`：升级后优先等待容器 healthcheck 变为 healthy，旧镜像自动回退端口探测。
 - `tools/php8-audit.sh`：PHP 8 兼容性静态审计，`--strict` 可作为迁移门禁。
 - CI：`bash -n`、`shellcheck(error)`、`php -l`、`compose config`、PHP 8 审计。
@@ -33,6 +34,9 @@
 - 会话启用 `use_strict_mode`；口令/流水号改用 CSPRNG。
 - SQLite 连接设置 `busy_timeout=5000`。
 - 修复 `dispatch` / `checkIfActive` / `is_mobile_request` / `out_error` 未定义索引。
+- `db_escape()` 由「无返回值的 HTML 转义」修正为「返回单引号翻倍的 SQL 转义」。
+- DAO `FIELD_TYPE_DATETIME` 仅放行数据库时间表达式，其余按字符串转义。
+- `ORDER BY` 增加 `safeOrder()` 白名单，非法排序回落到默认值。
 - 修正 `define(TPL_ROOT)` 常量名与重复拼接的页面标题。
 
 ## [2.6.30]
