@@ -8,10 +8,10 @@ SHELL := /bin/bash
 ARGS  ?=
 
 .DEFAULT_GOAL := help
-.PHONY: help install upgrade uninstall add-php backup lint shellcheck php-lint compose-config test
+.PHONY: help install upgrade uninstall add-php backup lint shellcheck php-lint php8-audit compose-config smoke smoke-up test
 
 help: ## 显示可用目标
-	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
+	@grep -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
 		| awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
 
 install: ## 一键安装（透传参数：make install ARGS="--auto"）
@@ -38,7 +38,7 @@ backup: ## 离线备份业务数据到 backups/
 	[ -n "$$targets" ] || { echo "未发现可备份内容"; exit 0; }; \
 	tar -czf "$$f" $$targets && echo "备份完成: $$f"
 
-lint: shellcheck php-lint compose-config ## 全量静态校验
+lint: shellcheck php-lint php8-audit compose-config ## 全量静态校验
 
 shellcheck: ## Shell 语法与静态检查（仅 error 级阻断）
 	@for f in install.sh upgrade.sh uninstall.sh add_php.sh mirror.sh dns.sh lib/*.sh kangle/entrypoint.sh; do \
@@ -64,4 +64,13 @@ compose-config: ## 校验两份 compose 编排可解析
 		echo "compose 编排校验通过"; \
 	else echo "docker compose 不可用，已跳过"; fi
 
-test: lint ## 兼容别名
+php8-audit: ## PHP 8 兼容性审计（高危项阻断）
+	@tools/php8-audit.sh --strict
+
+smoke: ## 静态冒烟（无 Docker 也可跑）
+	@tests/smoke.sh --static
+
+smoke-up: ## 真实起容器冒烟（构建 + 健康 + HTTP + SQLite）
+	@tests/smoke.sh --up
+
+test: lint smoke ## 兼容别名

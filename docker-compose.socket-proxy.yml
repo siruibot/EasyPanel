@@ -1,0 +1,47 @@
+# 可选：Docker Socket 代理（安全加固，非默认）
+#
+# 背景：kangle 容器挂载宿主 /var/run/docker.sock 等价于持有宿主 root 能力。
+# 本 overlay 在面板与宿主 Docker 守护进程之间加一层 API 代理，只放行面板实际
+# 用到的端点（容器 / 镜像 / 网络 / 卷 / exec / 信息），并对 POST 做统一入口，
+# 从而把「面板侧代码只经 docker CLI 访问」的调用面收敛到白名单。
+#
+# 用法：
+#   docker compose -f docker-compose.yml -f docker-compose.socket-proxy.yml up -d
+#
+# 说明（务必阅读）：
+#   1) 这是纵深防御，不是沙箱：代理仍会放行带 privileged 的容器创建请求（宿主级
+#      操作依赖该能力）。真正的边界仍是后台管理员鉴权 + 审计。
+#   2) 基础编排里的 /var/run/docker.sock 直挂不会因本 overlay 自动移除（Compose
+#      对 volumes 是合并语义）。若要做到“完全只有代理可达”，请删除
+#      docker-compose.yml 中 kangle.volumes 的 socket 行，再启用本文件。
+#   3) 需要 Compose v2；代理端口不映射到宿主机，仅 kangle_net 内可达。
+services:
+  socket-proxy:
+    # 固定版本，避免上游标签漂移
+    image: tecnativa/docker-socket-proxy:0.2.0
+    container_name: docker-socket-proxy
+    restart: unless-stopped
+    environment:
+      # 只读类
+      INFO: "1"
+      VERSION: "1"
+      PING: "1"
+      # 资源类
+      CONTAINERS: "1"
+      IMAGES: "1"
+      NETWORKS: "1"
+      VOLUMES: "1"
+      EXEC: "1"
+      # 写操作统一开关（上面各资源的 POST 由该开关控制）
+      POST: "1"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - kangle_net
+    labels:
+      - "com.kangle.role=infra"
+
+  kangle:
+    environment:
+      # 让容器内 docker CLI（面板容器管理 / add_php 相关调用）走代理
+      DOCKER_HOST: tcp://socket-proxy:2375

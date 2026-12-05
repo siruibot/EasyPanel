@@ -1,8 +1,8 @@
 <?php
 needRole('vhost');
-define(DENY_BANIP_TABLE, '!cdn');
-define(ACTION, 'table:!cdn');
-define(BEGIN, 'BEGIN');
+define('DENY_BANIP_TABLE', '!cdn');
+define('ACTION', 'table:!cdn');
+define('BEGIN', 'BEGIN');
 class CdnControl extends Control
 {
 	public function __construct()

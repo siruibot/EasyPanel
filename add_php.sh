@@ -128,6 +128,9 @@ EOF
         PHP_VERSION: "$v"
     container_name: $CONTAINER_PREFIX$key
     restart: unless-stopped
+    # 禁止提权：php-fpm 无需 setuid 二进制即可运行
+    security_opt:
+      - no-new-privileges:true
     # 集成步（3.5G 主机防 OOM）：每个 fpm 容器限内存 768M
     mem_limit: 805306368
     # 标记基础设施容器，宿主容器管理功能自动隐藏，避免误操作

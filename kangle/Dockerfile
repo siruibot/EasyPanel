@@ -20,7 +20,9 @@
 #     X11 等）已自发行版抽取并 vendoring 到 kangle/vendor/php74.tar.gz，在构建期解包
 #     到镜像对应绝对路径并 ldconfig，与源项目行为一致。
 
-FROM centos:7
+# 固定 CentOS 7 最后一个小版本：`centos:7` 虽已冻结，但显式锁定可避免
+# 将来 registry 标签策略变化带来的不可复现构建。
+FROM centos:7.9.2009
 
 # ── 镜像站基址（构建期可覆盖，与项目根 mirror.sh 的选站结果保持一致）──────────────
 #   覆盖方式：docker compose build --build-arg MIRROR_BASE=https://mirrors.cloud.tencent.com kangle

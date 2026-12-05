@@ -195,7 +195,7 @@ class SessionControl extends Control
 			$str .= ";\r\n";
 			$str .= "\$GLOBALS['db_cfg']['default']=array('dsn'=>'sqlite:'.\$GLOBALS['safe_dir'].'vhs.db');\r\n";
 			$str .= "\$GLOBALS['node_db']='sqlite';\r\n";
-			$str .= "define(DAO_SQLITE_DRIVER,1);\r\n";
+			$str .= "define('DAO_SQLITE_DRIVER',1);\r\n";
 			$str .= "@include_once \$GLOBALS['safe_dir'].'node.cfg.php';\r\n";
 			$fp = fopen($config_file, 'w');
 

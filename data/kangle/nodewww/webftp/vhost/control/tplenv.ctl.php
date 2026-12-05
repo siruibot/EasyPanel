@@ -1,6 +1,6 @@
 <?php
 needRole('vhost');
-define(VHOST_INFO_ENV_TYPE, 100);
+define('VHOST_INFO_ENV_TYPE', 100);
 class TplenvControl extends Control
 {
 	public function index()

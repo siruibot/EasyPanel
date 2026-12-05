@@ -1,7 +1,7 @@
 <?php
-define(ENV_CHECK_FAILED, 0);
-define(ENV_CHECK_SUCCESS, 1);
-define(ENV_CHECK_NOT_FOUND, 2);
+define('ENV_CHECK_FAILED', 0);
+define('ENV_CHECK_SUCCESS', 1);
+define('ENV_CHECK_NOT_FOUND', 2);
 class TplenvAPI extends API
 {
 	public function __construct()

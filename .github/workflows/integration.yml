@@ -1,0 +1,26 @@
+name: integration
+
+on:
+  workflow_dispatch:
+  schedule:
+    # 每周一 02:00（Asia/Shanghai，即 UTC 周日 18:00）跑一次真实起容器冒烟
+    - cron: '0 18 * * 0'
+
+permissions:
+  contents: read
+
+jobs:
+  smoke-up:
+    name: 真实起容器冒烟
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 运行 tests/smoke.sh --up
+        run: ./tests/smoke.sh --up
+
+      - name: 失败时导出容器日志
+        if: failure()
+        run: |
+          docker compose -f docker-compose.yml logs --no-color --tail=300 || true

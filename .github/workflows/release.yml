@@ -1,0 +1,56 @@
+name: release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: 校验并发布
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: 版本一致性校验
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          file="data/kangle/nodewww/webftp/framework/runtime.php"
+          if ! grep -q "EASYPANEL_VERSION', '${tag}'" "$file"; then
+            echo "::error::tag ${GITHUB_REF_NAME} 与 EASYPANEL_VERSION 不一致（期望 ${tag}）"
+            exit 1
+          fi
+          echo "版本一致: $tag"
+
+      - name: Shell 门禁
+        run: |
+          sudo apt-get update && sudo apt-get install -y shellcheck
+          for f in install.sh upgrade.sh uninstall.sh add_php.sh mirror.sh dns.sh \
+                   lib/*.sh tools/*.sh kangle/entrypoint.sh; do bash -n "$f"; done
+          shellcheck -x -S error install.sh upgrade.sh uninstall.sh add_php.sh \
+            mirror.sh dns.sh lib/*.sh tools/*.sh kangle/entrypoint.sh
+          tools/php8-audit.sh --strict
+
+      - name: PHP 门禁
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '7.4'
+          coverage: none
+
+      - name: php -l
+        run: |
+          find data/kangle/nodewww/webftp \
+            \( -path '*/smarty/*' -o -path '*/dbadmin/*' \) -prune -o \
+            -name '*.php' -print0 | xargs -0 -n1 -P4 php -l > /dev/null
+
+      - name: 创建 GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          draft: false
+          prerelease: ${{ contains(github.ref_name, '-rc') || contains(github.ref_name, '-beta') }}

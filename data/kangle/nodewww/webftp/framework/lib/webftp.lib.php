@@ -464,8 +464,8 @@ function my_copy_upfile($src, $dest)
 	return true;
 }
 
-define(S_IFDIR, 16384);
-define(S_IWRITE, 512);
-define(FILE_ACCESS_TABLE, '!file_access');
+define('S_IFDIR', 16384);
+define('S_IWRITE', 512);
+define('FILE_ACCESS_TABLE', '!file_access');
 
 ?>

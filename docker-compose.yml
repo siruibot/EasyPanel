@@ -28,6 +28,17 @@ services:
         MIRROR_BASE: ${MIRROR_BASE:-https://mirrors.aliyun.com}
     container_name: kangle
     restart: unless-stopped
+    # 健康检查：以 kangle 管理端口 3311 的 HTTP 响应为准，而不是“容器在跑”。
+    # 这样 upgrade.sh 的就绪判断、depends_on 与监控都能区分「进程活着但面板未就绪」。
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sS -m 3 -o /dev/null http://127.0.0.1:3311/ || exit 1"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+      start_period: 90s
+    # 禁止提权：面板通过一次性特权子容器触达宿主命名空间，不依赖自身 setuid 提权。
+    security_opt:
+      - no-new-privileges:true
     # notification-channels：容器内 host.docker.internal 解析到宿主网关，
     # webhook 渠道可回调宿主服务（属创建期配置，改后必须 recreate，restart 不生效）。
     extra_hosts:

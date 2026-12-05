@@ -36,6 +36,15 @@ services:
         MIRROR_BASE: ${MIRROR_BASE:-https://mirrors.aliyun.com}
     container_name: kangle
     restart: unless-stopped
+    # 与全量模式一致：以 3311 HTTP 响应作为就绪判定
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sS -m 3 -o /dev/null http://127.0.0.1:3311/ || exit 1"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+      start_period: 90s
+    security_opt:
+      - no-new-privileges:true
     # 与 docker-compose.yml 保持一致：notification-channels 的 extra_hosts + 3.5G 主机限内存
     extra_hosts:
       - "host.docker.internal:host-gateway"

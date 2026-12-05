@@ -18,10 +18,10 @@
  *      上核对 config.xml 兜底（见 .temp/integration/whitelist-page.md）。
  */
 needRole('vhost');
-define(ALLOW_BANIP_TABLE, '!ep_wl_ip');
-define(ALLOW_BANURL_TABLE, '!ep_wl_url');
-define(ALLOW_ACTION, 'allow');
-define(BEGIN, 'BEGIN');
+define('ALLOW_BANIP_TABLE', '!ep_wl_ip');
+define('ALLOW_BANURL_TABLE', '!ep_wl_url');
+define('ALLOW_ACTION', 'allow');
+define('BEGIN', 'BEGIN');
 class WhitelistControl extends Control
 {
 	private $access;

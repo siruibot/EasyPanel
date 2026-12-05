@@ -211,18 +211,26 @@ cd /opt/kangle-build
 │   └── compose.sh          # Compose 命令与编排文件解析 / .env 读取 / 端口就绪
 ├── docker-compose.yml      # 主编排文件（full：含 MySQL / phpMyAdmin）
 ├── docker-compose.cdn.yml  # CDN-only 主编排文件（不含 mysql / 3313）
+├── docker-compose.socket-proxy.yml  # 可选：Docker Socket API 白名单代理
 ├── docker-compose.override.yml   # add_php.sh 生成的 PHP 扩展编排（本地生成，不入库）
 ├── kangle/                 # 主容器（kangle + easypanel + 内置 PHP 7.4）
 ├── php-fpm/                # 额外 PHP-FPM 容器 Dockerfile
 ├── mysql/                  # MySQL 容器与初始化脚本
 ├── official-web/           # 项目官网静态页
+├── tools/
+│   └── php8-audit.sh       # PHP 8 兼容性静态审计（--strict 阻断高危项）
+├── tests/
+│   └── smoke.sh            # 冒烟测试：--static 静态 / --up 真实起容器
+├── docs/
+│   └── migration-plan.md   # CentOS 7 / PHP 8 / 编排去重演进方案
 ├── data/                   # 持久化数据（bind 挂载）
 │   ├── kangle/             # Kangle / EasyPanel 配置与站点数据
 │   ├── mysql/              # MySQL 数据文件
 │   ├── acme/               # acme.sh 数据
 │   └── homeftp/            # 站点家目录（/home/ftp）
-├── Makefile                # 运维入口：make install/upgrade/backup/lint
-├── .github/workflows/ci.yml# CI：bash -n / shellcheck / php -l / compose config
+├── Makefile                # 运维入口：make install/upgrade/backup/lint/smoke
+├── CHANGELOG.md            # 版本变更记录（tag 发布时校验版本一致）
+├── .github/workflows/      # CI / integration / release
 └── .editorconfig           # 统一缩进与行尾
 ```
 
@@ -234,8 +242,28 @@ make install              # 等同 ./install.sh
 make upgrade ARGS="--yes" # 等同 ./upgrade.sh --yes
 make add-php PHP=8.2      # 等同 ./add_php.sh 8.2
 make backup               # 离线备份 ./data 与 .env 到 backups/
-make lint                 # bash -n + shellcheck + php -l + compose config
+make lint                 # bash -n + shellcheck + php -l + PHP8 审计 + compose config
+make smoke                # 静态冒烟（无 Docker 也可跑）
+make smoke-up             # 真实起容器冒烟（构建 + 健康 + HTTP + SQLite）
 ```
+
+## 质量门禁与发布
+
+- CI 每次 push/PR：`bash -n`、`shellcheck(error)`、`php -l`、`php8-audit --strict`、
+  `compose config`、静态冒烟。
+- `integration` 工作流每周一自动起真实容器做端到端冒烟，也可手动触发。
+- 发布：打 `vX.Y.Z` 标签，工作流会校验 `EASYPANEL_VERSION` 与标签一致后创建 Release。
+
+## 可选：Docker Socket 代理
+
+kangle 直挂 `/var/run/docker.sock` 等价宿主 root。可启用白名单代理收敛调用面：
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.socket-proxy.yml up -d
+```
+
+说明：这是纵深防御而非沙箱；基础编排的 socket 直挂不会自动移除，详见
+[docs/migration-plan.md](docs/migration-plan.md) 第 4 节。
 
 ## 添加 PHP 版本
 

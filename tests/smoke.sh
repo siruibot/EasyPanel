@@ -1,0 +1,139 @@
+#!/usr/bin/env bash
+#
+# tests/smoke.sh — EasyPanel 冒烟测试
+#
+#   ./tests/smoke.sh --static   静态校验（无 Docker 也可跑；CI 默认）
+#   ./tests/smoke.sh --up       真实起容器：构建 → 健康等待 → HTTP 探活 → SQLite 校验
+#
+# 设计原则：
+#   - --static 不做任何破坏性操作，可在任意开发机运行
+#   - --up 会创建 ./data 下的运行时数据；结束时只 down，不删数据卷
+#   - 不修改已存在的 .env（仅临时生成用于 compose config）
+#
+# shellcheck shell=bash
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+
+MODE="${1:---static}"
+PASS=0
+FAIL=0
+
+ok()   { echo -e "\033[1;32m[PASS]\033[0m $*"; PASS=$((PASS + 1)); }
+bad()  { echo -e "\033[1;31m[FAIL]\033[0m $*"; FAIL=$((FAIL + 1)); }
+info() { echo -e "\033[1;36m[ .. ]\033[0m $*"; }
+
+require_cmd() {
+  command -v "$1" >/dev/null 2>&1 || { bad "缺少命令: $1"; return 1; }
+}
+
+static_check() {
+  info "1/4 shell 语法"
+  local f
+  for f in install.sh upgrade.sh uninstall.sh add_php.sh mirror.sh dns.sh lib/*.sh tools/*.sh kangle/entrypoint.sh; do
+    if bash -n "$f" 2>/dev/null; then ok "bash -n $f"; else bad "bash -n $f"; fi
+  done
+
+  info "2/4 shellcheck（error 级）"
+  if command -v shellcheck >/dev/null 2>&1; then
+    if shellcheck -x -S error install.sh upgrade.sh uninstall.sh add_php.sh \
+        mirror.sh dns.sh lib/*.sh tools/*.sh kangle/entrypoint.sh; then
+      ok "shellcheck"
+    else
+      bad "shellcheck"
+    fi
+  else
+    info "跳过：shellcheck 未安装"
+  fi
+
+  info "3/4 PHP 8 兼容审计"
+  if [[ -x tools/php8-audit.sh ]]; then
+    if tools/php8-audit.sh --strict >/tmp/php8-audit.log 2>&1; then
+      ok "PHP 8 高危项为 0"
+    else
+      bad "PHP 8 存在高危不兼容项（见 /tmp/php8-audit.log）"
+    fi
+  else
+    bad "tools/php8-audit.sh 缺失或不可执行"
+  fi
+
+  info "4/4 compose 编排解析"
+  if command -v docker >/dev/null 2>&1 && docker compose version >/dev/null 2>&1; then
+    local tmp_env=0
+    if [[ ! -f .env ]]; then cp .env.example .env; tmp_env=1; fi
+    if docker compose -f docker-compose.yml config >/dev/null 2>&1; then ok "full 编排"; else bad "full 编排"; fi
+    if docker compose -f docker-compose.cdn.yml config >/dev/null 2>&1; then ok "cdn 编排"; else bad "cdn 编排"; fi
+    [[ "$tmp_env" -eq 1 ]] && rm -f .env
+  else
+    info "跳过：docker compose 不可用"
+  fi
+}
+
+integration_check() {
+  require_cmd docker || exit 1
+  docker compose version >/dev/null 2>&1 || { bad "docker compose 不可用"; exit 1; }
+
+  if [[ ! -f .env ]]; then
+    cp .env.example .env
+    info "已临时生成 .env（来自 .env.example）"
+  fi
+
+  COMPOSE=(docker compose -f docker-compose.yml)
+  cleanup() {
+    info "清理容器（保留 ./data）"
+    "${COMPOSE[@]}" down >/dev/null 2>&1 || true
+  }
+  trap cleanup EXIT
+
+  info "构建并启动（首次构建耗时较长）"
+  "${COMPOSE[@]}" up -d --build
+
+  info "等待 kangle 健康状态"
+  local i status
+  for i in $(seq 1 90); do
+    status="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' kangle 2>/dev/null || echo missing)"
+    [[ "$status" == "healthy" ]] && break
+    [[ "$status" == "unhealthy" ]] && break
+    sleep 2
+  done
+  [[ "$status" == "healthy" ]] && ok "kangle healthy" || bad "kangle 健康状态: $status"
+
+  info "HTTP 探活"
+  # 不使用 -f：面板登录页可能返回 302/401，只要 HTTP 栈有响应即视为存活
+  if curl -sS -m 5 -o /dev/null http://127.0.0.1:3311/; then ok "3311 kangle 管理端口"; else bad "3311"; fi
+  if curl -sS -m 5 -o /dev/null http://127.0.0.1:3312/; then ok "3312 easypanel 后台"; else bad "3312"; fi
+
+  info "SQLite 主库"
+  if docker exec kangle sh -c 'test -s /vhs/kangle/etc/vhs.db'; then ok "vhs.db 存在且非空"; else bad "vhs.db 缺失/为空"; fi
+
+  info "MySQL 就绪"
+  local mysql_pass
+  mysql_pass="$(grep -E '^MYSQL_ROOT_PASSWORD=' .env | head -1 | cut -d= -f2- | tr -d '"')"
+  if docker exec mysql8 mysqladmin ping -h127.0.0.1 -uroot -p"$mysql_pass" >/dev/null 2>&1; then
+    ok "mysql ping"
+  else
+    bad "mysql ping"
+  fi
+}
+
+echo "=============================================="
+echo " EasyPanel smoke test ($MODE)"
+echo "=============================================="
+
+case "$MODE" in
+  --static) static_check ;;
+  --up)     integration_check ;;
+  *)
+    echo "用法: $0 [--static|--up]" >&2
+    exit 2
+    ;;
+esac
+
+echo "----------------------------------------------"
+echo " PASS=$PASS FAIL=$FAIL"
+if [[ "$FAIL" -gt 0 ]]; then
+  echo "结果：失败"
+  exit 1
+fi
+echo "结果：通过"

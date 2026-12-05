@@ -1,0 +1,34 @@
+# Changelog
+
+本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 与
+[语义化版本](https://semver.org/lang/zh-CN/)。发布由 `vX.Y.Z` 标签触发，
+并校验 `runtime.php` 中的 `EASYPANEL_VERSION` 与标签一致。
+
+## [Unreleased]
+
+### Added
+- `Makefile`：`install / upgrade / uninstall / add-php / backup / lint / smoke` 统一入口。
+- `tests/smoke.sh`：静态校验（`--static`）与真实起容器冒烟（`--up`）。
+- `tools/php8-audit.sh`：PHP 8 兼容性静态审计，`--strict` 可作为迁移门禁。
+- CI：`bash -n`、`shellcheck(error)`、`php -l`、`compose config`、PHP 8 审计。
+- Release 工作流：标签发布 + 版本一致性校验。
+- 可选 `docker-compose.socket-proxy.yml`：Docker Socket API 白名单代理。
+
+### Changed
+- `install.sh` 拆分为编排入口，系统/Docker/BBR 下沉到 `lib/os.sh`，Compose 能力下沉到 `lib/compose.sh`。
+- `upgrade.sh / uninstall.sh / add_php.sh` 复用统一 Compose 逻辑。
+- kangle / php-fpm 增加 `no-new-privileges`；kangle 增加 3311 健康检查。
+- php-fpm 镜像加入 OPcache 基线并关闭 `expose_php`。
+- 固定基础镜像小版本：`centos:7.9.2009`、`mysql:8.0`。
+
+### Fixed
+- `entrypoint.sh` 使用 `curl | sh` 安装 acme.sh → 固定版本 + sha256 校验。
+- 面板 38 处 `define(CONST, ...)` 未加引号（PHP 8 会致命）统一修正。
+- 会话启用 `use_strict_mode`；口令/流水号改用 CSPRNG。
+- SQLite 连接设置 `busy_timeout=5000`。
+- 修复 `dispatch` / `checkIfActive` / `is_mobile_request` / `out_error` 未定义索引。
+- 修正 `define(TPL_ROOT)` 常量名与重复拼接的页面标题。
+
+## [2.6.30]
+
+- 基线版本（见仓库历史提交）。
