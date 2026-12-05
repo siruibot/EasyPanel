@@ -143,6 +143,8 @@ else
 fi
 has install.sh '--site-sync-target' && ok "install.sh 支持 --site-sync-target" || bad "install.sh 缺站点发布参数"
 has site-sync.sh 'restore_backup' && ok "site-sync 失败自动回滚" || bad "site-sync 缺回滚逻辑"
+has site-sync.sh 'tar -tzf "$BK_FILE"' && ok "site-sync 备份创建后校验" || bad "site-sync 备份未校验"
+has site-sync.sh 'RESTORE_TMP\|restore_tmp' && ok "site-sync 回滚先解压到临时目录" || bad "site-sync 回滚仍先清空目标"
 has site-sync.sh "--exclude='.well-known/'" && ok "site-sync 保留 .well-known" || bad "site-sync 未保留 .well-known"
 has Makefile '^site-sync:' && ok "Makefile 提供 site-sync 目标" || bad "Makefile 缺 site-sync 目标"
 if out="$("$ROOT/site-sync.sh" --target=/etc/ssl 2>&1)"; then

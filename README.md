@@ -250,7 +250,7 @@ SITE_SYNC_KEEP=3                           # 保留最近几份发布前备份�
 
 - 使用 `rsync -a --delete --delay-updates` 收敛目标目录：仓库里删除的文件会同步删除；没有 rsync 时退回 `cp` 全量覆盖。
 - 默认排除 `.git/`、`.DS_Store`，并**保留目标的 `.well-known/`**，不影响 ACME HTTP 校验。
-- 每次发布前先 `tar.gz` 备份到 `/var/lib/kangle-net/site-sync-backups/`（`0600`），发布后校验 `index.html`，失败自动回滚。
+- 每次发布前先 `tar.gz` 备份到 `/var/lib/kangle-net/site-sync-backups/`（`0600`），备份创建后校验；发布后校验 `index.html`，失败自动回滚。回滚先解压到临时目录，成功后才替换目标，避免备份损坏时清空站点。
 - 目标目录必须是已存在的绝对路径；拒绝 `/`、`/etc`、`/usr`、`/var/lib` 等系统目录及其子目录，拒绝项目根、项目父目录与项目内路径；目标非空且没有 `index.html` 时需 `--force`，防止误删其他站点。
 - 单实例 `flock` 锁，可与自动更新、手动发布并行调用而不互相冲突。
 - 目标已与仓库一致时直接返回，不重复备份或写入；差异比较失败会明确报错，不会误报“已是最新”。

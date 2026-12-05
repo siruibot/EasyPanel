@@ -201,16 +201,32 @@ if ! tar -C "$TARGET_DIR" -czf "$BK_FILE" . 2>/dev/null; then
   rm -f "$BK_FILE"
   die "目标目录备份失败，已中止发布"
 fi
+if ! tar -tzf "$BK_FILE" >/dev/null 2>&1; then
+  rm -f "$BK_FILE"
+  die "备份校验失败，已中止发布（目标目录未改动）"
+fi
 chmod 600 "$BK_FILE" 2>/dev/null || true
 
 restore_backup() {
   warn "发布失败，正在从备份回滚：$BK_FILE"
-  find "$TARGET_DIR" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} + 2>/dev/null || true
-  if tar -C "$TARGET_DIR" -xzf "$BK_FILE" 2>/dev/null; then
-    ok "已回滚到发布前状态"
-  else
-    warn "回滚失败，请手动从 $BK_FILE 恢复"
+  local restore_tmp
+  restore_tmp="$(mktemp -d "$BACKUP_DIR/restore.XXXXXX" 2>/dev/null)" || {
+    warn "无法创建回滚临时目录，请手动从 $BK_FILE 恢复"
+    return 1
+  }
+  # 先完整解压并验证，成功后再替换目标，避免备份损坏时把现有目录清空。
+  if ! tar -C "$restore_tmp" -xzf "$BK_FILE" 2>/dev/null; then
+    rm -rf "$restore_tmp"
+    warn "备份解压失败，目标目录保持原状；请手动从 $BK_FILE 恢复"
+    return 1
   fi
+  find "$TARGET_DIR" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} + 2>/dev/null || true
+  if ! cp -a "$restore_tmp/." "$TARGET_DIR/" 2>/dev/null; then
+    warn "回滚复制不完整，请手动从 $BK_FILE 恢复"
+  else
+    ok "已回滚到发布前状态"
+  fi
+  rm -rf "$restore_tmp"
 }
 
 say "发布 $SOURCE_DIR -> $TARGET_DIR"
