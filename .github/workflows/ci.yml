@@ -38,6 +38,9 @@ jobs:
       - name: SQL 注入面审计
         run: tools/sql-audit.sh --strict
 
+      - name: 命令/文件攻击面审计
+        run: tools/exec-audit.sh --strict
+
   php:
     name: PHP ${{ matrix.php }} 语法检查
     runs-on: ubuntu-latest

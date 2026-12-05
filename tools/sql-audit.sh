@@ -27,14 +27,15 @@ if [[ ${#FILES[@]} -eq 0 ]]; then
   exit 2
 fi
 
+# 规则表：名称|级别(high/medium)|说明|扩展正则（正则必须放最后，避免被 IFS 拆坏）
 RULES=(
-  'raw_superglobal_sql|(SELECT|INSERT|UPDATE|DELETE)[^\n]*\$_(GET|POST|REQUEST|COOKIE)|high|SQL 字符串直接拼接超全局变量'
-  'raw_superglobal_where|WHERE[^\n]*\$_(GET|POST|REQUEST|COOKIE)|high|WHERE 子句直接拼接超全局变量'
-  'eval_input|eval[[:space:]]*\([^;]*\$_(GET|POST|REQUEST|COOKIE)|high|eval 执行外部输入'
-  'extract_input|extract[[:space:]]*\([[:space:]]*\$_(GET|POST|REQUEST|COOKIE)|high|extract 外部输入（变量覆盖）'
-  'include_input|(include|require)(_once)?[[:space:]]*\(?[[:space:]]*\$_(GET|POST|REQUEST|COOKIE)|high|文件包含外部输入（RFI）'
-  'order_by_concat|ORDER[[:space:]]+BY[^\n]*\$|medium|ORDER BY 拼接变量，需确认白名单'
-  'limit_concat|(^|[^A-Z_])LIMIT[[:space:]][^\n]*\$|medium|LIMIT 拼接变量，需确认 intval/数值运算'
+  'raw_superglobal_sql|high|SQL 字符串直接拼接超全局变量|(SELECT|INSERT|UPDATE|DELETE)[^\n]*\$_(GET|POST|REQUEST|COOKIE)'
+  'raw_superglobal_where|high|WHERE 子句直接拼接超全局变量|WHERE[^\n]*\$_(GET|POST|REQUEST|COOKIE)'
+  'eval_input|high|eval 执行外部输入|eval[[:space:]]*\([^;]*\$_(GET|POST|REQUEST|COOKIE)'
+  'extract_input|high|extract 外部输入（变量覆盖）|extract[[:space:]]*\([[:space:]]*\$_(GET|POST|REQUEST|COOKIE)'
+  'include_input|high|文件包含外部输入（RFI）|(include|require)(_once)?[[:space:]]*\(?[[:space:]]*\$_(GET|POST|REQUEST|COOKIE)'
+  'order_by_concat|medium|ORDER BY 拼接变量，需确认白名单|ORDER[[:space:]]+BY[^\n]*\$'
+  'limit_concat|medium|LIMIT 拼接变量，需确认 intval/数值运算|(^|[^A-Z_])LIMIT[[:space:]][^\n]*\$'
 )
 
 total=0
@@ -43,7 +44,7 @@ printf '%-20s %-8s %s\n' '规则' '计数' '说明'
 printf '%s\n' '--------------------------------------------------------------------'
 
 for rule in "${RULES[@]}"; do
-  IFS='|' read -r name regex level desc <<<"$rule"
+  IFS='|' read -r name level desc regex <<<"$rule"
   matches=$(grep -E -n -H -- "$regex" "${FILES[@]}" 2>/dev/null \
     | grep -vE ':[0-9]+:[[:space:]]*(//|\*|/\*|#)' || true)
   if [[ -z "$matches" ]]; then count=0; else count=$(printf '%s\n' "$matches" | wc -l | tr -d ' '); fi

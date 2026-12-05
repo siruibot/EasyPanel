@@ -36,6 +36,7 @@ jobs:
             mirror.sh dns.sh lib/*.sh tools/*.sh kangle/entrypoint.sh
           tools/php8-audit.sh --strict
           tools/sql-audit.sh --strict
+          tools/exec-audit.sh --strict
 
       - name: PHP 门禁
         uses: shivammathur/setup-php@v2

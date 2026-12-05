@@ -96,13 +96,17 @@ class UtilsAPI extends API
 		@exec('ipconfig /all', $macarr);
 
 		if (!$macarr) {
-			$ipconfig = $_SERVER['WINDIR'] . '\\system32\\ipconfig.exe';
+			// WINDIR 虽来自宿主环境，仍统一 escapeshellarg，避免环境被污染时拼接出额外参数
+			$windir = isset($_SERVER['WINDIR']) ? $_SERVER['WINDIR'] : '';
+			if ($windir !== '') {
+				$ipconfig = $windir . '\\system32\\ipconfig.exe';
 
-			if (is_file($ipconfig)) {
-				@exec($ipconfig . ' /all', $macarr);
-			}
-			else {
-				@exec($_SERVER['WINDIR'] . '\\system\\ipconfig.exe /all', $macarr);
+				if (is_file($ipconfig)) {
+					@exec(escapeshellarg($ipconfig) . ' /all', $macarr);
+				}
+				else {
+					@exec(escapeshellarg($windir . '\\system\\ipconfig.exe') . ' /all', $macarr);
+				}
 			}
 		}
 

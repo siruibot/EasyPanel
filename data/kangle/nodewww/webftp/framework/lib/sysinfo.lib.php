@@ -123,7 +123,11 @@ function GetWMI($wmi, $strClass, $strValue = array())
 		$arrInstance = array();
 
 		foreach ($arrProp as $propItem) {
-			eval ('$value = $objItem->' . $propItem->Name . ';');
+			// 用动态属性访问替代 eval；属性名先做标识符校验，避免把外部字符串当代码执行
+			$value = null;
+			if (preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $propItem->Name)) {
+				$value = $objItem->{$propItem->Name};
+			}
 
 			if (empty($strValue)) {
 				$arrInstance[$propItem->Name] = trim($value);

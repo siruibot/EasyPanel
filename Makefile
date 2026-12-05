@@ -8,7 +8,7 @@ SHELL := /bin/bash
 ARGS  ?=
 
 .DEFAULT_GOAL := help
-.PHONY: help install upgrade uninstall add-php backup lint shellcheck php-lint php8-audit sql-audit compose-config smoke smoke-up doctor test
+.PHONY: help install upgrade uninstall add-php backup lint shellcheck php-lint php8-audit sql-audit exec-audit compose-config smoke smoke-up doctor test
 
 help: ## 显示可用目标
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -54,7 +54,7 @@ backup: ## 离线一致性备份（短暂停机 + 完整性校验）
 	fi; \
 	echo "恢复服务..."; $$dc $$files up -d
 
-lint: shellcheck php-lint php8-audit sql-audit compose-config ## 全量静态校验
+lint: shellcheck php-lint php8-audit sql-audit exec-audit compose-config ## 全量静态校验
 
 shellcheck: ## Shell 语法与静态检查（仅 error 级阻断）
 	@for f in install.sh upgrade.sh uninstall.sh add_php.sh mirror.sh dns.sh lib/*.sh tools/*.sh tests/*.sh kangle/entrypoint.sh; do \
@@ -85,6 +85,9 @@ php8-audit: ## PHP 8 兼容性审计（高危项阻断）
 
 sql-audit: ## SQL 注入面静态审计（高危项阻断）
 	@tools/sql-audit.sh --strict
+
+exec-audit: ## 命令/文件/反序列化攻击面审计（高危项阻断）
+	@tools/exec-audit.sh --strict
 
 smoke: ## 静态冒烟（无 Docker 也可跑）
 	@tests/smoke.sh --static

@@ -11,6 +11,7 @@
 - `tests/smoke.sh`：静态校验（`--static`）与真实起容器冒烟（`--up`）。
 - `tools/doctor.sh`：只读部署体检（运行时 / .env / 容器健康 / 端口 / 磁盘 / 备份完整性）。
 - `tools/sql-audit.sh`：SQL 注入面静态审计，`--strict` 作为 CI 门禁。
+- `tools/exec-audit.sh`：命令 / 文件 / 反序列化攻击面审计，含 shell 拼接人工复核清单。
 - `upgrade.sh`：升级后优先等待容器 healthcheck 变为 healthy，旧镜像自动回退端口探测。
 - `tools/php8-audit.sh`：PHP 8 兼容性静态审计，`--strict` 可作为迁移门禁。
 - CI：`bash -n`、`shellcheck(error)`、`php -l`、`compose config`、PHP 8 审计。
@@ -37,6 +38,9 @@
 - `db_escape()` 由「无返回值的 HTML 转义」修正为「返回单引号翻倍的 SQL 转义」。
 - DAO `FIELD_TYPE_DATETIME` 仅放行数据库时间表达式，其余按字符串转义。
 - `ORDER BY` 增加 `safeOrder()` 白名单，非法排序回落到默认值。
+- 修复审计脚本分隔符缺陷：正则内含 `|` 导致高危规则被截断（php8/sql/exec 三处）。
+- `utils.api.php` 的 WINDIR 命令拼接统一 `escapeshellarg`。
+- `sysinfo.lib.php` 用动态属性访问替代 `eval`，并对属性名做标识符校验。
 - 修正 `define(TPL_ROOT)` 常量名与重复拼接的页面标题。
 
 ## [2.6.30]
