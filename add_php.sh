@@ -128,6 +128,13 @@ EOF
         PHP_VERSION: "$v"
     container_name: $CONTAINER_PREFIX$key
     restart: unless-stopped
+    # 就绪判定：9000 端口可建立连接（仅检查端口，不触发业务请求）
+    healthcheck:
+      test: ["CMD-SHELL", "php -r 'exit(@fsockopen(\\"127.0.0.1\\",9000)?0:1);'"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
     # 禁止提权：php-fpm 无需 setuid 二进制即可运行
     security_opt:
       - no-new-privileges:true

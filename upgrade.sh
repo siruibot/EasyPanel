@@ -202,6 +202,20 @@ fi
 
 NEW_SHORT="$(git rev-parse --short HEAD)"
 
+# ───────────────────── 阶段一·五：磁盘空间预检（仅备份模式）─────────────────────
+# 备份体积约等于 data/ 体积；提前校验，避免先停机再因磁盘不足失败。
+if [[ "$DO_BACKUP" -eq 1 ]]; then
+  DATA_KB=0
+  for d in data/kangle data/mysql data/homeftp data/acme; do
+    [[ -d "$d" ]] && DATA_KB=$((DATA_KB + $(du -sk "$d" | awk '{print $1}')))
+  done
+  AVAIL_KB="$(df -Pk . | awk 'NR==2{print $4}')"
+  NEED_KB=$((DATA_KB * 12 / 10))
+  if [[ "$AVAIL_KB" =~ ^[0-9]+$ && "$AVAIL_KB" -lt "$NEED_KB" ]]; then
+    die "磁盘空间不足：数据约 $((DATA_KB / 1024))MB，备份需约 $((NEED_KB / 1024))MB，当前可用 $((AVAIL_KB / 1024))MB。请清理后重试（服务未受影响）。"
+  fi
+fi
+
 # ───────────────────────── 阶段二：停机与备份 ─────────────────────────
 log "停止容器（bind 数据卷不受影响）..."
 $DC "${COMPOSE_FILES[@]}" down --remove-orphans >/dev/null 2>&1 || true
@@ -224,12 +238,18 @@ if [[ "$DO_BACKUP" -eq 1 ]]; then
     BK_FILE=""
   else
     log "升级前备份业务数据与本地配置 -> $BK_FILE"
-    if tar -czf "$BK_FILE" "${BACKUP_TARGETS[@]}" 2>/dev/null; then
-      ok "备份完成: $BK_FILE ($(du -h "$BK_FILE" | cut -f1))"
+    if tar -czf "$BK_FILE" "${BACKUP_TARGETS[@]}" 2>/dev/null && tar -tzf "$BK_FILE" >/dev/null 2>&1; then
+      # 附带校验和，便于异地留存后确认备份未被截断/篡改
+      if command -v sha256sum >/dev/null 2>&1; then
+        sha256sum "$BK_FILE" > "$BK_FILE.sha256"
+      elif command -v shasum >/dev/null 2>&1; then
+        shasum -a 256 "$BK_FILE" > "$BK_FILE.sha256"
+      fi
+      ok "备份完成并已校验: $BK_FILE ($(du -h "$BK_FILE" | cut -f1))"
     else
-      rm -f "$BK_FILE"
+      rm -f "$BK_FILE" "$BK_FILE.sha256"
       restore_service
-      die "备份失败，已中止升级并恢复到 $BASE_SHORT（数据未做任何改动）。请检查磁盘空间后重试。"
+      die "备份失败或校验不通过，已中止升级并恢复到 $BASE_SHORT（数据未做任何改动）。请检查磁盘空间后重试。"
     fi
   fi
 else

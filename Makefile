@@ -27,16 +27,32 @@ add-php: ## 接入额外 PHP 版本（make add-php PHP=8.2）
 	@test -n "$(PHP)" || { echo "用法: make add-php PHP=8.2"; exit 1; }
 	./add_php.sh $(PHP)
 
-backup: ## 离线备份业务数据到 backups/
+backup: ## 离线一致性备份（短暂停机 + 完整性校验）
 	@mkdir -p backups
-	@ts=$$(date '+%Y%m%d-%H%M%S'); f="backups/manual-backup-$$ts.tar.gz"; \
+	@set -e; \
+	ts=$$(date '+%Y%m%d-%H%M%S'); f="backups/manual-backup-$$ts.tar.gz"; \
+	if docker compose version >/dev/null 2>&1; then dc="docker compose"; \
+	elif command -v docker-compose >/dev/null 2>&1; then dc="docker-compose"; \
+	else echo "未找到 docker compose"; exit 1; fi; \
+	co="docker-compose.yml"; \
+	if [ "$$(cat .install_mode 2>/dev/null)" = "cdn" ]; then co="docker-compose.cdn.yml"; fi; \
+	files="-f $$co"; \
+	if [ -f docker-compose.override.yml ]; then files="$$files -f docker-compose.override.yml"; fi; \
+	echo "短暂停机以获取一致性备份..."; \
+	$$dc $$files down --remove-orphans >/dev/null 2>&1 || true; \
 	targets=""; \
 	for d in data/kangle data/mysql data/homeftp data/acme; do \
-		[ -d "$$d" ] && targets="$$targets $$d"; done; \
-	[ -f .env ] && targets="$$targets .env"; \
-	[ -f docker-compose.override.yml ] && targets="$$targets docker-compose.override.yml"; \
-	[ -n "$$targets" ] || { echo "未发现可备份内容"; exit 0; }; \
-	tar -czf "$$f" $$targets && echo "备份完成: $$f"
+		if [ -d "$$d" ]; then targets="$$targets $$d"; fi; \
+	done; \
+	if [ -f .env ]; then targets="$$targets .env"; fi; \
+	if [ -f docker-compose.override.yml ]; then targets="$$targets docker-compose.override.yml"; fi; \
+	if [ -z "$$targets" ]; then echo "未发现可备份内容"; else \
+		if tar -czf "$$f" $$targets && tar -tzf "$$f" >/dev/null 2>&1; then \
+			if command -v sha256sum >/dev/null 2>&1; then sha256sum "$$f" > "$$f.sha256"; fi; \
+			echo "备份完成并已校验: $$f"; \
+		else rm -f "$$f"; echo "备份失败"; fi; \
+	fi; \
+	echo "恢复服务..."; $$dc $$files up -d
 
 lint: shellcheck php-lint php8-audit compose-config ## 全量静态校验
 

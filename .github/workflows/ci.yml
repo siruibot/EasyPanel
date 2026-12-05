@@ -36,15 +36,20 @@ jobs:
         run: tools/php8-audit.sh --strict
 
   php:
-    name: 面板 PHP 语法检查
+    name: PHP ${{ matrix.php }} 语法检查
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # 7.4 = 当前生产运行时；8.2 = 迁移目标，先保证语法层可解析
+        php: ['7.4', '8.2']
     steps:
       - uses: actions/checkout@v4
 
-      - name: 安装 PHP 7.4
+      - name: 安装 PHP ${{ matrix.php }}
         uses: shivammathur/setup-php@v2
         with:
-          php-version: '7.4'
+          php-version: ${{ matrix.php }}
           coverage: none
 
       - name: php -l（框架与面板代码）

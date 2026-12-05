@@ -13,8 +13,12 @@
 - CI：`bash -n`、`shellcheck(error)`、`php -l`、`compose config`、PHP 8 审计。
 - Release 工作流：标签发布 + 版本一致性校验。
 - 可选 `docker-compose.socket-proxy.yml`：Docker Socket API 白名单代理。
+- CI 增加 PHP 8.2 语法矩阵，与 7.4 并行验证。
 
 ### Changed
+- `upgrade.sh` 增加备份前磁盘空间预检，并对备份做 `tar -tzf` 完整性校验 + sha256 留存。
+- `make backup` 改为停容器后的离线一致性备份，同样做完整性校验与 sha256。
+- `add_php.sh` 生成的 php-fpm 服务增加 9000 端口健康检查。
 - `install.sh` 拆分为编排入口，系统/Docker/BBR 下沉到 `lib/os.sh`，Compose 能力下沉到 `lib/compose.sh`。
 - `upgrade.sh / uninstall.sh / add_php.sh` 复用统一 Compose 逻辑。
 - kangle / php-fpm 增加 `no-new-privileges`；kangle 增加 3311 健康检查。

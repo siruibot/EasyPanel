@@ -241,7 +241,7 @@ make help                 # 查看全部目标
 make install              # 等同 ./install.sh
 make upgrade ARGS="--yes" # 等同 ./upgrade.sh --yes
 make add-php PHP=8.2      # 等同 ./add_php.sh 8.2
-make backup               # 离线备份 ./data 与 .env 到 backups/
+make backup               # 离线一致性备份（短暂停机，含 tar 校验 + sha256）
 make lint                 # bash -n + shellcheck + php -l + PHP8 审计 + compose config
 make smoke                # 静态冒烟（无 Docker 也可跑）
 make smoke-up             # 真实起容器冒烟（构建 + 健康 + HTTP + SQLite）
