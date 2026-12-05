@@ -62,7 +62,7 @@ shellcheck: ## Shell 语法与静态检查（仅 error 级阻断）
 	done
 	@if command -v shellcheck >/dev/null 2>&1; then \
 		shellcheck -x -S error install.sh upgrade.sh uninstall.sh add_php.sh \
-			mirror.sh dns.sh lib/*.sh tools/*.sh tests/*.sh kangle/entrypoint.sh; \
+			mirror.sh dns.sh auto-update.sh lib/*.sh tools/*.sh tests/*.sh kangle/entrypoint.sh; \
 	else echo "shellcheck 未安装，已跳过（bash -n 已通过）"; fi
 
 php-lint: ## 面板 PHP 语法检查
@@ -100,5 +100,17 @@ smoke-up: ## 真实起容器冒烟（构建 + 健康 + HTTP + SQLite）
 
 doctor: ## 只读部署体检（容器 / 端口 / 磁盘 / 备份）
 	@tools/doctor.sh
+
+auto-update: ## 立即检查并同步 origin 最新代码
+	@./auto-update.sh
+
+auto-update-check: ## 只检查是否有更新
+	@./auto-update.sh --check
+
+auto-update-status: ## 查看自动更新调度与最近结果
+	@./auto-update.sh --status
+
+auto-update-schedule: ## 安装 / 更新每日定时任务
+	@./auto-update.sh --install-schedule
 
 test: lint os-test smoke ## 兼容别名

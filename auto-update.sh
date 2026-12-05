@@ -1,0 +1,347 @@
+#!/usr/bin/env bash
+#
+# auto-update.sh — EasyPanel 自动同步仓库最新代码
+#
+# 设计目标：零操作、可预期、失败不升级。
+#   - 定时检查 origin 当前分支；仅在本地落后且可快进（fast-forward）时升级。
+#   - 工作区有未提交改动、分支分叉、远端不可达、上一次同版本升级失败时，一律跳过。
+#   - 真正的升级动作完全复用 upgrade.sh（停机备份 -> 重建 -> 健康检查 -> 失败回滚），
+#     本脚本只负责「何时升级」，不重复实现升级逻辑。
+#   - 同一时间只允许一个实例运行；不会与手动 `upgrade.sh` 并发。
+#
+# 用法：
+#   ./auto-update.sh                     # 检查并升级（systemd timer / cron 调用）
+#   ./auto-update.sh --check             # 只检查是否有更新，不改动代码
+#   ./auto-update.sh --force             # 即使版本相同也执行一次 upgrade.sh
+#   ./auto-update.sh --status            # 查看最近一次结果与调度状态
+#   ./auto-update.sh --install-schedule  # 安装每日定时任务（systemd timer，缺失时用 cron）
+#   ./auto-update.sh --remove-schedule   # 移除定时任务
+#   ./auto-update.sh --time=04:30        # 配合 --install-schedule 指定执行时间
+#
+# 配置（写在项目 .env，已被 .gitignore 排除）：
+#   AUTO_UPDATE=1            # 1 开启 / 0 关闭（默认 1）
+#   AUTO_UPDATE_TIME=04:30   # 每日检查时间（安装定时任务时读取）
+#   AUTO_UPDATE_LOG=/var/log/easypanel-auto-update.log
+#
+set -euo pipefail
+
+PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$PROJECT_DIR"
+
+log()  { echo -e "\033[1;36m[auto-update]\033[0m $*"; }
+ok()   { echo -e "\033[1;32m[ ok ]\033[0m $*"; }
+warn() { echo -e "\033[1;33m[warn]\033[0m $*"; }
+die()  { echo -e "\033[1;31m[error]\033[0m $*" >&2; exit 1; }
+
+# shellcheck source=lib/common.sh
+[[ -f lib/common.sh ]] && . lib/common.sh
+STATE_DIR="${STATE_DIR:-/var/lib/kangle-net}"
+mkdir -p "$STATE_DIR" 2>/dev/null || STATE_DIR="$PROJECT_DIR/.state"
+
+LOCK_FILE="$STATE_DIR/auto-update.lock"
+STATUS_FILE="$STATE_DIR/auto-update.status"
+FAILED_FILE="$STATE_DIR/auto-update.failed"
+UNIT_NAME="easypanel-auto-update"
+CRON_FILE="/etc/cron.d/easypanel-auto-update"
+
+ACTION="update"
+FORCE=0
+SCHED_TIME=""
+for a in "$@"; do
+  case "$a" in
+    --check)            ACTION="check" ;;
+    --force)            FORCE=1 ;;
+    --status)           ACTION="status" ;;
+    --install-schedule) ACTION="install-schedule" ;;
+    --remove-schedule)  ACTION="remove-schedule" ;;
+    --time=*)           SCHED_TIME="${a#*=}" ;;
+    --yes|-y)           : ;;   # 兼容：自动模式本身就是非交互
+    -h|--help)          sed -n '3,24p' "$0"; exit 0 ;;
+    *) warn "未知参数: $a" ;;
+  esac
+done
+
+# 从 .env 读取配置项；不 source，避免执行任意内容
+env_get() {   # $1=key $2=default
+  local key="$1" def="$2" v=""
+  if [[ -f "$PROJECT_DIR/.env" ]]; then
+    v="$(sed -n "s/^[[:space:]]*${key}[[:space:]]*=[[:space:]]*//p" "$PROJECT_DIR/.env" | tail -1)"
+    v="${v%\"}"; v="${v#\"}"; v="${v%\'}"; v="${v#\'}"
+  fi
+  [[ -n "$v" ]] && printf '%s' "$v" || printf '%s' "$def"
+}
+
+AUTO_UPDATE="$(env_get AUTO_UPDATE 1)"
+SCHED_TIME="${SCHED_TIME:-$(env_get AUTO_UPDATE_TIME 04:30)}"
+LOG_FILE="$(env_get AUTO_UPDATE_LOG /var/log/easypanel-auto-update.log)"
+
+write_status() {   # $1=state $2=head $3=message
+  {
+    echo "TIME=$(date -Is 2>/dev/null || date '+%Y-%m-%dT%H:%M:%S%z')"
+    echo "STATE=$1"
+    echo "HEAD=${2:-}"
+    echo "MESSAGE=$3"
+  } > "$STATUS_FILE" 2>/dev/null || true
+}
+
+rotate_log() {
+  [[ -f "$LOG_FILE" ]] || return 0
+  local size
+  size="$(wc -c < "$LOG_FILE" 2>/dev/null || echo 0)"
+  if [[ "$size" =~ ^[0-9]+$ ]] && (( size > 5242880 )); then
+    mv -f "$LOG_FILE" "$LOG_FILE.1" 2>/dev/null || true
+  fi
+}
+
+setup_log() {
+  local dir; dir="$(dirname "$LOG_FILE")"
+  mkdir -p "$dir" 2>/dev/null || { LOG_FILE="$STATE_DIR/auto-update.log"; dir="$STATE_DIR"; }
+  rotate_log
+  if command -v tee >/dev/null 2>&1; then
+    exec > >(tee -a "$LOG_FILE") 2>&1
+  else
+    exec >> "$LOG_FILE" 2>&1
+  fi
+  echo "────────────────────────────────────────"
+  echo "[$(date '+%Y-%m-%d %H:%M:%S')] auto-update start"
+}
+
+# ───────────────────────── 定时任务 ─────────────────────────
+valid_time() {
+  [[ "$1" =~ ^([01][0-9]|2[0-3]):[0-5][0-9]$ ]]
+}
+
+use_systemd() {
+  command -v systemctl >/dev/null 2>&1 && [[ -d /run/systemd/system ]]
+}
+
+install_schedule() {
+  [[ "$EUID" -eq 0 ]] || die "安装定时任务需要 root 权限。"
+  valid_time "$SCHED_TIME" || die "时间格式非法: $SCHED_TIME（应为 HH:MM，如 04:30）"
+  local hh="${SCHED_TIME%%:*}" mm="${SCHED_TIME##*:}"
+
+  if use_systemd; then
+    cat > "/etc/systemd/system/${UNIT_NAME}.service" <<EOF
+[Unit]
+Description=EasyPanel auto update (${PROJECT_DIR})
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart="${PROJECT_DIR}/auto-update.sh"
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=2h
+EOF
+    cat > "/etc/systemd/system/${UNIT_NAME}.timer" <<EOF
+[Unit]
+Description=Daily EasyPanel auto update check
+
+[Timer]
+OnCalendar=*-*-* ${hh}:${mm}:00
+RandomizedDelaySec=600
+AccuracySec=1min
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+EOF
+    systemctl daemon-reload || die "systemctl daemon-reload 失败"
+    systemctl enable --now "${UNIT_NAME}.timer" >/dev/null 2>&1 \
+      || die "启用 ${UNIT_NAME}.timer 失败"
+    rm -f "$CRON_FILE" 2>/dev/null || true
+    ok "已安装 systemd 定时器：每日 ${SCHED_TIME}（±10 分钟随机延迟，开机补跑）"
+  else
+    command -v crond >/dev/null 2>&1 || command -v cron >/dev/null 2>&1 \
+      || warn "未检测到 cron，定时任务可能不会执行，请手动配置。"
+    cat > "$CRON_FILE" <<EOF
+# EasyPanel 自动更新（由 auto-update.sh --install-schedule 生成）
+SHELL=/bin/sh
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+${mm} ${hh} * * * root ${PROJECT_DIR}/auto-update.sh >/dev/null 2>&1
+EOF
+    chmod 644 "$CRON_FILE"
+    ok "已安装 cron 定时任务：每日 ${SCHED_TIME}"
+  fi
+  write_status "schedule" "$(git rev-parse --short HEAD 2>/dev/null || echo '')" "schedule installed at ${SCHED_TIME}"
+}
+
+remove_schedule() {
+  [[ "$EUID" -eq 0 ]] || die "移除定时任务需要 root 权限。"
+  if command -v systemctl >/dev/null 2>&1; then
+    systemctl disable --now "${UNIT_NAME}.timer" >/dev/null 2>&1 || true
+    rm -f "/etc/systemd/system/${UNIT_NAME}.timer" "/etc/systemd/system/${UNIT_NAME}.service"
+    systemctl daemon-reload >/dev/null 2>&1 || true
+  fi
+  rm -f "$CRON_FILE"
+  ok "已移除自动更新定时任务（手动执行 ./auto-update.sh 仍可用）"
+}
+
+show_status() {
+  echo "自动更新：$([[ "$AUTO_UPDATE" == "0" ]] && echo 关闭 || echo 开启)   计划时间：$SCHED_TIME"
+  if use_systemd; then
+    if systemctl is-active --quiet "${UNIT_NAME}.timer" 2>/dev/null; then
+      echo "调度器：systemd timer 运行中"
+      systemctl list-timers "${UNIT_NAME}.timer" --no-pager 2>/dev/null | head -2 || true
+    else
+      echo "调度器：systemd timer 未运行"
+    fi
+  else
+    [[ -f "$CRON_FILE" ]] && echo "调度器：cron（$CRON_FILE）" || echo "调度器：未安装"
+  fi
+  if [[ -f "$STATUS_FILE" ]]; then
+    echo "最近一次结果："
+    sed 's/^/  /' "$STATUS_FILE"
+  else
+    echo "最近一次结果：无记录"
+  fi
+}
+
+# ───────────────────────── 升级检查 ─────────────────────────
+# 返回值：0=有更新 10=已最新 11=分叉 12=状态不可用 13=跳过（脏工作区/失败抑制）
+check_remote() {
+  local branch remote local_head
+  [[ -d .git ]] || { warn "当前目录不是 git 仓库，无法自动同步。"; return 12; }
+  branch="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo HEAD)"
+  [[ "$branch" != "HEAD" ]] || { warn "处于 detached HEAD，跳过自动更新。"; return 12; }
+  git remote get-url origin >/dev/null 2>&1 || { warn "未配置 origin，跳过自动更新。"; return 12; }
+
+  if [[ -n "$(git status --porcelain --untracked-files=no 2>/dev/null)" ]]; then
+    warn "工作区存在未提交改动，跳过自动更新（请手动 commit/stash 或运行 upgrade.sh）。"
+    return 13
+  fi
+
+  export GIT_TERMINAL_PROMPT=0
+  if ! git fetch --prune --quiet origin "$branch" 2>/dev/null; then
+    warn "git fetch 失败（网络异常或远端分支不存在），本次跳过。"
+    return 12
+  fi
+
+  remote="$(git rev-parse "origin/$branch" 2>/dev/null || true)"
+  local_head="$(git rev-parse HEAD)"
+  [[ -n "$remote" ]] || { warn "无法解析 origin/$branch。"; return 12; }
+  REMOTE_HEAD="$remote"; LOCAL_HEAD="$local_head"; BRANCH="$branch"
+
+  if [[ "$remote" == "$local_head" ]]; then
+    [[ "$FORCE" -eq 1 ]] && return 0
+    return 10
+  fi
+  # 本地已包含远端（本地领先）无需更新
+  if git merge-base --is-ancestor "$remote" "$local_head" 2>/dev/null; then
+    return 10
+  fi
+  if git merge-base --is-ancestor "$local_head" "$remote" 2>/dev/null; then
+    return 0
+  fi
+  warn "本地与 origin/$branch 已分叉，拒绝自动合并。"
+  return 11
+}
+
+run_update() {
+  local rc=0
+  set +e
+  check_remote
+  rc=$?
+  set -e
+
+  case "$rc" in
+    10)
+      ok "已是最新版本（$(git rev-parse --short HEAD)），无需更新。"
+      write_status "up-to-date" "$(git rev-parse --short HEAD)" "already latest"
+      return 0 ;;
+    11)
+      write_status "diverged" "$(git rev-parse --short HEAD)" "local and remote diverged"
+      return 0 ;;
+    12)
+      write_status "error" "" "cannot check remote"
+      return 2 ;;
+    13)
+      write_status "skipped" "" "dirty working tree"
+      return 0 ;;
+  esac
+
+  # 同一版本上次升级失败则不再反复尝试，直到远端出现新提交
+  if [[ -f "$FAILED_FILE" ]] && [[ "$(cat "$FAILED_FILE" 2>/dev/null)" == "$REMOTE_HEAD" ]]; then
+    warn "版本 ${REMOTE_HEAD:0:7} 上次自动升级失败，等待远端新提交后再试。"
+    write_status "failed-skip" "${REMOTE_HEAD:0:7}" "same failed commit"
+    return 0
+  fi
+
+  [[ "$EUID" -eq 0 ]] || die "自动升级需要 root 权限（需要操作 Docker）。"
+
+  # 不与手动升级并发：优先探测 upgrade.sh 的 flock，缺失时退回进程扫描
+  UPGRADE_LOCK="$STATE_DIR/upgrade.lock"
+  if command -v flock >/dev/null 2>&1; then
+    exec 8>"$UPGRADE_LOCK"
+    if ! flock -n 8; then
+      exec 8>&-
+      warn "检测到 upgrade.sh 正在运行，本次跳过。"
+      write_status "skipped" "" "upgrade already running"
+      return 0
+    fi
+    exec 8>&-
+  elif command -v pgrep >/dev/null 2>&1 && pgrep -f '(^|/)upgrade\.sh( |$)' >/dev/null 2>&1; then
+    warn "检测到 upgrade.sh 正在运行，本次跳过。"
+    write_status "skipped" "" "upgrade already running"
+    return 0
+  fi
+
+  log "发现新提交：$(git rev-parse --short "$LOCAL_HEAD") -> $(git rev-parse --short "$REMOTE_HEAD")，开始升级..."
+  if ./upgrade.sh --yes; then
+    rm -f "$FAILED_FILE"
+    ok "自动更新完成：$(git rev-parse --short HEAD)"
+    write_status "success" "$(git rev-parse --short HEAD)" "updated from $(git rev-parse --short "$LOCAL_HEAD")"
+    return 0
+  else
+    local code=$?
+    printf '%s\n' "$REMOTE_HEAD" > "$FAILED_FILE" 2>/dev/null || true
+    warn "自动更新失败（exit=$code），upgrade.sh 已按自身流程回滚；同一版本不会重复尝试。"
+    write_status "failed" "$(git rev-parse --short "$REMOTE_HEAD")" "upgrade failed, rolled back"
+    return 3
+  fi
+}
+
+# ───────────────────────── 主流程 ─────────────────────────
+case "$ACTION" in
+  status)
+    show_status ;;
+  install-schedule)
+    install_schedule ;;
+  remove-schedule)
+    remove_schedule ;;
+  check)
+    rc=0; set +e; check_remote; rc=$?; set -e
+    case "$rc" in
+      0)  echo "有更新：$(git rev-parse --short "$LOCAL_HEAD") -> $(git rev-parse --short "$REMOTE_HEAD")" ;;
+      10) echo "已是最新：$(git rev-parse --short HEAD)" ;;
+      11) echo "本地与远端分叉，需手动处理" ;;
+      13) echo "工作区有未提交改动，跳过" ;;
+      *)  echo "无法检查远端更新" ;;
+    esac
+    [[ "$rc" -eq 0 || "$rc" -eq 10 || "$rc" -eq 13 ]] || exit 2 ;;
+  update)
+    if [[ "$AUTO_UPDATE" == "0" && "$FORCE" -eq 0 ]]; then
+      log "AUTO_UPDATE=0，自动更新已关闭。"
+      exit 0
+    fi
+    setup_log
+    # 单实例锁（flock 不可用时退化为目录锁）
+    if command -v flock >/dev/null 2>&1; then
+      exec 9>"$LOCK_FILE"
+      if ! flock -n 9; then
+        warn "已有自动更新实例在运行，本次跳过。"
+        exit 0
+      fi
+    else
+      LOCK_DIR="$LOCK_FILE.d"
+      if ! mkdir "$LOCK_DIR" 2>/dev/null; then
+        warn "已有自动更新实例在运行，本次跳过。"
+        exit 0
+      fi
+      trap 'rmdir "$LOCK_DIR" 2>/dev/null || true' EXIT
+    fi
+    run_update ;;
+  *)
+    die "未知动作: $ACTION" ;;
+esac

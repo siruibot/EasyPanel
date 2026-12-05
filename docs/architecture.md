@@ -68,6 +68,10 @@ sequenceDiagram
 
 - 升级基线提交与回滚逻辑在 `upgrade.sh`；备份产物在 `backups/`。
 - 健康判定：优先 `docker inspect` 的 healthcheck，旧镜像回退端口探测（`lib/compose.sh::wait_healthy`）。
+- 自动更新：`auto-update.sh` 每日由 systemd timer（无 systemd 时用 cron）触发，只做
+  fast-forward 检查；发现新提交后复用 `upgrade.sh --yes` 完成备份、重建、健康检查与回滚。
+  工作区脏、分叉、远端不可达、同版本上次失败时均跳过。互斥由 `flock`
+  （`auto-update.lock` + `upgrade.lock`）保证，状态写入 `$STATE_DIR/auto-update.status`。
 
 ---
 

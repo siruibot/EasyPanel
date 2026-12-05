@@ -89,6 +89,20 @@ DATA_PATHS=(
   "data/acme"
 )
 
+# ───────────────────────── 0) 移除自动更新任务 ─────────────────────────
+# 必须先移除，否则卸载后定时器仍会拉取代码并尝试重建容器
+if [[ -x ./auto-update.sh ]]; then
+  ./auto-update.sh --remove-schedule >/dev/null 2>&1 || true
+else
+  if command -v systemctl >/dev/null 2>&1; then
+    systemctl disable --now easypanel-auto-update.timer >/dev/null 2>&1 || true
+    rm -f /etc/systemd/system/easypanel-auto-update.timer /etc/systemd/system/easypanel-auto-update.service
+    systemctl daemon-reload >/dev/null 2>&1 || true
+  fi
+  rm -f /etc/cron.d/easypanel-auto-update
+fi
+ok "已移除自动更新定时任务"
+
 # ───────────────────────── 1) 备份 ─────────────────────────
 BK_FILE=""
 if [[ "$DO_BACKUP" -eq 1 ]]; then

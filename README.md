@@ -9,6 +9,7 @@
 - 自动安装 Docker：在支持的 Linux 发行版上，安装脚本会自动检测并安装 Docker Engine 与 Compose 插件。
 - SSL 支持：集成 acme.sh，可在容器内申请与自动续期 Let's Encrypt 证书。
 - 数据持久化：所有业务数据通过 bind 挂载保存在 `./data` 目录，容器重建不丢失。
+- 自动更新：安装后默认每日检查 `origin` 并快进同步，失败自动回滚；可用 `AUTO_UPDATE=0` 关闭。
 
 ### v3 新增能力
 
@@ -141,12 +142,43 @@ cd /opt/kangle-build
 ./install.sh --dns-set=alidns       # 修改并锁定 DNS：alidns|dnspod|cloudflare|google|114|mixed|custom
 ./install.sh --dns-set=custom --dns-servers=1.1.1.1,9.9.9.9
 ./install.sh --no-registry-mirror   # 不配置 Docker registry 镜像加速
+./install.sh --no-auto-update       # 不安装每日自动更新任务
+./install.sh --auto-update-time=05:30  # 自定义自动更新时间（默认 04:30）
 ./install.sh --allow-unsupported    # 在 UNSUPPORTED 系统上强制继续（风险自负）
 ```
 
 > **DNS 默认不修改**：v3 引入的 `--dns-set` 需显式指定才生效，不传则保持系统 DNS 不变（防 DNS 污染是可选增强，而非强制行为）。一旦指定，会自动加锁防止被还原。
 >
 > **换源默认自动**：`--mirror` 缺省为 `auto` —— 仅当检测到系统已 EOL 才换源，非 EOL 系统保持官方源（国家局域网用户可显式 `--mirror=alibaba` 提速）。
+
+## 自动更新（默认开启）
+
+安装完成后会注册每日定时任务（systemd timer；无 systemd 时用 cron），默认每天 **04:30**（±10 分钟随机延迟，关机错过会在开机后补跑）检查 `origin` 当前分支：
+
+- 只做 fast-forward。本地与远端分叉、工作区有未提交改动、远端不可达时一律跳过，不会破坏现有代码。
+- 升级动作完全复用 `upgrade.sh`：停容器 → 离线一致性备份 → 重建 → 健康检查 → 失败自动回滚。
+- 同一提交自动升级失败后不会反复重试，直到远端出现新提交。
+- 日志：`/var/log/easypanel-auto-update.log`；状态：`/var/lib/kangle-net/auto-update.status`。
+
+配置写在 `.env`（不入库）：
+
+```bash
+AUTO_UPDATE=1            # 1 开启 / 0 关闭
+AUTO_UPDATE_TIME=04:30   # 每日检查时间，修改后执行一次 make auto-update-schedule
+```
+
+常用命令：
+
+```bash
+./auto-update.sh --check             # 只检查是否有更新
+./auto-update.sh                     # 立即检查并升级
+./auto-update.sh --status            # 查看调度与最近一次结果
+./auto-update.sh --install-schedule  # 安装 / 更新时间
+./auto-update.sh --remove-schedule   # 关闭自动更新
+make auto-update-status              # 同上（Makefile 封装）
+```
+
+> 自动更新只对 **git 克隆部署** 生效；以压缩包方式部署时没有 `origin`，该任务会明确跳过。生产环境若不希望自动变更版本，设置 `AUTO_UPDATE=0` 即可。
 
 ## CDN-only 模式（纯 CDN 部署）
 
@@ -223,6 +255,7 @@ cd /opt/kangle-build
 .
 ├── install.sh              # 一键安装入口（流程编排：检测 → 换源/DNS → Docker → 编排 → 初始化）
 ├── upgrade.sh              # 数据安全升级（备份 → 升级 → 健康检查 → 失败回滚）
+├── auto-update.sh          # 每日自动同步 origin（定时器安装 / 状态 / 失败抑制）
 ├── uninstall.sh            # 卸载脚本
 ├── add_php.sh              # 动态接入额外 PHP 版本容器
 ├── mirror.sh               # EOL 换源 + Docker registry 镜像加速
@@ -270,6 +303,9 @@ make lint                 # bash -n + shellcheck + php -l + PHP8 审计 + compos
 make smoke                # 静态冒烟（无 Docker 也可跑）
 make smoke-up             # 真实起容器冒烟（构建 + 健康 + HTTP + SQLite）
 make doctor               # 只读部署体检（容器 / 端口 / 磁盘 / 备份完整性）
+make auto-update          # 立即检查并同步 origin 最新代码
+make auto-update-check    # 只检查是否有更新
+make auto-update-status   # 查看自动更新调度与最近结果
 ```
 
 ## 质量门禁与发布

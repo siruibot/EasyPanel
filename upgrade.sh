@@ -97,6 +97,14 @@ fi
 [[ -n "$DC" ]] || die "未检测到可用的 Docker Engine 与 Compose 插件，请先安装并启动 Docker。"
 [[ -f .env ]] || die "未找到 .env（compose env_file 依赖它）。请先运行 install.sh 完成安装，或从备份恢复 .env。"
 
+# 升级互斥锁：避免自动更新与手动升级同时停机 / 重建
+# 自更新（INNER=1）由外层进程继承同一把锁，不重复加锁
+if [[ "$INNER" -ne 1 && "$EUID" -eq 0 ]] && command -v flock >/dev/null 2>&1; then
+  ensure_state_dir
+  exec 8>"$STATE_DIR/upgrade.lock"
+  flock -n 8 || die "已有升级或自动更新正在运行，请稍后重试。"
+fi
+
 # git 状态门禁：兼容性前置（拒绝会破坏仓库状态或无法回滚的场景）
 BRANCH="$(git rev-parse --abbrev-ref HEAD)"
 if [[ "$BRANCH" == "HEAD" ]]; then
@@ -337,6 +345,21 @@ fi
 if [[ -d data/kangle/nodewww/webftp/framework/templates_c ]]; then
   find data/kangle/nodewww/webftp/framework/templates_c -mindepth 1 -delete 2>/dev/null || true
   ok "已清理 Smarty 编译缓存（模板更新自动生效）"
+fi
+
+# ───────────────────── 自动更新调度（老部署首次升级补装）─────────────────────
+if [[ -x ./auto-update.sh && "$EUID" -eq 0 ]]; then
+  AU_OFF="$(sed -n 's/^[[:space:]]*AUTO_UPDATE[[:space:]]*=[[:space:]]*//p' .env 2>/dev/null | tail -1 | tr -d '"')"
+  if [[ "$AU_OFF" != "0" ]]; then
+    if ! systemctl is-enabled --quiet easypanel-auto-update.timer 2>/dev/null \
+       && [[ ! -f /etc/cron.d/easypanel-auto-update ]]; then
+      if ./auto-update.sh --install-schedule >/dev/null 2>&1; then
+        ok "已启用每日自动更新（.env 中 AUTO_UPDATE=0 可关闭）"
+      else
+        warn "自动更新定时任务安装失败，可手动运行: ./auto-update.sh --install-schedule"
+      fi
+    fi
+  fi
 fi
 
 # ───────────────────────── 完成摘要 ─────────────────────────

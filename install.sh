@@ -12,6 +12,8 @@
 #   6) 可选启用 TCP BBR（提升网络吞吐，内核 >= 4.9 时可用）。
 #   7) 集成 acme.sh（SSL 证书申请 / 自动续期底层工具）并注册容器内固定续期任务。
 #   8) 安装时可选择额外 PHP-FPM 版本（PHP 7.4 已内置在主容器，无需额外安装）。
+#   9) 安装每日自动更新任务（systemd timer；无 systemd 时用 cron），
+#      每天检查 origin 当前分支并快进同步，复用 upgrade.sh 的备份/健康检查/回滚。
 #
 # v3 新增能力（详见 v3功能更新日志.md）：
 #   A) EOL 老系统换源（mirror.sh）：检测到系统已 EOL 时自动切到可用归档源；
@@ -23,11 +25,13 @@
 #   D) Docker registry 镜像加速：多站三步探测（/v2/ → 取该站自身 token → 拉真实 manifest）
 #      后择优写入 daemon.json，避免只探 /v2/ 的"假可达"站点。
 #
-# 支持的发行版（仅 deb 系 + rhel 系；不支持 Alpine / openSUSE）：
-#   deb:  Debian 11/12/13、Ubuntu 20.04/22.04/24.04/26.04 LTS（及衍生 deb 系）
-#   rhel: CentOS Stream 9/10、RHEL 8/9/10、AlmaLinux 8/9/10、Rocky 8/9/10、
-#         Oracle Linux 8/9/10、Amazon Linux 2023、Fedora
-#   低于门槛的版本（如 Debian ≤10、Ubuntu ≤18.04、CentOS 7/8、CentOS Stream 8 等）已 EOL：
+# 支持的发行版（deb / rhel / suse / arch / alpine 五类家族，详见 docs/compatibility.md）：
+#   deb:    Debian 11/12/13、Ubuntu 20.04/22.04/24.04/26.04 LTS，Deepin / UOS 等衍生
+#   rhel:   CentOS Stream、RHEL、AlmaLinux、Rocky、Oracle Linux、Amazon Linux、Fedora
+#   国产:   银河麒麟、中标麒麟、OpenCloudOS、Anolis、TencentOS、openEuler、EulerOS、
+#           阿里云 Linux、BClinux、HCE（可用未测，走发行版仓库兜底）
+#   其他:   openSUSE Leap / SLES、Arch / Manjaro、Alpine 宿主（实验性）
+#   低于门槛的版本（如 Debian ≤10、Ubuntu ≤18.04、CentOS 7/8 等）已 EOL：
 #   仅告警，并由 mirror.sh 自动换到可用归档源后继续安装。
 #   极少数系统（CentOS 6、Debian ≤8、Ubuntu <16.04 等）Docker CE 官方已无对应仓库，
 #   命中 UNSUPPORTED 档会**明确说明原因后终止**，不卡在半路让用户猜
@@ -46,6 +50,8 @@
 #   ./install.sh --dns-set=alidns             # 修改并锁定 DNS：alidns/dnspod/cloudflare/google/114/mixed/custom
 #   ./install.sh --dns-set=custom --dns-servers=1.1.1.1,9.9.9.9
 #   ./install.sh --no-registry-mirror         # 不配置 Docker 镜像加速
+#   ./install.sh --no-auto-update             # 不安装每日自动更新任务
+#   ./install.sh --auto-update-time=05:30     # 自定义自动更新时间（默认 04:30）
 #   ./install.sh --allow-unsupported          # 允许在 UNSUPPORTED 系统上强制继续
 #   注：也可经官网一键命令 bash <(curl -fsSL https://raw.githubusercontent.com/siruibot/EasyPanel/main/install.sh) 直接执行，脚本会自动克隆本仓库后再安装。
 #
@@ -175,6 +181,8 @@ DNS_SET=""           # 留空 = **不修改 DNS**（默认行为，遵循"默认
 DNS_SERVERS=""       # --dns-set=custom 时的自定义 DNS，逗号分隔
 NO_REGISTRY=0        # 1 = 不配置 Docker registry 镜像加速
 ALLOW_UNSUPPORTED=0  # 1 = 允许在 UNSUPPORTED 系统上强制继续
+AUTO_UPDATE_ON=1     # 1 = 安装每日自动更新任务
+AUTO_UPDATE_TIME="04:30"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -190,6 +198,8 @@ while [[ $# -gt 0 ]]; do
     --dns-set=*) DNS_SET="${1#*=}" ;;
     --dns-servers=*) DNS_SERVERS="${1#*=}" ;;
     --no-registry-mirror) NO_REGISTRY=1 ;;
+    --no-auto-update) AUTO_UPDATE_ON=0 ;;
+    --auto-update-time=*) AUTO_UPDATE_TIME="${1#*=}" ;;
     --allow-unsupported) ALLOW_UNSUPPORTED=1 ;;
     -h|--help) sed -n '3,50p' "$0"; exit 0 ;;
     *) warn "未知参数: $1" ;;
@@ -202,6 +212,10 @@ case "$INSTALL_MODE" in
   ""|full|cdn) ;;
     *) die "--mode 只支持 full（全量：面板 + 网站环境）或 cdn（仅 CDN，不装网站环境），当前值: $INSTALL_MODE" ;;
 esac
+
+if [[ "$AUTO_UPDATE_ON" -eq 1 && ! "$AUTO_UPDATE_TIME" =~ ^([01][0-9]|2[0-3]):[0-5][0-9]$ ]]; then
+  die "--auto-update-time 格式非法: $AUTO_UPDATE_TIME（应为 HH:MM，如 04:30）"
+fi
 
 # 非交互判定：用于决定子脚本是否自动确认（避免无 TTY 时卡在 read 上）
 NONINTERACTIVE=0
@@ -486,6 +500,12 @@ EP_WHM_PORT="3311"
 KANGLE_MODE="$INSTALL_MODE"
 # 容器构建与 kangle/Dockerfile 的 yum 源基址（由 mirror.sh 探测得出；缺省回落阿里云）
 MIRROR_BASE="$MIRROR_BASE"
+
+# ── 自动更新 ──
+# 每日检查 origin 当前分支并快进同步（1 开启 / 0 关闭）；升级动作复用 upgrade.sh
+AUTO_UPDATE=$AUTO_UPDATE_ON
+# 每日检查时间（24 小时制 HH:MM，服务器本地时区）
+AUTO_UPDATE_TIME="$AUTO_UPDATE_TIME"
 EOF
 # 凭据明文落盘，权限必须收紧到属主可读写（同目录的 node.cfg.php 同理）
 chmod 600 .env
@@ -796,6 +816,22 @@ for v in ${EXTRA_PHP[@]+"${EXTRA_PHP[@]}"}; do
   fi
 done
 
+# ───────────────────────── 自动更新调度 ─────────────────────────
+if [[ "$AUTO_UPDATE_ON" -eq 1 ]]; then
+  if [[ -x ./auto-update.sh ]]; then
+    log "安装每日自动更新任务（$AUTO_UPDATE_TIME）..."
+    if ./auto-update.sh --install-schedule --time="$AUTO_UPDATE_TIME"; then
+      ok "自动更新已启用：每天 $AUTO_UPDATE_TIME 检查 origin 当前分支"
+    else
+      warn "自动更新任务安装失败，可稍后手动运行: ./auto-update.sh --install-schedule"
+    fi
+  else
+    warn "auto-update.sh 不存在或不可执行，跳过自动更新任务"
+  fi
+else
+  log "已按 --no-auto-update 跳过自动更新任务"
+fi
+
 # ───────────────────────── 完成摘要 ─────────────────────────
 echo
 echo "=================================================================="
@@ -803,6 +839,7 @@ echo -e "  \033[1;32m安装完成\033[0m"
 echo "=================================================================="
 echo -e "  安装模式: \033[1;32m$INSTALL_MODE\033[0m $( [[ "$INSTALL_MODE" == "cdn" ]] && echo "（仅 CDN，不装网站环境）" || echo "（全量：面板 + 网站环境）" )"
 echo "  编排文件: $MAIN_COMPOSE"
+echo "  自动更新: $( [[ "$AUTO_UPDATE_ON" -eq 1 ]] && echo "已启用（每日 $AUTO_UPDATE_TIME）" || echo "未启用" )"
 echo -e "  面板管理员 (kangle 3311 / easypanel 3312): \033[1;33m$KANGLE_PASS\033[0m"
 if [[ "$INSTALL_MODE" != "cdn" ]]; then
   echo -e "  MySQL root 密码:                          \033[1;33m$MYSQL_PASS\033[0m"

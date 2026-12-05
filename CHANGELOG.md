@@ -7,6 +7,10 @@
 ## [Unreleased]
 
 ### Added
+- `auto-update.sh`：每日自动同步 `origin` 当前分支（systemd timer / cron），只做
+  fast-forward，复用 `upgrade.sh` 的备份、健康检查与回滚；脏工作区、分叉、远端不可达、
+  同版本失败自动跳过。安装默认启用，可用 `AUTO_UPDATE=0` 或 `--no-auto-update` 关闭。
+- `upgrade.sh` 增加 `flock` 升级互斥锁，避免自动更新与手动升级并发停机。
 - `Makefile`：`install / upgrade / uninstall / add-php / backup / lint / smoke` 统一入口。
 - `tests/smoke.sh`：静态校验（`--static`）与真实起容器冒烟（`--up`）。
 - `tools/doctor.sh`：只读部署体检（运行时 / .env / 容器健康 / 端口 / 磁盘 / 备份完整性）。
