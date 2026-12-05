@@ -422,9 +422,24 @@ class PhpsetControl extends Control
 
 	/* ───────────────────────────────── 页面与动作 ───────────────────────────────── */
 
-	private function parse_php_ini()
+	/**
+	 * 当前登录站点名：仅用于拼接 per-site ini 路径，拒绝路径分隔符与 ..
+	 */
+	private function currentVhost()
 	{
 		$vhost = getRole('vhost');
+
+		if(!is_string($vhost) || $vhost === '' || strpos($vhost, '/') !== false
+			|| strpos($vhost, '\\') !== false || strpos($vhost, '..') !== false){
+			exit('invalid vhost');
+		}
+
+		return $vhost;
+	}
+
+	private function parse_php_ini()
+	{
+		$vhost = $this->currentVhost();
 		$ini_data = '';
 		$ini_file = $this->ini_dir.'/php-'.$vhost.'.ini';
 		if(file_exists($ini_file)){
@@ -443,7 +458,7 @@ class PhpsetControl extends Control
 
 	public function phpset()
 	{
-		$vhost = getRole('vhost');
+		$vhost = $this->currentVhost();
 		$versions = modcall('php', 'php_get_version');
 		$version = 'PHP-'.substr($this->php_name,-2,1).'.'.substr($this->php_name,-1,1);
 
@@ -459,7 +474,7 @@ class PhpsetControl extends Control
 
 	public function change()
 	{
-		$vhost = getRole('vhost');
+		$vhost = $this->currentVhost();
 		$versions = modcall('php', 'php_get_version');
 		$v = trim($_REQUEST['v']);
 		if(empty($v) || !array_key_exists($v, $versions))exit('参数错误');
@@ -487,7 +502,7 @@ class PhpsetControl extends Control
 		$ext = $_POST['ext'];
 		$config = $_POST['config'];
 		if($ext && !is_array($ext) || !is_array($config)) exit('参数不能为空');
-		$vhost = getRole('vhost');
+		$vhost = $this->currentVhost();
 		$ini_file = $this->ini_dir.'/php-'.$vhost.'.ini';
 
 		list($extlist, $configlist) = $this->parse_php_ini();
@@ -555,7 +570,13 @@ class PhpsetControl extends Control
 		}
 
 		if($save){
-			file_put_contents($ini_file, $ini_data);
+			// 临时文件 + rename 原子替换：避免写入中断留下半截 ini 导致该站点 PHP 启动失败。
+			$tmp = $ini_file.'.tmp.'.getmypid();
+
+			if(@file_put_contents($tmp, $ini_data, LOCK_EX) === false || !@rename($tmp, $ini_file)){
+				@unlink($tmp);
+				exit('保存失败，请重试');
+			}
 		}else{
 			@unlink($ini_file);
 		}
@@ -592,7 +613,7 @@ class PhpsetControl extends Control
 
 	public function reset()
 	{
-		$vhost = getRole('vhost');
+		$vhost = $this->currentVhost();
 		$ini_file = $this->ini_dir.'/php-'.$vhost.'.ini';
 		@unlink($ini_file);
 

@@ -139,6 +139,12 @@ for f in api/index.php api/control/migrate.ctl.php; do
     bad "$f skey 仍为松散比较"
   fi
 done
+if grep -Fq 'currentVhost()' "$ROOT/data/kangle/nodewww/webftp/vhost/control/phpset.ctl.php" \
+   && grep -Fq '@rename($tmp, $ini_file)' "$ROOT/data/kangle/nodewww/webftp/vhost/control/phpset.ctl.php"; then
+  ok "phpset 站点名校验与原子写入"
+else
+  bad "phpset 缺站点名校验或原子写入"
+fi
 if awk '/^function registerRole\(/,/^}/' "$ROOT/data/kangle/nodewww/webftp/framework/runtime.php" | grep -q 'session_regenerate_id(true)'; then
   ok "registerRole 统一轮换会话 ID（防会话固定）"
 else

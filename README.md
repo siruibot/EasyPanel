@@ -26,7 +26,7 @@
 - **CDN 深构**：主节点按节点聚合 `sync/del/url` 结果，辅节点对 nodename、站点名、证书文件名做白名单校验，证书/访问文件原子写入；新增 `cdn.sh` 运维命令与更严格的 compose 健康检查。
 - **DNS 深构**：抽出纯函数 `lib/dns.sh`，覆盖 `systemd-resolved`、NetworkManager、ifcfg、ifupdown、SUSE、cloud-init；支持 `--doctor`、`--test`、`--status --json`、`--family=auto|4|6|both`、`--dot`。
 - **Kangle 运行时**：entrypoint 在 kangle 退出后主动退出、凭据注入支持任意特殊字符、启动前校验 `config.xml`、MySQL 就绪探测不再暴露口令；新增统一 `healthcheck.sh`。
-- **面板内核**：请求 ID 与 PHP fatal 落盘、会话空闲超时、管理端/用户端/DA API 登录失败共用来源 IP 落盘节流（防丢 Cookie 绕过），任意角色授权统一轮换会话 ID（防会话固定）、DA API 全写操作鉴权、DA/API 通信安全码恒定时间比较、控制器幂等会话启动、迁移主机/前缀白名单、CSRF/SQLite/执行审计、文件管理路径防护、证书任务退避重试。
+- **面板内核**：请求 ID 与 PHP fatal 落盘、会话空闲超时、管理端/用户端/DA API 登录失败共用来源 IP 落盘节流（防丢 Cookie 绕过），任意角色授权统一轮换会话 ID（防会话固定）、DA API 全写操作鉴权、DA/API 通信安全码恒定时间比较、控制器幂等会话启动、迁移主机/前缀白名单、用户端 PHP 设置原子写入与站点名路径校验、CSRF/SQLite/执行审计、文件管理路径防护、证书任务退避重试。
 - **PHP 安全默认值**：关闭 `expose_php`、开启会话严格模式与 HttpOnly；面板动态页面 `no-store` 禁缓存，避免敏感信息残留。
 - **SSO 与会话**：SSO 临时密钥使用 CSPRNG 并在入口轮换会话；跳转仅允许同源或受信主机，拒绝 `//host`、反斜杠与控制字符；管理端/用户端口令比较恒定时间。
 - **安全加固与 BBR**：新增 `security.sh` 与 `lib/bbr.sh` / `lib/security.sh`；网络内核基线（syncookies、宽松 rp_filter、重定向/源路由、资源保护）、fail2ban、可选防火墙；BBR 自动检测内核 / 模块 / 虚拟化，按内存自适应队列与缓冲区，写入 `sysctl.d` 并支持回滚。

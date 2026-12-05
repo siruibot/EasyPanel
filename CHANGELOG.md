@@ -178,6 +178,8 @@
   改包关键参数改为标量校验，畸形数组输入不再触发警告或 500。
 - API 通信安全码校验统一改用 `hash_equals` 并强转标量，消除 `==` 的逐字节短路与
   `0e` 魔术哈希类型混淆；`api/index.php` 与 `api/control/migrate.ctl.php` 同步修复。
+- 用户端 PHP 设置保存改为临时文件 + `rename` 原子替换，失败时明确提示；站点名校验
+  路径分隔符与 `..`，避免 per-site ini 路径越界或写入中断导致 PHP 启动失败。
 - `entrypoint.sh` 使用 `curl | sh` 安装 acme.sh → 固定版本 + sha256 校验。
 - `getRoles()` / `getRole()` 在未登录或角色缺失时不再触发 undefined index 警告。
 - 容器入口旧 sed 注入在口令含 `&`、`'`、`|` 时会破坏 `config.xml` / `node.cfg.php`
