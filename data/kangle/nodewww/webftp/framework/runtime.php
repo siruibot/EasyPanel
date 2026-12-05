@@ -319,14 +319,25 @@ function load_dao($file)
 
 function load_mod($name)
 {
-	$model_dir = defined(MODULE_DIR) == true ? MODULE_DIR : dirname(dirname(__FILE__)) . '/modules/';
-	$model_dir .= '/' . $name;
-
-	if (!file_exists($model_dir)) {
-		exit($model_dir . ' 不存在');
+	// 模块名来自会话/数据库，必须是单段标识符：禁止路径分隔符与 ..，
+	// 防止被污染的 module 值 include 任意文件。
+	if (!is_string($name) || !preg_match('/^[A-Za-z0-9_-]+$/', $name)) {
+		trigger_error('非法模块名', E_USER_WARNING);
+		return false;
 	}
 
-	include_once $model_dir . '/' . $name . '.php';
+	$model_dir = defined('MODULE_DIR') == true ? MODULE_DIR : dirname(dirname(__FILE__)) . '/modules/';
+	$model_dir .= '/' . $name;
+	$model_file = $model_dir . '/' . $name . '.php';
+
+	if (!is_file($model_file)) {
+		// 不回显磁盘路径，避免通过错误页泄露部署结构
+		trigger_error('模块不存在: ' . $name, E_USER_WARNING);
+		return false;
+	}
+
+	include_once $model_file;
+	return true;
 }
 
 function ctlcall($module, $method, $args = array())
@@ -381,7 +392,14 @@ function modlist()
 
 function modcall($module, $function, $args = array())
 {
-	load_mod($module);
+	if (!load_mod($module)) {
+		return false;
+	}
+
+	// 函数名必须是合法标识符，避免 call_user_func_array 被字符串拼接带偏
+	if (!is_string($function) || !preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $function)) {
+		return false;
+	}
 
 	if (function_exists($function)) {
 		return call_user_func_array($function, $args);
@@ -1587,7 +1605,7 @@ function ep_log_dir()
 	$dir = dirname(SYS_ROOT) . '/../../var/log';
 
 	if (!is_dir($dir)) {
-		@mkdir($dir, 0755, true);
+		@mkdir($dir, 0700, true);
 	}
 
 	return is_dir($dir) ? $dir : null;
@@ -1599,7 +1617,10 @@ function ep_log_error($message)
 	$dir = ep_log_dir();
 
 	if ($dir !== null && is_writable($dir)) {
-		@error_log($line, 3, $dir . '/php-error.log');
+		$file = $dir . '/php-error.log';
+		@error_log($line, 3, $file);
+		// 日志可能含文件路径/请求参数，只允许属主读取
+		@chmod($file, 0600);
 		return;
 	}
 
@@ -1694,7 +1715,14 @@ if (function_exists('pcntl_signal') && defined('SIGCHLD')) {
 
 global $__core_env;
 change_to_super();
-session_save_path(SYS_ROOT . '/../../tmp/');
+/* 会话目录兜底：容器 entrypoint 已创建 1777 目录；源码部署或目录被清理时
+ * 这里再确保一次，避免 session_start() 因路径不可写而白屏/登录态丢失。 */
+$__ep_session_dir = SYS_ROOT . '/../../tmp';
+if (!is_dir($__ep_session_dir)) {
+	@mkdir($__ep_session_dir, 01777, true);
+}
+@chmod($__ep_session_dir, 01777);
+session_save_path($__ep_session_dir . '/');
 /* T05-M1：会话 Cookie 安全属性。secure 跟随 is_https()（已识别代理的
  * X-Forwarded-Proto / X-Client-Scheme）HTTPS 终止于反向代理时也能正确标记；
  * httponly 阻断 JS 读取；samesite=Lax 缓解 CSRF。必须在 session_start 之前设置。 */

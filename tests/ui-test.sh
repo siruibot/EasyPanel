@@ -89,6 +89,19 @@ else
   printf '\033[1;33m[SKIP]\033[0m 无 node，跳过 JS 语法检查\n'
 fi
 
+# ── phpMyAdmin 开发资源裁剪 ──────────────────────────────
+PMA="$ROOT/data/kangle/nodewww/dbadmin/mysql"
+if [[ ! -d "$PMA/doc" && ! -d "$PMA/js/src" ]]; then
+  ok "phpMyAdmin 已移除开发文档与 js 源码"
+else
+  bad "phpMyAdmin 仍含开发文档 / js 源码"
+fi
+if find "$PMA" -name '*.map' -print -quit 2>/dev/null | grep -q .; then
+  bad "phpMyAdmin 仍含 source map"
+else
+  ok "phpMyAdmin 已移除 source map"
+fi
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

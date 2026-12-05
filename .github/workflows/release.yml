@@ -31,9 +31,9 @@ jobs:
         run: |
           sudo apt-get update && sudo apt-get install -y shellcheck
           for f in install.sh upgrade.sh uninstall.sh add_php.sh mirror.sh dns.sh cdn.sh ep.sh security.sh auto-update.sh \
-                   lib/*.sh tools/*.sh kangle/entrypoint.sh kangle/healthcheck.sh; do bash -n "$f"; done
+                   lib/*.sh tools/*.sh mysql/init/*.sh kangle/entrypoint.sh kangle/healthcheck.sh; do bash -n "$f"; done
           shellcheck -x -S error install.sh upgrade.sh uninstall.sh add_php.sh \
-            mirror.sh dns.sh cdn.sh ep.sh security.sh auto-update.sh lib/*.sh tools/*.sh kangle/entrypoint.sh kangle/healthcheck.sh
+            mirror.sh dns.sh cdn.sh ep.sh security.sh auto-update.sh lib/*.sh tools/*.sh mysql/init/*.sh kangle/entrypoint.sh kangle/healthcheck.sh
           tools/php8-audit.sh --strict
           tools/sql-audit.sh --strict
           tools/exec-audit.sh --strict

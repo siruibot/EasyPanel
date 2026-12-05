@@ -31,7 +31,7 @@ require_cmd() {
 static_check() {
   info "1/4 shell 语法"
   local f
-  for f in install.sh upgrade.sh uninstall.sh add_php.sh mirror.sh dns.sh cdn.sh ep.sh security.sh auto-update.sh lib/*.sh tools/*.sh kangle/entrypoint.sh kangle/healthcheck.sh; do
+  for f in install.sh upgrade.sh uninstall.sh add_php.sh mirror.sh dns.sh cdn.sh ep.sh security.sh auto-update.sh lib/*.sh tools/*.sh mysql/init/*.sh kangle/entrypoint.sh kangle/healthcheck.sh; do
     if bash -n "$f" 2>/dev/null; then ok "bash -n $f"; else bad "bash -n $f"; fi
   done
 
@@ -39,7 +39,7 @@ static_check() {
   if [[ -x auto-update.sh ]]; then ok "auto-update.sh 可执行"; else bad "auto-update.sh 不可执行"; fi
   if command -v shellcheck >/dev/null 2>&1; then
     if shellcheck -x -S error install.sh upgrade.sh uninstall.sh add_php.sh \
-        mirror.sh dns.sh cdn.sh ep.sh security.sh auto-update.sh lib/*.sh tools/*.sh kangle/entrypoint.sh kangle/healthcheck.sh; then
+        mirror.sh dns.sh cdn.sh ep.sh security.sh auto-update.sh lib/*.sh tools/*.sh mysql/init/*.sh kangle/entrypoint.sh kangle/healthcheck.sh; then
       ok "shellcheck"
     else
       bad "shellcheck"
@@ -111,7 +111,7 @@ integration_check() {
   info "MySQL 就绪"
   local mysql_pass
   mysql_pass="$(grep -E '^MYSQL_ROOT_PASSWORD=' .env | head -1 | cut -d= -f2- | tr -d '"')"
-  if docker exec mysql8 mysqladmin ping -h127.0.0.1 -uroot -p"$mysql_pass" >/dev/null 2>&1; then
+  if docker exec -e MYSQL_PWD="$mysql_pass" mysql8 mysqladmin ping -h127.0.0.1 -uroot >/dev/null 2>&1; then
     ok "mysql ping"
   else
     bad "mysql ping"

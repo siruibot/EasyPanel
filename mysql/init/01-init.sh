@@ -6,17 +6,19 @@
 set -e
 
 PASS="${MYSQL_ROOT_PASSWORD:-kangle}"
+# SQL 字符串转义：口令可能含单引号，直接插值会破坏语句甚至造成注入
+PASS_SQL="${PASS//"'"/"''"}"
 
-mysql -u root -p"${PASS}" <<SQL
+MYSQL_PWD="$PASS" mysql -u root <<SQL
 -- root 本地与远程均改为 native 密码
-CREATE USER IF NOT EXISTS 'root'@'%' IDENTIFIED WITH mysql_native_password BY '${PASS}';
+CREATE USER IF NOT EXISTS 'root'@'%' IDENTIFIED WITH mysql_native_password BY '${PASS_SQL}';
 GRANT ALL PRIVILEGES ON *.* TO 'root'@'%' WITH GRANT OPTION;
-ALTER USER 'root'@'localhost' IDENTIFIED WITH mysql_native_password BY '${PASS}';
-ALTER USER 'root'@'%' IDENTIFIED WITH mysql_native_password BY '${PASS}';
+ALTER USER 'root'@'localhost' IDENTIFIED WITH mysql_native_password BY '${PASS_SQL}';
+ALTER USER 'root'@'%' IDENTIFIED WITH mysql_native_password BY '${PASS_SQL}';
 
 -- easypanel 专用库与用户（native 密码，允许从 compose 网络任意主机连接）
 CREATE DATABASE IF NOT EXISTS easypanel DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
-CREATE USER IF NOT EXISTS 'easypanel'@'%' IDENTIFIED WITH mysql_native_password BY '${PASS}';
+CREATE USER IF NOT EXISTS 'easypanel'@'%' IDENTIFIED WITH mysql_native_password BY '${PASS_SQL}';
 GRANT ALL PRIVILEGES ON *.* TO 'easypanel'@'%' WITH GRANT OPTION;
 
 FLUSH PRIVILEGES;

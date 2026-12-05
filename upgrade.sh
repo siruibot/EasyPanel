@@ -319,7 +319,7 @@ if [[ "$DO_HEALTH" -eq 1 ]]; then
   # 兼容旧版本部署：.env 缺 MYSQL_ROOT_PASSWORD 时降级为跳过，不判失败、不触发回滚
   elif [[ -z "$(read_env_var MYSQL_ROOT_PASSWORD || true)" ]]; then
     warn "未在 .env 中找到 MYSQL_ROOT_PASSWORD（旧版本部署），跳过 MySQL 连通检查"
-  elif docker exec mysql8 mysql -uroot -p"$(read_env_var MYSQL_ROOT_PASSWORD)" -e "SELECT 1" >/dev/null 2>&1; then
+  elif docker exec -e MYSQL_PWD="$(read_env_var MYSQL_ROOT_PASSWORD)" mysql8 mysql -uroot -e "SELECT 1" >/dev/null 2>&1; then
     ok "MySQL 连接正常"
   else
     warn "MySQL 连接失败（mysql8 容器状态或 .env 密码异常）"

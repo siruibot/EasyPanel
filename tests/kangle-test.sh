@@ -46,12 +46,21 @@ done
 for pat in 'ACME_SHA256' 'sha256sum'; do
   has lib/acme.sh "$pat" && ok "acme 提供: $pat" || bad "acme 缺: $pat"
 done
-# 口令不得经 -p 进入 argv
+# 口令不得经 -p 进入 argv（升级检查 / 容器初始化同样适用）
 if grep -q -- '-p"\$pass"' "$ROOT/lib/mysql.sh"; then
   bad "MySQL 口令仍可能进入 argv"
 else
   ok "MySQL 口令不经 argv"
 fi
+has upgrade.sh 'MYSQL_PWD' && ok "upgrade MySQL 检查不经 argv" || bad "upgrade MySQL 口令仍进 argv"
+has mysql/init/01-init.sh 'MYSQL_PWD' && ok "MySQL 初始化不经 argv" || bad "MySQL 初始化口令仍进 argv"
+has mysql/init/01-init.sh 'PASS_SQL' && ok "MySQL 初始化口令做 SQL 转义" || bad "MySQL 初始化口令未转义"
+
+# ── 面板运行时加固 ─────────────────────────────────────
+has data/kangle/nodewww/webftp/framework/runtime.php '非法模块名' && ok "load_mod 校验模块名" || bad "load_mod 未校验模块名"
+has data/kangle/nodewww/webftp/framework/runtime.php 'is_file($model_file)' && ok "load_mod 只 include 存在的文件" || bad "load_mod 文件校验缺失"
+has data/kangle/nodewww/webftp/framework/runtime.php 'ep_session_dir' && ok "会话目录有兜底创建" || bad "会话目录无兜底"
+has data/kangle/nodewww/webftp/framework/runtime.php 'chmod($file, 0600)' && ok "错误日志仅属主可读" || bad "错误日志权限未收紧"
 
 # ── entrypoint 关键结构 ─────────────────────────────────
 has kangle/entrypoint.sh 'trap .*TERM' && ok "entrypoint 注册 TERM trap" || bad "entrypoint 缺 TERM trap"

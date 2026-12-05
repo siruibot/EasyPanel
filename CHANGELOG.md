@@ -23,6 +23,10 @@
 - 新增 `tests/ui-test.sh`（39 项）覆盖资源存在性、主题单一来源、登录页结构、版本号与图表语法。
 
 ### Added
+- 面板运行时 `load_mod()` 增加模块名白名单与「只 include 实存文件」校验，
+  `modcall()` 校验回调函数名，避免被污染的模块值造成任意文件包含 / 函数调用。
+- phpMyAdmin 静态资源进一步裁剪：删除 `doc/`、`js/src/` 与全部 `*.map`，
+  运行时不依赖，合计减少约 7MB。
 - `install.sh` 深度重构：流程与能力分离，新增 `lib/panel.sh`（随机口令 / phpMyAdmin
   vendor 自检 / 首次登录 / 凭据落盘）、`lib/mysql.sh`（root 口令幂等重置）、
   `lib/acme.sh`（校验安装 / 续期任务）；主脚本由 873 行降至约 680 行。
@@ -84,6 +88,9 @@
 - CI 增加 PHP 8.2 语法矩阵，与 7.4 并行验证。
 
 ### Changed
+- 升级体检与 MySQL 初始化改用 `MYSQL_PWD`，口令不再出现在 `ps` 可见的 argv；
+  初始化 SQL 对含单引号的口令做加倍转义，避免语句被截断或注入。
+- 面板启动会话目录缺失时自动创建并设为 `1777`；错误日志目录 `0700`、文件 `0600`。
 - BBR 不再直接追加 `/etc/sysctl.conf`：改为独立 drop-in，避免污染系统文件与重复追加；
   模块加载单独持久化，参数在首次优化前留存以便回滚。
 - 运维脚本进一步收敛到 `lib/common.sh`：`upgrade.sh` / `uninstall.sh` / `auto-update.sh`
