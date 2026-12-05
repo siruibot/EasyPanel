@@ -13,8 +13,9 @@ class Control
 	public function __construct()
 	{
 		global $__core_env;
-		$rand = rand(1000, 9999);
-		$__core_env['__LIUSHUIHAO__'] = time() . $UID . $rand;
+		// 流水号仅用于页面/操作标识，不承担安全语义；使用 CSPRNG 避免可预测性。
+		$rand = function_exists('random_int') ? random_int(1000, 9999) : rand(1000, 9999);
+		$__core_env['__LIUSHUIHAO__'] = time() . $rand;
 		$this->__out = &$__core_env['out'];
 		$this->_tpl = tpl::singleton();
 
@@ -112,6 +113,8 @@ class Control
 
 	protected function out_error($errno = 500, $ret = false)
 	{
+		$ret = is_array($ret) ? $ret : array();
+		$ret += array('title' => '', 'content' => '', 'url' => '');
 		if ($ret['title'] == '') {
 			$ret['title'] = '';
 		}
@@ -132,6 +135,8 @@ class Control
 
 	protected function out_result($ret = array())
 	{
+		$ret = is_array($ret) ? $ret : array();
+		$ret += array('title' => '', 'content' => '', 'url' => '');
 		if ($ret['title'] == '') {
 			$ret['title'] = '';
 		}

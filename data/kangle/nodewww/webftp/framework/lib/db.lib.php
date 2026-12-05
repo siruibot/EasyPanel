@@ -2,7 +2,20 @@
 function db_connectx($dsn)
 {
 	try {
-		return new PDO($dsn);
+		$link = new PDO($dsn);
+		// SQLite 并发优化：面板 Web 请求与 crond（sync_flow / admincron / 证书任务）
+		// 会同时访问 vhs.db。默认 busy_timeout=0 时一旦遇到写锁立即返回
+		// "database is locked"，表现为后台偶发保存失败。这里统一退避 5s，
+		// 只影响锁等待，不改变数据语义与事务边界。
+		if (stripos($dsn, 'sqlite:') === 0) {
+			try {
+				$link->exec('PRAGMA busy_timeout = 5000');
+			}
+			catch (Exception $e) {
+				// 只读挂载 / 受限环境：忽略，保持原有可用性
+			}
+		}
+		return $link;
 	}
 	catch (Exception $e) {
 		return false;

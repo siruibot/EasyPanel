@@ -43,6 +43,16 @@ ok()   { echo -e "\033[1;32m[ ok ]\033[0m $*" >&2; }
 warn() { echo -e "\033[1;33m[warn]\033[0m $*" >&2; }
 die()  { echo -e "\033[1;31m[error]\033[0m $*" >&2; exit 1; }
 
+# 共享能力（日志函数已在上方定义，common.sh 不会覆盖）
+if [[ -f lib/common.sh ]]; then
+  # shellcheck source=lib/common.sh
+  . lib/common.sh
+fi
+if [[ -f lib/compose.sh ]]; then
+  # shellcheck source=lib/compose.sh
+  . lib/compose.sh
+fi
+
 # ───────────────────────── 参数解析 ─────────────────────────
 YES=0
 DO_BACKUP=1
@@ -82,11 +92,7 @@ fi
 
 DC=""
 if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
-  if docker compose version >/dev/null 2>&1; then
-    DC="docker compose"
-  elif command -v docker-compose >/dev/null 2>&1; then
-    DC="docker-compose"
-  fi
+  compose_detect || true
 fi
 [[ -n "$DC" ]] || die "未检测到可用的 Docker Engine 与 Compose 插件，请先安装并启动 Docker。"
 [[ -f .env ]] || die "未找到 .env（compose env_file 依赖它）。请先运行 install.sh 完成安装，或从备份恢复 .env。"
@@ -112,31 +118,10 @@ BASE_SHORT="$(git rev-parse --short "$BASE_HEAD")"
 OLD_SHORT="$(git rev-parse --short HEAD)"
 TS="$(date '+%Y%m%d-%H%M%S')"
 
-# ── 安装模式识别：按模式选择主编排文件 ──
-# cdn 模式使用不含 mysql 的独立主文件 docker-compose.cdn.yml。
-# 为什么不能靠 override 覆盖：compose 对 map 字段（depends_on / volumes / ports）
-# 是**合并**语义，无法用 override "删掉" 主文件里 kangle 对 mysql 的 depends_on，
-# 因此必须整体换主文件。
-if [[ -f lib/common.sh ]]; then
-  # shellcheck source=lib/common.sh
-  . lib/common.sh            # 提供 mode_detect / mode_compose_file（日志函数已定义，不会被覆盖）
-fi
-INSTALL_MODE="full"
-MAIN_COMPOSE="docker-compose.yml"
-if declare -F mode_detect >/dev/null 2>&1; then
-  INSTALL_MODE="$(mode_detect)"
-  MAIN_COMPOSE="$(mode_compose_file)"
-fi
+# ── 安装模式识别：按模式选择主编排文件（实现见 lib/compose.sh）──
+compose_mode_args
 [[ -f "$MAIN_COMPOSE" ]] || die "未找到编排文件 $MAIN_COMPOSE（模式: $INSTALL_MODE），请检查仓库完整性。"
-
-COMPOSE_FILES=(-f "$MAIN_COMPOSE")
-# add_php.sh 生成的 PHP 扩展编排一并纳入（与 uninstall.sh 的处理一致；旧部署无此文件时自动跳过）
-# cdn 模式无网站环境：即便残留 override 也不加载，否则会意外拉起 php-fpm 容器。
-if [[ -f docker-compose.override.yml && "$INSTALL_MODE" != "cdn" ]]; then
-  COMPOSE_FILES+=(-f docker-compose.override.yml)
-elif [[ -f docker-compose.override.yml ]]; then
-  warn "CDN-only 模式：检测到 docker-compose.override.yml（额外 PHP 容器），本次不加载。"
-fi
+COMPOSE_FILES=("${COMPOSE_ARGS[@]}")
 
 # 恢复函数：回退到升级前提交并重建容器（数据卷全程 bind 挂载，不受影响）
 restore_service() {
@@ -270,25 +255,7 @@ if ! $DC "${COMPOSE_FILES[@]}" up -d --build; then
   rollback
 fi
 
-wait_port() {
-  local port="$1" i
-  for i in $(seq 1 60); do
-    if curl -s -o /dev/null -m 2 "http://localhost:$port/"; then return 0; fi
-    sleep 2
-  done
-  return 1
-}
-
-# 从 .env 读取变量值（兼容带/不带双引号的历史格式），绝不回显
-read_env_var() {
-  [[ -f .env ]] || return 1
-  local line
-  line="$(grep -E "^${1}=" .env | head -1 || true)"
-  line="${line#*=}"
-  line="${line%\"}"
-  line="${line#\"}"
-  printf '%s' "$line"
-}
+# 端口就绪与 .env 读取由 lib/compose.sh 提供（wait_port / read_env_var）
 
 HEALTH_OK=1
 if [[ "$DO_HEALTH" -eq 1 ]]; then

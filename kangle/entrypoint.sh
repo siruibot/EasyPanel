@@ -76,11 +76,46 @@ if [ ! -s "$DEFAULT_SSL_CRT" ] || [ ! -s "$DEFAULT_SSL_KEY" ]; then
 fi
 
 # 安装 acme.sh（如尚未安装）
+#
+# 供应链安全：禁止 `curl | sh`。固定版本 + sha256 校验后再执行安装脚本，
+# 与 install.sh 的 acme.sh 安装策略保持一致。校验失败即放弃（fail-closed），
+# 不阻断容器启动（证书功能可在面板侧稍后重试）。
+ACME_VERSION="3.1.4"
+ACME_SHA256="e5f8e187bbf5251e0cd8891f2622daab9850366bd17bea9f92c2fe2ee091fd32"
+ACME_URL="https://codeload.github.com/acmesh-official/acme.sh/tar.gz/${ACME_VERSION}"
+install_acme_verified() {
+    if ! command -v sha256sum >/dev/null 2>&1; then
+        echo "[entrypoint] WARN: sha256sum not found, skip acme.sh install"
+        return 1
+    fi
+    local tmp work got
+    tmp="/tmp/acme-${ACME_VERSION}.tar.gz"
+    work="/tmp/acme-src-$$"
+    curl -fsSL -o "$tmp" "$ACME_URL" || { echo "[entrypoint] WARN: acme.sh download failed"; rm -f "$tmp"; return 1; }
+    got="$(sha256sum "$tmp" | cut -d' ' -f1)"
+    if [ "$got" != "$ACME_SHA256" ]; then
+        echo "[entrypoint] WARN: acme.sh sha256 mismatch (got=$got), abort install"
+        rm -f "$tmp"
+        return 1
+    fi
+    mkdir -p "$work"
+    tar xzf "$tmp" -C "$work" || { rm -rf "$work" "$tmp"; return 1; }
+    if ( cd "$work/acme.sh-${ACME_VERSION}" && ./acme.sh --install --home /root/.acme.sh --nocron >/dev/null 2>&1 ); then
+        rm -rf "$work" "$tmp"
+        return 0
+    fi
+    rm -rf "$work" "$tmp"
+    return 1
+}
 if [ ! -d /root/.acme.sh ]; then
     if command -v curl >/dev/null 2>&1; then
-        echo "[entrypoint] installing acme.sh ..."
-        curl -sL https://get.acme.sh | sh -s email=admin@example.com
-        /root/.acme.sh/acme.sh --set-default-ca --server letsencrypt >/dev/null 2>&1 || true
+        echo "[entrypoint] installing acme.sh ${ACME_VERSION} (verified) ..."
+        if install_acme_verified; then
+            /root/.acme.sh/acme.sh --set-default-ca --server letsencrypt >/dev/null 2>&1 || true
+            echo "[entrypoint] acme.sh ${ACME_VERSION} installed"
+        else
+            echo "[entrypoint] WARN: acme.sh install failed (network/checksum), skip"
+        fi
     else
         echo "[entrypoint] WARN: curl not found, skip acme.sh install"
     fi

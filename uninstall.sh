@@ -30,6 +30,16 @@ ok()   { echo -e "\033[1;32m[ ok ]\033[0m $*" >&2; }
 warn() { echo -e "\033[1;33m[warn]\033[0m $*" >&2; }
 die()  { echo -e "\033[1;31m[error]\033[0m $*" >&2; exit 1; }
 
+# 共享能力（日志函数已在上方定义，common.sh 不会覆盖）
+if [[ -f lib/common.sh ]]; then
+  # shellcheck source=lib/common.sh
+  . lib/common.sh
+fi
+if [[ -f lib/compose.sh ]]; then
+  # shellcheck source=lib/compose.sh
+  . lib/compose.sh
+fi
+
 YES=0
 DELETE_DATA=0
 DO_BACKUP=1
@@ -57,28 +67,18 @@ confirm() {
   [[ "$ans" =~ ^[Yy]$ ]]
 }
 
-# 检测 compose 命令（优先 plugin，回退独立二进制）
+# 检测 compose 命令（优先 plugin，回退独立二进制；无 Docker 时为空并跳过清理）
 DC=""
-if command -v docker >/dev/null 2>&1 && docker compose version >/dev/null 2>&1; then
-  DC="docker compose"
-elif command -v docker-compose >/dev/null 2>&1; then
-  DC="docker-compose"
-fi
+compose_detect || true
 
 # ── 安装模式识别（与 upgrade.sh 同一套逻辑：决定用哪个主编排文件）──
-if [[ -f lib/common.sh ]]; then
-  # shellcheck source=lib/common.sh
-  . lib/common.sh
-fi
-INSTALL_MODE="full"
-MAIN_COMPOSE="docker-compose.yml"
-if declare -F mode_detect >/dev/null 2>&1; then
-  INSTALL_MODE="$(mode_detect)"
-  MAIN_COMPOSE="$(mode_compose_file)"
-fi
-COMPOSE_ARGS=(-f "$MAIN_COMPOSE")
+compose_mode_args
+# 卸载需清掉本项目全部容器：CDN 模式下即便残留 php-fpm override 也要纳入 down
 if [[ -f docker-compose.override.yml ]]; then
-  COMPOSE_ARGS+=(-f docker-compose.override.yml)
+  case " ${COMPOSE_ARGS[*]} " in
+    *docker-compose.override.yml*) ;;
+    *) COMPOSE_ARGS+=(-f docker-compose.override.yml) ;;
+  esac
 fi
 
 # 需要备份/关注的数据路径

@@ -73,7 +73,7 @@
 1. 克隆仓库到服务器：
 
 ```bash
-git clone https://github.com/kanglesoft/EasyPanel.git /opt/kangle-build
+git clone https://github.com/siruibot/EasyPanel.git /opt/kangle-build
 cd /opt/kangle-build
 ```
 
@@ -154,26 +154,26 @@ cd /opt/kangle-build
 
 三件能力都由独立脚本实现，安装脚本在装 Docker **之前**自动调用，也可单独运行。
 
-### 1. EOL 老系统换源（`lib/mirror.sh`）
+### 1. EOL 老系统换源（`mirror.sh`）
 
 ```bash
-./lib/mirror.sh --check                          # 仅检测并报告，不改任何文件
-./lib/mirror.sh --mirror=alibaba                 # 强制切到指定镜像站
-./lib/mirror.sh --mirror=official                # 强制回官方归档
-./lib/mirror.sh --restore                        # 还原到修改前的源
+./mirror.sh --check                          # 仅检测并报告，不改任何文件
+./mirror.sh --mirror=alibaba                 # 强制切到指定镜像站
+./mirror.sh --mirror=official                # 强制回官方归档
+./mirror.sh --restore                        # 还原到修改前的源
 ```
 
 - 自动模式（`install.sh` 默认）：仅当检测到系统已 EOL 才换源，非 EOL 系统保持官方源。
 - 各镜像站归档目录覆盖不同（清华无 debian-archive / epel-archive，字节无 epel-archive / docker-ce 等），脚本采用"候选链 + 实时探测 + 自动回退"，不假设某站一定有某个目录。
 
-### 2. DNS 修改与锁定（`lib/dns.sh`）
+### 2. DNS 修改与锁定（`dns.sh`）
 
 ```bash
-./lib/dns.sh --status                             # 查看当前 DNS 与锁定状态
-./lib/dns.sh --set=alidns                         # 改用阿里 DNS 并加锁（防还原）
-./lib/dns.sh --set=custom --servers=1.1.1.1,9.9.9.9
-./lib/dns.sh --unlock                             # 解除锁定（恢复系统原 DNS 管理）
-./lib/dns.sh --restore                            # 还原到修改前的 DNS 配置
+./dns.sh --status                             # 查看当前 DNS 与锁定状态
+./dns.sh --set=alidns                         # 改用阿里 DNS 并加锁（防还原）
+./dns.sh --set=custom --servers=1.1.1.1,9.9.9.9
+./dns.sh --unlock                             # 解除锁定（恢复系统原 DNS 管理）
+./dns.sh --restore                            # 还原到修改前的 DNS 配置
 ```
 
 - **默认不改 DNS**：不传 `--set` 时系统 DNS 完全不变。
@@ -187,11 +187,11 @@ cd /opt/kangle-build
 
 | 场景 | 命令 |
 |---|---|
-| 查看 DNS 锁定状态 | `./lib/dns.sh --status` |
-| 解除 DNS 锁定 | `./lib/dns.sh --unlock` |
-| DNS 还原到修改前 | `./lib/dns.sh --restore` |
-| 系统源还原到修改前 | `./lib/mirror.sh --restore` |
-| 删除 registry 加速 | `./lib/dns.sh --restore`（其一并移除 `registry-mirrors`）或手改 `/etc/docker/daemon.json` |
+| 查看 DNS 锁定状态 | `./dns.sh --status` |
+| 解除 DNS 锁定 | `./dns.sh --unlock` |
+| DNS 还原到修改前 | `./dns.sh --restore` |
+| 系统源还原到修改前 | `./mirror.sh --restore` |
+| 删除 registry 加速 | `./dns.sh --restore`（其一并移除 `registry-mirrors`）或手改 `/etc/docker/daemon.json` |
 
 > 注意：`uninstall.sh` **不会**还原 DNS 与系统源（这是宿主机级配置，且卸载时已失活容器），如曾修改 DNS 请按需手动 `--unlock` / `--restore`。
 
@@ -199,24 +199,42 @@ cd /opt/kangle-build
 
 ```
 .
-├── install.sh              # 一键安装脚本（含换源 / DNS / registry 加速 / 模式选择）
-├── upgrade.sh              # 数据安全升级脚本（备份 → 升级 → 健康检查 → 失败回滚）
+├── install.sh              # 一键安装入口（流程编排：检测 → 换源/DNS → Docker → 编排 → 初始化）
+├── upgrade.sh              # 数据安全升级（备份 → 升级 → 健康检查 → 失败回滚）
 ├── uninstall.sh            # 卸载脚本
+├── add_php.sh              # 动态接入额外 PHP 版本容器
+├── mirror.sh               # EOL 换源 + Docker registry 镜像加速
+├── dns.sh                  # DNS 修改与锁定 / 解锁
+├── lib/                    # 可复用能力层（被各入口脚本 source，不直接执行）
+│   ├── common.sh           # 日志 / daemon.json 安全合并 / 状态目录 / 模式识别
+│   ├── os.sh               # 发行版识别 / 版本门禁 / Docker 安装 / BBR
+│   └── compose.sh          # Compose 命令与编排文件解析 / .env 读取 / 端口就绪
 ├── docker-compose.yml      # 主编排文件（full：含 MySQL / phpMyAdmin）
 ├── docker-compose.cdn.yml  # CDN-only 主编排文件（不含 mysql / 3313）
-├── docker-compose.override.yml   # add_php.sh 生成的 PHP 扩展编排
-├── lib/
-│   ├── common.sh           # 共享函数库：daemon.json 安全合并 / docker 重启单次化 / 模式识别
-│   ├── mirror.sh           # EOL 换源 + Docker registry 镜像加速
-│   └── dns.sh              # DNS 修改与锁定 / 解锁
-├── add_php.sh              # 添加额外 PHP 版本容器
-├── php-fpm/                # PHP-FPM 容器 Dockerfile
-├── data/                   # 持久化数据目录（bind 挂载）
+├── docker-compose.override.yml   # add_php.sh 生成的 PHP 扩展编排（本地生成，不入库）
+├── kangle/                 # 主容器（kangle + easypanel + 内置 PHP 7.4）
+├── php-fpm/                # 额外 PHP-FPM 容器 Dockerfile
+├── mysql/                  # MySQL 容器与初始化脚本
+├── official-web/           # 项目官网静态页
+├── data/                   # 持久化数据（bind 挂载）
 │   ├── kangle/             # Kangle / EasyPanel 配置与站点数据
 │   ├── mysql/              # MySQL 数据文件
 │   ├── acme/               # acme.sh 数据
 │   └── homeftp/            # 站点家目录（/home/ftp）
-└── .trae/documents/        # 部署与访问参考文档
+├── Makefile                # 运维入口：make install/upgrade/backup/lint
+├── .github/workflows/ci.yml# CI：bash -n / shellcheck / php -l / compose config
+└── .editorconfig           # 统一缩进与行尾
+```
+
+## 运维快捷入口（Makefile）
+
+```bash
+make help                 # 查看全部目标
+make install              # 等同 ./install.sh
+make upgrade ARGS="--yes" # 等同 ./upgrade.sh --yes
+make add-php PHP=8.2      # 等同 ./add_php.sh 8.2
+make backup               # 离线备份 ./data 与 .env 到 backups/
+make lint                 # bash -n + shellcheck + php -l + compose config
 ```
 
 ## 添加 PHP 版本

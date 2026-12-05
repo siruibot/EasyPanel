@@ -1,0 +1,10 @@
+# ShellCheck 配置
+# 说明：
+#   - 脚本通过动态路径 source lib/*.sh（例如 . "$PROJECT_DIR/lib/os.sh"），
+#     静态分析无法解析，故关闭 SC1090/SC1091。
+#   - 跨文件使用的全局变量（DC / INSTALL_MODE / COMPOSE_ARGS 等）会被
+#     SC2034 误报为未使用，统一关闭。
+#   - 其余规则保持开启；CI 仅以 error 级阻断（见 .github/workflows/ci.yml）。
+shell=bash
+external-sources=true
+disable=SC1090,SC1091,SC2034

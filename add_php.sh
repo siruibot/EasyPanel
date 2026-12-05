@@ -53,12 +53,12 @@ if [[ -f "$PROJECT_DIR/lib/common.sh" ]]; then
   fi
 fi
 
-# docker compose 命令适配（v2 插件优先，回退 v1）
-if docker compose version >/dev/null 2>&1; then
-  DC="docker compose"
-else
-  DC="docker-compose"
+# docker compose 命令适配（v2 插件优先，回退 v1）——统一实现见 lib/compose.sh
+if [[ -f "$PROJECT_DIR/lib/compose.sh" ]]; then
+  # shellcheck source=lib/compose.sh
+  . "$PROJECT_DIR/lib/compose.sh"
 fi
+compose_detect || { echo "错误: 未检测到 docker compose，请先安装并启动 Docker。" >&2; exit 1; }
 
 usage() { echo "用法: $0 <php版本, 如 8.2>"; exit 1; }
 
@@ -155,7 +155,13 @@ echo "    已重建 $OVERRIDE"
 # 3. 启动/收敛容器（走 compose，自动构建带扩展的镜像；配置未变时 up -d 为 no-op）
 #    存量升级自愈：旧镜像没有 PHP_INI_SCAN_DIR（zz-panel 不会被扫描）也没有
 #    exif/soap 基线，`up -d` 不会因 Dockerfile 变化自动重建，必须显式 build。
-COMPOSE_CMD=($DC -f "$PROJECT_DIR/docker-compose.yml" -f "$OVERRIDE")
+COMPOSE_CMD=()
+if [[ "$DC" == "docker compose" ]]; then
+  COMPOSE_CMD=(docker compose)
+else
+  COMPOSE_CMD=(docker-compose)
+fi
+COMPOSE_CMD+=(-f "$PROJECT_DIR/docker-compose.yml" -f "$OVERRIDE")
 if docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "${CONTAINER_PREFIX}${PHP_KEY}" 2>/dev/null \
    | grep -q '^PHP_INI_SCAN_DIR='; then
   : # 镜像已具备面板扩展开关所需的 ini 扫描目录，无需重建

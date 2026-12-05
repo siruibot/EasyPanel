@@ -96,12 +96,14 @@ function dispatch($control, $action)
 {
 	global $__core_env;
 
-	if ($__core_env[$control . ':' . $action] == 1) {
+	$key = $control . ':' . $action;
+
+	if (isset($__core_env[$key]) && $__core_env[$key] == 1) {
 		__dispatch_exit('control=' . $control . ' action=' . $action . ' 被重复执行');
 		return '';
 	}
 
-	$__core_env[$control . ':' . $action] = 1;
+	$__core_env[$key] = 1;
 	$pos = strrpos($control, '/');
 
 	if (false === $pos) {

@@ -43,8 +43,11 @@ class TPL
 			self::$instance->template_dir = APPLICATON_ROOT . '/view/' . $view_dir;
 			self::$instance->compile_dir = SYS_ROOT . '/templates_c/' . $view_dir;
 
-			if (!defined(TPL_ROOT)) {
-				define(TPL_ROOT, dirname($_SERVER['PHP_SELF']));
+			if (!defined('TPL_ROOT')) {
+				// 注意：define() 的第一个参数必须是字符串常量名。
+				// 原写法 define(TPL_ROOT, ...) 在未定义常量时会触发 notice 并退化为
+				// 字符串 'TPL_ROOT'（PHP 7 兼容行为），这里显式写字符串。
+				define('TPL_ROOT', dirname($_SERVER['PHP_SELF']));
 			}
 
 			$static = TPL_ROOT;

@@ -62,5 +62,30 @@ RUN { \
     echo 'pm.max_spare_servers = 3'; \
 } > /usr/local/etc/php-fpm.d/zz-easypanel.conf
 
+# ── 性能与安全基线（容器级，不覆盖站点自定义 ini）─────────────────────────
+# OPcache 是 PHP-FPM 场景收益最大的优化项：编译后的 opcode 常驻共享内存，
+# 避免每个请求重复解析/编译。参数按「中小站点 + 3.5G 主机」取值：
+#   memory_consumption=128M    单容器 opcode 缓存上限（面板默认每 fpm 容器 768M 内存）
+#   max_accelerated_files=20000  覆盖常见框架 + 用户代码文件数
+#   validate_timestamps=1 / revalidate_freq=2  保留热更新能力（改文件 2s 内生效）
+# validate_timestamps 不关闭是有意取舍：面板/用户会直接在站点目录改代码，
+# 关闭后必须重启容器才能生效，收益不足以抵消运维成本。
+# expose_php=Off 隐藏 X-Powered-By，减少版本指纹暴露。
+# 不启用 JIT：对常规 PHP 站点收益有限，且会放大内存占用与兼容性风险。
+RUN { \
+    echo '[opcache]'; \
+    echo 'opcache.enable = 1'; \
+    echo 'opcache.enable_cli = 0'; \
+    echo 'opcache.memory_consumption = 128'; \
+    echo 'opcache.interned_strings_buffer = 16'; \
+    echo 'opcache.max_accelerated_files = 20000'; \
+    echo 'opcache.validate_timestamps = 1'; \
+    echo 'opcache.revalidate_freq = 2'; \
+    echo 'opcache.save_comments = 1'; \
+    echo 'opcache.fast_shutdown = 1'; \
+    echo '[PHP]'; \
+    echo 'expose_php = Off'; \
+  } > /usr/local/etc/php/conf.d/zz-easypanel-perf.ini
+
 # php-fpm 默认监听 0.0.0.0:9000(tcp)，仅容器网络内可达，不暴露宿主机端口
 EXPOSE 9000

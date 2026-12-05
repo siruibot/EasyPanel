@@ -8,6 +8,8 @@ function get_number_version()
 function is_mobile_request()
 {
 	$_SERVER['ALL_HTTP'] = isset($_SERVER['ALL_HTTP']) ? $_SERVER['ALL_HTTP'] : '';
+	// CLI / 内部调用可能没有 UA，统一兜底为空串，避免未定义索引告警
+	$_SERVER['HTTP_USER_AGENT'] = isset($_SERVER['HTTP_USER_AGENT']) ? $_SERVER['HTTP_USER_AGENT'] : '';
 	$mobile_browser = 0;
 
 	if (preg_match('/(up.browser|up.link|mmp|symbian|smartphone|midp|wap|phone|iphone|ipad|ipod|android|xoom)/i', strtolower($_SERVER['HTTP_USER_AGENT']))) {
@@ -524,6 +526,7 @@ function getTitle()
 	global $__core_env;
 
 	if ($__core_env['title'] == '') {
+		$title = '';
 		if (file_exists('../config.php')) {
 			$title = daocall('setting', 'get', array('title'));
 		}
@@ -531,13 +534,13 @@ function getTitle()
 		$__core_env['title'] = $title ? $title : 'easypanel 虚拟主机控制面板';
 	}
 
-	return $__core_env['title'] . ' - Powered by ' . $__core_env['title'];
+	// 原实现把标题重复拼了两次（"标题 - Powered by 标题"），这里修正为固定署名。
+	return $__core_env['title'] . ' - Powered by EasyPanel';
 }
 
 function getRandPasswd($len = 8)
 {
 	$base_passwd = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_-0123456789';
-	srand((double) microtime() * 1000000);
 	$base_len = strlen($base_passwd);
 
 	if ($len < 8) {
@@ -545,6 +548,18 @@ function getRandPasswd($len = 8)
 	}
 
 	$passwd = 'K~w';
+
+	// 使用 CSPRNG（random_int）生成口令。原实现 srand()/rand() 是可预测的
+	// 伪随机序列，且 srand() 会污染进程级随机种子，不适合生成任何凭据。
+	// PHP 7+ 均内置 random_int；极老环境回退到旧实现，保证可用性不劣化。
+	if (function_exists('random_int')) {
+		for ($i = 0; $i < $len; ++$i) {
+			$passwd .= $base_passwd[random_int(0, $base_len - 1)];
+		}
+
+		return $passwd;
+	}
+
 	$i = 0;
 
 	while ($i < $len) {
@@ -626,9 +641,11 @@ function startFramework()
 
 function checkIfActive($string) {
 	$array=explode(',',$string);
-	if (in_array($_GET['c'],$array)){
+	$c = isset($_GET['c']) ? $_GET['c'] : '';
+	$a = isset($_GET['a']) ? $_GET['a'] : '';
+	if (in_array($c,$array)){
 		return 'active';
-	}elseif ($_GET['c']=='index' && in_array($_GET['a'],$array)){
+	}elseif ($c=='index' && in_array($a,$array)){
 		return 'active';
 	}else
 		return null;
@@ -636,9 +653,11 @@ function checkIfActive($string) {
 
 function checkIfIn($string) {
 	$array=explode(',',$string);
-	if (in_array($_GET['c'],$array)){
+	$c = isset($_GET['c']) ? $_GET['c'] : '';
+	$a = isset($_GET['a']) ? $_GET['a'] : '';
+	if (in_array($c,$array)){
 		return 'in';
-	}elseif ($_GET['c']=='index' && in_array($_GET['a'],$array)){
+	}elseif ($c=='index' && in_array($a,$array)){
 		return 'in';
 	}else
 		return null;
@@ -1561,8 +1580,11 @@ global $__core_env;
 change_to_super();
 session_save_path(SYS_ROOT . '/../../tmp/');
 /* T05-M1：会话 Cookie 安全属性。secure 跟随 is_https()（已识别代理的
- * X-Forwarded-Proto / X-Client-Scheme），HTTPS 终止于反向代理时也能正确标记；
+ * X-Forwarded-Proto / X-Client-Scheme）HTTPS 终止于反向代理时也能正确标记；
  * httponly 阻断 JS 读取；samesite=Lax 缓解 CSRF。必须在 session_start 之前设置。 */
+/* 会话固定（session fixation）防护：use_strict_mode=1 拒绝未经服务端初始化的
+ * session id，攻击者无法预置一个已知 id 诱导管理员登录后复用同一会话。 */
+@ini_set('session.use_strict_mode', '1');
 session_set_cookie_params(array(
 	'lifetime' => 0,
 	'path' => '/',

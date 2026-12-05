@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+#
+# lib/compose.sh — Compose 命令 / 编排文件 / 就绪探测的单一事实来源
+#
+# 提供：
+#   - compose_detect / compose_require —— 统一 Docker Compose（plugin 优先，v1 回退）
+#   - compose_mode_args              —— 按 full / cdn 模式生成 COMPOSE_ARGS 数组
+#   - read_env_var                   —— 读取 .env 变量（去引号，绝不回显敏感值）
+#   - wait_port                      —— 端口 HTTP 就绪等待
+#
+# 设计约束：
+#   - 被 source，不直接执行任何副作用
+#   - 兼容 bash 4.2（CentOS 7）
+#   - 依赖 lib/common.sh 的日志函数（log/ok/warn/die）；未加载时调用方需自行定义
+#
+# shellcheck shell=bash
+
+[[ -n "${_KANGLE_COMPOSE_LOADED:-}" ]] && return 0
+_KANGLE_COMPOSE_LOADED=1
+
+# ───────────────────────── Compose 命令检测 ─────────────────────────
+# 设置全局 DC（"docker compose" 或 "docker-compose"）。
+# 返回值：0=找到可用 Compose；1=未找到
+compose_detect() {
+  DC=""
+  if command -v docker >/dev/null 2>&1 && docker compose version >/dev/null 2>&1; then
+    DC="docker compose"
+  elif command -v docker-compose >/dev/null 2>&1; then
+    DC="docker-compose"
+  fi
+  [[ -n "$DC" ]]
+}
+
+compose_require() {
+  compose_detect && return 0
+  die "未检测到可用的 Docker Engine 与 Compose 插件，请先安装并启动 Docker。"
+}
+
+# ───────────────────────── 编排文件解析 ─────────────────────────
+# 根据安装模式（full / cdn）设置全局：
+#   INSTALL_MODE    full | cdn
+#   MAIN_COMPOSE    主编排文件名
+#   COMPOSE_ARGS    (-f 主编排 [-f override]) 数组
+#
+# 依赖 lib/common.sh 的 mode_detect / mode_compose_file；缺失时回落 full，
+# 与 common.sh 的「缺失回落 full」口径一致（避免 CDN 部署升级后丢失 MySQL）。
+compose_mode_args() {
+  local mode="full" main="docker-compose.yml"
+
+  if declare -F mode_detect >/dev/null 2>&1; then
+    mode="$(mode_detect)"
+  fi
+  if declare -F mode_compose_file >/dev/null 2>&1; then
+    main="$(mode_compose_file)"
+  fi
+
+  # 编排文件缺失时回落到全量主文件；调用方仍可用 -f 显式检测失败
+  [[ -f "$main" ]] || main="docker-compose.yml"
+
+  INSTALL_MODE="$mode"
+  MAIN_COMPOSE="$main"
+  COMPOSE_ARGS=(-f "$main")
+
+  # 额外 PHP 编排仅在非 CDN 模式纳入：CDN 模式无网站环境，
+  # 加载 override 会意外拉起 php-fpm 容器。
+  if [[ -f docker-compose.override.yml && "$mode" != "cdn" ]]; then
+    COMPOSE_ARGS+=(-f docker-compose.override.yml)
+  elif [[ -f docker-compose.override.yml ]]; then
+    warn "CDN-only 模式：检测到 docker-compose.override.yml（额外 PHP 容器），本次不加载。"
+  fi
+}
+
+# ───────────────────────── .env 读取 ─────────────────────────
+# 读取指定变量（兼容带/不带双引号的历史格式）。不打印任何日志，避免泄密。
+read_env_var() {
+  [[ -f .env ]] || return 1
+  local line
+  line="$(grep -E "^${1}=" .env | head -1 || true)"
+  line="${line#*=}"
+  line="${line%\"}"
+  line="${line#\"}"
+  printf '%s' "$line"
+}
+
+# ───────────────────────── 端口就绪等待 ─────────────────────────
+# $1=端口；$2=最大尝试次数（默认 60，每次间隔 2s）。
+wait_port() {
+  local port="$1" tries="${2:-60}" i
+  for ((i = 1; i <= tries; i++)); do
+    if curl -s -o /dev/null -m 2 "http://localhost:${port}/"; then
+      return 0
+    fi
+    sleep 2
+  done
+  return 1
+}

@@ -47,14 +47,14 @@
 #   ./install.sh --dns-set=custom --dns-servers=1.1.1.1,9.9.9.9
 #   ./install.sh --no-registry-mirror         # 不配置 Docker 镜像加速
 #   ./install.sh --allow-unsupported          # 允许在 UNSUPPORTED 系统上强制继续
-#   注：也可经官网一键命令 bash <(curl -fsSL https://raw.githubusercontent.com/kanglesoft/EasyPanel/main/install.sh) 直接执行，脚本会自动克隆本仓库后再安装。
+#   注：也可经官网一键命令 bash <(curl -fsSL https://raw.githubusercontent.com/siruibot/EasyPanel/main/install.sh) 直接执行，脚本会自动克隆本仓库后再安装。
 #
 set -euo pipefail
 
 # ───────────────────────── 自举：确保在仓库内 ─────────────────────────
 # 官网一键脚本（bash <(curl -fsSL .../install.sh)）通常运行于任意目录且不在 git 仓库中，
 # 这里自动克隆本仓库并进入后执行；若已克隆或本身就在仓库内，则跳过克隆、绝不重复克隆。
-REPO_URL="https://github.com/kanglesoft/EasyPanel.git"
+REPO_URL="https://github.com/siruibot/EasyPanel.git"
 REPO_DIR="EasyPanel"
 
 _in_our_repo() {
@@ -62,7 +62,7 @@ _in_our_repo() {
   git rev-parse --is-inside-work-tree >/dev/null 2>&1 || return 1
   local remote
   remote="$(git remote get-url origin 2>/dev/null || true)"
-  if [[ "$remote" == *"kanglesoft/EasyPanel"* ]]; then return 0; fi
+  if [[ "$remote" == *"siruibot/EasyPanel"* || "$remote" == *"kanglesoft/EasyPanel"* ]]; then return 0; fi
   [[ -f docker-compose.yml && -f install.sh ]] && return 0
   return 1
 }
@@ -103,6 +103,18 @@ if [[ -f "$COMMON_SH" ]]; then
 else
   warn "未找到 lib/common.sh，将跳过换源 / DNS / registry 加速（可选能力）"
 fi
+
+# ───────────────────────── 系统 / Compose 能力模块 ─────────────────────────
+# 发行版识别、Docker 安装、BBR 与 Compose 编排放到 lib/，
+# install.sh 只保留「流程编排」，便于 upgrade / uninstall / add_php 复用同一套逻辑。
+for _lib in os compose; do
+  if [[ -f "$PROJECT_DIR/lib/${_lib}.sh" ]]; then
+    # shellcheck source=/dev/null
+    . "$PROJECT_DIR/lib/${_lib}.sh"
+  else
+    die "缺少 lib/${_lib}.sh，仓库不完整，请重新克隆后再试。"
+  fi
+done
 
 # ───────────────────────── phpMyAdmin vendor 自检 ─────────────────────────
 # fix(phpmyadmin): Composer vendor 内含若干名为 "cache" 的源码目录
@@ -203,133 +215,10 @@ if [[ "$EUID" -ne 0 ]]; then
 fi
 
 # ───────────────────────── 发行版检测 ─────────────────────────
-OS_ID=""
-OS_NAME=""
-OS_VERSION=""
-OS_MAJOR=0
+# 设置 OS_ID / OS_NAME / OS_VERSION / OS_MAJOR（实现见 lib/os.sh）
+os_load
 
-if [[ -f /etc/os-release ]]; then
-  # shellcheck source=/dev/null
-  . /etc/os-release
-  OS_ID="${ID:-}"
-  OS_NAME="${NAME:-}"
-  OS_VERSION="${VERSION_ID:-}"
-  OS_MAJOR="${OS_VERSION%%.*}"
-fi
-
-# ───────────────────────── 包管理器 / 家族检测 ─────────────────────────
-detect_pkg_manager() {
-  # 基于已 source 的 ID / ID_LIKE / VERSION_ID 推断家族与包管理器。
-  # 设置 FAMILY(deb|rhel|unknown) 与 PKG_MGR(apt|dnf|yum|unknown)。
-  FAMILY="unknown"
-  PKG_MGR="unknown"
-
-  local hay
-  hay="$(echo "${ID:-} ${ID_LIKE:-}" | tr '[:upper:]' '[:lower:]')"
-
-  case "$hay" in
-    *debian*|*ubuntu*|*linuxmint*|*raspbian*|*kali*)
-      FAMILY="deb"
-      PKG_MGR="apt"
-      return 0
-      ;;
-  esac
-
-  case "$hay" in
-    *rhel*|*centos*|*fedora*|*ol*|*oracle*|*amzn*|*alma*|*rocky*)
-      FAMILY="rhel"
-      if command -v dnf >/dev/null 2>&1; then
-        PKG_MGR="dnf"
-      else
-        PKG_MGR="yum"
-      fi
-      return 0
-      ;;
-  esac
-
-  FAMILY="unknown"
-  PKG_MGR="unknown"
-}
-
-check_version_gate() {
-  # 设置版本门禁标志：
-  #   DEPRECATED=1   系统已 EOL（仍允许安装，仅告警；源由 mirror.sh 自动切换到归档）
-  #   UNTESTED=1     超出本项目测试矩阵上限（软警告，不阻断）
-  #   UNSUPPORTED=1  Docker CE 官方已无对应仓库 —— 装上源也没用，命中即终止
-  #                  （除非显式 --allow-unsupported）。依据见 v3更新方案.md §2.8。
-  DEPRECATED=0
-  UNTESTED=0
-  UNSUPPORTED=0
-  UNSUPPORTED_REASON=""
-
-  if [[ "$FAMILY" == "deb" ]]; then
-    # Ubuntu 及 ubuntu 衍生按 Ubuntu 规则（VERSION_ID >= 20.04）
-    local is_ubuntu=0
-    case " $(echo "${ID:-} ${ID_LIKE:-}" | tr '[:upper:]' '[:lower:]') " in
-      *ubuntu*) is_ubuntu=1 ;;
-    esac
-
-    if [[ "$is_ubuntu" -eq 1 ]]; then
-      local major minor ver
-      major="$(echo "${OS_VERSION:-}" | cut -d. -f1)"
-      minor="$(echo "${OS_VERSION:-}" | cut -d. -f2)"
-      major="${major:-0}"; minor="${minor:-0}"
-      ver=$(( major * 100 + minor ))
-      if (( ver < 1604 )); then
-        # Docker CE 官方 apt 仓库最早支持 xenial(16.04)，更老的版本没有任何可用源
-        UNSUPPORTED=1
-        UNSUPPORTED_REASON="Ubuntu ${OS_VERSION}：Docker CE 官方 apt 仓库最早支持 16.04，本版本无可用源"
-      elif (( ver < 2004 )); then
-        DEPRECATED=1
-      elif (( ver > 2604 )); then
-        UNTESTED=1
-      fi
-    else
-      # Debian 及衍生（含 linuxmint / raspbian / kali 等）要求 major >= 11
-      local major="${OS_MAJOR:-0}"
-      major="${major:-0}"
-      if (( major < 9 )); then
-        # stretch(9) 是 Docker CE 官方支持的最早 Debian 版本
-        UNSUPPORTED=1
-        UNSUPPORTED_REASON="Debian ${major}：Docker CE 官方 apt 仓库最早支持 Debian 9(stretch)，本版本无可用源"
-      elif (( major < 11 )); then
-        DEPRECATED=1
-      elif (( major > 13 )); then
-        UNTESTED=1
-      fi
-    fi
-  elif [[ "$FAMILY" == "rhel" ]]; then
-    local major="${OS_MAJOR:-0}"
-    major="${major:-0}"
-    if [[ "$OS_ID" == "centos" || "$OS_ID" == "centos-linux" ]]; then
-      if (( major <= 6 )); then
-        # 实测：download.docker.com/linux/centos/6 返回 404 —— 换源也装不了 Docker
-        UNSUPPORTED=1
-        UNSUPPORTED_REASON="CentOS Linux ${OS_VERSION}：Docker CE 官方无 centos/6 仓库（实测 404），无法自动安装 Docker"
-      else
-        # CentOS Linux（非 Stream）已整体 EOL
-        DEPRECATED=1
-      fi
-    elif [[ "$OS_ID" == "centos-stream" || "$OS_ID" == "centos_stream" ]] && (( major <= 8 )); then
-      # CentOS Stream 8 EOL；Stream 9/10 受支持
-      DEPRECATED=1
-    elif [[ "$OS_ID" == "alinux" || "$OS_ID" == "alinux3" ]]; then
-      # 阿里云 Linux（如 AL3 的 VERSION_ID=3，不代表 RHEL major）：RHEL 8 / CentOS 8 二进制兼容，
-      # Docker CE 经 centos/8 仓库可正常安装（见 mirror.sh::derive_docker_repo）。不做 UNSUPPORTED/DEPRECATED
-      # 判定，视为完整支持；同时避免被下方 major<=6 的 UNSUPPORTED 分支误伤。
-      :
-    elif (( major <= 6 )) && [[ "$OS_ID" != "ol" && "$OS_ID" != "oracle" && "$OS_ID" != "amzn" && "$OS_ID" != "alinux" && "$OS_ID" != "alinux3" ]]; then
-      # RHEL 6 及更老：Docker CE 无对应仓库（Oracle Linux 6 / 阿里云 Linux 官方源仍可用，故排除）
-      UNSUPPORTED=1
-      UNSUPPORTED_REASON="${OS_NAME} ${OS_VERSION}：Docker CE 官方无对应仓库，无法自动安装 Docker"
-    elif (( major < 8 )); then
-      DEPRECATED=1
-    elif (( major > 10 )) && [[ "$OS_ID" != "fedora" && "$OS_ID" != "amzn" ]]; then
-      # Fedora（滚动版本号）与 Amazon Linux（日期版本号）不计入 EOL 上限，已在支持清单
-      UNTESTED=1
-    fi
-  fi
-}
+# 包管理器 / 版本门禁函数见 lib/os.sh（detect_pkg_manager / check_version_gate）
 
 if [[ -z "$OS_ID" ]]; then
   die "无法识别操作系统，请手动安装 Docker 后重试。"
@@ -374,114 +263,7 @@ else
 fi
 
 # ───────────────────────── Docker 安装 ─────────────────────────
-install_docker_debian() {
-  local repo="$1"
-  local codename
-  codename="$(lsb_release -cs 2>/dev/null || echo "")"
-  [[ -z "$codename" ]] && die "无法获取 Debian/Ubuntu 发行版代号（lsb_release 失败）。"
-
-  apt-get update
-  apt-get install -y ca-certificates curl gnupg lsb-release
-
-  install -m 0755 -d /etc/apt/keyrings
-  curl -fsSL "https://download.docker.com/linux/${repo}/gpg" \
-    | gpg --dearmor -o /etc/apt/keyrings/docker.gpg
-  chmod a+r /etc/apt/keyrings/docker.gpg
-
-  echo \
-    "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.gpg] \
-    https://download.docker.com/linux/${repo} ${codename} stable" \
-    > /etc/apt/sources.list.d/docker.list
-
-  apt-get update
-  apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
-}
-
-install_docker_rhel() {
-  local pkg_manager="dnf"
-  command -v dnf >/dev/null 2>&1 || pkg_manager="yum"
-
-  # Docker 官方 repo 必须按发行版推导（实测 2026-09，见 v3更新方案.md §2.5）：
-  #   centos/{7,8,9,10} = 200
-  #   centos/6          = 404   → 已归入 UNSUPPORTED
-  #   centos/2023       = 404   → Amazon Linux 2023 的 $releasever 就是 2023，必然失败
-  #   centos/{39,40,41} = 404   → Fedora 必须走 fedora repo
-  #   rhel/7            = 404   → RHEL 7 必须映射到 centos/7
-  # 原实现"Fedora 用 fedora、其余一律 centos"仍会让 AL2023 与 RHEL 7 装不上。
-  #
-  # 推导值由 mirror.sh 写入 $STATE_DIR/mirror.env（DOCKER_REPO / DOCKER_RELEASEVER）；
-  # 缺失（如 --mirror 未跑）时回退到按 OS_ID 的静态判断，保证行为不劣化。
-  local repo="${DOCKER_REPO:-}" rel="${DOCKER_RELEASEVER:-}"
-  if [[ -z "$repo" ]]; then
-    if [[ "$OS_ID" == "fedora" ]]; then repo="fedora"; else repo="centos"; fi
-  fi
-  [[ -z "$rel" ]] && rel="${OS_MAJOR:-7}"
-  # AL2023：官方无 amzn2023 路径。方案文档给的三级回退第一级是 Amazon 官方 docker 包，
-  # 但它不含 docker-compose-plugin（本项目必需），故直接落到第二级 centos/9（实测 200）。
-  if [[ "$repo" == "amzn2023" ]]; then
-    repo="centos"; rel="9"
-  fi
-
-  local docker_repo_url="https://download.docker.com/linux/${repo}/docker-ce.repo"
-  log "Docker 官方仓库: ${repo} (releasever=${rel})"
-
-  if [[ "$pkg_manager" == "yum" ]]; then
-    yum install -y yum-utils
-    yum-config-manager --add-repo "$docker_repo_url"
-  else
-    $pkg_manager -y install dnf-plugins-core
-    $pkg_manager config-manager --add-repo "$docker_repo_url"
-  fi
-
-  # 关键修正：repo 文件里的 $releasever 会展开成**本机**的版本号，而上面选的仓库目录
-  # 可能与之不同（AL2023: 2023→9，Fedora 走 centos 时同理）。不改写就会 404。
-  # 用 [$] 而非 $ —— 前者是正则字符类，不会被 shell 当变量展开。
-  local repofile="/etc/yum.repos.d/docker-ce.repo"
-  if [[ -f "$repofile" ]]; then
-    sed -i "s/[\$]releasever/${rel}/g" "$repofile" 2>/dev/null || true
-  fi
-
-  if [[ "$pkg_manager" == "yum" ]]; then
-    yum install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
-  else
-    $pkg_manager install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
-  fi
-}
-
-ensure_docker() {
-  if command -v docker >/dev/null 2>&1; then
-    if docker info >/dev/null 2>&1; then
-      ok "Docker 已安装且运行"
-      return 0
-    fi
-  fi
-
-  # 未知家族但已检测到可用 Docker（SKIP_DOCKER_INSTALL=1）时不再尝试安装
-  if [[ "${SKIP_DOCKER_INSTALL:-0}" -eq 1 ]]; then
-    ok "检测到可用 Docker，跳过自动安装"
-    return 0
-  fi
-
-  log "开始安装 Docker Engine + Compose 插件..."
-  case "$FAMILY" in
-    deb)
-      install_docker_debian "$OS_ID"
-      ;;
-    rhel)
-      install_docker_rhel
-      ;;
-    *)
-      die "当前发行版未实现自动安装 Docker，请手动安装后重试。"
-      ;;
-  esac
-
-  systemctl enable --now docker
-
-  if ! docker info >/dev/null 2>&1; then
-    die "Docker 安装后无法启动，请检查系统日志。"
-  fi
-  ok "Docker 安装完成并已启动"
-}
+# 安装实现见 lib/os.sh（install_docker_debian / install_docker_rhel / ensure_docker）
 
 # ───────────────────────── v3：换源 / DNS / registry 加速 ─────────────────────────
 # 顺序要点：
@@ -544,61 +326,11 @@ if [[ "$HAVE_COMMON" -eq 1 ]]; then
   consume_restart_docker || true
 fi
 
-if docker compose version >/dev/null 2>&1; then
-  DC="docker compose"
-elif command -v docker-compose >/dev/null 2>&1; then
-  DC="docker-compose"
-else
-  die "未检测到 docker compose 插件，请检查 Docker 安装是否完整。"
-fi
+# Compose 命令检测（plugin 优先，v1 回退）——实现见 lib/compose.sh
+compose_require
 
 # ───────────────────────── BBR 启用 ─────────────────────────
-kernel_supports_bbr() {
-  # 内核 >= 4.9 才支持 TCP BBR；返回 0 表示支持，1 表示不支持
-  local k_major k_minor
-  k_major="$(uname -r | cut -d. -f1)"
-  k_minor="$(uname -r | cut -d. -f2)"
-  k_major="${k_major:-0}"; k_minor="${k_minor:-0}"
-  if (( k_major > 4 )) || { (( k_major == 4 )) && (( k_minor >= 9 )); }; then
-    return 0
-  fi
-  return 1
-}
-
-enable_bbr() {
-  local kernel_major kernel_minor
-  kernel_major="$(uname -r | cut -d. -f1)"
-  kernel_minor="$(uname -r | cut -d. -f2)"
-
-  if [[ "$kernel_major" -lt 4 || ( "$kernel_major" -eq 4 && "$kernel_minor" -lt 9 ) ]]; then
-    warn "当前内核 $(uname -r) 不支持 BBR（需 >= 4.9），跳过。"
-    return 1
-  fi
-
-  if ! modprobe tcp_bbr >/dev/null 2>&1; then
-    warn "无法加载 tcp_bbr 模块，跳过 BBR。"
-    return 1
-  fi
-
-  if ! grep -qxF 'net.core.default_qdisc = fq' /etc/sysctl.conf && ! grep -qxF 'net.ipv4.tcp_congestion_control = bbr' /etc/sysctl.conf; then
-    cat >> /etc/sysctl.conf <<'EOF'
-
-# 启用 TCP BBR（由 install.sh 添加）
-net.core.default_qdisc = fq
-net.ipv4.tcp_congestion_control = bbr
-EOF
-  else
-    log "BBR 配置已存在 /etc/sysctl.conf，跳过重复追加"
-  fi
-  sysctl -p >/dev/null 2>&1
-
-  if [[ "$(sysctl -n net.ipv4.tcp_congestion_control 2>/dev/null)" == "bbr" ]]; then
-    ok "BBR 已启用"
-    return 0
-  fi
-
-  warn "BBR 配置已写入，但当前未生效（可能需要重启）。"
-}
+# BBR 实现见 lib/os.sh（kernel_supports_bbr / enable_bbr）
 
 # ───────────────────────── 密码收集 ─────────────────────────
 # 说明：easypanel 后台管理员与 kangle 管理员是同一凭证（登录时经 kangle WHM 校验），
