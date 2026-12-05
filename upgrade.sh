@@ -279,6 +279,17 @@ fi
 
 HEALTH_OK=1
 if [[ "$DO_HEALTH" -eq 1 ]]; then
+  # 优先使用容器 healthcheck（kangle 3311 探活）；旧镜像无 healthcheck 时回退端口探测
+  wait_healthy kangle 60
+  HC_RC=$?
+  if [[ "$HC_RC" -eq 0 ]]; then
+    ok "kangle 健康检查通过"
+  elif [[ "$HC_RC" -eq 2 ]]; then
+    log "未检测到 kangle healthcheck，回退端口探测"
+  else
+    warn "kangle 未在预期时间内变为 healthy"
+    HEALTH_OK=0
+  fi
   for p in 3311 3312 80; do
     if wait_port "$p"; then
       ok "端口 $p 已就绪"

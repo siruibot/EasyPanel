@@ -9,6 +9,8 @@
 ### Added
 - `Makefile`：`install / upgrade / uninstall / add-php / backup / lint / smoke` 统一入口。
 - `tests/smoke.sh`：静态校验（`--static`）与真实起容器冒烟（`--up`）。
+- `tools/doctor.sh`：只读部署体检（运行时 / .env / 容器健康 / 端口 / 磁盘 / 备份完整性）。
+- `upgrade.sh`：升级后优先等待容器 healthcheck 变为 healthy，旧镜像自动回退端口探测。
 - `tools/php8-audit.sh`：PHP 8 兼容性静态审计，`--strict` 可作为迁移门禁。
 - CI：`bash -n`、`shellcheck(error)`、`php -l`、`compose config`、PHP 8 审计。
 - Release 工作流：标签发布 + 版本一致性校验。

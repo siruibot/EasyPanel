@@ -1,0 +1,168 @@
+#!/usr/bin/env bash
+#
+# tools/doctor.sh — 部署体检（只读，不修改任何数据）
+#
+# 覆盖：Docker/Compose、.env 完整性、容器健康、端口探活、磁盘余量、
+#       最近一次备份的完整性与新鲜度。
+#
+# 用法：./tools/doctor.sh
+# 退出码：0=无 FAIL；1=存在 FAIL
+#
+# shellcheck shell=bash
+set -uo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+
+PASS=0
+WARN=0
+FAIL=0
+
+ok()   { printf '\033[1;32m[ OK ]\033[0m %s\n' "$*"; PASS=$((PASS + 1)); }
+warn() { printf '\033[1;33m[WARN]\033[0m %s\n' "$*"; WARN=$((WARN + 1)); }
+bad()  { printf '\033[1;31m[FAIL]\033[0m %s\n' "$*"; FAIL=$((FAIL + 1)); }
+sec()  { printf '\n\033[1;36m== %s ==\033[0m\n' "$*"; }
+
+MODE="full"
+if [[ -f .install_mode ]]; then
+  MODE="$(tr -d '[:space:]' < .install_mode)"
+fi
+
+COMPOSE_FILE="docker-compose.yml"
+[[ "$MODE" == "cdn" ]] && COMPOSE_FILE="docker-compose.cdn.yml"
+
+# ───────────────────────── Docker / Compose ─────────────────────────
+sec "运行时"
+if command -v docker >/dev/null 2>&1; then
+  ok "docker: $(docker --version 2>/dev/null | cut -d, -f1)"
+else
+  bad "未找到 docker"
+fi
+
+DC=""
+if docker compose version >/dev/null 2>&1; then
+  DC="docker compose"
+  ok "compose: $(docker compose version --short 2>/dev/null || echo v2)"
+elif command -v docker-compose >/dev/null 2>&1; then
+  DC="docker-compose"
+  ok "compose: $(docker-compose version --short 2>/dev/null || echo v1)"
+else
+  bad "未找到 docker compose"
+fi
+
+# ───────────────────────── .env 完整性 ─────────────────────────
+sec ".env 配置"
+if [[ -f .env ]]; then
+  ok ".env 存在"
+  if [[ -f .env.example ]]; then
+    missing="$(comm -23 \
+      <(grep -oE '^[A-Z_]+=' .env.example | tr -d '=' | sort -u) \
+      <(grep -oE '^[A-Z_]+=' .env | tr -d '=' | sort -u) || true)"
+    if [[ -n "$missing" ]]; then
+      warn "缺少 .env 变量（新版可能新增，按需补充）：$(echo "$missing" | tr '\n' ' ')"
+    else
+      ok ".env 变量与模板一致"
+    fi
+  fi
+else
+  bad ".env 不存在（未安装或目录不正确）"
+fi
+
+# ───────────────────────── 编排解析 ─────────────────────────
+sec "编排解析"
+if [[ -n "$DC" ]] && [[ -f "$COMPOSE_FILE" ]]; then
+  if $DC -f "$COMPOSE_FILE" config >/dev/null 2>&1; then
+    ok "$COMPOSE_FILE 可解析（$MODE 模式）"
+  else
+    bad "$COMPOSE_FILE 解析失败"
+  fi
+else
+  warn "跳过：compose 或编排文件缺失"
+fi
+
+# ───────────────────────── 容器健康 ─────────────────────────
+sec "容器状态"
+if [[ -n "$DC" ]] && command -v docker >/dev/null 2>&1; then
+  for c in kangle mysql8; do
+    [[ "$c" == "mysql8" && "$MODE" == "cdn" ]] && continue
+    if ! docker inspect "$c" >/dev/null 2>&1; then
+      bad "$c 容器不存在"
+      continue
+    fi
+    status="$(docker inspect --format '{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{else}}-{{end}}' "$c" 2>/dev/null)"
+    case "$status" in
+      "running healthy") ok "$c: running / healthy" ;;
+      "running -")       ok "$c: running（无 healthcheck）" ;;
+      "running unhealthy") bad "$c: running / unhealthy" ;;
+      *) warn "$c: $status" ;;
+    esac
+  done
+else
+  warn "跳过：docker 不可用"
+fi
+
+# ───────────────────────── 端口探活 ─────────────────────────
+sec "端口探活"
+for p in 80 443 3311 3312; do
+  if curl -sk -o /dev/null -m 3 "http://127.0.0.1:${p}/" || curl -sk -o /dev/null -m 3 "https://127.0.0.1:${p}/"; then
+    ok "端口 $p 有响应"
+  else
+    warn "端口 $p 无响应"
+  fi
+done
+
+# ───────────────────────── 磁盘余量 ─────────────────────────
+sec "磁盘余量"
+DATA_KB=0
+for d in data/kangle data/mysql data/homeftp data/acme; do
+  [[ -d "$d" ]] && DATA_KB=$((DATA_KB + $(du -sk "$d" | awk '{print $1}')))
+done
+AVAIL_KB="$(df -Pk . | awk 'NR==2{print $4}')"
+if [[ "$AVAIL_KB" =~ ^[0-9]+$ ]]; then
+  if [[ "$AVAIL_KB" -lt $((DATA_KB * 12 / 10)) ]]; then
+    warn "可用 $((AVAIL_KB / 1024))MB，低于数据量 $((DATA_KB / 1024))MB 的 1.2 倍，升级备份可能失败"
+  else
+    ok "可用 $((AVAIL_KB / 1024))MB"
+  fi
+fi
+
+# ───────────────────────── 备份完整性 ─────────────────────────
+sec "备份"
+LATEST="$(ls -1t backups/*.tar.gz 2>/dev/null | head -1 || true)"
+if [[ -z "$LATEST" ]]; then
+  warn "backups/ 下没有备份文件"
+else
+  if tar -tzf "$LATEST" >/dev/null 2>&1; then
+    ok "最新备份可解包: $(basename "$LATEST")"
+  else
+    bad "最新备份损坏: $(basename "$LATEST")"
+  fi
+  if [[ -f "${LATEST}.sha256" ]]; then
+    # 备份与校验文件中的路径均相对仓库根目录生成
+    if command -v sha256sum >/dev/null 2>&1; then
+      SHACMD=(sha256sum -c)
+    else
+      SHACMD=(shasum -a 256 -c)
+    fi
+    if "${SHACMD[@]}" "${LATEST}.sha256" >/dev/null 2>&1; then
+      ok "sha256 校验通过"
+    else
+      bad "sha256 校验失败"
+    fi
+  else
+    warn "备份缺少 .sha256 校验文件"
+  fi
+  AGE_DAYS="$(find "$LATEST" -mtime +7 -print 2>/dev/null | head -1)"
+  if [[ -n "$AGE_DAYS" ]]; then
+    warn "最新备份超过 7 天，建议重新备份"
+  fi
+fi
+
+# ───────────────────────── 汇总 ─────────────────────────
+printf '\n----------------------------------------------\n'
+printf ' OK=%d WARN=%d FAIL=%d\n' "$PASS" "$WARN" "$FAIL"
+if [[ "$FAIL" -gt 0 ]]; then
+  echo "结论：存在失败项"
+  exit 1
+fi
+echo "结论：通过"

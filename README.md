@@ -245,6 +245,7 @@ make backup               # 离线一致性备份（短暂停机，含 tar 校�
 make lint                 # bash -n + shellcheck + php -l + PHP8 审计 + compose config
 make smoke                # 静态冒烟（无 Docker 也可跑）
 make smoke-up             # 真实起容器冒烟（构建 + 健康 + HTTP + SQLite）
+make doctor               # 只读部署体检（容器 / 端口 / 磁盘 / 备份完整性）
 ```
 
 ## 质量门禁与发布

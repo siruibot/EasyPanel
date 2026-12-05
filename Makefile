@@ -8,7 +8,7 @@ SHELL := /bin/bash
 ARGS  ?=
 
 .DEFAULT_GOAL := help
-.PHONY: help install upgrade uninstall add-php backup lint shellcheck php-lint php8-audit compose-config smoke smoke-up test
+.PHONY: help install upgrade uninstall add-php backup lint shellcheck php-lint php8-audit compose-config smoke smoke-up doctor test
 
 help: ## 显示可用目标
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -57,12 +57,12 @@ backup: ## 离线一致性备份（短暂停机 + 完整性校验）
 lint: shellcheck php-lint php8-audit compose-config ## 全量静态校验
 
 shellcheck: ## Shell 语法与静态检查（仅 error 级阻断）
-	@for f in install.sh upgrade.sh uninstall.sh add_php.sh mirror.sh dns.sh lib/*.sh kangle/entrypoint.sh; do \
+	@for f in install.sh upgrade.sh uninstall.sh add_php.sh mirror.sh dns.sh lib/*.sh tools/*.sh tests/*.sh kangle/entrypoint.sh; do \
 		bash -n "$$f" || exit 1; \
 	done
 	@if command -v shellcheck >/dev/null 2>&1; then \
 		shellcheck -x -S error install.sh upgrade.sh uninstall.sh add_php.sh \
-			mirror.sh dns.sh lib/*.sh kangle/entrypoint.sh; \
+			mirror.sh dns.sh lib/*.sh tools/*.sh tests/*.sh kangle/entrypoint.sh; \
 	else echo "shellcheck 未安装，已跳过（bash -n 已通过）"; fi
 
 php-lint: ## 面板 PHP 语法检查
@@ -88,5 +88,8 @@ smoke: ## 静态冒烟（无 Docker 也可跑）
 
 smoke-up: ## 真实起容器冒烟（构建 + 健康 + HTTP + SQLite）
 	@tests/smoke.sh --up
+
+doctor: ## 只读部署体检（容器 / 端口 / 磁盘 / 备份）
+	@tools/doctor.sh
 
 test: lint smoke ## 兼容别名

@@ -94,3 +94,21 @@ wait_port() {
   done
   return 1
 }
+
+# ───────────────────────── 容器健康等待 ─────────────────────────
+# $1=容器名；$2=最大尝试次数（默认 45，每次间隔 2s）。
+# 返回：0=healthy；1=unhealthy/超时；2=容器无 healthcheck 或不存在（调用方回退 wait_port）。
+wait_healthy() {
+  local name="$1" tries="${2:-45}" i status
+  command -v docker >/dev/null 2>&1 || return 2
+  for ((i = 1; i <= tries; i++)); do
+    status="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$name" 2>/dev/null || echo missing)"
+    case "$status" in
+      healthy) return 0 ;;
+      unhealthy) return 1 ;;
+      none | missing) return 2 ;;
+    esac
+    sleep 2
+  done
+  return 1
+}
