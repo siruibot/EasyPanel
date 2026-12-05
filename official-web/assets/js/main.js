@@ -1,121 +1,14 @@
-/* ============================================================
-   EasyPanel Heavy 官网交互逻辑
-   - 复制按钮（带成功反馈）
-   - 安装方式 Tab 切换
-   - 移动端汉堡菜单
-   - 点击导航后自动收起移动端菜单
-   纯原生实现，无外部依赖。
-   ============================================================ */
-(function () {
-  'use strict';
-
-  document.addEventListener('DOMContentLoaded', function () {
-    initCopyButtons();
-    initInstallTabs();
-    initMobileNav();
-  });
-
-  /* ---------- 复制按钮 ---------- */
-  function initCopyButtons() {
-    var buttons = document.querySelectorAll('.copy-btn');
-    buttons.forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        var targetId = btn.getAttribute('data-copy');
-        var source = document.getElementById(targetId);
-        if (!source) return;
-        var text = source.textContent;
-        copyText(text).then(function (ok) {
-          if (ok) {
-            showCopied(btn);
-          } else {
-            // 降级：选中文本提示用户手动复制
-            fallbackCopy(source);
-          }
-        });
-      });
-    });
-  }
-
-  function copyText(text) {
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      return navigator.clipboard.writeText(text).then(function () {
-        return true;
-      }).catch(function () {
-        return false;
-      });
-    }
-    return Promise.resolve(false);
-  }
-
-  // 老浏览器或非安全上下文下的降级方案
-  function fallbackCopy(source) {
-    var range = document.createRange();
-    range.selectNodeContents(source);
-    var sel = window.getSelection();
-    sel.removeAllRanges();
-    sel.addRange(range);
-    try {
-      document.execCommand('copy');
-      var btn = source.closest('.code-block').querySelector('.copy-btn');
-      if (btn) showCopied(btn);
-    } catch (e) {
-      /* 忽略，用户可手动复制 */
-    }
-    sel.removeAllRanges();
-  }
-
-  function showCopied(btn) {
-    var original = '复制';
-    btn.textContent = '已复制!';
-    btn.classList.add('copied');
-    window.clearTimeout(btn._timer);
-    btn._timer = window.setTimeout(function () {
-      btn.textContent = original;
-      btn.classList.remove('copied');
-    }, 1800);
-  }
-
-  /* ---------- 安装方式 Tab ---------- */
-  function initInstallTabs() {
-    var tabBtns = document.querySelectorAll('.tab-btn');
-    var panels = document.querySelectorAll('.tab-panel');
-
-    tabBtns.forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        var target = btn.getAttribute('data-tab');
-
-        tabBtns.forEach(function (b) {
-          var active = b === btn;
-          b.classList.toggle('active', active);
-          b.setAttribute('aria-selected', active ? 'true' : 'false');
-        });
-
-        panels.forEach(function (panel) {
-          panel.classList.toggle('active', panel.getAttribute('data-panel') === target);
-        });
-      });
-    });
-  }
-
-  /* ---------- 移动端导航 ---------- */
-  function initMobileNav() {
-    var toggle = document.getElementById('navToggle');
-    var links = document.getElementById('navLinks');
-    if (!toggle || !links) return;
-
-    toggle.addEventListener('click', function () {
-      var open = links.classList.toggle('open');
-      toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-    });
-
-    // 点击任意导航链接后收起菜单（移动端）
-    links.querySelectorAll('a').forEach(function (a) {
-      a.addEventListener('click', function () {
-        if (window.innerWidth <= 720) {
-          links.classList.remove('open');
-          toggle.setAttribute('aria-expanded', 'false');
-        }
-      });
-    });
-  }
+(function(){"use strict";
+var d=document,w=window;
+function q(s,r){return (r||d).querySelector(s)}
+function qa(s,r){return [].slice.call((r||d).querySelectorAll(s))}
+function on(e,t,f){if(e)e.addEventListener(t,f,false)}
+function cp(t){if(navigator.clipboard&&w.isSecureContext)return navigator.clipboard.writeText(t).then(function(){return true},function(){return false});return Promise.resolve(false)}
+function fb(s){var r,sel;try{r=d.createRange();r.selectNodeContents(s);sel=w.getSelection();sel.removeAllRanges();sel.addRange(r);return d.execCommand("copy")}catch(e){return false}finally{if(sel)sel.removeAllRanges()}}
+function mark(b){var l=b.getAttribute("data-label")||b.textContent;b.setAttribute("data-label",l);b.textContent="已复制!";b.classList.add("copied");if(b._t)w.clearTimeout(b._t);b._t=w.setTimeout(function(){b.textContent=l;b.classList.remove("copied")},1800)}
+function copyInit(){on(d,"click",function(e){var b=e.target&&e.target.closest?e.target.closest(".copy-btn"):null;if(!b)return;var s=d.getElementById(b.getAttribute("data-copy"));if(!s)return;cp(s.textContent).then(function(ok){if(ok||fb(s))mark(b)})})}
+function tabs(){var bs=qa(".tab-btn"),ps=qa(".tab-panel");if(!bs.length)return;bs.forEach(function(b){on(b,"click",function(){var t=b.getAttribute("data-tab");bs.forEach(function(x){var a=x===b;x.classList.toggle("active",a);x.setAttribute("aria-selected",a?"true":"false")});ps.forEach(function(p){p.classList.toggle("active",p.getAttribute("data-panel")===t)})})})}
+function nav(){var t=q("#navToggle"),l=q("#navLinks");if(!t||!l)return;function set(o){l.classList.toggle("open",o);t.setAttribute("aria-expanded",o?"true":"false");t.setAttribute("aria-label",o?"关闭菜单":"打开菜单")}on(t,"click",function(){set(!l.classList.contains("open"))});l.addEventListener("click",function(e){if(e.target&&e.target.tagName==="A")set(false)});on(d,"click",function(e){if(!l.classList.contains("open"))return;if(t.contains(e.target)||l.contains(e.target))return;set(false)});on(d,"keydown",function(e){if(e.key==="Escape")set(false)});on(w,"resize",function(){if(w.innerWidth>720)set(false)})}
+function boot(){copyInit();tabs();nav()}
+if(d.readyState==="loading")d.addEventListener("DOMContentLoaded",boot);else boot()
 })();

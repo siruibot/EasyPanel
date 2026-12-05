@@ -129,6 +129,22 @@ else
 fi
 rm -rf "$troot"
 
+# ── 官网轻量化 / 响应式 / 安全头 ──
+! grep -q 'data-page-node-id' "$ROOT/official-web/index.html" \
+  && ok "官网已移除生成器属性" || bad "官网仍残留 data-page-node-id"
+! grep -q '<!--' "$ROOT/official-web/index.html" \
+  && ok "官网 HTML 无注释残留" || bad "官网 HTML 仍有注释"
+grep -q 'defer src="assets/js/main.js' "$ROOT/official-web/index.html" \
+  && ok "官网脚本 defer 加载" || bad "官网脚本未 defer"
+grep -q '@media (max-width:480px)' "$ROOT/official-web/assets/css/style.css" \
+  && ok "官网具备小屏断点" || bad "官网缺少小屏断点"
+grep -q 'prefers-reduced-motion' "$ROOT/official-web/assets/css/style.css" \
+  && ok "官网适配减少动效" || bad "官网缺少 reduced-motion"
+grep -q 'Content-Security-Policy' "$ROOT/official-web/.htaccess" \
+  && ok "官网配置 CSP 安全头" || bad "官网缺少 CSP"
+grep -q 'Strict-Transport-Security' "$ROOT/official-web/.htaccess" \
+  && ok "官网配置 HSTS" || bad "官网缺少 HSTS"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1
