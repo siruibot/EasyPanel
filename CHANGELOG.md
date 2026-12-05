@@ -23,6 +23,14 @@
 - 新增 `tests/ui-test.sh`（39 项）覆盖资源存在性、主题单一来源、登录页结构、版本号与图表语法。
 
 ### Added
+- `install.sh` 深度重构：流程与能力分离，新增 `lib/panel.sh`（随机口令 / phpMyAdmin
+  vendor 自检 / 首次登录 / 凭据落盘）、`lib/mysql.sh`（root 口令幂等重置）、
+  `lib/acme.sh`（校验安装 / 续期任务）；主脚本由 873 行降至约 680 行。
+- 安装期口令安全：容器内注入改用 stdin + 容器内 PHP 回调替换（不再用易碎的 sed），
+  MySQL 探测改用 `MYSQL_PWD`（不再 `-p` 进 argv），重置 SQL 权限 0600 且用完即删。
+- 安装健壮性：`.env` 原子写入；无 TTY（CI / `curl | bash`）自动随机口令不再卡 read；
+  `--auto` 保留显式传入的 `--kangle-pass` / `--mysql-pass`；未知参数直接报错；
+  先等 healthcheck 再探端口；Compose 选型统一复用 `lib/compose.sh`。
 - `ep.sh` 平台统一控制面：`status [--json]` 聚合 Kangle/面板/MySQL/CDN/DNS/自动更新，
   `reconcile [--cdn]` 幂等收敛系统 cron、自动更新调度、DNS 守护检查与面板健康。
 - `crontab/platform_ctl.php`：面板侧状态 CLI（站点、CDN 节点、证书任务、计划任务、

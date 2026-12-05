@@ -15,7 +15,7 @@
 #   9) 安装每日自动更新任务（systemd timer；无 systemd 时用 cron），
 #      每天检查 origin 当前分支并快进同步，复用 upgrade.sh 的备份/健康检查/回滚。
 #
-# v3 新增能力（详见 v3功能更新日志.md）：
+# 系统适配 / 安全能力：
 #   A) EOL 老系统换源（mirror.sh）：检测到系统已 EOL 时自动切到可用归档源；
 #      非 EOL 系统也可用 --mirror=... 主动换镜像站（国内用户提速）。
 #   B) DNS 修改与锁定（dns.sh）：**默认不改**；仅当显式指定 --dns-set 时才修改，
@@ -24,6 +24,17 @@
 #      面板自身数据层是 sqlite（vhs.db），故不装数据库不影响面板与 CDN 功能。
 #   D) Docker registry 镜像加速：多站三步探测（/v2/ → 取该站自身 token → 拉真实 manifest）
 #      后择优写入 daemon.json，避免只探 /v2/ 的"假可达"站点。
+#
+# 代码结构：本文件只保留流程编排，能力下沉到 lib/
+#   lib/common.sh   日志 / daemon.json 合并 / 原子写 / 安装模式
+#   lib/os.sh       发行版识别 / Docker 安装 / 预检 / BBR
+#   lib/compose.sh  Compose 探测 / 编排选型 / 端口与健康等待
+#   lib/panel.sh    随机口令 / phpMyAdmin vendor 自检 / 首次登录 / 凭据落盘
+#   lib/mysql.sh    root 口令幂等重置（带数据的重装场景）
+#   lib/acme.sh     acme.sh 校验安装 / 续期任务
+#
+# 非交互环境（无 TTY，例如 CI 或 `curl | bash`）不会卡在 read 上：
+# 未显式指定的口令自动随机生成，安装模式默认 full，额外 PHP 为空。
 #
 # 支持的发行版（deb / rhel / suse / arch / alpine 五类家族，详见 docs/compatibility.md）：
 #   deb:    Debian 11/12/13、Ubuntu 20.04/22.04/24.04/26.04 LTS，Deepin / UOS 等衍生
@@ -110,10 +121,10 @@ else
   warn "未找到 lib/common.sh，将跳过换源 / DNS / registry 加速（可选能力）"
 fi
 
-# ───────────────────────── 系统 / Compose 能力模块 ─────────────────────────
-# 发行版识别、Docker 安装、BBR 与 Compose 编排放到 lib/，
-# install.sh 只保留「流程编排」，便于 upgrade / uninstall / add_php 复用同一套逻辑。
-for _lib in os compose; do
+# ───────────────────────── 能力模块 ─────────────────────────
+# 发行版识别、Docker 安装、Compose 编排、面板初始化、MySQL 口令与 acme.sh
+# 全部下沉到 lib/，install.sh 只保留「流程编排」，便于其他入口脚本复用。
+for _lib in os compose panel mysql acme; do
   if [[ -f "$PROJECT_DIR/lib/${_lib}.sh" ]]; then
     # shellcheck source=/dev/null
     . "$PROJECT_DIR/lib/${_lib}.sh"
@@ -123,47 +134,8 @@ for _lib in os compose; do
 done
 
 # ───────────────────────── phpMyAdmin vendor 自检 ─────────────────────────
-# fix(phpmyadmin): Composer vendor 内含若干名为 "cache" 的源码目录
-# (phpmyadmin/motranslator/src/Cache、psr/cache、symfony/cache、twig/twig/src/Cache)。
-# 历史上 .gitignore 的 `data/kangle/**/cache/` 规则曾误伤它们，导致 git clone 后
-# phpMyAdmin 登录页直接 500（"Class 'PhpMyAdmin\MoTranslator\Cache\InMemoryCache'
-# not found"）。这里做一遍自愈：若缺失则尝试从已提交的仓库 git checkout 还原。
-_verify_phpmyadmin_vendor() {
-  local vdir="data/kangle/nodewww/dbadmin/mysql/vendor"
-  local needed=(
-    "$vdir/phpmyadmin/motranslator/src/Cache/InMemoryCache.php"
-    "$vdir/psr/cache"
-    "$vdir/symfony/cache"
-    "$vdir/twig/twig/src/Cache"
-  )
-  local missing=0
-  for f in "${needed[@]}"; do
-    [[ -e "$f" ]] || { missing=1; break; }
-  done
-  [[ "$missing" -eq 0 ]] && return 0
-  warn "检测到 phpMyAdmin vendor 缺失 cache 组件，尝试从仓库还原…"
-  if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-    git checkout -- "${needed[@]}" 2>/dev/null \
-      || git checkout HEAD -- "${needed[@]}" 2>/dev/null \
-      || true
-  fi
-  for f in "${needed[@]}"; do
-    [[ -e "$f" ]] || die "phpMyAdmin vendor 仍缺失必要组件: $f（请确认已提交 vendor cache 目录）"
-  done
-  ok "phpMyAdmin vendor cache 组件已就绪"
-}
-_verify_phpmyadmin_vendor
-
-genpass() {
-  LC_ALL=C tr -dc 'A-Za-z0-9' < /dev/urandom | head -c 16 || true
-}
-
-urlencode() {
-  # 对 curl 凭证做最小转义：处理 % : @ / 四个会破坏 -u / URL 解析的字符
-  local s="$1"
-  s="${s//%/%25}"; s="${s//:/%3A}"; s="${s//@/%40}"; s="${s//\//%2F}"
-  printf '%s' "$s"
-}
+# 实现见 lib/panel.sh：修复历史上 .gitignore 误伤 vendor cache 目录导致的 500。
+panel_vendor_check "$PROJECT_DIR"
 
 # ───────────────────────── 参数解析 ─────────────────────────
 AUTO=0
@@ -174,7 +146,7 @@ MYSQL_PASS=""
 EASYPANEL_PASS=""
 PHP_VERSIONS=""   # 逗号分隔，如 8.2,8.5
 
-# ── v3 新增参数 ──
+# ── 系统适配 / 安全能力参数 ──
 INSTALL_MODE=""      # full | cdn；留空 = 交互式询问（默认 full）
 MIRROR_OPT="auto"    # 传给 mirror.sh：auto|keep|official|alibaba|tencent|huawei|tuna|ustc|volces
 DNS_SET=""           # 留空 = **不修改 DNS**（默认行为，遵循"默认不修改"原则）
@@ -201,8 +173,10 @@ while [[ $# -gt 0 ]]; do
     --no-auto-update) AUTO_UPDATE_ON=0 ;;
     --auto-update-time=*) AUTO_UPDATE_TIME="${1#*=}" ;;
     --allow-unsupported) ALLOW_UNSUPPORTED=1 ;;
-    -h|--help) sed -n '3,50p' "$0"; exit 0 ;;
-    *) warn "未知参数: $1" ;;
+    -h|--help)
+      awk 'NR>2 { if ($0 ~ /^set -euo pipefail/) exit; sub(/^# ?/, ""); print }' "$0"
+      exit 0 ;;
+    *) die "未知参数: $1（可用 --help 查看全部参数）" ;;
   esac
   shift
 done
@@ -216,6 +190,20 @@ esac
 if [[ "$AUTO_UPDATE_ON" -eq 1 && ! "$AUTO_UPDATE_TIME" =~ ^([01][0-9]|2[0-3]):[0-5][0-9]$ ]]; then
   die "--auto-update-time 格式非法: $AUTO_UPDATE_TIME（应为 HH:MM，如 04:30）"
 fi
+
+# .env 采用双引号值，以下字符会破坏解析或引发命令替换，提前明确拒绝
+validate_password() {
+  local name="$1" v="$2"
+  [[ -n "$v" ]] || return 0
+  if [[ "$v" =~ [\"\$\`\\] ]]; then
+    die "$name 含非法字符（双引号 / 美元符号 / 反斜杠 / 反引号），会破坏 .env 解析。"
+  fi
+  if [[ "$v" == *$'\n'* || "$v" == *$'\r'* ]]; then
+    die "$name 不能包含换行符。"
+  fi
+}
+validate_password "kangle 管理员密码" "$KANGLE_PASS"
+validate_password "MySQL root 密码" "$MYSQL_PASS"
 
 # 非交互判定：用于决定子脚本是否自动确认（避免无 TTY 时卡在 read 上）
 NONINTERACTIVE=0
@@ -263,7 +251,7 @@ else
     warn "当前版本超出本项目测试矩阵，如遇问题请反馈"
   fi
   if [[ "$UNSUPPORTED" -eq 1 ]]; then
-    # 明确终止，不要卡在半路让用户猜（v3更新方案.md §2.8）
+    # 明确终止，不要卡在半路让用户猜（见 docs/compatibility.md）
     echo -e "\033[1;31m[UNSUPPORTED]\033[0m $UNSUPPORTED_REASON"
     if [[ "$ALLOW_UNSUPPORTED" -eq 1 ]]; then
       warn "--allow-unsupported 已指定，强制继续（Docker 安装大概率失败，风险自负）"
@@ -282,7 +270,7 @@ os_preflight
 # ───────────────────────── Docker 安装 ─────────────────────────
 # 安装实现见 lib/os.sh（install_docker_debian / install_docker_rhel / ensure_docker）
 
-# ───────────────────────── v3：换源 / DNS / registry 加速 ─────────────────────────
+# ───────────────────────── 换源 / DNS / registry 加速 ─────────────────────────
 # 顺序要点：
 #   1) 换源必须在 ensure_docker **之前** —— Docker 的安装依赖可用的 apt/yum 源；
 #   2) DNS 与 registry 加速只写 daemon.json 并"打标记"，不各自重启；
@@ -314,7 +302,7 @@ run_mirror_step() {
 
 run_dns_step() {
   if [[ -z "$DNS_SET" ]]; then
-    log "未指定 --dns-set：保持系统 DNS 不变（v3 默认行为）"
+    log "未指定 --dns-set：保持系统 DNS 不变（默认行为）"
     return 0
   fi
   if [[ "$HAVE_COMMON" -ne 1 ]]; then
@@ -364,17 +352,24 @@ if ! kernel_supports_bbr; then
   ENABLE_BBR=0
 fi
 
-if [[ "$AUTO" -eq 1 ]]; then
-  KANGLE_PASS="$(genpass)"
-  MYSQL_PASS="$(genpass)"
-  log "自动模式：已生成随机密码"
+if [[ "$NONINTERACTIVE" -eq 1 ]]; then
+  # 无 TTY（CI / curl | bash）或 --auto：绝不 read，未显式指定的口令随机生成。
+  # 显式传入的 --kangle-pass / --mysql-pass 优先保留，不被随机值覆盖。
+  [[ -n "$KANGLE_PASS" ]] || KANGLE_PASS="$(genpass)"
+  [[ -n "$MYSQL_PASS" ]] || MYSQL_PASS="$(genpass)"
+  EASYPANEL_PASS="$KANGLE_PASS"
+  if [[ "$AUTO" -eq 1 ]]; then
+    log "自动模式：未指定的密码已随机生成"
+  else
+    log "非交互环境：未指定的密码已随机生成"
+  fi
 else
   if [[ -z "$KANGLE_PASS" ]]; then
-    read -r -p "kangle / easypanel 管理员密码 [留空随机生成]: " KANGLE_PASS
+    read -r -p "kangle / easypanel 管理员密码 [留空随机生成]: " KANGLE_PASS || true
     KANGLE_PASS="${KANGLE_PASS:-$(genpass)}"
   fi
   if [[ -z "$EASYPANEL_PASS" ]]; then
-    read -r -p "easypanel 管理员密码 [留空等同 kangle]: " EASYPANEL_PASS
+    read -r -p "easypanel 管理员密码 [留空等同 kangle]: " EASYPANEL_PASS || true
     EASYPANEL_PASS="${EASYPANEL_PASS:-$KANGLE_PASS}"
   fi
   if [[ "$EASYPANEL_PASS" != "$KANGLE_PASS" ]]; then
@@ -382,7 +377,7 @@ else
     EASYPANEL_PASS="$KANGLE_PASS"
   fi
   if [[ -z "$MYSQL_PASS" ]]; then
-    read -r -p "MySQL root 密码 [留空随机生成]: " MYSQL_PASS
+    read -r -p "MySQL root 密码 [留空随机生成]: " MYSQL_PASS || true
     MYSQL_PASS="${MYSQL_PASS:-$(genpass)}"
   fi
 
@@ -393,16 +388,20 @@ else
     echo "  - PHP 7.4 将默认安装在主容器（kangle）中。"
     echo "  - 其他版本（如 8.2 / 8.5）会以独立 FPM 容器运行，与 add_php.sh 效果相同。"
     echo "  - 版本号可参考 https://www.php.net/supported-versions 或 https://www.php.net/releases"
-    read -r -p "请输入需要额外安装的 PHP 版本（多个用逗号分隔，如 8.2,8.5；留空则不安装）: " PHP_VERSIONS
+    read -r -p "请输入需要额外安装的 PHP 版本（多个用逗号分隔，如 8.2,8.5；留空则不安装）: " PHP_VERSIONS || true
   fi
 
   # ── BBR 选择（内核 < 4.9 已由内核门控隐藏选项）──
   if kernel_supports_bbr && [[ "$ENABLE_BBR" -ne 1 ]]; then
     echo
-    read -r -p "是否启用 TCP BBR 拥塞控制算法？[y/N]: " bbr_ans
-    [[ "$bbr_ans" =~ ^[Yy]$ ]] && ENABLE_BBR=1
+    read -r -p "是否启用 TCP BBR 拥塞控制算法？[y/N]: " bbr_ans || true
+    [[ "${bbr_ans:-}" =~ ^[Yy]$ ]] && ENABLE_BBR=1
   fi
 fi
+
+# 口令在生成后再校验一次（随机值天然合法，显式传入的值可能含破坏性字符）
+validate_password "kangle 管理员密码" "$KANGLE_PASS"
+validate_password "MySQL root 密码" "$MYSQL_PASS"
 
 # 解析并校验额外 PHP 版本
 EXTRA_PHP=()
@@ -423,14 +422,14 @@ if [[ -n "$PHP_VERSIONS" ]]; then
   done
 fi
 
-# ───────────────────────── 安装模式解析（v3 新增）─────────────────────────
+# ───────────────────────── 安装模式解析 ─────────────────────────
 #   full：全量 —— 面板 + 网站环境（MySQL / 站点 PHP / phpMyAdmin）
 #   cdn ：仅 CDN —— 保留面板与 CDN 全部能力，不装 MySQL / php-fpm / phpMyAdmin
 #         可行性：easypanel 自身数据层是 sqlite，不装 MySQL 不影响面板与 CDN 功能。
 resolve_mode() {
   local m="$INSTALL_MODE"
   if [[ -z "$m" ]]; then
-    if [[ "$AUTO" -eq 1 ]]; then
+    if [[ "$NONINTERACTIVE" -eq 1 ]]; then
       m="full"
     else
       echo
@@ -438,7 +437,7 @@ resolve_mode() {
       echo "  - full：全量（面板 + 网站环境：MySQL / 站点 PHP / phpMyAdmin）"
       echo "  - cdn ：仅 CDN（保留面板与 CDN 功能，不装网站环境；适合纯 CDN 用户）"
       echo "    说明：面板自身数据层是 sqlite，不装 MySQL 不影响面板与 CDN。"
-      read -r -p "请选择安装模式 [full]: " m
+      read -r -p "请选择安装模式 [full]: " m || true
       m="${m:-full}"
     fi
   fi
@@ -477,7 +476,15 @@ if [[ "$ENABLE_BBR" -eq 1 ]]; then
 fi
 
 # ───────────────────────── 写 .env ─────────────────────────
-cat > .env <<EOF
+# 先写同目录临时文件再原子替换：避免中途失败留下半截 .env 导致 compose 解析异常。
+write_env_file() {
+  if declare -F atomic_write >/dev/null 2>&1; then
+    atomic_write "$PROJECT_DIR/.env" 0600
+  else
+    cat > "$PROJECT_DIR/.env" && chmod 600 "$PROJECT_DIR/.env"
+  fi
+}
+write_env_file <<EOF
 # 由 install.sh 生成 — $(date '+%Y-%m-%d %H:%M:%S')
 # kangle 管理员 / easypanel 后台管理员（同一凭证）
 KANGLE_ADMIN_PASSWORD="$KANGLE_PASS"
@@ -495,7 +502,7 @@ EP_DB_USER="root"
 EP_DB_PASS="$MYSQL_PASS"
 EP_WHM_PORT="3311"
 
-# ── v3 新增变量 ──
+# ── 系统适配 / 自动更新 ──
 # 安装模式：full（含网站环境）/ cdn（仅 CDN，不装 MySQL / php-fpm / phpMyAdmin）
 KANGLE_MODE="$INSTALL_MODE"
 # 容器构建与 kangle/Dockerfile 的 yum 源基址（由 mirror.sh 探测得出；缺省回落阿里云）
@@ -507,8 +514,6 @@ AUTO_UPDATE=$AUTO_UPDATE_ON
 # 每日检查时间（24 小时制 HH:MM，服务器本地时区）
 AUTO_UPDATE_TIME="$AUTO_UPDATE_TIME"
 EOF
-# 凭据明文落盘，权限必须收紧到属主可读写（同目录的 node.cfg.php 同理）
-chmod 600 .env
 ok ".env 已生成（权限 600）"
 
 # ───────────────────────── 生成 node.cfg.php（C3 / SEC-13/15）────────────────────────
@@ -529,16 +534,12 @@ else
   warn "未找到 data/kangle/etc/node.cfg.php.example 模板，跳过生成（面板将依赖 EP_* 环境变量）"
 fi
 
-# ───────────────────────── 安装编排选型（v3 模式感知）─────────────────────────
+# ───────────────────────── 安装编排选型（模式感知）─────────────────────────
 # cdn 模式使用不含 mysql 的独立主文件 docker-compose.cdn.yml：
 # compose 对 depends_on 等 map 字段是**合并**语义，无法用 override 删掉主文件里
 # kangle 对 mysql 的 depends_on，故必须整体换主文件。
-MAIN_COMPOSE="docker-compose.yml"
-if [[ "$HAVE_COMMON" -eq 1 ]] && declare -F mode_compose_file >/dev/null 2>&1; then
-  MAIN_COMPOSE="$(mode_compose_file)"
-fi
-[[ -f "$MAIN_COMPOSE" ]] || MAIN_COMPOSE="docker-compose.yml"
-COMPOSE_ARGS=(-f "$MAIN_COMPOSE")
+# 选型逻辑统一收敛到 lib/compose.sh，避免与 upgrade / uninstall 两份口径漂移。
+compose_mode_args
 
 if [[ "$FORCE_RECREATE" -eq 1 ]]; then
   log "清理旧容器 / 网络（bind 数据卷不受影响）..."
@@ -548,259 +549,61 @@ fi
 log "构建并启动服务（模式: $INSTALL_MODE；编排: $MAIN_COMPOSE）..."
 $DC "${COMPOSE_ARGS[@]}" up -d --build
 
-# ───────────────────────── 等待端口就绪 ─────────────────────────
-wait_port() {
-  local port="$1" i
-  for i in $(seq 1 60); do
-    if curl -s -o /dev/null -m 2 "http://localhost:$port/"; then return 0; fi
-    sleep 2
-  done
-  return 1
-}
+# ───────────────────────── 等待容器与端口就绪 ─────────────────────────
+# 先等 healthcheck，再探端口：healthcheck 覆盖进程 / 配置 / 目录，比端口更可信。
+if [[ "$INSTALL_MODE" != "cdn" ]]; then
+  if wait_healthy mysql8 90; then
+    ok "MySQL 容器健康"
+  else
+    rc=$?
+    [[ "$rc" -eq 2 ]] || warn "MySQL 容器未在预期时间内健康（将继续）"
+  fi
+fi
+if wait_healthy kangle 120; then
+  ok "kangle 容器健康"
+else
+  rc=$?
+  [[ "$rc" -eq 2 ]] || warn "kangle 容器未在预期时间内健康（将继续）"
+fi
 for p in 3311 3312 80; do
   if wait_port "$p"; then ok "端口 $p 已就绪"; else warn "端口 $p 未在预期时间内响应（将继续）"; fi
 done
 
-# ───────────────────────── MySQL root 密码幂等处理（修复问题[2]）─────────────────────────
-# 背景：带持久化数据（./data/mysql）重装时，MySQL 仅在首次初始化设置 root 密码；
-#       .env 里的 MYSQL_ROOT_PASSWORD 是本次安装生成的，可能与实际 root 密码脱节，
-#       导致 phpMyAdmin / easypanel 连库失败 (Access denied)。
-# 处理：MySQL 就绪后，若用 MYSQL_ROOT_PASSWORD 连不上，则启动一个临时实例以
-#       --init-file 方式重置 root@'%' / root@'localhost' / easypanel@'%' 密码，
-#       再按 compose 定义（已带 --mysql-native-password=ON）正常重启 mysql。
-# 注意：MySQL 8.4 默认不再加载 mysql_native_password 插件，--skip-grant-tables 下
-#       也无法 ALTER ... IDENTIFIED WITH mysql_native_password（报
-#       "Plugin 'mysql_native_password' is not loaded"）。故必须用 --init-file 让
-#       实例以正常方式（插件已加载）启动并执行重置 SQL。
-ensure_mysql_password() {
-  local pass="$MYSQL_PASS"
-  [ -z "$pass" ] && { log "MYSQL_PASS 为空，跳过 MySQL 密码幂等处理"; return 0; }
-  log "校验 MySQL root 密码与 .env 是否一致..."
-  local i ok_conn=0
-  for i in $(seq 1 60); do
-    if docker exec mysql8 mysql -uroot -p"$pass" -e "SELECT 1" >/dev/null 2>&1; then
-      ok_conn=1; break
-    fi
-    sleep 2
-  done
-  if [ "$ok_conn" -eq 1 ]; then ok "MySQL root 密码与 .env 一致"; return 0; fi
-
-  warn "MySQL root 密码与 .env 不一致，将以 .env 密码重置（临时 --init-file 容器）..."
-  # 停止常驻 mysql8，避免与临时容器争用同一数据卷的锁
-  $DC stop mysql8 >/dev/null 2>&1 || docker stop mysql8 >/dev/null 2>&1 || true
-  docker rm -f mysql_reset_tmp >/dev/null 2>&1 || true
-
-  # 写 init-file：镜像 01-init.sh 的密码设置逻辑
-  # （root@localhost / root@% / easypanel@% 均改为 mysql_native_password）
-  local reset_sql="$PROJECT_DIR/data/mysql_reset_tmp.sql"
-  cat > "$reset_sql" <<SQL
-ALTER USER 'root'@'localhost' IDENTIFIED WITH mysql_native_password BY '$pass';
-CREATE USER IF NOT EXISTS 'root'@'%' IDENTIFIED WITH mysql_native_password BY '$pass';
-GRANT ALL PRIVILEGES ON *.* TO 'root'@'%' WITH GRANT OPTION;
-ALTER USER 'root'@'%' IDENTIFIED WITH mysql_native_password BY '$pass';
-CREATE DATABASE IF NOT EXISTS easypanel DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
-CREATE USER IF NOT EXISTS 'easypanel'@'%' IDENTIFIED WITH mysql_native_password BY '$pass';
-ALTER USER 'easypanel'@'%' IDENTIFIED WITH mysql_native_password BY '$pass';
-GRANT ALL PRIVILEGES ON *.* TO 'easypanel'@'%' WITH GRANT OPTION;
-FLUSH PRIVILEGES;
-SQL
-  chmod 644 "$reset_sql"
-
-  # 临时实例挂载同一 mysql 数据卷 + reset.sql，并显式启用 native_password 插件
-  docker run --rm -d --name mysql_reset_tmp \
-    -v "$PROJECT_DIR/data/mysql:/var/lib/mysql" \
-    -v "$reset_sql:/reset.sql:ro" \
-    mysql:8 mysqld --mysql-native-password=ON --init-file=/reset.sql >/dev/null 2>&1 || true
-
-  # 等待重置生效（用新密码连接）
-  local ok_reset=0
-  for i in $(seq 1 40); do
-    if docker exec mysql_reset_tmp mysql -uroot -p"$pass" -e "SELECT 1" >/dev/null 2>&1; then
-      ok_reset=1; break
-    fi
-    sleep 2
-  done
-  docker stop mysql_reset_tmp >/dev/null 2>&1 || true
-  docker rm -f mysql_reset_tmp >/dev/null 2>&1 || true
-  rm -f "$reset_sql" >/dev/null 2>&1 || true
-
-  if [ "$ok_reset" -ne 1 ]; then
-    warn "MySQL 密码重置失败，请手动检查 ./data/mysql"; return 1
-  fi
-
-  # 按 compose 定义重启常驻 mysql8（compose 已带 --mysql-native-password=ON）
-  $DC up -d mysql >/dev/null 2>&1 || docker start mysql8 >/dev/null 2>&1 || true
-  for i in $(seq 1 60); do
-    if docker exec mysql8 mysql -uroot -p"$pass" -e "SELECT 1" >/dev/null 2>&1; then
-      ok "MySQL root 密码已重置为 .env 密码"; return 0
-    fi
-    sleep 2
-  done
-  warn "MySQL 密码重置后仍无法连接（请手动检查 ./data/mysql）"
-}
+# ───────────────────────── MySQL root 口令幂等处理 ─────────────────────────
+# 带 ./data/mysql 重装时，root 口令可能仍是旧值；实现见 lib/mysql.sh：
+# 能连上直接通过，连不上则用 --init-file 临时实例重置后恢复常驻容器。
 if [[ "$INSTALL_MODE" == "cdn" ]]; then
-  log "CDN-only 模式：未安装 MySQL 容器，跳过 MySQL 密码幂等处理"
+  log "CDN-only 模式：未安装 MySQL 容器，跳过 MySQL 口令幂等处理"
 else
-  ensure_mysql_password
+  mysql_ensure_root_password
 fi
 
 # ───────────────────────── 初始化 easypanel ─────────────────────────
+# 登录判定口径（302 成功 / 200 失败、cookie 双向传递、CSRF 特征）见 lib/panel.sh，
+# 修复历史不要再改回：原实现以 200 判成功恰好相反，且 cookie 未真正携带。
 log "初始化 / 登录 easypanel 以完成首次安装..."
-#
-# 判定口径（远端部署实测修正，勿改回）：
-#   admin/control/session.ctl.php::login() 成功时执行 `header('Location: index.php')`
-#   —— 返回 **302**；失败时渲染 login_error.html —— 返回 **200**。
-# 原实现以 `INIT_HTTP == "200"` 作为成功判据，与实际语义完全相反，导致每次安装
-# 都误报「easypanel 初始化未完成」，掩盖真实状态。
-#
-# 连带修正两个缺陷：
-#   ① curl 的 `-c` cookie jar 不会持久化会话 cookie（无 expires 字段），原实现
-#      第二次请求 `-b` 实际未携带任何凭据，所谓「后台首页 HTTP=200」其实是
-#      未登录的登录页 —— 属假阳性，即使登录失败也会「通过」。
-#   ② 仅凭「后台首页 200」无法区分登录态，因为登录页本身也返回 200。
-#
-# 改为：在同一 curl 内 -c/-b 双向传递 cookie 并 -L 跟随重定向，
-#      以「最终页同时满足：HTTP 200 + 含 csrf-token + 不含登录失败文案」
-#      作为登录成功的判据。
-INIT_HTTP=$(curl -s -L -c /tmp/ep_install_cookie.txt -b /tmp/ep_install_cookie.txt \
-  -o /tmp/ep_install.html -w "%{http_code}" -m 30 \
-  -X POST "http://localhost:3312/admin/index.php?c=session&a=login" \
-  --data-urlencode "username=admin" \
-  --data-urlencode "passwd=$KANGLE_PASS" 2>/dev/null || echo 000)
-
-# 登录成功标记：落地页是后台（带 CSRF token），且不含任何登录失败文案
-EP_LOGGED_IN=0
-if [[ "$INIT_HTTP" == "200" ]] \
-   && grep -q 'name="csrf-token"' /tmp/ep_install.html 2>/dev/null \
-   && ! grep -qE '用户名或密码错误|验证码错误|登录尝试过于频繁' /tmp/ep_install.html 2>/dev/null; then
-  EP_LOGGED_IN=1
-fi
-
 LOCK_EXISTS=$(docker exec kangle test -f /vhs/kangle/nodewww/webftp/framework/install.lock 2>/dev/null && echo 存在 || echo 不存在)
 
-if [[ "$EP_LOGGED_IN" -eq 1 ]]; then
-  ok "easypanel 登录成功（最终 HTTP=$INIT_HTTP，已取得后台会话与 CSRF token，install.lock=$LOCK_EXISTS）"
+if panel_login_check "$KANGLE_PASS" 3312 kangle; then
+  ok "easypanel 登录成功（最终 HTTP=$PANEL_LOGIN_HTTP，已取得后台会话与 CSRF token，install.lock=$LOCK_EXISTS）"
 else
-  warn "easypanel 登录未成功：最终 HTTP=$INIT_HTTP，install.lock=$LOCK_EXISTS。可登录后台继续完成初始化向导。"
-  FAIL_REASON=$(grep -oE '用户名或密码错误|验证码错误|登录尝试过于频繁' /tmp/ep_install.html 2>/dev/null | head -1)
-  [[ -n "$FAIL_REASON" ]] && warn "  失败原因: $FAIL_REASON"
-  warn "  请用生成的密码手动登录 http://<服务器IP>:3312/admin/ 确认（响应体已存 /tmp/ep_install.html）。"
+  warn "easypanel 登录未成功：最终 HTTP=$PANEL_LOGIN_HTTP，install.lock=$LOCK_EXISTS。可登录后台继续完成初始化向导。"
+  [[ -n "$PANEL_LOGIN_REASON" ]] && warn "  失败原因: $PANEL_LOGIN_REASON"
+  warn "  请用生成的密码手动登录 http://<服务器IP>:3312/admin/ 确认（响应体已存 $PANEL_LOGIN_BODY）。"
 fi
 
-# ───────────────────────── 强制持久化强口令（防止 kangle 重载/重启回退为弱口令）─────────────────────────
-# 背景：kangle 的 admin 口令若仅经 WHM API 注入运行内存，SIGHUP 软重载会重新读取磁盘 config.xml；
-#       若磁盘仍是镜像默认弱口令 'kangle'，就会被回退成弱口令。此处把安装时设定的强口令直接写回
-#       磁盘 config.xml 与 easypanel 节点配置 node.cfg.php，并 SIGHUP 软重载（此时磁盘已是强口令，重载不会回退）。
-if docker exec kangle test -f /vhs/kangle/etc/config.xml 2>/dev/null; then
-  log "强制将强口令持久化到磁盘（config.xml / node.cfg.php）..."
-  docker exec kangle sed -i -E "s#(<admin [^>]*password=')[^']*(')#\1$KANGLE_PASS\2#" /vhs/kangle/etc/config.xml 2>/dev/null || true
-  if docker exec kangle test -f /vhs/kangle/etc/node.cfg.php 2>/dev/null; then
-    # 正则同时兼容两种历史写法，缺一都会让口令回写静默失效：
-    #   旧（有空格、单引号）：'passwd'    => 'xxx'      ← .example 模板格式
-    #   旧（无空格、双引号）：'passwd"=>"xxx"           ← 早期 node.cfg.php 格式
-    # 口令由 genpass() 生成，仅含 [A-Za-z0-9]，不会破坏 sed 的替换表达式。
-    docker exec kangle sed -i -E "s#('passwd'[[:space:]]*=>[[:space:]]*[\"'])[^\"']*([\"'])#\1$KANGLE_PASS\2#g" /vhs/kangle/etc/node.cfg.php 2>/dev/null || true
-    docker exec kangle sed -i -E "s#('db_passwd'[[:space:]]*=>[[:space:]]*[\"'])[^\"']*([\"'])#\1$MYSQL_PASS\2#g" /vhs/kangle/etc/node.cfg.php 2>/dev/null || true
-  fi
-  # SIGHUP 软重载（磁盘已是强口令，安全；不会回退为弱口令）
-  if docker exec kangle sh -c 'kill -HUP "$(pgrep -o kangle)"' 2>/dev/null; then
-    sleep 2
-    ok "kangle 已软重载，磁盘强口令已生效"
-  else
-    warn "kangle SIGHUP 失败（可忽略，容器下次重启会自动生效）"
-  fi
-  # 验证：强口令应可登录 WHM，默认弱口令 'kangle' 应被拒绝
-  #
-  # H8 / HARD-18：凭据绝不拼进 URL。URL 里的 user:pass 会被 shell history、
-  # curl 错误输出、服务端访问日志与 Referer 记录下来，等于把口令写进明文日志。
-  # 改用 curl --user（Basic Auth 请求头），与下方弱口令探测写法保持一致。
-  CODE=$(curl -s -o /dev/null -m5 -w "%{http_code}" --user "admin:${KANGLE_PASS}" http://localhost:3311/ 2>/dev/null || echo 000)
-  BAD=$(curl -s -o /dev/null -m5 -w "%{http_code}" -u "admin:kangle" http://localhost:3311/ 2>/dev/null || echo 000)
-  if [ "$CODE" = "200" ] && [ "$BAD" != "200" ]; then
-    ok "验证通过：强口令生效，弱口令 'kangle' 已被拒绝"
-  else
-    warn "验证异常：强口令HTTP=$CODE 弱口令HTTP=$BAD（请手动检查 /vhs/kangle/etc/config.xml）"
-  fi
-else
-  warn "未找到 kangle config.xml，跳过口令持久化（容器可能未正常启动）"
-fi
+# ───────────────────────── 强制持久化强口令 ─────────────────────────
+# kangle 的 admin 口令若只存在于运行内存，SIGHUP 会重新读取磁盘 config.xml；
+# 若磁盘仍是镜像默认弱口令 'kangle'，软重载就会回退。实现见 lib/panel.sh：
+# 口令经 stdin 交给容器内 PHP 安全替换（支持任意特殊字符），再 SIGHUP 并校验。
+panel_persist_credentials "$KANGLE_PASS" "$MYSQL_PASS" kangle || true
 
 # ───────────────────────── 集成 acme.sh（SSL 底层工具）─────────────────────────
-#
-# H7 / HARD-15：固定版本 + sha256 校验后再执行。
-#
-# 原写法是 `curl -sL https://get.acme.sh | sh`——把远程内容直接喂给 shell。
-# 上游仓库、CDN 或传输链路任一环被污染，都会以容器 root 身份执行任意代码，
-# 且没有任何留痕。改为：下载固定 tag 的源码包 → 校验 sha256 → 通过才执行安装脚本。
-#
-# 版本与校验值 [Verified 2026-08-30，双来源交叉一致]：
-#   版本      acme.sh 3.1.4（2026-07-17 发布，当前最新稳定版）
-#   tarball   https://codeload.github.com/acmesh-official/acme.sh/tar.gz/3.1.4
-#   sha256    e5f8e187bbf5251e0cd8891f2622daab9850366bd17bea9f92c2fe2ee091fd32（439109 字节）
-#   交叉验证  FreeBSD ports security/acme.sh 的 distinfo 记录值与之逐字符一致
-#
-# ⚠️ 升级提示：变更 ACME_VERSION 时必须同步更新 ACME_SHA256，
-#    否则安装会因校验失败而中止（这是有意设计的 fail-closed 行为）。
-ACME_VERSION="3.1.4"
-ACME_SHA256="e5f8e187bbf5251e0cd8891f2622daab9850366bd17bea9f92c2fe2ee091fd32"
-ACME_URL="https://codeload.github.com/acmesh-official/acme.sh/tar.gz/${ACME_VERSION}"
-
-log "安装 acme.sh $ACME_VERSION 到 kangle 容器（用于 SSL 证书申请 / 续期）..."
-if docker exec kangle sh -c 'command -v acme.sh >/dev/null 2>&1' 2>/dev/null; then
-  ok "acme.sh 已存在，跳过安装"
-else
-  # acme.sh 主目录挂载在 ./data/acme（持久化）；官方安装器写入 /root/.acme.sh
-  docker exec -i kangle sh -s -- "$ACME_VERSION" "$ACME_SHA256" "$ACME_URL" <<'ACME_INSTALL_EOF' \
-    && ok "acme.sh $ACME_VERSION 安装完成（sha256 校验通过）" \
-    || warn "acme.sh 安装失败（需容器可访问外网，或 sha256 校验未通过）。请检查上方错误信息后再重试。"
-set -e
-v="$1"; want="$2"; url="$3"
-tmp="/tmp/acme-${v}.tar.gz"
-work="/tmp/acme-src-$$"
-
-# 校验工具缺失时不静默放行——没有校验的“固定版本”只剩版本号固定，形同虚设
-if ! command -v sha256sum >/dev/null 2>&1; then
-  echo "容器内缺少 sha256sum，无法完成校验，已中止安装" >&2
-  exit 1
-fi
-
-echo "[acme] 下载 $url"
-curl -fsSL -o "$tmp" "$url"
-
-got="$(sha256sum "$tmp" | cut -d' ' -f1)"
-if [ "$got" != "$want" ]; then
-  echo "[acme] sha256 校验失败，已中止安装（绝不执行未校验的远程代码）" >&2
-  echo "[acme]   期望: $want" >&2
-  echo "[acme]   实际: $got" >&2
-  rm -f "$tmp"
-  exit 1
-fi
-echo "[acme] sha256 校验通过: $got"
-
-mkdir -p "$work"
-tar xzf "$tmp" -C "$work"
-cd "$work/acme.sh-${v}"
-
-# --home 指向持久化挂载点 ./data/acme；--nocron 是因为续期任务由本脚本随后统一注册
-./acme.sh --install --home /root/.acme.sh --nocron >/dev/null 2>&1
-
-rm -rf "$work" "$tmp"
-echo "[acme] acme.sh ${v} 安装完成"
-ACME_INSTALL_EOF
-fi
-# 注册自动续期（容器内 crond 已在运行）
-docker exec kangle sh -c '
-  if command -v acme.sh >/dev/null 2>&1; then
-    ( crontab -l 2>/dev/null | grep -q "acme.sh" ) || \
-    ( ( crontab -l 2>/dev/null; echo "0 3 * * * \"/root/.acme.sh/acme.sh\" --cron --home \"/root/.acme.sh\" > /dev/null 2>&1" ) | crontab - )
-    echo "[install] acme.sh 续期任务已注册"
-  fi
-' 2>/dev/null || true
-# acme.sh 3.x 的 `--version` 输出首行是仓库 URL（https://github.com/acmesh-official/acme.sh），
-# 版本号在随后的行（形如 `v3.1.4`）。原实现取 `head -1` 会把 URL 当版本号打印，
-# 摘要里出现「acme.sh: https://github.com/...」这种无信息量的输出。改为按版本号模式提取。
-AV=$($DC exec -T kangle /root/.acme.sh/acme.sh --version 2>/dev/null | grep -oE '^v?[0-9]+\.[0-9]+\.[0-9]+' | head -1 || true)
-[[ -n "$AV" ]] && ok "acme.sh: $AV"
+# 固定版本 + sha256 校验，绝不 `curl | sh`。实现与版本常量见 lib/acme.sh。
+log "安装 / 校验 acme.sh（用于 SSL 证书申请 / 续期）..."
+acme_install kangle || true
+acme_register_cron kangle
+acme_report_version kangle
 
 # ───────────────────────── 安装额外 PHP 版本 ─────────────────────────
 # 注意：CentOS 7 / RHEL 7 自带 bash 4.2，在 `set -u` 下对**空数组**做 "${arr[@]}"

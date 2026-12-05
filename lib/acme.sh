@@ -1,0 +1,105 @@
+#!/usr/bin/env bash
+#
+# lib/acme.sh — acme.sh 供应链校验安装与续期任务注册
+#
+# 固定版本 + sha256 校验后再执行（fail-closed），绝不 `curl | sh`。
+# 版本与校验值变更时必须同步更新 ACME_SHA256，否则安装会因校验失败而中止。
+#
+# 设计约束：
+#   - 被 source，不直接执行副作用
+#   - 依赖 lib/common.sh 的 log/ok/warn
+#
+# shellcheck shell=bash
+
+[[ -n "${_KANGLE_ACME_LOADED:-}" ]] && return 0
+_KANGLE_ACME_LOADED=1
+
+# [Verified 2026-08-30，双来源交叉一致]
+#   版本      acme.sh 3.1.4（2026-07-17 发布，当前最新稳定版）
+#   tarball   https://codeload.github.com/acmesh-official/acme.sh/tar.gz/3.1.4
+#   sha256    e5f8e187bbf5251e0cd8891f2622daab9850366bd17bea9f92c2fe2ee091fd32（439109 字节）
+#   交叉验证  FreeBSD ports security/acme.sh 的 distinfo 记录值与之逐字符一致
+ACME_VERSION="3.1.4"
+ACME_SHA256="e5f8e187bbf5251e0cd8891f2622daab9850366bd17bea9f92c2fe2ee091fd32"
+ACME_URL="https://codeload.github.com/acmesh-official/acme.sh/tar.gz/${ACME_VERSION}"
+
+# 是否已安装（PATH 未包含 /root/.acme.sh 时按绝对路径兜底）
+acme_installed() {
+  local container="${1:-kangle}"
+  docker exec "$container" sh -c \
+    'command -v acme.sh >/dev/null 2>&1 || [ -x /root/.acme.sh/acme.sh ]' 2>/dev/null
+}
+
+# 安装 acme.sh 到容器（幂等）。返回 0=可用，1=安装失败。
+acme_install() {
+  local container="${1:-kangle}"
+  if acme_installed "$container"; then
+    ok "acme.sh 已存在，跳过安装"
+    return 0
+  fi
+
+  log "安装 acme.sh $ACME_VERSION 到 $container（用于 SSL 证书申请 / 续期）..."
+  # acme.sh 主目录挂载在 ./data/acme（持久化）；官方安装器写入 /root/.acme.sh
+  if docker exec -i "$container" sh -s -- "$ACME_VERSION" "$ACME_SHA256" "$ACME_URL" <<'ACME_INSTALL_EOF'
+set -e
+v="$1"; want="$2"; url="$3"
+tmp="/tmp/acme-${v}.tar.gz"
+work="/tmp/acme-src-$$"
+
+# 校验工具缺失时不静默放行——没有校验的“固定版本”只剩版本号固定，形同虚设
+if ! command -v sha256sum >/dev/null 2>&1; then
+  echo "容器内缺少 sha256sum，无法完成校验，已中止安装" >&2
+  exit 1
+fi
+
+echo "[acme] 下载 $url"
+curl -fsSL -o "$tmp" "$url"
+
+got="$(sha256sum "$tmp" | cut -d' ' -f1)"
+if [ "$got" != "$want" ]; then
+  echo "[acme] sha256 校验失败，已中止安装（绝不执行未校验的远程代码）" >&2
+  echo "[acme]   期望: $want" >&2
+  echo "[acme]   实际: $got" >&2
+  rm -f "$tmp"
+  exit 1
+fi
+echo "[acme] sha256 校验通过: $got"
+
+mkdir -p "$work"
+tar xzf "$tmp" -C "$work"
+cd "$work/acme.sh-${v}"
+
+# --home 指向持久化挂载点 ./data/acme；--nocron 是因为续期任务由本脚本统一注册
+./acme.sh --install --home /root/.acme.sh --nocron >/dev/null 2>&1
+
+rm -rf "$work" "$tmp"
+echo "[acme] acme.sh ${v} 安装完成"
+ACME_INSTALL_EOF
+  then
+    ok "acme.sh $ACME_VERSION 安装完成（sha256 校验通过）"
+    return 0
+  fi
+  warn "acme.sh 安装失败（需容器可访问外网，或 sha256 校验未通过）。请检查上方错误信息后再重试。"
+  return 1
+}
+
+# 注册每日续期任务（容器 crontab 不持久化，entrypoint 每次启动也会重放）
+acme_register_cron() {
+  local container="${1:-kangle}"
+  docker exec "$container" sh -c '
+    if command -v acme.sh >/dev/null 2>&1 || [ -x /root/.acme.sh/acme.sh ]; then
+      ( crontab -l 2>/dev/null | grep -q "acme.sh" ) || \
+      ( ( crontab -l 2>/dev/null; echo "0 3 * * * \"/root/.acme.sh/acme.sh\" --cron --home \"/root/.acme.sh\" > /dev/null 2>&1" ) | crontab - )
+      echo "[install] acme.sh 续期任务已注册"
+    fi
+  ' 2>/dev/null || true
+}
+
+# 输出版本号（acme.sh 3.x 首行是仓库 URL，版本号在后续行）
+acme_report_version() {
+  local container="${1:-kangle}" av
+  av="$(docker exec "$container" /root/.acme.sh/acme.sh --version 2>/dev/null \
+    | grep -oE '^v?[0-9]+\.[0-9]+\.[0-9]+' | head -1 || true)"
+  [[ -n "$av" ]] && ok "acme.sh: $av"
+  return 0
+}

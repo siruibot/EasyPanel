@@ -1,0 +1,111 @@
+#!/usr/bin/env bash
+#
+# lib/mysql.sh — MySQL 口令幂等处理（带持久化数据的重装场景）
+#
+# 背景：./data/mysql 已存在时，MySQL 只在首次初始化设置 root 口令；而 .env
+# 里的 MYSQL_ROOT_PASSWORD 是本次安装新生成的，两者可能脱节，表现为
+# phpMyAdmin / easypanel 连库失败（Access denied）。
+#
+# 处理：能连上则直接通过；连不上则用 --init-file 临时实例重置
+# root@localhost / root@% / easypanel@% 口令，再恢复常驻容器。
+#
+# 设计约束：
+#   - 口令经 stdin + MYSQL_PWD 传入，不进入 argv / ps
+#   - 重置 SQL 落盘权限 0600，用完即删
+#   - 兼容 bash 4.2；依赖 lib/common.sh 与 lib/compose.sh 的日志 / $DC
+#
+# shellcheck shell=bash
+
+[[ -n "${_KANGLE_MYSQL_LOADED:-}" ]] && return 0
+_KANGLE_MYSQL_LOADED=1
+
+# MySQL 单引号字符串转义（用于 --init-file 中的 SQL 字面量）
+sql_escape() {
+  local s="${1:-}"
+  s="${s//\\/\\\\}"
+  s="${s//\'/\'\'}"
+  printf '%s' "$s"
+}
+
+# 以 stdin 传口令探测连接；$1=口令 [$2=容器名]
+mysql_probe() {
+  local pass="$1" container="${2:-mysql8}"
+  [[ -n "$pass" ]] || return 1
+  printf '%s' "$pass" | docker exec -i "$container" sh -c '
+    pw="$(cat)"
+    MYSQL_PWD="$pw" mysql -uroot -N -B -e "SELECT 1" >/dev/null 2>&1
+  ' 2>/dev/null
+}
+
+# 幂等确保 MySQL root 口令与 .env 一致。
+# 依赖全局 MYSQL_PASS / DC / PROJECT_DIR；返回 0=一致或已重置，1=失败。
+mysql_ensure_root_password() {
+  local pass="${MYSQL_PASS:-}"
+  [[ -n "$pass" ]] || { log "MYSQL_PASS 为空，跳过 MySQL 口令幂等处理"; return 0; }
+
+  log "校验 MySQL root 口令与 .env 是否一致..."
+  local i
+  for i in $(seq 1 60); do
+    if mysql_probe "$pass" mysql8; then
+      ok "MySQL root 口令与 .env 一致"
+      return 0
+    fi
+    sleep 2
+  done
+
+  warn "MySQL root 口令与 .env 不一致，将以 .env 口令重置（临时 --init-file 实例）..."
+
+  # 停止常驻 mysql8，避免与临时实例争用同一数据目录
+  $DC ${COMPOSE_ARGS[@]+"${COMPOSE_ARGS[@]}"} stop mysql8 >/dev/null 2>&1 \
+    || docker stop mysql8 >/dev/null 2>&1 || true
+  docker rm -f mysql_reset_tmp >/dev/null 2>&1 || true
+
+  local reset_sql esc
+  reset_sql="$(mktemp "$PROJECT_DIR/data/.mysql-reset.XXXXXX.sql" 2>/dev/null)" \
+    || { warn "无法创建临时重置 SQL"; return 1; }
+  esc="$(sql_escape "$pass")"
+  cat >"$reset_sql" <<SQL
+ALTER USER 'root'@'localhost' IDENTIFIED WITH mysql_native_password BY '$esc';
+CREATE USER IF NOT EXISTS 'root'@'%' IDENTIFIED WITH mysql_native_password BY '$esc';
+GRANT ALL PRIVILEGES ON *.* TO 'root'@'%' WITH GRANT OPTION;
+ALTER USER 'root'@'%' IDENTIFIED WITH mysql_native_password BY '$esc';
+CREATE DATABASE IF NOT EXISTS easypanel DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
+CREATE USER IF NOT EXISTS 'easypanel'@'%' IDENTIFIED WITH mysql_native_password BY '$esc';
+ALTER USER 'easypanel'@'%' IDENTIFIED WITH mysql_native_password BY '$esc';
+GRANT ALL PRIVILEGES ON *.* TO 'easypanel'@'%' WITH GRANT OPTION;
+FLUSH PRIVILEGES;
+SQL
+  chmod 600 "$reset_sql" 2>/dev/null || true
+
+  docker run --rm -d --name mysql_reset_tmp \
+    -v "$PROJECT_DIR/data/mysql:/var/lib/mysql" \
+    -v "$reset_sql:/reset.sql:ro" \
+    mysql:8 mysqld --mysql-native-password=ON --init-file=/reset.sql >/dev/null 2>&1 || true
+
+  local reset_ok=0
+  for i in $(seq 1 40); do
+    if mysql_probe "$pass" mysql_reset_tmp; then reset_ok=1; break; fi
+    sleep 2
+  done
+  docker stop mysql_reset_tmp >/dev/null 2>&1 || true
+  docker rm -f mysql_reset_tmp >/dev/null 2>&1 || true
+  rm -f "$reset_sql" 2>/dev/null || true
+
+  if [[ "$reset_ok" -ne 1 ]]; then
+    warn "MySQL 口令重置失败，请手动检查 ./data/mysql"
+    return 1
+  fi
+
+  # 按 compose 定义重启常驻 mysql8（已带 --mysql-native-password=ON）
+  $DC ${COMPOSE_ARGS[@]+"${COMPOSE_ARGS[@]}"} up -d mysql >/dev/null 2>&1 \
+    || docker start mysql8 >/dev/null 2>&1 || true
+  for i in $(seq 1 60); do
+    if mysql_probe "$pass" mysql8; then
+      ok "MySQL root 口令已重置为 .env 口令"
+      return 0
+    fi
+    sleep 2
+  done
+  warn "MySQL 口令重置后仍无法连接（请手动检查 ./data/mysql）"
+  return 1
+}

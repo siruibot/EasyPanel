@@ -153,7 +153,7 @@ cd /opt/kangle-build
 ## 安装脚本参数
 
 ```bash
-./install.sh --auto                 # 全自动模式，所有密码随机生成，不选额外 PHP
+./install.sh --auto                 # 全自动模式，未指定的密码随机生成，不选额外 PHP
 ./install.sh --kangle-pass=XXX      # 指定管理员密码
 ./install.sh --mysql-pass=YYY       # 指定 MySQL root 密码
 ./install.sh --php-versions=8.2,8.5 # 非交互安装额外 PHP 版本（PHP 7.4 已内置）
@@ -172,6 +172,8 @@ cd /opt/kangle-build
 ```
 
 > **DNS 默认不修改**：`--dns-set` 需显式指定才生效，不传则保持系统 DNS 不变（防 DNS 污染是可选增强，而非强制行为）。一旦指定，会自动加锁防止被还原。
+>
+> **密码字符限制**：`--kangle-pass` / `--mysql-pass` 可含字母数字与常见符号，但不能包含双引号、`$`、反斜杠、反引号或换行（会破坏 `.env` 解析，脚本会提前报错）。
 >
 > **换源默认自动**：`--mirror` 缺省为 `auto` —— 仅当检测到系统已 EOL 才换源，非 EOL 系统保持官方源（国家局域网用户可显式 `--mirror=alibaba` 提速）。
 
@@ -346,10 +348,13 @@ make auto-update-status              # 同上（Makefile 封装）
 ├── cdn.sh                  # CDN 节点状态 / 同步 / 缓存清理（容器内 cdn_ctl.php 的宿主包装）
 ├── ep.sh                   # 平台统一控制面：status / reconcile / doctor / version
 ├── lib/                    # 可复用能力层（被各入口脚本 source，不直接执行）
-│   ├── common.sh           # 日志 / daemon.json 安全合并 / 状态目录 / 模式识别
-│   ├── os.sh               # 发行版识别 / 版本门禁 / Docker 安装 / BBR
-│   ├── dns.sh              # DNS 预设 / 校验 / resolv 与守护脚本渲染（纯函数）
-│   └── compose.sh          # Compose 命令与编排文件解析 / .env 读取 / 端口就绪
+│   ├── common.sh           # 日志 / daemon.json 安全合并 / 原子写 / 状态目录 / 模式识别
+│   ├── os.sh               # 发行版识别 / 版本门禁 / Docker 安装 / 预检 / BBR
+│   ├── compose.sh          # Compose 探测 / 编排选型 / 端口与健康等待
+│   ├── panel.sh            # 随机口令 / vendor 自检 / 首次登录 / 凭据落盘
+│   ├── mysql.sh            # root 口令幂等重置（带数据重装）
+│   ├── acme.sh             # acme.sh 校验安装 / 续期任务
+│   └── dns.sh              # DNS 预设 / 校验 / resolv 与守护脚本渲染（纯函数）
 ├── docker-compose.yml      # 主编排文件（full：含 MySQL / phpMyAdmin）
 ├── docker-compose.cdn.yml  # CDN-only 主编排文件（不含 mysql / 3313）
 ├── docker-compose.socket-proxy.yml  # 可选：Docker Socket API 白名单代理

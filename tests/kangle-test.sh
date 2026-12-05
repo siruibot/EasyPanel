@@ -22,9 +22,36 @@ need_file() { [[ -f "$ROOT/$1" ]]; }
 has() { grep -q -- "$2" "$ROOT/$1"; }
 
 # ── 语法 ─────────────────────────────────────────────────
-for f in kangle/entrypoint.sh kangle/healthcheck.sh; do
+for f in kangle/entrypoint.sh kangle/healthcheck.sh install.sh \
+         lib/panel.sh lib/mysql.sh lib/acme.sh; do
   if bash -n "$ROOT/$f" 2>/dev/null; then ok "$f 语法通过"; else bad "$f 语法错误"; fi
 done
+
+# ── install.sh 一键编排结构 ──────────────────────────────
+for lib in panel mysql acme; do
+  has install.sh "lib/${lib}.sh" && ok "install 已接线 lib/${lib}.sh" || bad "install 未接线 lib/${lib}.sh"
+done
+has install.sh 'compose_mode_args' && ok "install 复用统一编排选型" || bad "install 未复用 compose_mode_args"
+if grep -q '^wait_port()' "$ROOT/install.sh"; then
+  bad "install 重复定义 wait_port（应使用 lib/compose.sh）"
+else
+  ok "install 未重复定义 wait_port"
+fi
+for pat in 'panel_login_check' 'panel_persist_credentials' 'stream_get_contents(STDIN)'; do
+  has lib/panel.sh "$pat" && ok "panel 提供: $pat" || bad "panel 缺: $pat"
+done
+for pat in 'MYSQL_PWD' 'sql_escape' '--init-file'; do
+  has lib/mysql.sh "$pat" && ok "mysql 提供: $pat" || bad "mysql 缺: $pat"
+done
+for pat in 'ACME_SHA256' 'sha256sum'; do
+  has lib/acme.sh "$pat" && ok "acme 提供: $pat" || bad "acme 缺: $pat"
+done
+# 口令不得经 -p 进入 argv
+if grep -q -- '-p"\$pass"' "$ROOT/lib/mysql.sh"; then
+  bad "MySQL 口令仍可能进入 argv"
+else
+  ok "MySQL 口令不经 argv"
+fi
 
 # ── entrypoint 关键结构 ─────────────────────────────────
 has kangle/entrypoint.sh 'trap .*TERM' && ok "entrypoint 注册 TERM trap" || bad "entrypoint 缺 TERM trap"
