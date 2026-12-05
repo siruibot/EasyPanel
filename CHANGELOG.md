@@ -196,6 +196,12 @@
   面板（root）把上传/编辑内容写穿到站点目录之外。
 - PHP 扩展探测缓存、PHP 版本缓存与分片上传临时目录从 `/tmp` 可预测路径迁至
   `safe_dir/.ep-cache`（0700），避免站点用户预置同名目录/符号链接读取或篡改。
+- `upgrade.sh` 健康检查改为 `|| HC_RC=$?` 捕获：此前 `set -e` 下健康检查失败会
+  直接退出，跳过端口回退探测与 rollback，可能把不健康版本留在线上。
+- `kangle/entrypoint.sh` 将默认证书生成、acme 续签 cron、sync_flow cron、geo
+  种子写入、pure-ftpd 启动等非关键步骤改为失败仅告警，避免单点故障阻断容器启动。
+- ACME / 后台上传 / 面板级证书私钥写入后统一 `0600`（默认 umask 会落成 `0644`，
+  同机其它站点用户可读）；启动时顺带修正历史 `server.key` / `default_ssl.key` 权限。
 - Kangle `config.xml` 启动后强制 `chmod 600`，并移除仓库文件的可执行位；避免宿主
   多用户环境读取明文管理员口令。
 - `vhs.db` 启动及每次连接时收紧为 `0600`（含 WAL/journal），避免宿主多用户读取口令

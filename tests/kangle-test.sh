@@ -96,6 +96,10 @@ if grep -Fq "sys_get_temp_dir() . '/ep_fm_'" "$ROOT/data/kangle/nodewww/webftp/f
 else
   has data/kangle/nodewww/webftp/framework/api/filemanager.api.php 'function chunkDir' && ok "分片上传使用私有临时目录" || bad "分片上传未使用私有目录"
 fi
+# ── 私钥文件权限：仅属主可读 ───────────────────────────
+has data/kangle/nodewww/webftp/admin/control/acmessl.ctl.php 'chmod($key_target, 0600)' && ok "ACME 私钥 0600" || bad "ACME 私钥权限未收紧"
+has data/kangle/nodewww/webftp/api/control/cert.ctl.php 'chmod($key_target, 0600)' && ok "证书上传私钥 0600" || bad "证书上传私钥权限未收紧"
+has data/kangle/nodewww/webftp/admin/control/security.ctl.php 'chmod($keyfile, 0600)' && ok "面板私钥 0600" || bad "面板私钥权限未收紧"
 if grep -q "passwd=' \. \$this->db_passwd" data/kangle/nodewww/webftp/framework/api/restore.api.php; then
   bad "恢复日志仍打印数据库口令"
 else

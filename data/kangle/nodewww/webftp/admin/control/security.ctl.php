@@ -70,8 +70,12 @@ class SecurityControl extends Control
 		$crtfile = $GLOBALS['safe_dir'] . 'server.crt';
 		$keyfile = $GLOBALS['safe_dir'] . 'server.key';
 
-		file_put_contents($crtfile, $crt);
-		file_put_contents($keyfile, $key);
+		if (false === file_put_contents($crtfile, $crt) || false === file_put_contents($keyfile, $key)) {
+			exit("<script language='javascript'>alert('证书写入失败，请检查目录权限');history.go(-1);</script>");
+		}
+		/* 面板级私钥收紧为 0600：safe_dir 默认 755，0644 会被同机站点用户读取。 */
+		@chmod($crtfile, 0644);
+		@chmod($keyfile, 0600);
 
 		apicall('nodes', 'reboot', array('localhost'));
 		

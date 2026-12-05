@@ -52,6 +52,12 @@ has auto-update.sh 'git_fetch_timeout --prune' && ok "auto-update 限制 fetch �
 has upgrade.sh 'git_fetch_timeout origin' && ok "upgrade 限制 fetch 时长" || bad "upgrade fetch 无超时"
 has install.sh '--backup-keep' && ok "install.sh 支持 --backup-keep" || bad "install.sh 缺备份保留参数"
 has upgrade.sh 'prune_backups "backups"' && ok "upgrade.sh 接入备份保留" || bad "upgrade.sh 未清理旧备份"
+# set -e 下用 `|| rc=$?` 捕获健康检查失败，否则会跳过回退探测与 rollback
+grep -Fq 'wait_healthy kangle 60 || HC_RC=$?' "$ROOT/upgrade.sh" && ok "upgrade 健康检查失败不中断回滚" || bad "upgrade 健康检查失败会因 set -e 提前退出"
+has kangle/entrypoint.sh 'if openssl req -x509' && ok "默认证书失败不阻断启动" || bad "默认证书生成未做失败兜底"
+has kangle/entrypoint.sh 'pure-ftpd start failed' && ok "FTP 启动失败不阻断 kangle" || bad "FTP 启动失败会中断容器"
+has kangle/entrypoint.sh 'sync_flow cron write failed' && ok "sync_flow cron 写失败仅告警" || bad "sync_flow cron 写失败会中断启动"
+has kangle/entrypoint.sh 'geo seed data write failed' && ok "geo 种子写失败仅告警" || bad "geo 种子写失败会中断启动"
 
 # ── prune_backups：仅保留最近 N 份并清理 .sha256 ──
 bt="$(mktemp -d 2>/dev/null || echo /tmp/ep-prune-test)"

@@ -309,8 +309,10 @@ fi
 HEALTH_OK=1
 if [[ "$DO_HEALTH" -eq 1 ]]; then
   # 优先使用容器 healthcheck（kangle 3311 探活）；旧镜像无 healthcheck 时回退端口探测
-  wait_healthy kangle 60
-  HC_RC=$?
+  # set -e 下必须用 `|| rc=$?` 捕获：直接 `wait_healthy; rc=$?` 在非 0 时会
+  # 立即退出脚本，跳过下面的「无 healthcheck 回退端口探测」与不健康时的 rollback。
+  HC_RC=0
+  wait_healthy kangle 60 || HC_RC=$?
   if [[ "$HC_RC" -eq 0 ]]; then
     ok "kangle 健康检查通过"
   elif [[ "$HC_RC" -eq 2 ]]; then

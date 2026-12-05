@@ -103,10 +103,16 @@ DEFAULT_SSL_CRT="/vhs/kangle/etc/default_ssl.crt"
 DEFAULT_SSL_KEY="/vhs/kangle/etc/default_ssl.key"
 if [ ! -s "$DEFAULT_SSL_CRT" ] || [ ! -s "$DEFAULT_SSL_KEY" ]; then
     if command -v openssl >/dev/null 2>&1; then
-        openssl req -x509 -nodes -days 3650 -newkey rsa:2048 \
+        # 默认证书属非关键启动项：生成失败（只读挂载/磁盘满/熵不足）只告警，
+        # 不能让 set -e 直接终止容器启动。
+        if openssl req -x509 -nodes -days 3650 -newkey rsa:2048 \
             -keyout "$DEFAULT_SSL_KEY" -out "$DEFAULT_SSL_CRT" \
-            -subj /CN=default.kangle.local 2>/dev/null
-        echo "[entrypoint] default SSL cert generated"
+            -subj /CN=default.kangle.local 2>/dev/null; then
+            echo "[entrypoint] default SSL cert generated"
+        else
+            rm -f "$DEFAULT_SSL_KEY" "$DEFAULT_SSL_CRT" 2>/dev/null || true
+            echo "[entrypoint] WARN: default SSL cert generation failed, continue without it"
+        fi
     else
         echo "[entrypoint] WARN: openssl not found, skip default SSL cert generation"
     fi
@@ -161,8 +167,12 @@ fi
 # 安装 acme.sh 自动续签 cron（容器 crontab 不持久化，每次启动写入一次）
 RENEW_SSL_CRON="0 3 * * * /vhs/kangle/bin/renew_ssl.sh >> /vhs/kangle/var/log/renew_ssl.log 2>&1"
 if command -v crontab >/dev/null 2>&1; then
-    (crontab -l 2>/dev/null | grep -v '/vhs/kangle/bin/renew_ssl.sh'; echo "$RENEW_SSL_CRON") | crontab -
-    echo "[entrypoint] acme.sh renewal cron installed"
+    # 非关键项：crontab 写入失败只告警，不能阻断 kangle 启动。
+    if (crontab -l 2>/dev/null | grep -v '/vhs/kangle/bin/renew_ssl.sh'; echo "$RENEW_SSL_CRON") | crontab -; then
+        echo "[entrypoint] acme.sh renewal cron installed"
+    else
+        echo "[entrypoint] WARN: acme.sh renewal cron install failed, skip"
+    fi
 else
     echo "[entrypoint] WARN: crontab not found, skip renewal cron"
 fi
@@ -265,16 +275,23 @@ fi
 # 容器内 Kangle 以 root 运行（config.xml <run user=''/>），不影响服务。
 chmod 600 /vhs/kangle/etc/config.xml /vhs/kangle/etc/node.cfg.php 2>/dev/null || true
 
+# 私钥只允许属主读取（历史上传/面板级证书可能落成 0644）。
+chmod 600 /vhs/kangle/etc/server.key /vhs/kangle/etc/default_ssl.key 2>/dev/null || true
+
 # vhs.db 含口令哈希、站点与远程备份凭据，连同日志/预写文件一并收紧。
 chmod 600 /vhs/kangle/etc/vhs.db* 2>/dev/null || true
 
 # 注册 easypanel sync_flow 定时任务（内嵌 php，自带 mysql 驱动，可连 mysql 容器）
 if [ -n "$PHP_BIN" ] && [ -f /vhs/kangle/nodewww/webftp/framework/shell.php ]; then
-cat > /etc/cron.d/ep_sync_flow <<EOF
+    if cat > /etc/cron.d/ep_sync_flow <<EOF
 */5 * * * * root $PHP_BIN /vhs/kangle/nodewww/webftp/framework/shell.php sync_flow
 EOF
-    chmod 644 /etc/cron.d/ep_sync_flow
-    echo "[entrypoint] sync_flow cron registered ($PHP_BIN)"
+    then
+        chmod 644 /etc/cron.d/ep_sync_flow 2>/dev/null || true
+        echo "[entrypoint] sync_flow cron registered ($PHP_BIN)"
+    else
+        echo "[entrypoint] WARN: sync_flow cron write failed, skip"
+    fi
 else
     echo "[entrypoint] WARN: skip sync_flow cron (php bin or shell.php not found)"
 fi
@@ -381,11 +398,15 @@ start_ftp()
     sleep 1
     rm -f "$SOCK" 2>/dev/null || true
 
-    # 先拉起认证代理（extauth 后端），再拉起 pure-ftpd 主服务
-    "$AUTH" --daemonize -s "$SOCK" -r "$AUTH_SCRIPT" 2>/dev/null
+    # 先拉起认证代理（extauth 后端），再拉起 pure-ftpd 主服务。
+    # FTP 属附加能力：启动失败只告警（webftp 不可用），不能让 set -e 终止
+    # 容器启动，否则 FTP 端口冲突等问题会连带拖垮 kangle/面板。
+    "$AUTH" --daemonize -s "$SOCK" -r "$AUTH_SCRIPT" 2>/dev/null \
+        || echo "[entrypoint] WARN: pure-authd start failed"
     # pure-ftpd: -l extauth 走外部认证；-B 后台守护；-H 不解析 DNS；
     # -A 限制用户在家目录（chroot）；-E 禁止匿名登录
-    "$FT" --daemonize -l extauth:"$SOCK" -A -E -H -B 2>/dev/null
+    "$FT" --daemonize -l extauth:"$SOCK" -A -E -H -B 2>/dev/null \
+        || echo "[entrypoint] WARN: pure-ftpd start failed"
 
     # 确认 21 端口已就绪（容器内 ss/netstat 常返回空，用 /dev/tcp 探活）
     sleep 1
@@ -417,7 +438,7 @@ ensure_geo_mark() {
     if [ ! -f "$GEO_DATA" ]; then
         # 注意：内核解析器只认 *标签行 与 IP范围行 两种，注释/空行会被当成
         # 范围行破坏上一条标签的归属，故种子内容不得含任何非数据行。
-        cat > "$GEO_DATA" << 'GEODATA'
+        if cat > "$GEO_DATA" << 'GEODATA'
 *亚洲*中国大陆*北京
 1.2.4.0-1.2.4.255
 223.5.5.0-223.5.5.255
@@ -436,7 +457,12 @@ ensure_geo_mark() {
 *欧洲*英国
 213.171.200.0-213.171.200.255
 GEODATA
-        echo "[entrypoint] geo seed data written to $GEO_DATA"
+        then
+            echo "[entrypoint] geo seed data written to $GEO_DATA"
+        else
+            rm -f "$GEO_DATA" 2>/dev/null || true
+            echo "[entrypoint] WARN: geo seed data write failed, skip"
+        fi
     fi
 
     if ! grep -q 'mark_geo' "$GEO_CFG"; then

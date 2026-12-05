@@ -959,6 +959,9 @@ class CertControl extends Control
 			change_to_super();
 			return '写入 ssl.key 失败';
 		}
+		/* 私钥仅属主可读：默认 umask 下 0644 会让同机其它站点用户读到私钥。 */
+		@chmod($crt_target, 0644);
+		@chmod($key_target, 0600);
 		apicall('vhost', 'setSystemFile', array($vh['name'], $docRoot, array('ssl.crt', 'ssl.key')));
 		change_to_super();
 		$arr = array('certificate' => 'ssl.crt', 'certificate_key' => 'ssl.key');
