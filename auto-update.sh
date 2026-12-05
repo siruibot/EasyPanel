@@ -39,6 +39,11 @@ else
   warn() { echo -e "\033[1;33m[warn]\033[0m $*" >&2; }
   die()  { echo -e "\033[1;31m[error]\033[0m $*" >&2; exit 1; }
   help_header() { awk 'NR>2 { if ($0 ~ /^set -euo pipefail/) exit; sub(/^# ?/, ""); print }' "${1:-$0}"; }
+  git_fetch_timeout() {
+    local secs="${GIT_FETCH_TIMEOUT:-180}"
+    [[ "$secs" =~ ^[0-9]+$ ]] || secs=180
+    if command -v timeout >/dev/null 2>&1; then timeout "$secs" git fetch "$@"; else git fetch "$@"; fi
+  }
 fi
 STATE_DIR="${STATE_DIR:-/var/lib/kangle-net}"
 mkdir -p "$STATE_DIR" 2>/dev/null || STATE_DIR="$PROJECT_DIR/.state"
@@ -220,8 +225,8 @@ check_remote() {
   fi
 
   export GIT_TERMINAL_PROMPT=0
-  if ! git fetch --prune --quiet origin "$branch" 2>/dev/null; then
-    warn "git fetch 失败（网络异常或远端分支不存在），本次跳过。"
+  if ! git_fetch_timeout --prune --quiet origin "$branch" 2>/dev/null; then
+    warn "git fetch 失败（网络异常/超时或远端分支不存在），本次跳过。"
     return 12
   fi
 

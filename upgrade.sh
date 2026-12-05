@@ -50,6 +50,11 @@ else
   warn() { echo -e "\033[1;33m[warn]\033[0m $*" >&2; }
   die()  { echo -e "\033[1;31m[error]\033[0m $*" >&2; exit 1; }
   help_header() { awk 'NR>2 { if ($0 ~ /^set -euo pipefail/) exit; sub(/^# ?/, ""); print }' "${1:-$0}"; }
+  git_fetch_timeout() {
+    local secs="${GIT_FETCH_TIMEOUT:-180}"
+    [[ "$secs" =~ ^[0-9]+$ ]] || secs=180
+    if command -v timeout >/dev/null 2>&1; then timeout "$secs" git fetch "$@"; else git fetch "$@"; fi
+  }
 fi
 if [[ -f lib/compose.sh ]]; then
   # shellcheck source=lib/compose.sh
@@ -187,9 +192,9 @@ elif [[ "$DO_PULL" -eq 1 ]]; then
   fi
 
   log "拉取最新代码（git fetch + merge --ff-only，显式指定 origin/$BRANCH，不依赖上游配置）..."
-  if ! git fetch origin "$BRANCH" 2>&1 | sed 's/^/[git] /'; then
+  if ! git_fetch_timeout origin "$BRANCH" 2>&1 | sed 's/^/[git] /'; then
     restore_stash_on_abort
-    die "git fetch 失败（网络异常或远端分支 origin/$BRANCH 不存在）。服务未受影响，请检查后重试。"
+    die "git fetch 失败（网络异常/超时或远端分支 origin/$BRANCH 不存在）。服务未受影响，请检查后重试。"
   fi
   if ! git merge --ff-only "origin/$BRANCH" 2>&1 | sed 's/^/[git] /'; then
     restore_stash_on_abort

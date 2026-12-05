@@ -351,6 +351,22 @@ prune_backups() {
 }
 
 # ───────────────────────── 版本比较 ─────────────────────────
+# 带超时的 git fetch：网络黑洞/DNS 挂起时，避免定时任务或升级流程长时间阻塞。
+# 超时秒数可用 GIT_FETCH_TIMEOUT 覆盖（默认 180）。
+git_fetch_timeout() {
+  local secs="${GIT_FETCH_TIMEOUT:-}"
+  if [[ -z "$secs" ]] && declare -F dotenv_get >/dev/null 2>&1; then
+    secs="$(dotenv_get GIT_FETCH_TIMEOUT .env 2>/dev/null || true)"
+  fi
+  secs="${secs:-180}"
+  [[ "$secs" =~ ^[0-9]+$ ]] || secs=180
+  if need_cmd timeout; then
+    timeout "$secs" git fetch "$@"
+  else
+    git fetch "$@"
+  fi
+}
+
 ver_major() { # 取版本号主版本
   printf '%s' "${1%%.*}"
 }

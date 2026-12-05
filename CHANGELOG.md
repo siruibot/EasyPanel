@@ -120,6 +120,8 @@
 - CI 增加 PHP 8.2 语法矩阵，与 7.4 并行验证。
 
 ### Changed
+- 自动更新 / 升级的 `git fetch` 增加超时：`GIT_FETCH_TIMEOUT` 默认 180 秒，可写在 `.env`；
+  网络黑洞或 DNS 挂起时不再长时间占住定时任务与升级流程。
 - 升级前备份新增保留策略：`BACKUP_KEEP`（默认 5，0=不清理）控制保留份数，
   `upgrade.sh` 成功后仅保留最近 N 份并同步删除 `.sha256`，避免每日自动更新累积占满磁盘；
   `install.sh` 新增 `--backup-keep`。

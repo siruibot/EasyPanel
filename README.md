@@ -199,6 +199,7 @@ cd /opt/kangle-build
 - 只做 fast-forward。本地与远端分叉、工作区有未提交改动、远端不可达时一律跳过，不会破坏现有代码。
 - 升级动作完全复用 `upgrade.sh`：停容器 → 离线一致性备份 → 重建 → 健康检查 → 失败自动回滚。
 - 同一提交自动升级失败后不会反复重试，直到远端出现新提交。
+- `git fetch` 默认 180 秒超时（`GIT_FETCH_TIMEOUT` 可调），网络黑洞或 DNS 挂起时不会长时间占住定时任务。
 - 升级前备份默认只保留最近 **5** 份（`BACKUP_KEEP`，0=不清理），自动删除更旧的备份与校验文件，避免每日更新累积占满磁盘。
 - 日志：`/var/log/easypanel-auto-update.log`；状态：`/var/lib/kangle-net/auto-update.status`。
 
@@ -208,6 +209,7 @@ cd /opt/kangle-build
 AUTO_UPDATE=1            # 1 开启 / 0 关闭
 AUTO_UPDATE_TIME=04:30   # 每日检查时间，修改后执行一次 make auto-update-schedule
 BACKUP_KEEP=5            # 升级前备份保留份数（0=不自动清理）
+GIT_FETCH_TIMEOUT=180    # git fetch 超时秒数
 ```
 
 常用命令：
