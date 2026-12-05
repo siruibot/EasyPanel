@@ -122,13 +122,18 @@ class BanipControl extends Control
 
 	public function addBanip()
 	{
-		$ip = trim($_REQUEST['ip']);
+		$ip = (isset($_REQUEST['ip']) && is_scalar($_REQUEST['ip'])) ? trim(strval($_REQUEST['ip'])) : '';
 
 		if (!$ip) {
 			exit('IP地址不能为空');
 		}
 
-		$lifetime = intval($_REQUEST['life_time']);
+		if (!$this->checkIp($ip)) {
+			exit('IP格式错误：请输入 192.168.0.1 或 192.168.0.1/24 形式');
+		}
+
+		$lifetime = isset($_REQUEST['life_time']) ? intval($_REQUEST['life_time']) : 0;
+		$expire = 0;
 
 		if (0 < $lifetime) {
 			$expire = time() + $lifetime * 60;
@@ -136,7 +141,7 @@ class BanipControl extends Control
 
 		$models['acl_src'] = array('ip' => $ip);
 		$arr['action'] = 'deny';
-		$arr['expire'] = $expire ? $expire : $lifetime;
+		$arr['expire'] = 0 < $expire ? $expire : 0;
 
 		if (!$this->access->addChain(DENY_BANIP_TABLE, $arr, $models)) {
 			exit('增加失败');
@@ -250,11 +255,15 @@ class BanipControl extends Control
 
 	private function checkIp($ip)
 	{
-		if (!filter_var($ip, FILTER_VALIDATE_IP) && !filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
+		$parts = explode('/', trim(strval($ip)), 2);
+		$flag = (strpos($parts[0], ':') !== false) ? FILTER_FLAG_IPV6 : FILTER_FLAG_IPV4;
+		$max = ($flag === FILTER_FLAG_IPV6) ? 128 : 32;
+
+		if (isset($parts[1]) && (!ctype_digit($parts[1]) || intval($parts[1]) > $max)) {
 			return false;
 		}
 
-		return true;
+		return filter_var($parts[0], FILTER_VALIDATE_IP, $flag) !== false;
 	}
 
 	private function show_msg($msg)

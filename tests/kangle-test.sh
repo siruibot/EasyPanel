@@ -415,6 +415,31 @@ grep -Fq 'xmlAttr' "$ROOT/data/kangle/nodewww/webftp/vhost/control/webapp.ctl.ph
   && grep -Fq "strstr(\$dir, '..')" "$ROOT/data/kangle/nodewww/webftp/vhost/control/webapp.ctl.php" \
   && ok "应用安装输出转义且拒绝 .. 目录" || bad "应用安装输出/目录校验缺失"
 
+# ── WHM API：迁移文件路径 / 密码字段 / PHP 8 count(false) ──────
+WHM_CTL="$ROOT/data/kangle/nodewww/webftp/api/control/whm.ctl.php"
+grep -Fq 'whm_safe_vhost_name' "$WHM_CTL" \
+  && ok "whm.ctl 迁移站点名走白名单" || bad "whm.ctl 迁移站点名未校验"
+grep -Fq "basename(str_replace('\\\\', '/', trim(strval(isset(\$_REQUEST['f'])" "$WHM_CTL" \
+  && ok "whm.ctl migrate_down 折叠路径" || bad "whm.ctl migrate_down 可直接穿越"
+grep -Fq "unset(\$vh['gid'])" "$WHM_CTL" \
+  && ok "whm.ctl getVh 隐藏 gid" || bad "whm.ctl getVh 未隐藏 gid（笔误 unset row）"
+grep -Fq "empty(\$_REQUEST['showpasswd'])" "$WHM_CTL" \
+  && ok "whm.ctl showpasswd 走 empty 兜底" || bad "whm.ctl showpasswd 直接取下标"
+if grep -Fq 'count($vhs) < 0' "$WHM_CTL" || grep -Fq 'count($products) < 0' "$WHM_CTL"; then
+  bad "whm.ctl 仍有 count(false)（PHP 8 致命）"
+else
+  ok "whm.ctl 无 count(false) 写法"
+fi
+
+# ── 站点 IP 黑名单：IP/CIDR 校验与过期时间 ────────────────
+BANIP_CTL="$ROOT/data/kangle/nodewww/webftp/vhost/control/banip.ctl.php"
+grep -Fq 'if (!$this->checkIp($ip))' "$BANIP_CTL" \
+  && ok "banip 入库前校验 IP/CIDR" || bad "banip 未校验 IP 格式"
+grep -Fq 'FILTER_FLAG_IPV6' "$BANIP_CTL" \
+  && ok "banip checkIp 支持 IPv6/CIDR" || bad "banip checkIp 不支持 IPv6/CIDR"
+grep -Fq '0 < $expire ? $expire : 0' "$BANIP_CTL" \
+  && ok "banip 永久封禁过期时间归一为 0" || bad "banip 过期时间仍可能为负"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

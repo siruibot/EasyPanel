@@ -176,6 +176,16 @@
 - 固定基础镜像小版本：`centos:7.9.2009`、`mysql:8.0`。
 
 ### Fixed
+- WHM 迁移下载接口 `migrate_down` 的 `f` 参数直接拼接 tmp 路径，构造 `../` 即可读取
+  任意文件；现用 `basename` 折叠路径并拒绝空名 / `.` / `..` / NUL。迁移类接口的账号名
+  统一走 `whm_safe_vhost_name` 白名单（与站点名规则一致），避免压缩包与临时文件被写到
+  tmp 目录之外。
+- WHM `getVh` 隐藏口令分支误写 `unset($row['gid'])`（`$row` 未定义），`gid` 仍随响应
+  下发；改为 `unset($vh['gid'])`，`showpasswd` 判空改用 `empty()`。`listVh` /
+  `list_vhost` / `migrate_list_product` 的 `count(...) < 0` 在返回 false 时于 PHP 8 抛
+  `TypeError`，改为 `is_array()` 判断并兜底空列表。
+- 站点 IP 黑名单入库前校验 IP / CIDR（IPv4/IPv6），与页面提示的 `192.168.0.1/24`
+  一致；`life_time` 缺省或非正数时过期时间归一为 0（永久），不再把负值写入封禁链表。
 - 站点计划任务的 `time` 属性存在 XML 注入（越权）：`min/hour/day/month/mday`
   来自站点用户请求且未校验，可闭合属性注入 `runas='system'` 等节点，从普通站点
   用户升级为容器内 root 命令执行。现按 crontab 字符白名单逐段校验，渲染时对

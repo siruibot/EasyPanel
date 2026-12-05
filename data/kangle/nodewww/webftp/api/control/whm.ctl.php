@@ -39,6 +39,16 @@ function proxy_call($whm_package = 'core.whm', $info = null)
 	whm_return2($result, $info);
 }
 
+/**
+ * 站点名白名单（与 vhost.api checkName 的 [0-9a-z_] 超集，含 . -）：
+ * 账号名会直接拼进迁移临时文件/压缩包路径，含 / \ .. 即目录穿越。
+ */
+function whm_safe_vhost_name($name)
+{
+	$name = trim(is_scalar($name) ? strval($name) : '');
+	return preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/', $name) ? $name : '';
+}
+
 define('TMP_FILE_DIR', $GLOBALS['safe_dir'] . '../tmp/');
 class WhmControl extends Control
 {
@@ -81,9 +91,9 @@ class WhmControl extends Control
 		$vh = daocall('vhost', 'getVhost', array($_REQUEST['name']));
 
 		if ($vh) {
-			if (!$_REQUEST['showpasswd']) {
+			if (empty($_REQUEST['showpasswd'])) {
 				unset($vh['passwd']);
-				unset($row['gid']);
+				unset($vh['gid']);
 			}
 
 			whm_return(200, $vh);
@@ -97,7 +107,7 @@ class WhmControl extends Control
 		$list = daocall('vhost', 'listVhost', array());
 
 		if ($list) {
-			if (!$_REQUEST['showpasswd']) {
+			if (empty($_REQUEST['showpasswd'])) {
 				foreach ($list as $key => $row) {
 					unset($row['passwd']);
 					unset($row['gid']);
@@ -109,7 +119,7 @@ class WhmControl extends Control
 			}
 		}
 
-		whm_return(200, array('rows' => $newlist));
+		whm_return(200, array('rows' => isset($newlist) ? $newlist : array()));
 	}
 
 	public function del_vh()
@@ -177,7 +187,7 @@ class WhmControl extends Control
 	{
 		$vhs = daocall('vhost', 'listVhost', array());
 
-		if (count($vhs) < 0) {
+		if (!is_array($vhs)) {
 			whm_return(500);
 		}
 
@@ -191,12 +201,12 @@ class WhmControl extends Control
 
 	public function migrate_domain()
 	{
-		if (!$_REQUEST['vh']) {
+		if (empty($_REQUEST['vh'])) {
 			whm_return(500);
 		}
 
 		$ret = array();
-		$vh_info = daocall('vhost', 'getVhost', array(trim($_REQUEST['vh'])));
+		$vh_info = daocall('vhost', 'getVhost', array(whm_safe_vhost_name($_REQUEST['vh'])));
 
 		if (!$vh_info) {
 			whm_return(400);
@@ -212,7 +222,7 @@ class WhmControl extends Control
 		}
 
 		$ret['vh'] = $vh_info;
-		$info = daocall('vhostinfo', 'getInfo', array(trim($_REQUEST['vh'])));
+		$info = daocall('vhostinfo', 'getInfo', array(whm_safe_vhost_name($_REQUEST['vh'])));
 		$ret['info'] = $info;
 		$ret = base64_encode(json_encode($ret));
 		whm_return(200, array('vh' => $ret));
@@ -220,7 +230,7 @@ class WhmControl extends Control
 
 	public function migrate_hello_vh_web()
 	{
-		$vh = $_REQUEST['vh'];
+		$vh = whm_safe_vhost_name(isset($_REQUEST['vh']) ? $_REQUEST['vh'] : '');
 
 		if (!$vh) {
 			whm_return(500);
@@ -232,7 +242,7 @@ class WhmControl extends Control
 
 	public function migrate_hello_vh_sql()
 	{
-		$vh = $_REQUEST['vh'];
+		$vh = whm_safe_vhost_name(isset($_REQUEST['vh']) ? $_REQUEST['vh'] : '');
 
 		if (!$vh) {
 			whm_return(500);
@@ -244,15 +254,15 @@ class WhmControl extends Control
 
 	public function migrate_query()
 	{
-		$session = $_REQUEST['session'];
-		$vh = $_REQUEST['vh'] ? $_REQUEST['vh'] : '';
+		$session = (isset($_REQUEST['session']) && is_scalar($_REQUEST['session'])) ? trim(strval($_REQUEST['session'])) : '';
+		$vh = whm_safe_vhost_name(isset($_REQUEST['vh']) ? $_REQUEST['vh'] : '');
 		$result = apicall('migrate', 'query', array($session, $vh));
 		whm_return2($result);
 	}
 
 	public function migrate_complete()
 	{
-		$vh = trim($_REQUEST['vh']);
+		$vh = whm_safe_vhost_name(isset($_REQUEST['vh']) ? $_REQUEST['vh'] : '');
 
 		if (!$vh) {
 			whm_return2(500);
@@ -279,7 +289,7 @@ class WhmControl extends Control
 	{
 		$products = daocall('product', 'getProducts', array());
 
-		if (count($products) < 0) {
+		if (!is_array($products)) {
 			whm_return(204);
 		}
 
@@ -289,8 +299,10 @@ class WhmControl extends Control
 
 	public function migrate_down()
 	{
-		$file_name = trim($_REQUEST['f']);
-		$fp = fopen(TMP_FILE_DIR . $file_name, 'rb');
+		// 仅允许取 tmp 目录下的单层文件名：basename 折叠 ../ 与绝对路径，
+		// 再显式拒绝空名/点目录/NUL，避免 f=../../etc/passwd 读取任意文件。
+		$file_name = basename(str_replace('\\', '/', trim(strval(isset($_REQUEST['f']) ? $_REQUEST['f'] : ''))));
+		$fp = ($file_name === '' || $file_name === '.' || $file_name === '..' || strpos($file_name, "\0") !== false) ? false : fopen(TMP_FILE_DIR . $file_name, 'rb');
 
 		if (!$fp) {
 			header('Status: 404');
