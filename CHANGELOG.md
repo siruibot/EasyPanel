@@ -174,6 +174,8 @@
 - DA API 鉴权缺口：`CMD_API_MODIFY_USER` 未调用 `checkAuth()`，未授权请求可直接修改站点
   产品；`CMD_API_MANAGE_RESELLER_PACKAGES` / `CMD_ACCOUNT_RESELLER` 同步补鉴权；登录与
   改包关键参数改为标量校验，畸形数组输入不再触发警告或 500。
+- API 通信安全码校验统一改用 `hash_equals` 并强转标量，消除 `==` 的逐字节短路与
+  `0e` 魔术哈希类型混淆；`api/index.php` 与 `api/control/migrate.ctl.php` 同步修复。
 - `entrypoint.sh` 使用 `curl | sh` 安装 acme.sh → 固定版本 + sha256 校验。
 - `getRoles()` / `getRole()` 在未登录或角色缺失时不再触发 undefined index 警告。
 - 容器入口旧 sed 注入在口令含 `&`、`'`、`|` 时会破坏 `config.xml` / `node.cfg.php`

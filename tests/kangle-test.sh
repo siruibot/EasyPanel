@@ -131,6 +131,14 @@ if grep -Fq "is_scalar(\$_REQUEST['username'])" "$ROOT/data/kangle/nodewww/webft
 else
   bad "DA API 关键参数未做标量校验"
 fi
+for f in api/index.php api/control/migrate.ctl.php; do
+  if grep -Fq 'hash_equals(md5($urls), $s)' "$ROOT/data/kangle/nodewww/webftp/$f" \
+     && ! grep -Fq 'md5($urls) ==' "$ROOT/data/kangle/nodewww/webftp/$f"; then
+    ok "$f skey 恒定时间比较"
+  else
+    bad "$f skey 仍为松散比较"
+  fi
+done
 if awk '/^function registerRole\(/,/^}/' "$ROOT/data/kangle/nodewww/webftp/framework/runtime.php" | grep -q 'session_regenerate_id(true)'; then
   ok "registerRole 统一轮换会话 ID（防会话固定）"
 else

@@ -1,23 +1,24 @@
 <?php
 function verificationSkey()
 {
-	if ($_REQUEST['r'] == '' || $_REQUEST['a'] == '' || $_REQUEST['s'] == '') {
+	$r = (isset($_REQUEST['r']) && is_scalar($_REQUEST['r'])) ? strval($_REQUEST['r']) : '';
+	$a = (isset($_REQUEST['a']) && is_scalar($_REQUEST['a'])) ? strval($_REQUEST['a']) : '';
+	$s = (isset($_REQUEST['s']) && is_scalar($_REQUEST['s'])) ? strval($_REQUEST['s']) : '';
+
+	if ($r === '' || $a === '' || $s === '') {
 		return false;
 	}
 
 	$skey = daocall('setting', 'get', array('skey'));
 
-	if (!$skey) {
+	if (!is_scalar($skey) || strval($skey) === '') {
 		return false;
 	}
 
-	$urls = $_REQUEST['a'] . $skey . $_REQUEST['r'];
+	$urls = $a . strval($skey) . $r;
 
-	if (md5($urls) == $_REQUEST['s']) {
-		return true;
-	}
-
-	return false;
+	/* 恒定时间比较，避免 == 的逐字节短路与 0e 魔术哈希类型混淆。 */
+	return hash_equals(md5($urls), $s);
 }
 
 function whm_dump($ret)
