@@ -440,6 +440,17 @@ grep -Fq 'FILTER_FLAG_IPV6' "$BANIP_CTL" \
 grep -Fq '0 < $expire ? $expire : 0' "$BANIP_CTL" \
   && ok "banip 永久封禁过期时间归一为 0" || bad "banip 过期时间仍可能为负"
 
+# ── PHP 8：count(false) 致命错误 ──────────────────────────
+if grep -rEq 'count\(\$[A-Za-z_]+\) < 0' "$ROOT/data/kangle/nodewww/webftp"; then
+  bad "仍存在 count(...) < 0（返回 false 时 PHP 8 抛 TypeError）"
+else
+  ok "无 count(...) < 0 写法"
+fi
+grep -Fq 'if ($out === false || count($out) === 0) {' "$ROOT/data/kangle/nodewww/webftp/framework/api/bind.api.php" \
+  && ok "bind getDnsKey 失败分支不再 count(false)" || bad "bind getDnsKey 仍可能 count(false)"
+grep -Fq 'if (!is_array($vhosts) || count($vhosts) === 0) {' "$ROOT/data/kangle/nodewww/webftp/admin/control/product.ctl.php" \
+  && ok "产品重建设置空列表兜底" || bad "产品重建未判空列表"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

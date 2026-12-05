@@ -46,7 +46,7 @@ class BindAPI extends API
 				$this->setErrorMsg("rndc status cmd run failed status:" . $status);
 				return false;
 			}
-			if (count($out) < 0) {
+			if (count($out) === 0) {
 				$this->setErrorMsg("rndc status return empty ");
 				return false;
 			}
@@ -501,7 +501,7 @@ class BindAPI extends API
 			$this->setErrorMsg("rndc-confgen cmd is exec failed line " . 562);
 			return false;
 		}
-		if (count($out) < 0) {
+		if (count($out) === 0) {
 			$this->setErrorMsg("getBindSkey cmd out is empty line " . 566);
 			return false;
 		}
@@ -516,7 +516,7 @@ class BindAPI extends API
 	{
 		$cmd = "/vhs/bind/sbin/dnssec-keygen -r /dev/urandom -K /tmp -a hmac-md5 -b 256 -n HOST " . $this->key_host;
 		$out = $this->runCmd($cmd);
-		if ($out === false && count($out) < 0) {
+		if ($out === false || count($out) === 0) {
 			$this->setErrorMsg("rndc-confgen cmd is exec failed line " . 583);
 			return false;
 		}

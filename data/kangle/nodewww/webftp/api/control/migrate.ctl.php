@@ -31,7 +31,7 @@ class MigrateControl extends control
 	{
 		$vhs = daocall('vhost', 'listVhost', array());
 
-		if (count($vhs) < 0) {
+		if (!is_array($vhs)) {
 			exit();
 		}
 
@@ -54,7 +54,7 @@ class MigrateControl extends control
 
 		$domain = daocall('vhostinfo', 'getDomain', array($vh));
 
-		if (count($domain) < 0) {
+		if (!is_array($domain)) {
 			exit();
 		}
 

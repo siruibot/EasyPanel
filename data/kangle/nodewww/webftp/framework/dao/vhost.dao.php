@@ -178,7 +178,7 @@ class VhostDAO extends DAO
 		}
 
 		$uids = $this->executex($sql, 'row');
-		if (!$uids || count($uids) < 0) {
+		if (!$uids) {
 			return false;
 		}
 

@@ -191,7 +191,7 @@ class ProductControl extends Control
 		$product_info = daocall('product', 'getProduct', array($product_id));
 		$vhosts = daocall('vhost', 'getAllVhostByProduct_id', array($product_id));
 
-		if (count($vhosts) < 0) {
+		if (!is_array($vhosts) || count($vhosts) === 0) {
 			exit('该产品没有被使用,不需要重建');
 		}
 

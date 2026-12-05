@@ -186,6 +186,11 @@
   `TypeError`，改为 `is_array()` 判断并兜底空列表。
 - 站点 IP 黑名单入库前校验 IP / CIDR（IPv4/IPv6），与页面提示的 `192.168.0.1/24`
   一致；`life_time` 缺省或非正数时过期时间归一为 0（永久），不再把负值写入封禁链表。
+- 清理多处 `count($x) < 0` 的无效判断（`shell.api`、`api/control/migrate.ctl`、
+  `admin/control/product.ctl`、`bind.api`、`vhost.dao`）：DAO 返回 false 时 PHP 8 会因
+  `count(false)` 抛 `TypeError`。`bind.api` 生成 DNS key 的失败分支还写成
+  `$out === false && count($out) < 0`（左真右必炸），改为 `||` 并补空数组判断；
+  BIND 状态 / 密钥探测的空输出判断由恒假的 `< 0` 修正为 `=== 0`。
 - 站点计划任务的 `time` 属性存在 XML 注入（越权）：`min/hour/day/month/mday`
   来自站点用户请求且未校验，可闭合属性注入 `runas='system'` 等节点，从普通站点
   用户升级为容器内 root 命令执行。现按 crontab 字符白名单逐段校验，渲染时对

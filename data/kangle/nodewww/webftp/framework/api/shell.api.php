@@ -189,14 +189,14 @@ class ShellAPI extends API
 
 		$list_vhosts = daocall('vhost', 'getListvhost', array('flow_limit'));
 
-		if (count($list_vhosts) < 0) {
+		if (!is_array($list_vhosts)) {
 			return true;
 		}
 
 		$t = date('Ym');
 		$list_flows = apicall('flow', 'getListflow', array('flow_month', $t));
 
-		if (count($list_flows) < 0) {
+		if (!is_array($list_flows)) {
 			return true;
 		}
 
