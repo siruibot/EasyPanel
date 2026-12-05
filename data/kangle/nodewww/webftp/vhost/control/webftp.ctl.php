@@ -208,7 +208,43 @@ class WebftpControl extends Control
 
 	private function getphyfile($dir, $curdir = null)
 	{
-		return $_SESSION['webftp_docroot'] . $this->getusrfile($dir, $curdir);
+		$root = rtrim($_SESSION['webftp_docroot'], '/\\');
+		$path = $root . $this->getusrfile($dir, $curdir);
+		$real_root = realpath($root);
+
+		/* 防符号链接穿越：FTP 用户在站点目录内预置 `x -> /etc` 或
+		 * `x -> /vhs/kangle/...` 后，本控制器以站点 uid 直接 fopen，
+		 * 会把站点目录外的文件读出/覆盖。解析真实路径后必须仍在站点根内；
+		 * 目标不存在时（新建文件/上传）校验其父目录。 */
+		if ($real_root === false) {
+			exit('站点目录不存在');
+		}
+
+		$real = realpath($path);
+
+		if ($real === false) {
+			$real = realpath(dirname($path));
+
+			if ($real === false || (!$this->samePath($real, $real_root) && !$this->insidePath($real, $real_root))) {
+				exit('非法路径');
+			}
+		}
+		else if (!$this->samePath($real, $real_root) && !$this->insidePath($real, $real_root)) {
+			exit('非法路径');
+		}
+
+		return $path;
+	}
+
+	private function samePath($a, $b)
+	{
+		return is_win() ? (strcasecmp($a, $b) === 0) : ($a === $b);
+	}
+
+	private function insidePath($path, $root)
+	{
+		$prefix = $root . DIRECTORY_SEPARATOR;
+		return is_win() ? (stripos($path, $prefix) === 0) : (strpos($path, $prefix) === 0);
 	}
 
 	public function cd()

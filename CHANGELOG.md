@@ -216,6 +216,9 @@
 - 节点保存时生成的 phpMyAdmin `config.inc.php` 写入后收紧为 `0600`（含 MySQL
   账号与 blowfish secret）；生成前对 `db_host` 做字符白名单、`db_port` 取整，
   避免异常值破坏模板生成的 PHP 语法。
+- 网页 FTP（vhost）文件操作增加符号链接穿越防护：`getphyfile` 解析 `realpath`
+  后要求仍在站点根目录内（新建文件校验父目录），阻断站点用户预置
+  `x -> /vhs/kangle/...` 后跨站点/跨目录读取或覆盖。
 - Kangle `config.xml` 启动后强制 `chmod 600`，并移除仓库文件的可执行位；避免宿主
   多用户环境读取明文管理员口令。
 - `vhs.db` 启动及每次连接时收紧为 `0600`（含 WAL/journal），避免宿主多用户读取口令

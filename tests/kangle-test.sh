@@ -113,6 +113,9 @@ grep -Fq "unset(\$_SESSION['vhost_img_number'])" "$ROOT/data/kangle/nodewww/webf
 # ── phpMyAdmin 配置：权限与生成模板安全 ─────────────────
 has data/kangle/nodewww/webftp/admin/control/nodes.ctl.php 'chmod($phpmyadmin_cfg, 0600)' && ok "phpMyAdmin 配置 0600" || bad "phpMyAdmin 配置权限未收紧"
 grep -Fq 'preg_replace' "$ROOT/data/kangle/nodewww/webftp/admin/control/nodes.ctl.php" && ok "phpMyAdmin host 白名单过滤" || bad "phpMyAdmin host 未过滤"
+# ── 网页 FTP：符号链接穿越防护 ─────────────────────────
+has data/kangle/nodewww/webftp/vhost/control/webftp.ctl.php 'realpath($path)' && ok "网页 FTP 解析真实路径" || bad "网页 FTP 未解析真实路径"
+has data/kangle/nodewww/webftp/vhost/control/webftp.ctl.php '非法路径' && ok "网页 FTP 拒绝跨站点路径" || bad "网页 FTP 未拦截跨站点路径"
 if grep -q "passwd=' \. \$this->db_passwd" data/kangle/nodewww/webftp/framework/api/restore.api.php; then
   bad "恢复日志仍打印数据库口令"
 else
