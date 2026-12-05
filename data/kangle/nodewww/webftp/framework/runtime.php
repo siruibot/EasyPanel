@@ -1796,6 +1796,8 @@ if (PHP_SAPI !== 'cli' && !headers_sent()) {
 	header('X-Frame-Options: SAMEORIGIN');
 	header('Referrer-Policy: same-origin');
 	header('Permissions-Policy: geolocation=(), microphone=(), camera=()');
+	header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+	header('Pragma: no-cache');
 	header('X-Request-Id: ' . ep_request_id());
 }
 @include_once SYS_ROOT . '/../config.php';

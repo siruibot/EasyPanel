@@ -46,6 +46,10 @@
 - 迁移入口加固：目标主机限制为 IP/域名允许字符、端口限制 1-65535、账号前缀仅允许
   短字母数字下划线；`migrateWeb()` / `migrateComplete()` 可被直接请求，进入远程调用
   与本地清理前强制账号名白名单；会话读取统一判空，减少 notice 与非法参数落盘。
+- PHP 模板改为安全默认值：`expose_php=Off` 不再泄露 PHP 版本，`session.use_strict_mode=1`
+  防会话固定，`session.cookie_httponly=1` 防脚本窃取会话 Cookie（面板运行时此前已启用，
+  现同步覆盖托管站点）；面板动态响应增加 `Cache-Control: no-store`，退出/前进不再回显
+  缓存的敏感页面。
 - 面板运行时 `load_mod()` 增加模块名白名单与「只 include 实存文件」校验，
   `modcall()` 校验回调函数名，避免被污染的模块值造成任意文件包含 / 函数调用。
 - phpMyAdmin 静态资源进一步裁剪：删除 `doc/`、`js/src/` 与全部 `*.map`，

@@ -106,6 +106,14 @@ has site-sync.sh 'restore_backup' && ok "site-sync 失败自动回滚" || bad "s
 has site-sync.sh "--exclude='.well-known/'" && ok "site-sync 保留 .well-known" || bad "site-sync 未保留 .well-known"
 has Makefile '^site-sync:' && ok "Makefile 提供 site-sync 目标" || bad "Makefile 缺 site-sync 目标"
 
+# ── PHP 安全默认值 ──
+PHP_INI=data/kangle/ext/tpl_php74/php-templete.ini
+has "$PHP_INI" '^expose_php = Off' && ok "PHP 关闭 expose_php" || bad "PHP 仍暴露版本"
+has "$PHP_INI" '^session.use_strict_mode = 1' && ok "PHP 开启会话严格模式" || bad "PHP 未开启会话严格模式"
+has "$PHP_INI" '^session.cookie_httponly = 1' && ok "PHP 会话 Cookie HttpOnly" || bad "PHP 会话 Cookie 缺 HttpOnly"
+has data/kangle/nodewww/webftp/framework/runtime.php 'Cache-Control: no-store' \
+  && ok "面板页面禁止缓存" || bad "面板页面可被缓存"
+
 troot="$(mktemp -d 2>/dev/null || echo /tmp/ep-site-sync-test)"
 mkdir -p "$troot/target/.well-known" "$troot/state"
 printf 'stale\n' >"$troot/target/stale.txt"
