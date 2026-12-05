@@ -31,6 +31,19 @@
 - 安装健壮性：`.env` 原子写入；无 TTY（CI / `curl | bash`）自动随机口令不再卡 read；
   `--auto` 保留显式传入的 `--kangle-pass` / `--mysql-pass`；未知参数直接报错；
   先等 healthcheck 再探端口；Compose 选型统一复用 `lib/compose.sh`。
+- `security.sh` + `lib/security.sh`：服务器安全一键配置。默认只读体检；`--apply`
+  写入网络安全基线（syncookies、`rp_filter=2`、重定向/源路由、`fs.protected_*`、
+  `dmesg_restrict` / `kptr_restrict`）、按需启用 fail2ban，并可用 `--firewall`
+  基于已有 ufw / firewalld 放行面板端口；SSH 仅审计不修改，避免锁死。
+- `lib/bbr.sh`：BBR 自动检测 / 自适应 / 优化。检测内核（≥4.9）、`tcp_bbr` 模块、
+  OpenVZ/只读 sysctl，队列优先 `fq` 并自动回退 `fq_codel`，按内存选择 16/32/64MB
+  缓冲区；写入 `/etc/sysctl.d` 与 `/etc/modules-load.d`，记录 `bbr.prev` 并支持
+  `--bbr --revert` 回滚。
+- `install.sh` 新增 `--security` / `--security-firewall` / `--no-fail2ban`；原来的
+  BBR 配置改为调用自动检测与优化，能力不足时只提示、不中断安装。
+- `ep.sh` 新增 `security` 子命令，`status` 聚合 BBR / fail2ban / 防火墙 / 基线状态。
+- `tests/security-test.sh`：内核比较、队列与缓冲自适应、基线内容、JSON 结构、
+  只读性（`--check` 不写系统）与脚本接线回归，接入 `make security-test` 与 `make test`。
 - `ep.sh` 平台统一控制面：`status [--json]` 聚合 Kangle/面板/MySQL/CDN/DNS/自动更新，
   `reconcile [--cdn]` 幂等收敛系统 cron、自动更新调度、DNS 守护检查与面板健康。
 - `crontab/platform_ctl.php`：面板侧状态 CLI（站点、CDN 节点、证书任务、计划任务、
@@ -71,6 +84,8 @@
 - CI 增加 PHP 8.2 语法矩阵，与 7.4 并行验证。
 
 ### Changed
+- BBR 不再直接追加 `/etc/sysctl.conf`：改为独立 drop-in，避免污染系统文件与重复追加；
+  模块加载单独持久化，参数在首次优化前留存以便回滚。
 - 运维脚本进一步收敛到 `lib/common.sh`：`upgrade.sh` / `uninstall.sh` / `auto-update.sh`
   复用统一日志（stderr）与 `help_header`，删除各自重复的日志函数；未知参数直接报错，
   `--help` 不再依赖易漂移的 `sed` 行号范围。

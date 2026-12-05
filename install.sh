@@ -9,10 +9,11 @@
 #   3) 生成 .env（KANGLE_ADMIN_PASSWORD / MYSQL_ROOT_PASSWORD / MIRROR_BASE / KANGLE_MODE）。
 #   4) 构建并启动 docker compose 编排（kangle + mysql + 可选 phpX.X-fpm）。
 #   5) 首次启动自动初始化 easypanel（写入 node 配置 + 建库 + install.lock）。
-#   6) 可选启用 TCP BBR（提升网络吞吐，内核 >= 4.9 时可用）。
-#   7) 集成 acme.sh（SSL 证书申请 / 自动续期底层工具）并注册容器内固定续期任务。
-#   8) 安装时可选择额外 PHP-FPM 版本（PHP 7.4 已内置在主容器，无需额外安装）。
-#   9) 安装每日自动更新任务（systemd timer；无 systemd 时用 cron），
+#   6) 可选 BBR 自动优化（自动检测内核/模块/虚拟化，自适应队列与缓冲区）。
+#   7) 可选服务器安全基线（sysctl 网络加固 + fail2ban + 可选已有防火墙）。
+#   8) 集成 acme.sh（SSL 证书申请 / 自动续期底层工具）并注册容器内固定续期任务。
+#   9) 安装时可选择额外 PHP-FPM 版本（PHP 7.4 已内置在主容器，无需额外安装）。
+#  10) 安装每日自动更新任务（systemd timer；无 systemd 时用 cron），
 #      每天检查 origin 当前分支并快进同步，复用 upgrade.sh 的备份/健康检查/回滚。
 #
 # 系统适配 / 安全能力：
@@ -27,7 +28,9 @@
 #
 # 代码结构：本文件只保留流程编排，能力下沉到 lib/
 #   lib/common.sh   日志 / daemon.json 合并 / 原子写 / 安装模式
-#   lib/os.sh       发行版识别 / Docker 安装 / 预检 / BBR
+#   lib/os.sh       发行版识别 / Docker 安装 / 预检
+#   lib/bbr.sh      BBR 自动检测 / 自适应 / 持久化 / 回滚
+#   lib/security.sh 安全基线 / fail2ban / 防火墙 / SSH 风险审计
 #   lib/compose.sh  Compose 探测 / 编排选型 / 端口与健康等待
 #   lib/panel.sh    随机口令 / phpMyAdmin vendor 自检 / 首次登录 / 凭据落盘
 #   lib/mysql.sh    root 口令幂等重置（带数据的重装场景）
@@ -51,10 +54,12 @@
 #
 # 用法：
 #   ./install.sh                              # 交互式（逐项询问，可留空随机）
-#   ./install.sh --auto                       # 全部随机密码，启用 BBR，不选额外 PHP
+#   ./install.sh --auto                       # 全部随机密码，不选额外 PHP（BBR/安全基线需显式开启）
 #   ./install.sh --kangle-pass=XXX --mysql-pass=YYY
 #   ./install.sh --php-versions=8.2,8.5       # 非交互安装额外 PHP 版本
-#   ./install.sh --enable-bbr                 # 非交互启用 BBR
+#   ./install.sh --enable-bbr                 # 非交互启用 BBR 自动优化
+#   ./install.sh --security                   # 同时应用服务器安全基线（sysctl + fail2ban）
+#   ./install.sh --security --security-firewall  # 并用已有 ufw/firewalld 放行面板端口
 #   ./install.sh --force-recreate             # 先 down 再 up（干净重建，bind 数据卷不受影响）
 #   ./install.sh --mode=cdn                   # CDN-only：只装面板 + CDN，不装网站环境
 #   ./install.sh --mirror=alibaba             # 镜像站：auto/keep/official/alibaba/tencent/huawei/tuna/ustc/volces
@@ -128,7 +133,7 @@ fi
 # ───────────────────────── 能力模块 ─────────────────────────
 # 发行版识别、Docker 安装、Compose 编排、面板初始化、MySQL 口令与 acme.sh
 # 全部下沉到 lib/，install.sh 只保留「流程编排」，便于其他入口脚本复用。
-for _lib in os compose panel mysql acme; do
+for _lib in os compose panel mysql acme bbr security; do
   if [[ -f "$PROJECT_DIR/lib/${_lib}.sh" ]]; then
     # shellcheck source=/dev/null
     . "$PROJECT_DIR/lib/${_lib}.sh"
@@ -145,6 +150,11 @@ panel_vendor_check "$PROJECT_DIR"
 AUTO=0
 FORCE_RECREATE=0
 ENABLE_BBR=0
+BBR_ACTIVE=0           # 1 = 本次安装实际启用成功（能力不足/写入失败时为 0）
+SECURITY_APPLY=0        # 1 = 同时应用服务器安全基线
+SECURITY_FIREWALL=0     # 1 = 用已有 ufw/firewalld 放行面板端口
+SECURITY_FAIL2BAN=1     # 0 = 安全基线中跳过 fail2ban
+SECURITY_DONE=0         # 1 = 安全基线实际应用成功
 KANGLE_PASS=""
 MYSQL_PASS=""
 EASYPANEL_PASS=""
@@ -164,6 +174,9 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     --auto) AUTO=1 ;;
     --enable-bbr) ENABLE_BBR=1 ;;
+    --security) SECURITY_APPLY=1 ;;
+    --security-firewall) SECURITY_APPLY=1; SECURITY_FIREWALL=1 ;;
+    --no-fail2ban) SECURITY_FAIL2BAN=0 ;;
     --force-recreate) FORCE_RECREATE=1 ;;
     --kangle-pass=*) KANGLE_PASS="${1#*=}" ;;
     --mysql-pass=*)  MYSQL_PASS="${1#*=}" ;;
@@ -345,13 +358,15 @@ compose_require
 # 说明：easypanel 后台管理员与 kangle 管理员是同一凭证（登录时经 kangle WHM 校验），
 #       因此两者必须一致；若分别指定且不一致，以 kangle 为准并提示。
 
-# ───────────────────────── BBR 内核门控（选项层前置）─────────────────────────
-# 内核 < 4.9 时 BBR 不可用：强制关闭，并隐藏交互提问（--auto 保持静默、无变化）
-if ! kernel_supports_bbr; then
+# ───────────────────────── BBR 自动检测（选项层前置）─────────────────────────
+# 自动检查内核版本 / 虚拟化 / sysctl 写权限 / tcp_bbr 模块：
+# 任一不满足则隐藏交互提问、关闭 BBR，并明确打印原因（--auto 保持静默）。
+bbr_detect
+if [[ "$BBR_SUPPORTED" -ne 1 ]]; then
   if [[ "$ENABLE_BBR" -eq 1 ]]; then
-    warn "内核 $(uname -r) 低于 4.9，--enable-bbr 已自动跳过"
+    warn "BBR 不可用：${BBR_REASON}；--enable-bbr 已自动跳过"
   elif [[ "$AUTO" -ne 1 ]]; then
-    warn "内核 $(uname -r) 低于 4.9，跳过 BBR 增强"
+    warn "BBR 不可用：${BBR_REASON}；跳过 BBR 优化"
   fi
   ENABLE_BBR=0
 fi
@@ -395,10 +410,10 @@ else
     read -r -p "请输入需要额外安装的 PHP 版本（多个用逗号分隔，如 8.2,8.5；留空则不安装）: " PHP_VERSIONS || true
   fi
 
-  # ── BBR 选择（内核 < 4.9 已由内核门控隐藏选项）──
-  if kernel_supports_bbr && [[ "$ENABLE_BBR" -ne 1 ]]; then
+  # ── BBR 选择（能力不足时已由上方门控隐藏选项）──
+  if [[ "$BBR_SUPPORTED" -eq 1 && "$ENABLE_BBR" -ne 1 ]]; then
     echo
-    read -r -p "是否启用 TCP BBR 拥塞控制算法？[y/N]: " bbr_ans || true
+    read -r -p "是否启用 BBR 自动优化（自动适配队列与缓冲区）？[y/N]: " bbr_ans || true
     [[ "${bbr_ans:-}" =~ ^[Yy]$ ]] && ENABLE_BBR=1
   fi
 fi
@@ -473,10 +488,24 @@ else
   mkdir -p data/kangle data/mysql data/homeftp data/acme
 fi
 
-# ───────────────────────── 启用 BBR（如选择）────────────────────────
+# ───────────────────────── BBR 自动优化（如选择）────────────────────────
 if [[ "$ENABLE_BBR" -eq 1 ]]; then
-  log "检查并启用 BBR..."
-  enable_bbr
+  log "BBR 自动检测与优化..."
+  if bbr_optimize; then
+    BBR_ACTIVE=1
+  else
+    warn "BBR 未能启用，安装继续（不影响面板与网站功能）。"
+  fi
+fi
+
+# ───────────────────────── 服务器安全基线（如选择）────────────────────────
+if [[ "$SECURITY_APPLY" -eq 1 ]]; then
+  log "应用服务器安全基线（sysctl / fail2ban / 防火墙）..."
+  if security_apply "$SECURITY_FIREWALL" "$SECURITY_FAIL2BAN"; then
+    SECURITY_DONE=1
+  else
+    warn "部分安全项未完成，安装继续；可稍后运行 ./security.sh --check 查看。"
+  fi
 fi
 
 # ───────────────────────── 写 .env ─────────────────────────
@@ -667,13 +696,15 @@ if [[ "$INSTALL_MODE" != "cdn" ]]; then
 fi
 [[ ${#EXTRA_PHP[@]} -gt 0 ]] && echo "    - 额外 PHP 版本: $(IFS=,; echo "${EXTRA_PHP[*]}")"
 [[ ${#EXTRA_PHP[@]} -eq 0 ]] && echo "    - 未安装额外 PHP 版本"
-[[ "$ENABLE_BBR" -eq 1 ]] && echo "    - TCP BBR 已启用" || echo "    - TCP BBR 未启用"
+[[ "$BBR_ACTIVE" -eq 1 ]] && echo "    - TCP BBR 已启用（自动优化）" || echo "    - TCP BBR 未启用"
+[[ "$SECURITY_DONE" -eq 1 ]] && echo "    - 服务器安全基线已应用（./security.sh --check 可复查）"
 echo "    - acme.sh 已集成（用于 SSL 证书）"
 [[ -n "$MIRROR_BASE" ]] && echo "    - 容器构建镜像站: $MIRROR_BASE"
 echo
 echo "  日常运维："
 echo "    ./ep.sh status          # 平台聚合状态（Kangle/面板/MySQL/CDN/DNS）"
 echo "    ./ep.sh reconcile       # 幂等收敛 cron / 自动更新 / 健康检查"
+echo "    ./security.sh           # 服务器安全体检（BBR / 防火墙 / fail2ban / SSH）"
 echo "    ./tools/doctor.sh       # 只读部署体检"
 echo
 echo -e "  \033[1;31m请妥善保管以上密码（尤其是随机生成时，仅此一处可见）。\033[0m"

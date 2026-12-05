@@ -12,9 +12,10 @@
 - SSL 支持：集成 acme.sh，可在容器内申请与自动续期 Let's Encrypt 证书。
 - 数据持久化：所有业务数据通过 bind 挂载保存在 `./data` 目录，容器重建不丢失。
 - 自动更新：安装后默认每日检查 `origin` 并快进同步，失败自动回滚；可用 `AUTO_UPDATE=0` 关闭。
-- 平台控制面：`ep.sh status` 聚合 Kangle / 面板 / MySQL / CDN / DNS / 自动更新，`reconcile` 幂等收敛系统状态。
+- 平台控制面：`ep.sh status` 聚合 Kangle / 面板 / MySQL / CDN / DNS / 自动更新 / 安全状态，`reconcile` 幂等收敛系统状态。
 - CDN 运维：`cdn.sh` + 容器内 `cdn_ctl.php` 提供节点状态、全量/单节点同步、缓存清理与连通性探测；主从同步已做结果聚合与载荷校验。
 - DNS 双栈：`dns.sh` 支持 IPv4/IPv6、DoT、多网络管理器适配、`chattr`/守护锁定、一键还原，且**默认不改**系统 DNS。
+- 安全与 BBR：`security.sh` 一键网络安全基线、fail2ban、可选已有防火墙；BBR 自动检测内核 / 模块 / 虚拟化，按内存自适应队列与缓冲区，支持一键回滚。
 - 轻量界面：全站 Atelier 主题、静态主题缓存、`?v=` 资源版本号、自研 7KB SVG 图表；登录页跳过约 500KB 非必要脚本。
 
 ### 近期升级
@@ -24,6 +25,7 @@
 - **DNS 深构**：抽出纯函数 `lib/dns.sh`，覆盖 `systemd-resolved`、NetworkManager、ifcfg、ifupdown、SUSE、cloud-init；支持 `--doctor`、`--test`、`--status --json`、`--family=auto|4|6|both`、`--dot`。
 - **Kangle 运行时**：entrypoint 在 kangle 退出后主动退出、凭据注入支持任意特殊字符、启动前校验 `config.xml`、MySQL 就绪探测不再暴露口令；新增统一 `healthcheck.sh`。
 - **面板内核**：请求 ID 与 PHP fatal 落盘、会话空闲超时、CSRF/SQLite/执行审计、文件管理路径防护、证书任务退避重试。
+- **安全加固与 BBR**：新增 `security.sh` 与 `lib/bbr.sh` / `lib/security.sh`；网络内核基线（syncookies、宽松 rp_filter、重定向/源路由、资源保护）、fail2ban、可选防火墙；BBR 自动检测内核 / 模块 / 虚拟化，按内存自适应队列与缓冲区，写入 `sysctl.d` 并支持回滚。
 - **运维安全**：升级 / 卸载备份创建即 `0600`（含 `.env` 与数据库文件）、`backups/` 目录 `700`；`daemon.json` 与安装模式原子写；Kangle 会话目录改 `1777`（sticky）；各入口脚本统一日志与 `--help`，未知参数直接报错。
 - **界面与轻量化**：Atelier 主题、左右分栏登录页、artDialog 换肤；主题单一来源 `style/ep-theme.css`；移除 Highcharts/Bootstrap/旧模板图片等约 2.3MB 静态资源。
 
@@ -77,7 +79,7 @@
 
 **说明**
 
-- 内核版本 < 4.9 时，安装脚本会**自动隐藏 BBR 选项**（TCP BBR 需内核 ≥ 4.9）。
+- 内核版本 < 4.9 时，安装脚本会**自动隐藏 BBR 选项**；BBR 还会自动检测 `tcp_bbr` 模块、虚拟化与 sysctl 写权限，不满足时明确说明原因。
 - 安装前会执行宿主预检（架构 / 容器内环境 / 内核 / 内存 / 磁盘 / 端口），仅告警不阻断。
 - 未在清单中的发行版：若已预装 Docker Engine + Compose（含 v1），可直接运行；否则需参考 [Docker 官方文档](https://docs.docker.com/engine/install/) 手动安装后重跑。
 - kangle 镜像当前仅验证 `x86_64`；Windows / macOS 宿主不支持。
@@ -128,7 +130,7 @@ cd /opt/kangle-build
 - 如未安装 Docker，自动安装 Docker Engine 与 Compose 插件。
 - 交互式设置 kangle / easypanel 管理员密码与 MySQL root 密码（留空则随机生成）。
 - 可选选择额外 PHP-FPM 版本（PHP 7.4 已内置在主容器）。
-- 可选启用 TCP BBR 拥塞控制算法。
+- 可选 BBR 自动优化（自动检测能力，按内存适配队列与缓冲区）与服务器安全基线。
 - 生成 `.env` 环境变量文件。
 - 构建并启动服务：`--mode=full` 含 kangle + mysql + phpMyAdmin；`--mode=cdn` 仅含面板与 CDN（无 MySQL / phpMyAdmin）。
 - 自动登录 easypanel 完成首次初始化。
@@ -146,8 +148,9 @@ cd /opt/kangle-build
 4. 看一眼整体状态，再按需收敛调度或体检：
 
 ```bash
-./ep.sh status          # Kangle / 面板 / MySQL / CDN / DNS / 自动更新
+./ep.sh status          # Kangle / 面板 / MySQL / CDN / DNS / 自动更新 / 安全状态
 ./ep.sh reconcile       # 幂等重建 cron、校准自动更新、DNS 守护与面板健康
+./security.sh           # 安全体检（只读）；加 --apply 一键加固
 ./tools/doctor.sh       # 容器 / 数据库 / 日志 / 磁盘 / 备份完整性
 ```
 
@@ -158,7 +161,10 @@ cd /opt/kangle-build
 ./install.sh --kangle-pass=XXX      # 指定管理员密码
 ./install.sh --mysql-pass=YYY       # 指定 MySQL root 密码
 ./install.sh --php-versions=8.2,8.5 # 非交互安装额外 PHP 版本（PHP 7.4 已内置）
-./install.sh --enable-bbr           # 非交互启用 TCP BBR
+./install.sh --enable-bbr           # 非交互启用 BBR 自动优化（检测内核/模块/虚拟化）
+./install.sh --security             # 同时应用服务器安全基线（sysctl + fail2ban）
+./install.sh --security-firewall    # 安全基线并用已有 ufw/firewalld 放行面板端口
+./install.sh --security --no-fail2ban  # 安全基线但跳过 fail2ban
 ./install.sh --force-recreate       # 先停止并移除旧容器，再重新创建
 
 # ── 系统适配 / 安全能力 ──
@@ -251,7 +257,39 @@ make auto-update-status              # 同上（Makefile 封装）
 ./ep.sh doctor              # 转调 tools/doctor.sh
 ```
 
-`status` 的容器侧数据来自 `crontab/platform_ctl.php`（站点/CDN/证书/计划任务/DNS 记录计数），宿主侧补齐容器健康、端口、磁盘与 DNS 守护，避免多脚本口径不一致。
+`status` 的容器侧数据来自 `crontab/platform_ctl.php`（站点/CDN/证书/计划任务/DNS 记录计数），宿主侧补齐容器健康、端口、磁盘、DNS 守护与安全状态，避免多脚本口径不一致。
+
+### 服务器安全与 BBR（`security.sh`）
+
+```bash
+./security.sh                    # 只读体检：基线 / BBR / fail2ban / 防火墙 / SSH 风险
+./security.sh --check --json     # 监控用 JSON（不改系统）
+./security.sh --apply            # 一键：网络安全基线 + BBR 自动优化 + fail2ban
+./security.sh --apply --firewall # 追加：用已有 ufw / firewalld 放行面板端口
+./security.sh --bbr              # 只做 BBR 自动检测 / 自适应 / 优化
+./security.sh --bbr --revert     # 回滚 BBR（恢复首次优化前参数）
+```
+
+**安全基线（`--apply`）**
+
+- 写入 `/etc/sysctl.d/99-easypanel-security.conf`：SYN cookies、`rp_filter=2`（宽松，兼容多线 / CDN 非对称路由）、禁用重定向与源路由、记录 martian、`fs.protected_*`、`kernel.dmesg_restrict` / `kptr_restrict`。
+- fail2ban：sshd 5 次失败封禁 1 小时；包管理器安装失败时软降级，不影响面板。
+- 防火墙：只有显式 `--firewall` 才使用系统**已有**的 ufw / firewalld，自动识别 SSH 实际端口并放行 `80/443/3311/3312`（full 模式加 `3313`），不会擅自安装防火墙。
+- SSH：只审计 `PasswordAuthentication` / `PermitRootLogin` 并提示，**不自动修改**，避免把用户锁在门外。
+- 状态：`/var/lib/kangle-net/security.status`；`ep.sh status` 会汇总安全一行。
+
+**BBR 自动检测 / 自适应 / 自动优化**
+
+| 检测项 | 行为 |
+|---|---|
+| 内核 < 4.9 | 跳过，明确提示原因 |
+| OpenVZ / 容器内只读 sysctl | 跳过，不硬写 |
+| `tcp_bbr` 模块不可用 | 跳过并提示（不加载未知模块） |
+| 可用队列 | 优先 `fq`，不支持时自动退 `fq_codel` |
+| 内存 < 1G / < 4G / ≥ 4G | 缓冲上限自动取 16MB / 32MB / 64MB |
+| 配置持久化 | `/etc/sysctl.d/99-easypanel-bbr.conf` + `/etc/modules-load.d/easypanel-bbr.conf` |
+
+修改前会把原拥塞控制、队列与缓冲区写入 `/var/lib/kangle-net/bbr.prev`（0600），`--bbr --revert` 可恢复。
 
 ### 容器健康与会话
 
@@ -347,10 +385,13 @@ make auto-update-status              # 同上（Makefile 封装）
 ├── mirror.sh               # EOL 换源 + Docker registry 镜像加速
 ├── dns.sh                  # DNS 修改与锁定 / 解锁
 ├── cdn.sh                  # CDN 节点状态 / 同步 / 缓存清理（容器内 cdn_ctl.php 的宿主包装）
-├── ep.sh                   # 平台统一控制面：status / reconcile / doctor / version
+├── security.sh             # 安全体检 / 一键加固 / BBR 自动优化与回滚
+├── ep.sh                   # 平台统一控制面：status / reconcile / doctor / security / version
 ├── lib/                    # 可复用能力层（被各入口脚本 source，不直接执行）
 │   ├── common.sh           # 日志 / daemon.json 安全合并 / 原子写 / 状态目录 / 模式识别
-│   ├── os.sh               # 发行版识别 / 版本门禁 / Docker 安装 / 预检 / BBR
+│   ├── os.sh               # 发行版识别 / 版本门禁 / Docker 安装 / 预检
+│   ├── bbr.sh              # BBR 能力检测 / 队列与缓冲自适应 / 持久化 / 回滚
+│   ├── security.sh         # 安全基线 / fail2ban / 防火墙 / SSH 风险审计
 │   ├── compose.sh          # Compose 探测 / 编排选型 / 端口与健康等待
 │   ├── panel.sh            # 随机口令 / vendor 自检 / 首次登录 / 凭据落盘
 │   ├── mysql.sh            # root 口令幂等重置（带数据重装）
@@ -378,6 +419,7 @@ make auto-update-status              # 同上（Makefile 封装）
 │   ├── kangle-test.sh      # 容器入口、凭据注入、compose 接线回归
 │   ├── platform-test.sh    # ep.sh / platform_ctl.php 状态与 JSON 回归
 │   ├── os-detect.sh        # 发行版识别与包管理器矩阵
+│   ├── security-test.sh    # 安全基线 / BBR 自适应 / 只读性回归
 │   └── ui-test.sh          # 主题单一来源 / 资源版本号 / 登录页轻量化
 ├── docs/
 │   ├── architecture.md     # 分层架构、请求链路、数据与安全边界
@@ -404,12 +446,17 @@ make upgrade ARGS="--yes" # 等同 ./upgrade.sh --yes
 make add-php PHP=8.2      # 等同 ./add_php.sh 8.2
 make backup               # 离线一致性备份（短暂停机，含 tar 校验 + sha256）
 make lint                 # bash -n + shellcheck + php -l + PHP8/SQL/exec 审计 + compose config
-make test                 # lint + os/dns/kangle/platform/ui 回归 + 静态冒烟
+make test                 # lint + os/dns/kangle/platform/ui/security 回归 + 静态冒烟
 make os-test              # 发行版识别与包管理器矩阵
 make dns-test             # DNS 预设 / 校验 / 渲染 / 守护
 make kangle-test          # 容器入口、凭据注入、compose 接线
 make platform-test        # ep.sh 状态 / JSON / 无 Docker 降级
 make ui-test              # 主题单一来源、资源版本号、登录页轻量化
+make security-test        # 安全基线 / BBR 自适应 / 只读性
+make security             # 安全体检（只读）
+make security-apply       # 一键安全加固
+make bbr                  # BBR 自动检测与优化
+make bbr-revert           # 回滚 BBR
 make smoke                # 静态冒烟（无 Docker 也可跑）
 make smoke-up             # 真实起容器冒烟（构建 + 健康 + HTTP + SQLite）
 make doctor               # 只读部署体检（容器 / 端口 / 磁盘 / 备份完整性）
@@ -424,7 +471,7 @@ make auto-update-status   # 查看自动更新调度与最近结果
 
 - CI 每次 push/PR：`bash -n`、`shellcheck(error)`、`php -l`、`php8-audit --strict`、
   `sql-audit --strict`、`exec-audit --strict`、`compose config`、静态冒烟，以及
-  `os-detect / dns-test / kangle-test / platform-test / ui-test`。
+  `os-detect / dns-test / kangle-test / platform-test / ui-test / security-test`。
 - 本地无 Docker 时可先跑 `make test`；真实容器链路用 `make smoke-up` 或手动触发
   `integration` 工作流。
 - `integration` 工作流每周一自动起真实容器做端到端冒烟，也可手动触发。

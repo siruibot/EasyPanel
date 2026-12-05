@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# lib/os.sh — 发行版识别、版本门禁、Docker Engine 安装与 BBR
+# lib/os.sh — 发行版识别、版本门禁、Docker Engine 安装与宿主预检
 #
 # 从 install.sh 下沉的「系统与宿主环境」能力，供安装脚本复用；
 # 行为与原 install.sh 内联实现逐字保持一致（严格向后兼容）。
@@ -14,8 +14,6 @@
 #   - install_docker_distro   —— 发行版仓库兜底（国产/衍生系统）
 #   - ensure_docker           —— 幂等确保 Docker + Compose 可用
 #   - os_preflight            —— 架构 / 容器内 / 内核 / 内存 / 磁盘 / 端口 预检
-#   - kernel_supports_bbr     —— 内核是否 >= 4.9
-#   - enable_bbr              —— 启用 TCP BBR
 #
 # 设计约束：被 source，不直接执行副作用；依赖 lib/common.sh 的 log/ok/warn/die。
 # shellcheck shell=bash
@@ -416,52 +414,4 @@ os_preflight() {
   fi
 
   return 0
-}
-
-# ───────────────────────── BBR ─────────────────────────
-# 内核 >= 4.9 才支持 TCP BBR；返回 0 表示支持
-kernel_supports_bbr() {
-  local k_major k_minor
-  k_major="$(uname -r | cut -d. -f1)"
-  k_minor="$(uname -r | cut -d. -f2)"
-  k_major="${k_major:-0}"; k_minor="${k_minor:-0}"
-  if (( k_major > 4 )) || { (( k_major == 4 )) && (( k_minor >= 9 )); }; then
-    return 0
-  fi
-  return 1
-}
-
-enable_bbr() {
-  local kernel_major kernel_minor
-  kernel_major="$(uname -r | cut -d. -f1)"
-  kernel_minor="$(uname -r | cut -d. -f2)"
-
-  if [[ "$kernel_major" -lt 4 || ( "$kernel_major" -eq 4 && "$kernel_minor" -lt 9 ) ]]; then
-    warn "当前内核 $(uname -r) 不支持 BBR（需 >= 4.9），跳过。"
-    return 1
-  fi
-
-  if ! modprobe tcp_bbr >/dev/null 2>&1; then
-    warn "无法加载 tcp_bbr 模块，跳过 BBR。"
-    return 1
-  fi
-
-  if ! grep -qxF 'net.core.default_qdisc = fq' /etc/sysctl.conf && ! grep -qxF 'net.ipv4.tcp_congestion_control = bbr' /etc/sysctl.conf; then
-    cat >> /etc/sysctl.conf <<'EOF'
-
-# 启用 TCP BBR（由 install.sh 添加）
-net.core.default_qdisc = fq
-net.ipv4.tcp_congestion_control = bbr
-EOF
-  else
-    log "BBR 配置已存在 /etc/sysctl.conf，跳过重复追加"
-  fi
-  sysctl -p >/dev/null 2>&1
-
-  if [[ "$(sysctl -n net.ipv4.tcp_congestion_control 2>/dev/null)" == "bbr" ]]; then
-    ok "BBR 已启用"
-    return 0
-  fi
-
-  warn "BBR 配置已写入，但当前未生效（可能需要重启）。"
 }

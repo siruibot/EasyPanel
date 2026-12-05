@@ -8,7 +8,7 @@ SHELL := /bin/bash
 ARGS  ?=
 
 .DEFAULT_GOAL := help
-.PHONY: help install upgrade uninstall add-php backup lint shellcheck php-lint php8-audit sql-audit exec-audit compose-config os-test dns-test kangle-test platform-test ui-test cdn status reconcile smoke smoke-up doctor test
+.PHONY: help install upgrade uninstall add-php backup lint shellcheck php-lint php8-audit sql-audit exec-audit compose-config os-test dns-test kangle-test platform-test ui-test security-test security security-apply bbr bbr-revert cdn status reconcile smoke smoke-up doctor test
 
 help: ## 显示可用目标
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -59,12 +59,12 @@ backup: ## 离线一致性备份（短暂停机 + 完整性校验）
 lint: shellcheck php-lint php8-audit sql-audit exec-audit compose-config ## 全量静态校验
 
 shellcheck: ## Shell 语法与静态检查（仅 error 级阻断）
-	@for f in install.sh upgrade.sh uninstall.sh add_php.sh mirror.sh dns.sh cdn.sh ep.sh auto-update.sh lib/*.sh tools/*.sh tests/*.sh kangle/entrypoint.sh kangle/healthcheck.sh; do \
+	@for f in install.sh upgrade.sh uninstall.sh add_php.sh mirror.sh dns.sh cdn.sh ep.sh security.sh auto-update.sh lib/*.sh tools/*.sh tests/*.sh kangle/entrypoint.sh kangle/healthcheck.sh; do \
 		bash -n "$$f" || exit 1; \
 	done
 	@if command -v shellcheck >/dev/null 2>&1; then \
 		shellcheck -x -S error install.sh upgrade.sh uninstall.sh add_php.sh \
-			mirror.sh dns.sh cdn.sh ep.sh auto-update.sh lib/*.sh tools/*.sh tests/*.sh kangle/entrypoint.sh kangle/healthcheck.sh; \
+			mirror.sh dns.sh cdn.sh ep.sh security.sh auto-update.sh lib/*.sh tools/*.sh tests/*.sh kangle/entrypoint.sh kangle/healthcheck.sh; \
 	else echo "shellcheck 未安装，已跳过（bash -n 已通过）"; fi
 
 php-lint: ## 面板 PHP 语法检查
@@ -106,6 +106,21 @@ platform-test: ## 平台聚合状态/控制面回归（离线）
 ui-test: ## UI 主题/静态资源/轻量图表回归（离线）
 	@tests/ui-test.sh
 
+security-test: ## 安全基线 / BBR 自适应夹具测试（离线）
+	@tests/security-test.sh
+
+security: ## 服务器安全体检（只读：安全基线 / BBR / fail2ban / SSH）
+	@./security.sh
+
+security-apply: ## 一键安全加固（sysctl + BBR 自动优化 + fail2ban）
+	@./security.sh --apply $(ARGS)
+
+bbr: ## BBR 自动检测与优化
+	@./security.sh --bbr
+
+bbr-revert: ## 回滚 BBR（恢复首次优化前参数）
+	@./security.sh --bbr --revert
+
 status: ## 平台聚合状态（人类可读）
 	@./ep.sh status
 
@@ -136,4 +151,4 @@ auto-update-status: ## 查看自动更新调度与最近结果
 auto-update-schedule: ## 安装 / 更新每日定时任务
 	@./auto-update.sh --install-schedule
 
-test: lint os-test dns-test kangle-test platform-test ui-test smoke ## 兼容别名
+test: lint os-test dns-test kangle-test platform-test ui-test security-test smoke ## 兼容别名

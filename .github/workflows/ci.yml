@@ -21,7 +21,7 @@ jobs:
 
       - name: bash 语法检查
         run: |
-          for f in install.sh upgrade.sh uninstall.sh add_php.sh mirror.sh dns.sh cdn.sh ep.sh auto-update.sh \
+          for f in install.sh upgrade.sh uninstall.sh add_php.sh mirror.sh dns.sh cdn.sh ep.sh security.sh auto-update.sh \
                    lib/*.sh tools/*.sh tests/*.sh kangle/entrypoint.sh kangle/healthcheck.sh; do
             echo "== bash -n $f"
             bash -n "$f"
@@ -30,7 +30,7 @@ jobs:
       - name: shellcheck（error 级阻断）
         run: |
           shellcheck -x -S error install.sh upgrade.sh uninstall.sh add_php.sh \
-            mirror.sh dns.sh cdn.sh ep.sh auto-update.sh lib/*.sh tools/*.sh tests/*.sh kangle/entrypoint.sh kangle/healthcheck.sh
+            mirror.sh dns.sh cdn.sh ep.sh security.sh auto-update.sh lib/*.sh tools/*.sh tests/*.sh kangle/entrypoint.sh kangle/healthcheck.sh
 
       - name: PHP 8 兼容审计
         run: tools/php8-audit.sh --strict
@@ -55,6 +55,9 @@ jobs:
 
       - name: UI 主题与静态资源回归
         run: tests/ui-test.sh
+
+      - name: 安全基线 / BBR 自适应回归
+        run: tests/security-test.sh
 
   php:
     name: PHP ${{ matrix.php }} 语法检查

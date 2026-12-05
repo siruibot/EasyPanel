@@ -115,12 +115,14 @@ admin/view/default + vhost/view/default
   ├─ 宿主：docker 容器状态/健康、80/443/3311/3312、磁盘、auto-update 状态
   ├─ 容器：platform_ctl.php（站点/CDN 节点/证书任务/cron/DNS 记录/日志/磁盘）
   ├─ CDN：cdn.sh status --json（节点总数/失败数/最近同步）
-  └─ DNS：dns.sh --status --json（nameserver/锁定/守护/双栈/管理器）
+  ├─ DNS：dns.sh --status --json（nameserver/锁定/守护/双栈/管理器）
+  └─ 安全：security.sh --check --json（BBR/fail2ban/防火墙/基线/SSH 风险）
 ./ep.sh reconcile
   ├─ cronresync.php（重建 /etc/cron.d）
   ├─ auto-update.sh --install-schedule（幂等）
   ├─ DNS 守护只读检查
   └─ platform_ctl health（DB/目录/cron/CDN 失败计数）
+./ep.sh security [args] → security.sh（安全体检 / 一键加固 / BBR 优化与回滚）
 ```
 
 **容器健康**
@@ -202,6 +204,7 @@ docker HEALTHCHECK → kangle/healthcheck.sh
 | `make lint` | `bash -n`、`shellcheck(error)`、`php -l`、PHP8/SQL/命令文件审计、`compose config` |
 | `tests/smoke.sh --static` | 静态冒烟汇总 |
 | `tests/dns-test.sh` / `make dns-test` | DNS 预设、IPv4/IPv6 校验、resolv/resolved/守护脚本渲染 |
+| `tests/security-test.sh` / `make security-test` | BBR 内核/队列/缓冲自适应、安全基线内容、只读性 |
 | `tests/smoke.sh --up` / integration | 真实起容器：健康、HTTP、SQLite、MySQL |
 | `tools/doctor.sh` | 线上只读体检：容器、端口、磁盘、备份完整性 |
 

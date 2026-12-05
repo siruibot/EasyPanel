@@ -10,6 +10,7 @@
 #   ./ep.sh reconcile           幂等收敛：重建系统 cron、恢复自动更新调度、（可选）CDN 全量同步
 #   ./ep.sh reconcile --cdn     同上，并执行一次 CDN 全量同步
 #   ./ep.sh doctor [参数]       转调 tools/doctor.sh
+#   ./ep.sh security [参数]     转调 security.sh（安全体检 / BBR / 一键加固）
 #   ./ep.sh version             项目 / 面板 / 模式版本
 #
 # 退出码：status 在 kangle 未运行或面板端口不可达时返回 1，其余 0。
@@ -33,7 +34,7 @@ PLATFORM_CTL="/vhs/kangle/nodewww/webftp/crontab/platform_ctl.php"
 STATE_DIR="${STATE_DIR:-/var/lib/kangle-net}"
 
 usage() {
-  sed -n '5,25p' "$0"
+  help_header "$0"
 }
 
 docker_state() {
@@ -105,6 +106,7 @@ status_cmd() {
   fi
 
   "$ROOT/auto-update.sh" --status >"$tmp/auto-update.txt" 2>/dev/null || true
+  "$ROOT/security.sh" --check --json >"$tmp/security.json" 2>/dev/null || true
 
   local py=""
   py="$(command -v python3 2>/dev/null || command -v python 2>/dev/null || true)"
@@ -158,6 +160,8 @@ try:
 except Exception:
     pass
 
+security = load("security.json")
+
 def num(v):
     try:
         return int(v)
@@ -192,6 +196,7 @@ out = {
         "cdn": cdn,
         "dns": dns,
         "auto_update": {"status_text": auto},
+        "security": security,
     },
 }
 
@@ -238,6 +243,11 @@ print("  磁盘  : 可用 %s / 总 %s" % (human_bytes(disk_free), human_bytes(di
 if auto:
     first = auto.splitlines()[0]
     print("  自动更新: %s" % first)
+if isinstance(security, dict) and "cc" in security:
+    print("  安全  : BBR=%s/%s  fail2ban=%s  防火墙=%s  基线=%s" % (
+        security.get("cc", "-"), security.get("qdisc", "-"),
+        security.get("fail2ban", "-"), security.get("firewall", "-"),
+        "是" if security.get("sysctl_baseline") else "否"))
 if critical:
     print("  严重: " + "；".join(critical))
 sys.exit(1 if critical else 0)
@@ -347,6 +357,7 @@ case "$cmd" in
   status)     status_cmd "$@" ;;
   reconcile)  reconcile_cmd "$@" ;;
   doctor)     exec "$ROOT/tools/doctor.sh" "$@" ;;
+  security)   exec "$ROOT/security.sh" "$@" ;;
   version)    version_cmd ;;
   -h|--help|help) usage ;;
   *) usage; exit 2 ;;

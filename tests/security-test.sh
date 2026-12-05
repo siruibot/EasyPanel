@@ -1,0 +1,146 @@
+#!/usr/bin/env bash
+#
+# tests/security-test.sh — 安全基线 / BBR 自适应回归（离线，不修改系统）
+#
+# 覆盖：
+#   - BBR 内核比较 / 队列选择 / 内存自适应 / 配置渲染
+#   - 安全基线 sysctl 内容（宽松 rp_filter、syncookies、资源保护）
+#   - security.sh --check --json 结构合法且为只读
+#   - install.sh / ep.sh / Makefile 接线
+#
+# shellcheck shell=bash
+set -uo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+PASS=0
+FAIL=0
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+
+ok()  { printf '\033[1;32m[PASS]\033[0m %s\n' "$*"; PASS=$((PASS + 1)); }
+bad() { printf '\033[1;31m[FAIL]\033[0m %s\n' "$*"; FAIL=$((FAIL + 1)); }
+has() { grep -q -- "$2" "$ROOT/$1"; }
+
+# 所有持久化路径指向临时目录，确保测试绝不写系统
+STATE_DIR="$TMP/state"
+BBR_SYSCTL_FILE="$TMP/bbr.conf"
+BBR_MODULE_FILE="$TMP/bbr.modules"
+BBR_PREV_FILE="$TMP/bbr.prev"
+BBR_STATUS_FILE="$TMP/bbr.status"
+SECURITY_SYSCTL_FILE="$TMP/security.conf"
+SECURITY_FAIL2BAN_FILE="$TMP/fail2ban.local"
+SECURITY_STATUS_FILE="$TMP/security.status"
+export STATE_DIR BBR_SYSCTL_FILE BBR_MODULE_FILE BBR_PREV_FILE BBR_STATUS_FILE
+export SECURITY_SYSCTL_FILE SECURITY_FAIL2BAN_FILE SECURITY_STATUS_FILE
+
+# shellcheck source=lib/bbr.sh
+. "$ROOT/lib/bbr.sh"
+# shellcheck source=lib/security.sh
+. "$ROOT/lib/security.sh"
+
+if bash -n "$ROOT/security.sh" && bash -n "$ROOT/lib/bbr.sh" && bash -n "$ROOT/lib/security.sh"; then
+  ok "security.sh / lib/bbr.sh / lib/security.sh 语法通过"
+else
+  bad "安全脚本存在语法错误"
+fi
+
+# ── BBR 内核判定 ──────────────────────────────────────────
+bbr_case() {
+  local rel="$1" want="$2"
+  if bbr_kernel_ge "$rel" 4 9; then
+    [[ "$want" == "yes" ]] && ok "内核 $rel >= 4.9" || bad "内核 $rel 误判为支持"
+  else
+    [[ "$want" == "no" ]] && ok "内核 $rel < 4.9" || bad "内核 $rel 误判为不支持"
+  fi
+}
+bbr_case "3.10.0-1160.el7.x86_64" no
+bbr_case "4.8.0" no
+bbr_case "4.9.0" yes
+bbr_case "4.20.0-1" yes
+bbr_case "5.10.0-28-amd64" yes
+bbr_case "6.1.0" yes
+
+# ── 队列与缓冲自适应 ──────────────────────────────────────
+[[ "$(bbr_choose_qdisc fq fq_codel pfifo_fast)" == "fq" ]] && ok "队列优先 fq" || bad "队列未优先 fq"
+[[ "$(bbr_choose_qdisc fq_codel pfifo_fast)" == "fq_codel" ]] && ok "无 fq 时回退 fq_codel" || bad "队列回退错误"
+[[ "$(bbr_choose_qdisc pfifo_fast)" == "pfifo_fast" ]] && ok "仅 pfifo_fast 时正确选择" || bad "阈值选择错误"
+[[ "$(bbr_choose_qdisc)" == "pfifo_fast" ]] && ok "空列表回退 pfifo_fast" || bad "空列表处理错误"
+
+[[ "$(bbr_buffer_max_kb 512)" == "16384" ]] && ok "512MB -> 16MB 缓冲" || bad "小内存缓冲错误"
+[[ "$(bbr_buffer_max_kb 2048)" == "32768" ]] && ok "2GB -> 32MB 缓冲" || bad "中内存缓冲错误"
+[[ "$(bbr_buffer_max_kb 8192)" == "65536" ]] && ok "8GB -> 64MB 缓冲" || bad "大内存缓冲错误"
+[[ "$(bbr_buffer_max_kb 0)" == "16384" ]] && ok "内存未知时保守 16MB" || bad "未知内存处理错误"
+
+body="$(bbr_sysctl_body 32768 fq)"
+for needle in "net.core.default_qdisc = fq" "net.ipv4.tcp_congestion_control = bbr" \
+              "net.core.rmem_max = 33554432" "net.ipv4.tcp_rmem = 4096 87380 33554432" \
+              "net.ipv4.tcp_slow_start_after_idle = 0"; do
+  [[ "$body" == *"$needle"* ]] && ok "BBR 配置包含: $needle" || bad "BBR 配置缺少: $needle"
+done
+body="$(bbr_sysctl_body 16384 fq_codel)"
+[[ "$body" == *"default_qdisc = fq_codel"* ]] && ok "队列算法可自适应为 fq_codel" || bad "fq_codel 未写入"
+
+# ── 安全基线内容 ──────────────────────────────────────────
+sec="$(security_sysctl_body)"
+for needle in "net.ipv4.tcp_syncookies = 1" "net.ipv4.conf.all.rp_filter = 2" \
+              "net.ipv4.conf.all.accept_redirects = 0" "kernel.dmesg_restrict = 1" \
+              "fs.protected_symlinks = 1" "kernel.kptr_restrict = 2"; do
+  [[ "$sec" == *"$needle"* ]] && ok "安全基线包含: $needle" || bad "安全基线缺少: $needle"
+done
+[[ "$sec" == *"rp_filter = 2"* ]] && ok "rp_filter 使用宽松模式，兼容多线/CDN" || bad "rp_filter 可能误杀非对称路由"
+
+# ── status 只读 & JSON 结构 ───────────────────────────────
+out="$("$ROOT/security.sh" --check --json 2>/dev/null)"
+if [[ -n "$out" ]] && grep -q '"warnings"' <<<"$out"; then
+  ok "security --check --json 有输出"
+else
+  bad "security --check --json 输出异常"
+fi
+
+if command -v python3 >/dev/null 2>&1; then
+  if python3 - "$out" <<'PY'
+import json, sys
+d = json.loads(sys.argv[1])
+for k in ("bbr_supported", "cc", "qdisc", "kernel", "sysctl_baseline", "fail2ban", "firewall", "warnings"):
+    assert k in d, k
+assert isinstance(d["warnings"], list)
+PY
+  then ok "安全检查 JSON 结构合法"; else bad "安全检查 JSON 结构非法"; fi
+else
+  printf '\033[1;33m[SKIP]\033[0m 无 python3，跳过 JSON 结构校验\n'
+fi
+
+if [[ -e "$SECURITY_SYSCTL_FILE" || -e "$BBR_SYSCTL_FILE" || -e "$BBR_PREV_FILE" ]]; then
+  bad "--check 不应写系统配置"
+else
+  ok "--check 保持只读"
+fi
+
+# ── 接线 ─────────────────────────────────────────────────
+has install.sh 'bbr_detect' && ok "install.sh 使用 BBR 自动检测" || bad "install.sh 未接入 BBR 检测"
+has install.sh 'bbr_optimize' && ok "install.sh 使用 BBR 自动优化" || bad "install.sh 未接入 BBR 优化"
+has install.sh 'security_apply' && ok "install.sh 支持安全基线" || bad "install.sh 未接入安全基线"
+has ep.sh 'security)' && ok "ep.sh 提供 security 子命令" || bad "ep.sh 缺少 security 子命令"
+has ep.sh 'security.json' && ok "ep.sh status 聚合安全状态" || bad "ep.sh 未聚合安全状态"
+has Makefile 'security-apply' && ok "Makefile 提供安全目标" || bad "Makefile 缺少安全目标"
+has README.md 'security.sh' && ok "README 已记录安全入口" || bad "README 未记录安全入口"
+
+if "$ROOT/security.sh" --nope >/dev/null 2>&1; then
+  bad "未知参数未报错"
+else
+  ok "未知参数正确报错"
+fi
+if "$ROOT/security.sh" --firewall >/dev/null 2>&1; then
+  bad "--firewall 未要求 --apply"
+else
+  ok "--firewall 必须与 --apply 同用"
+fi
+if "$ROOT/security.sh" --revert >/dev/null 2>&1; then
+  bad "--revert 未要求 --bbr"
+else
+  ok "--revert 必须与 --bbr 同用"
+fi
+
+printf '\n----------------------------------------------\n'
+printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
+[[ "$FAIL" -eq 0 ]] || exit 1
