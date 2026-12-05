@@ -126,6 +126,7 @@ fi
 if bash -n "$ROOT/site-sync.sh" 2>/dev/null; then ok "site-sync.sh 语法通过"; else bad "site-sync.sh 语法错误"; fi
 has ep.sh 'site-sync|sitesync)' && ok "ep.sh 提供 site-sync 子命令" || bad "ep.sh 缺 site-sync 子命令"
 has auto-update.sh 'site-sync.sh --quiet' && ok "auto-update 串联官网发布" || bad "auto-update 未串联官网发布"
+has auto-update.sh 'STATUS_FILE.tmp' && ok "自动更新状态文件原子写入" || bad "自动更新状态文件非原子写入"
 has install.sh '--site-sync-target' && ok "install.sh 支持 --site-sync-target" || bad "install.sh 缺站点发布参数"
 has site-sync.sh 'restore_backup' && ok "site-sync 失败自动回滚" || bad "site-sync 缺回滚逻辑"
 has site-sync.sh "--exclude='.well-known/'" && ok "site-sync 保留 .well-known" || bad "site-sync 未保留 .well-known"

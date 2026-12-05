@@ -88,12 +88,13 @@ SCHED_TIME="${SCHED_TIME:-$(env_get AUTO_UPDATE_TIME 04:30)}"
 LOG_FILE="$(env_get AUTO_UPDATE_LOG /var/log/easypanel-auto-update.log)"
 
 write_status() {   # $1=state $2=head $3=message
+  local tmp="$STATUS_FILE.tmp.$$"
   {
     echo "TIME=$(date -Is 2>/dev/null || date '+%Y-%m-%dT%H:%M:%S%z')"
     echo "STATE=$1"
     echo "HEAD=${2:-}"
     echo "MESSAGE=$3"
-  } > "$STATUS_FILE" 2>/dev/null || true
+  } > "$tmp" 2>/dev/null && mv -f "$tmp" "$STATUS_FILE" 2>/dev/null || rm -f "$tmp" 2>/dev/null
 }
 
 rotate_log() {

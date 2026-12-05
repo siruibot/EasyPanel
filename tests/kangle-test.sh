@@ -109,6 +109,10 @@ if grep -Fq 'chmod 600 /vhs/kangle/etc/vhs.db*' "$ROOT/kangle/entrypoint.sh" \
 else
   bad "vhs.db 权限未收紧"
 fi
+has data/kangle/nodewww/webftp/framework/lib/db.lib.php 'PRAGMA secure_delete = ON' \
+  && ok "vhs.db 启用安全删除" || bad "vhs.db 未启用安全删除"
+has data/kangle/ext/tpl_php74/php-templete.ini 'session.cookie_samesite = Lax' \
+  && ok "PHP 会话 Cookie SameSite=Lax" || bad "PHP 会话 Cookie 未设置 SameSite"
 if [[ ! -x "$ROOT/data/kangle/etc/config.xml" ]]; then
   ok "仓库 config.xml 无可执行位"
 else

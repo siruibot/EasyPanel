@@ -17,6 +17,8 @@ function db_connectx($dsn)
 
 			try {
 				$link->exec('PRAGMA busy_timeout = 5000');
+				// 删除记录后覆盖空闲页，避免凭据/口令哈希残留在数据库空闲页中。
+				$link->exec('PRAGMA secure_delete = ON');
 			}
 			catch (Exception $e) {
 				// 只读挂载 / 受限环境：忽略，保持原有可用性
