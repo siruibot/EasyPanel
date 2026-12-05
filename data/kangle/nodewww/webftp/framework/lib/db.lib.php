@@ -17,6 +17,9 @@ function db_connectx($dsn)
 
 			try {
 				$link->exec('PRAGMA busy_timeout = 5000');
+				// 面板 Web、crond、FTP 会并发访问 vhs.db：WAL 让读不阻塞写，
+				// 减少高并发下的 database is locked 与请求排队。
+				$link->exec('PRAGMA journal_mode = WAL');
 				// 删除记录后覆盖空闲页，避免凭据/口令哈希残留在数据库空闲页中。
 				$link->exec('PRAGMA secure_delete = ON');
 			}

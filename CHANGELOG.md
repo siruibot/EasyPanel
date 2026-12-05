@@ -180,6 +180,8 @@
   多用户环境读取明文管理员口令。
 - `vhs.db` 启动及每次连接时收紧为 `0600`（含 WAL/journal），避免宿主多用户读取口令
   哈希、站点数据与远程备份凭据；同时启用 `PRAGMA secure_delete`，删除后覆盖空闲页。
+- `vhs.db` 启用 WAL 日志模式，面板 Web、crond 与 FTP 并发访问时读不阻塞写，
+  降低 `database is locked` 与请求排队；WAL 文件沿用同一 `0600` 权限。
 - 托管站点 PHP 会话 Cookie 增加 `SameSite=Lax`；自动更新状态文件改为原子写入，避免
   并发读取到半截状态。
 - DA API 鉴权缺口：`CMD_API_MODIFY_USER` 未调用 `checkAuth()`，未授权请求可直接修改站点

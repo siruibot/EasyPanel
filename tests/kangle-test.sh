@@ -111,6 +111,19 @@ else
 fi
 has data/kangle/nodewww/webftp/framework/lib/db.lib.php 'PRAGMA secure_delete = ON' \
   && ok "vhs.db 启用安全删除" || bad "vhs.db 未启用安全删除"
+if php -r 'exit(in_array("sqlite", PDO::getAvailableDrivers()) ? 0 : 1);' >/dev/null 2>&1; then
+  __tmpd="$(mktemp -d)"
+  __jm="$(php -r 'require $argv[1]; $db = db_connectx("sqlite:" . $argv[2]); if (!$db) exit(2); $db->exec("CREATE TABLE IF NOT EXISTS t(x)"); echo $db->query("PRAGMA journal_mode")->fetchColumn();' \
+    "$ROOT/data/kangle/nodewww/webftp/framework/lib/db.lib.php" "$__tmpd/vhs.db" 2>/dev/null || true)"
+  if [[ "$__jm" == "wal" && "$(stat -c %a "$__tmpd/vhs.db" 2>/dev/null)" == "600" ]]; then
+    ok "vhs.db WAL 模式与 0600 生效"
+  else
+    bad "vhs.db WAL/权限未生效（journal_mode=$__jm）"
+  fi
+  rm -rf "$__tmpd"
+else
+  printf '\033[1;33m[SKIP]\033[0m 无 pdo_sqlite，跳过 WAL 功能验证\n'
+fi
 has data/kangle/ext/tpl_php74/php-templete.ini 'session.cookie_samesite = Lax' \
   && ok "PHP 会话 Cookie SameSite=Lax" || bad "PHP 会话 Cookie 未设置 SameSite"
 if [[ ! -x "$ROOT/data/kangle/etc/config.xml" ]]; then

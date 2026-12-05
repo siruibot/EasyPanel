@@ -30,7 +30,7 @@
 - **PHP 安全默认值**：关闭 `expose_php`、开启会话严格模式与 HttpOnly；面板动态页面 `no-store` 禁缓存，避免敏感信息残留。
 - **SSO 与会话**：SSO 临时密钥使用 CSPRNG 并在入口轮换会话；跳转仅允许同源或受信主机，拒绝 `//host`、反斜杠与控制字符；管理端/用户端口令比较恒定时间。
 - **安全加固与 BBR**：新增 `security.sh` 与 `lib/bbr.sh` / `lib/security.sh`；网络内核基线（syncookies、宽松 rp_filter、重定向/源路由、资源保护）、fail2ban、可选防火墙；BBR 自动检测内核 / 模块 / 虚拟化，按内存自适应队列与缓冲区，写入 `sysctl.d` 并支持回滚。
-- **运维安全**：升级 / 卸载备份创建即 `0600`（含 `.env` 与数据库文件）、`backups/` 目录 `700`；`config.xml` / `node.cfg.php` / `vhs.db` 启动后 `0600`，SQLite 启用 `secure_delete`；Kangle / MySQL 容器设置 `pids_limit` 防 fork 炸弹；`daemon.json` 与安装模式原子写；Kangle 会话目录改 `1777`（sticky）；各入口脚本统一日志与 `--help`，未知参数直接报错。
+- **运维安全**：升级 / 卸载备份创建即 `0600`（含 `.env` 与数据库文件）、`backups/` 目录 `700`；`config.xml` / `node.cfg.php` / `vhs.db` 启动后 `0600`，SQLite 启用 `secure_delete` 与 WAL；Kangle / MySQL 容器设置 `pids_limit` 防 fork 炸弹；`daemon.json` 与安装模式原子写；Kangle 会话目录改 `1777`（sticky）；各入口脚本统一日志与 `--help`，未知参数直接报错。
 - **运行时硬化**：模块加载增加名称白名单、会话目录自动兜底、错误日志 `0600`；升级检查与 MySQL 初始化改走 `MYSQL_PWD`，初始化 SQL 对单引号口令做转义；备份 / 恢复的数据库口令改由环境变量传递，命令日志自动打码。
 - **进一步轻量**：移除 phpMyAdmin 的 `doc/`、`js/src/` 与全部 source map，约减少 7MB 静态体积。
 - **界面与轻量化**：Atelier 主题、左右分栏登录页、artDialog 换肤；主题单一来源 `style/ep-theme.css`；移除 Highcharts/Bootstrap/旧模板图片等约 2.3MB 静态资源。
