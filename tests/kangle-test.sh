@@ -106,8 +106,10 @@ for f in framework/shell.php framework/crontab.php framework/cronresync.php; do
 done
 # ── 登录节流目录不可被 /tmp 预置，验证码严格比较 ──────
 has data/kangle/nodewww/webftp/framework/login_guard.php 'owner !== $uid' && ok "登录节流目录校验属主" || bad "登录节流目录可能被预置"
-has data/kangle/nodewww/webftp/admin/control/session.ctl.php 'img_input !== (string)' && ok "管理端验证码严格比较" || bad "管理端验证码仍用宽松比较"
-has data/kangle/nodewww/webftp/vhost/control/session.ctl.php 'img_input !== (string)' && ok "用户端验证码严格比较" || bad "用户端验证码仍用宽松比较"
+has data/kangle/nodewww/webftp/admin/control/session.ctl.php 'img_input !== $img_expected' && ok "管理端验证码严格比较" || bad "管理端验证码仍用宽松比较"
+has data/kangle/nodewww/webftp/vhost/control/session.ctl.php 'img_input !== $img_expected' && ok "用户端验证码严格比较" || bad "用户端验证码仍用宽松比较"
+grep -Fq "unset(\$_SESSION['admin_img_number'])" "$ROOT/data/kangle/nodewww/webftp/admin/control/session.ctl.php" && ok "管理端验证码一次性使用" || bad "管理端验证码可重放"
+grep -Fq "unset(\$_SESSION['vhost_img_number'])" "$ROOT/data/kangle/nodewww/webftp/vhost/control/session.ctl.php" && ok "用户端验证码一次性使用" || bad "用户端验证码可重放"
 if grep -q "passwd=' \. \$this->db_passwd" data/kangle/nodewww/webftp/framework/api/restore.api.php; then
   bad "恢复日志仍打印数据库口令"
 else

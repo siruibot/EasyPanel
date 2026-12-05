@@ -174,7 +174,10 @@ class SessionControl extends Control
 		if ($need_captcha) {
 			/* 严格字符串比较：避免 "0123" == "123" 的数值比较与数组入参告警。 */
 			$img_input = (isset($_REQUEST['imgnumber']) && is_scalar($_REQUEST['imgnumber'])) ? (string) $_REQUEST['imgnumber'] : '';
-			if (empty($_SESSION['admin_img_number']) || $img_input === '' || $img_input !== (string) $_SESSION['admin_img_number']) {
+			$img_expected = isset($_SESSION['admin_img_number']) ? (string) $_SESSION['admin_img_number'] : '';
+			/* 一次性使用：无论校验成败都作废，避免解出一次验证码后被反复重放。 */
+			unset($_SESSION['admin_img_number']);
+			if ($img_expected === '' || $img_input === '' || $img_input !== $img_expected) {
 				$this->_tpl->assign('msg', '验证码错误');
 				return $this->_tpl->display('login_error.html');
 			}
