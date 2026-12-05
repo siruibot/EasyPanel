@@ -122,6 +122,15 @@ else
   has kangle/entrypoint.sh 'chmod 1777' && ok "会话目录 sticky 1777" || bad "会话目录权限缺失"
 fi
 
+for f in docker-compose.yml docker-compose.cdn.yml add_php.sh; do
+  has "$f" 'pids_limit: 4096' && ok "$f 设置 PID 上限" || bad "$f 缺 PID 上限"
+done
+if grep -Fq 'chmod 600 "$LOG_FILE"' "$ROOT/auto-update.sh"; then
+  ok "自动更新日志权限 0600"
+else
+  bad "自动更新日志权限未收紧"
+fi
+
 # ── site-sync：官网发布接线 / 发布 / 备份 / 保留 .well-known ──
 if bash -n "$ROOT/site-sync.sh" 2>/dev/null; then ok "site-sync.sh 语法通过"; else bad "site-sync.sh 语法错误"; fi
 has ep.sh 'site-sync|sitesync)' && ok "ep.sh 提供 site-sync 子命令" || bad "ep.sh 缺 site-sync 子命令"

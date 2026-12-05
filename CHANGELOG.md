@@ -182,6 +182,8 @@
   哈希、站点数据与远程备份凭据；同时启用 `PRAGMA secure_delete`，删除后覆盖空闲页。
 - `vhs.db` 启用 WAL 日志模式，面板 Web、crond 与 FTP 并发访问时读不阻塞写，
   降低 `database is locked` 与请求排队；WAL 文件沿用同一 `0600` 权限。
+- 额外 PHP-FPM 容器增加 `pids_limit: 4096`，与 Kangle / MySQL 一致，防止进程耗尽；
+  自动更新日志创建后收紧为 `0600`。
 - 托管站点 PHP 会话 Cookie 增加 `SameSite=Lax`；自动更新状态文件改为原子写入，避免
   并发读取到半截状态。
 - DA API 鉴权缺口：`CMD_API_MODIFY_USER` 未调用 `checkAuth()`，未授权请求可直接修改站点

@@ -110,6 +110,8 @@ setup_log() {
   local dir; dir="$(dirname "$LOG_FILE")"
   mkdir -p "$dir" 2>/dev/null || { LOG_FILE="$STATE_DIR/auto-update.log"; dir="$STATE_DIR"; }
   rotate_log
+  # 日志可能包含远端 URL / 提交信息，限制为仅属主可读
+  touch "$LOG_FILE" 2>/dev/null && chmod 600 "$LOG_FILE" 2>/dev/null || true
   if command -v tee >/dev/null 2>&1; then
     exec > >(tee -a "$LOG_FILE") 2>&1
   else

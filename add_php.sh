@@ -140,6 +140,8 @@ EOF
       - no-new-privileges:true
     # 集成步（3.5G 主机防 OOM）：每个 fpm 容器限内存 768M
     mem_limit: 805306368
+    # 防 fork 炸弹 / PID 耗尽：正常 FPM 工作进程远低于该值
+    pids_limit: 4096
     # 标记基础设施容器，宿主容器管理功能自动隐藏，避免误操作
     labels:
       - "com.kangle.role=infra"
