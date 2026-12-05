@@ -50,6 +50,11 @@
   防会话固定，`session.cookie_httponly=1` 防脚本窃取会话 Cookie（面板运行时此前已启用，
   现同步覆盖托管站点）；面板动态响应增加 `Cache-Control: no-store`，退出/前进不再回显
   缓存的敏感页面。
+- SSO 入口加固：`hello` 临时密钥改用 `random_int()` CSPRNG，并在入口轮换会话 ID；
+  `_safeSsoRedirect` 拒绝控制字符、反斜杠、协议相对 `//host` 与 `http:/host` 畸形
+  绝对 URL，受信主机比较统一小写，堵住开放重定向绕过。
+- 管理端与用户端口令校验改用 `hash_equals` 恒定时间比较，消除逐字节短路的时序侧信道，
+  同时保持对既有 MD5 存储的兼容。
 - 面板运行时 `load_mod()` 增加模块名白名单与「只 include 实存文件」校验，
   `modcall()` 校验回调函数名，避免被污染的模块值造成任意文件包含 / 函数调用。
 - phpMyAdmin 静态资源进一步裁剪：删除 `doc/`、`js/src/` 与全部 `*.map`，

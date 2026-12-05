@@ -551,7 +551,9 @@ class VhostAPI extends API
 			return false;
 		}
 
-		if (strtolower($user['passwd']) != strtolower(md5($passwd))) {
+		$stored = (isset($user['passwd']) && is_scalar($user['passwd'])) ? strtolower((string) $user['passwd']) : '';
+
+		if ($stored === '' || !hash_equals($stored, strtolower(md5((string) $passwd)))) {
 			return false;
 		}
 

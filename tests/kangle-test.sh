@@ -133,6 +133,31 @@ has data/kangle/nodewww/webftp/api/control/da.ctl.php 'isset($_SERVER' \
 has data/kangle/nodewww/webftp/framework/runtime.php 'Permissions-Policy' \
   && ok "面板下发 Permissions-Policy" || bad "面板缺 Permissions-Policy"
 
+# ── SSO 临时密钥熵与会话轮换 ──────────────────────────────
+has data/kangle/nodewww/webftp/admin/control/sso.ctl.php 'random_int(' \
+  && ok "SSO 临时密钥使用 CSPRNG" || bad "SSO 临时密钥仍用可预测随机数"
+if grep -q 'rand() % ' "$ROOT/data/kangle/nodewww/webftp/admin/control/sso.ctl.php"; then
+  bad "SSO 仍残留 rand() 取模"
+else
+  ok "SSO 已移除 rand() 取模"
+fi
+has data/kangle/nodewww/webftp/admin/control/sso.ctl.php 'session_regenerate_id(true)' \
+  && ok "SSO 入口轮换会话 ID" || bad "SSO 入口未轮换会话 ID"
+if grep -Fq "preg_match('#^/(?!/)#', \$url)" "$ROOT/data/kangle/nodewww/webftp/admin/control/sso.ctl.php"; then
+  ok "SSO 拒绝协议相对 // 跳转"
+else
+  bad "SSO 未拒绝协议相对 // 跳转"
+fi
+if grep -Fq "strpos(\$url, '\\\\') !== false" "$ROOT/data/kangle/nodewww/webftp/admin/control/sso.ctl.php"; then
+  ok "SSO 拒绝反斜杠跳转"
+else
+  bad "SSO 未拒绝反斜杠跳转"
+fi
+for f in admin/control/session.ctl.php framework/api/vhost.api.php; do
+  has "data/kangle/nodewww/webftp/$f" 'hash_equals($stored' \
+    && ok "$f 口令比较恒定时间" || bad "$f 口令比较仍非恒定时间"
+done
+
 # ── 迁移入口：主机/前缀/账号名校验与直接调用防护 ──────────
 has data/kangle/nodewww/webftp/admin/control/migrate.ctl.php '_safeMigrateHost' \
   && ok "迁移目标主机白名单校验" || bad "迁移目标主机未校验"
