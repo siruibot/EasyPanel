@@ -261,6 +261,15 @@ if [[ "$DO_BACKUP" -eq 1 ]]; then
         ( umask 077; shasum -a 256 "$BK_FILE" > "$BK_FILE.sha256" )
       fi
       ok "备份完成并已校验: $BK_FILE ($(du -h "$BK_FILE" | cut -f1))"
+      # 备份保留策略：默认最近 5 份，避免每日自动更新累积占满磁盘。
+      BK_KEEP=5
+      if declare -F dotenv_get >/dev/null 2>&1; then
+        BK_KEEP="$(dotenv_get BACKUP_KEEP "$PROJECT_DIR/.env" 2>/dev/null || true)"
+      fi
+      [[ "$BK_KEEP" =~ ^[0-9]+$ ]] || BK_KEEP=5
+      if declare -F prune_backups >/dev/null 2>&1; then
+        prune_backups "backups" "$BK_KEEP"
+      fi
     else
       rm -f "$BK_FILE" "$BK_FILE.sha256"
       restore_service

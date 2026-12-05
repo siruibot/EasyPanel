@@ -335,6 +335,21 @@ backup_path() {
   echo "$dst"
 }
 
+# prune_backups <dir> <keep> [pattern]
+# 按修改时间仅保留最近 keep 个匹配文件，并同步删除同名 .sha256。
+# 用于升级备份与站点发布备份，避免定时自动更新把磁盘累积占满。
+prune_backups() {
+  local dir="$1" keep="$2" pattern="${3:-upgrade-backup-*.tar.gz}" f
+  [[ -d "$dir" ]] || return 0
+  [[ "$keep" =~ ^[0-9]+$ ]] || return 0
+  (( keep > 0 )) || return 0
+  # 备份文件名由脚本生成（无空格/换行），ls -1t 可安全按 mtime 倒序。
+  while IFS= read -r f; do
+    [[ -n "$f" ]] || continue
+    rm -f -- "$f" "$f.sha256"
+  done < <(ls -1t "$dir"/$pattern 2>/dev/null | tail -n +$((keep + 1)))
+}
+
 # ───────────────────────── 版本比较 ─────────────────────────
 ver_major() { # 取版本号主版本
   printf '%s' "${1%%.*}"

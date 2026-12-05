@@ -181,6 +181,7 @@ cd /opt/kangle-build
 ./install.sh --no-registry-mirror   # 不配置 Docker registry 镜像加速
 ./install.sh --no-auto-update       # 不安装每日自动更新任务
 ./install.sh --auto-update-time=05:30  # 自定义自动更新时间（默认 04:30）
+./install.sh --backup-keep=5        # 升级前备份保留份数（0=不自动清理）
 ./install.sh --site-sync-target=/var/www/site  # 官网发布到指定站点目录
 ./install.sh --allow-unsupported    # 在 UNSUPPORTED 系统上强制继续（风险自负）
 ```
@@ -198,6 +199,7 @@ cd /opt/kangle-build
 - 只做 fast-forward。本地与远端分叉、工作区有未提交改动、远端不可达时一律跳过，不会破坏现有代码。
 - 升级动作完全复用 `upgrade.sh`：停容器 → 离线一致性备份 → 重建 → 健康检查 → 失败自动回滚。
 - 同一提交自动升级失败后不会反复重试，直到远端出现新提交。
+- 升级前备份默认只保留最近 **5** 份（`BACKUP_KEEP`，0=不清理），自动删除更旧的备份与校验文件，避免每日更新累积占满磁盘。
 - 日志：`/var/log/easypanel-auto-update.log`；状态：`/var/lib/kangle-net/auto-update.status`。
 
 配置写在 `.env`（不入库）：
@@ -205,6 +207,7 @@ cd /opt/kangle-build
 ```bash
 AUTO_UPDATE=1            # 1 开启 / 0 关闭
 AUTO_UPDATE_TIME=04:30   # 每日检查时间，修改后执行一次 make auto-update-schedule
+BACKUP_KEEP=5            # 升级前备份保留份数（0=不自动清理）
 ```
 
 常用命令：

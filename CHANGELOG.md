@@ -120,6 +120,11 @@
 - CI 增加 PHP 8.2 语法矩阵，与 7.4 并行验证。
 
 ### Changed
+- 升级前备份新增保留策略：`BACKUP_KEEP`（默认 5，0=不清理）控制保留份数，
+  `upgrade.sh` 成功后仅保留最近 N 份并同步删除 `.sha256`，避免每日自动更新累积占满磁盘；
+  `install.sh` 新增 `--backup-keep`。
+- MySQL 容器增加 `stop_grace_period: 1m` 与 json-file 日志轮转（100m × 3），避免停机被
+  SIGKILL 触发下次启动恢复、日志无限增长撑爆磁盘。
 - `.env` 解析统一为 `lib/common.sh` 的 `dotenv_get`：`auto-update.sh`、`lib/compose.sh`
   与模式探测不再各写一套 sed / grep，统一支持单双引号并剔除 CRLF；`ep.sh` / 安装
   流程读取配置时行为一致。

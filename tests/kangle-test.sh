@@ -95,6 +95,8 @@ for f in docker-compose.yml docker-compose.cdn.yml; do
   has "$f" 'init: true' && ok "$f 启用 init" || bad "$f 未启用 init"
   has "$f" '"/healthcheck.sh"' && ok "$f 使用统一 healthcheck" || bad "$f healthcheck 未接线"
 done
+has docker-compose.yml 'stop_grace_period: 1m' \
+  && ok "MySQL 优雅停机 1m" || bad "MySQL 未配置优雅停机"
 
 # ── runtime 可观测性 / 会话 ─────────────────────────────
 for pat in 'ep_request_id' 'UNCAUGHT' 'EP_SESSION_IDLE' 'session.use_only_cookies' 'X-Request-Id'; do

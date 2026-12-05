@@ -46,6 +46,28 @@ printf 'A="x y"\r\nB=\x27z\x27\r\nC=plain\r\n' > "$tmpd/env"
 ) && ok "dotenv_get 解析单引号" || bad "dotenv_get 单引号解析异常"
 rm -rf "$tmpd"
 has lib/compose.sh 'dotenv_get "\$1" .env' && ok ".env 读取统一走 dotenv_get" || bad ".env 读取仍重复实现"
+has lib/common.sh 'prune_backups()' && ok "common 提供备份保留原语" || bad "common 缺 prune_backups"
+has install.sh '--backup-keep' && ok "install.sh 支持 --backup-keep" || bad "install.sh 缺备份保留参数"
+has upgrade.sh 'prune_backups "backups"' && ok "upgrade.sh 接入备份保留" || bad "upgrade.sh 未清理旧备份"
+
+# ── prune_backups：仅保留最近 N 份并清理 .sha256 ──
+bt="$(mktemp -d 2>/dev/null || echo /tmp/ep-prune-test)"
+mkdir -p "$bt"
+for i in 1 2 3; do
+  bf="$bt/upgrade-backup-2026010$i.tar.gz"
+  printf 'x' > "$bf"
+  printf 'x' > "$bf.sha256"
+  touch -t "2026010${i}0000" "$bf" 2>/dev/null || true
+done
+(
+  . "$ROOT/lib/common.sh"
+  prune_backups "$bt" 2
+)
+[[ -f "$bt/upgrade-backup-20260102.tar.gz" && -f "$bt/upgrade-backup-20260103.tar.gz" \
+   && ! -e "$bt/upgrade-backup-20260101.tar.gz" \
+   && ! -e "$bt/upgrade-backup-20260101.tar.gz.sha256" ]] \
+  && ok "prune_backups 保留最近 N 份并清理校验文件" || bad "prune_backups 保留策略异常"
+rm -rf "$bt"
 
 # ── 真实执行：无 Docker 时应优雅降级，JSON 仍合法 ──
 if command -v python3 >/dev/null 2>&1; then

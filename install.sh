@@ -68,6 +68,7 @@
 #   ./install.sh --no-registry-mirror         # 不配置 Docker 镜像加速
 #   ./install.sh --no-auto-update             # 不安装每日自动更新任务
 #   ./install.sh --auto-update-time=05:30     # 自定义自动更新时间（默认 04:30）
+#   ./install.sh --backup-keep=5              # 升级前备份保留份数（0=不自动清理）
 #   ./install.sh --allow-unsupported          # 允许在 UNSUPPORTED 系统上强制继续
 #   注：也可经官网一键命令 bash <(curl -fsSL https://raw.githubusercontent.com/siruibot/EasyPanel/main/install.sh) 直接执行，脚本会自动克隆本仓库后再安装。
 #
@@ -169,6 +170,7 @@ NO_REGISTRY=0        # 1 = 不配置 Docker registry 镜像加速
 ALLOW_UNSUPPORTED=0  # 1 = 允许在 UNSUPPORTED 系统上强制继续
 AUTO_UPDATE_ON=1     # 1 = 安装每日自动更新任务
 AUTO_UPDATE_TIME="04:30"
+BACKUP_KEEP=5        # 升级前备份保留份数（0=不自动清理）
 SITE_SYNC_TARGET=""  # 官网发布目标目录；留空 = 不自动发布
 SITE_SYNC_SOURCE="official-web"  # 仓库内存放官网静态页的目录
 SITE_SYNC_KEEP=3     # 站点发布备份保留份数
@@ -192,6 +194,7 @@ while [[ $# -gt 0 ]]; do
     --no-registry-mirror) NO_REGISTRY=1 ;;
     --no-auto-update) AUTO_UPDATE_ON=0 ;;
     --auto-update-time=*) AUTO_UPDATE_TIME="${1#*=}" ;;
+    --backup-keep=*) BACKUP_KEEP="${1#*=}" ;;
     --site-sync-target=*) SITE_SYNC_TARGET="${1#*=}" ;;
     --site-sync-source=*) SITE_SYNC_SOURCE="${1#*=}" ;;
     --site-sync-keep=*) SITE_SYNC_KEEP="${1#*=}" ;;
@@ -214,6 +217,8 @@ esac
 if [[ "$AUTO_UPDATE_ON" -eq 1 && ! "$AUTO_UPDATE_TIME" =~ ^([01][0-9]|2[0-3]):[0-5][0-9]$ ]]; then
   die "--auto-update-time 格式非法: $AUTO_UPDATE_TIME（应为 HH:MM，如 04:30）"
 fi
+
+[[ "$BACKUP_KEEP" =~ ^[0-9]+$ ]] || die "--backup-keep 必须是非负整数：$BACKUP_KEEP"
 
 if [[ -n "$SITE_SYNC_TARGET" ]]; then
   [[ "$SITE_SYNC_TARGET" == /* ]] || die "--site-sync-target 必须是绝对路径：$SITE_SYNC_TARGET"
@@ -560,6 +565,8 @@ MIRROR_BASE="$MIRROR_BASE"
 AUTO_UPDATE=$AUTO_UPDATE_ON
 # 每日检查时间（24 小时制 HH:MM，服务器本地时区）
 AUTO_UPDATE_TIME="$AUTO_UPDATE_TIME"
+# 升级前备份保留份数（0 = 不自动清理，默认 5）
+BACKUP_KEEP="$BACKUP_KEEP"
 
 # ── 官网静态页自动发布 ──
 # 仓库 auto-update 成功或手动执行 ./site-sync.sh 时，把 SITE_SYNC_SOURCE

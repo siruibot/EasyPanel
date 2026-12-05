@@ -121,6 +121,8 @@ services:
     build: ./mysql
     container_name: mysql8
     restart: unless-stopped
+    # MySQL 停机需要刷脏页/关闭连接，默认 10s 可能被 SIGKILL 触发下次启动恢复。
+    stop_grace_period: 1m
     # 同上：MYSQL_ROOT_PASSWORD 仅来自 .env，避免静默弱口令兜底。
     env_file: .env
     # MySQL 8.4 默认不再加载 mysql_native_password 插件；而 easypanel / 旧版 PHP
@@ -145,6 +147,13 @@ services:
       timeout: 5s
       retries: 10
       start_period: 30s
+
+    # 日志轮转：与 kangle 服务一致，避免长期运行撑爆宿主磁盘
+    logging:
+      driver: json-file
+      options:
+        max-size: "100m"
+        max-file: "3"
 
     # 标记为基础设施工具容器，宿主容器管理功能将自动隐藏，防止误操作。
     labels:
