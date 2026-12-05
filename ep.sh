@@ -1,0 +1,353 @@
+#!/usr/bin/env bash
+#
+# ep.sh — 平台统一控制面（宿主侧）
+#
+# 把 Kangle / EasyPanel / CDN / DNS / 自动更新 的状态与维护动作收敛到一个入口，
+# 避免在 dns.sh / cdn.sh / tools/doctor.sh / docker exec 之间来回切换。
+#
+# 用法：
+#   ./ep.sh status [--json]     聚合状态（默认人类可读；--json 供监控/脚本）
+#   ./ep.sh reconcile           幂等收敛：重建系统 cron、恢复自动更新调度、（可选）CDN 全量同步
+#   ./ep.sh reconcile --cdn     同上，并执行一次 CDN 全量同步
+#   ./ep.sh doctor [参数]       转调 tools/doctor.sh
+#   ./ep.sh version             项目 / 面板 / 模式版本
+#
+# 退出码：status 在 kangle 未运行或面板端口不可达时返回 1，其余 0。
+#
+# shellcheck shell=bash
+set -uo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$ROOT" || exit 1
+
+LOG_TAG="platform"
+# shellcheck source=lib/common.sh
+. "$ROOT/lib/common.sh"
+
+MODE="$(mode_detect)"
+COMPOSE_FILE="$(mode_compose_file)"
+CONTAINER="${KANGLE_CONTAINER:-kangle}"
+MYSQL_CONTAINER="${MYSQL_CONTAINER:-mysql8}"
+PHP_BIN="${KANGLE_PHP_BIN:-php}"
+PLATFORM_CTL="/vhs/kangle/nodewww/webftp/crontab/platform_ctl.php"
+STATE_DIR="${STATE_DIR:-/var/lib/kangle-net}"
+
+usage() {
+  sed -n '5,25p' "$0"
+}
+
+docker_state() {
+  local c="$1" out
+  if ! command -v docker >/dev/null 2>&1 || ! docker inspect "$c" >/dev/null 2>&1; then
+    printf 'absent\t-'
+    return 0
+  fi
+  out="$(docker inspect --format '{{.State.Status}}\t{{if .State.Health}}{{.State.Health.Status}}{{else}}-{{end}}' "$c" 2>/dev/null || true)"
+  [[ -n "$out" ]] || out="unknown\t-"
+  printf '%s' "$out"
+}
+
+container_running() {
+  [[ "$(docker inspect --format '{{.State.Running}}' "$1" 2>/dev/null || echo false)" == "true" ]]
+}
+
+port_code() {
+  local url="$1"
+  http_code "$url" 3
+}
+
+port_code_https() {
+  local url="$1" code
+  code="$(curl -sk -o /dev/null -m 3 -w '%{http_code}' "$url" 2>/dev/null)" || code=""
+  printf '%s' "${code:-000}"
+}
+
+status_cmd() {
+  local json=0
+  [[ "${1:-}" == "--json" ]] && json=1
+
+  local tmp
+  tmp="$(mktemp -d 2>/dev/null)" || die "无法创建临时目录"
+
+  local ks ms
+  IFS=$'\t' read -r ks kh <<<"$(docker_state "$CONTAINER")"
+  IFS=$'\t' read -r ms mh <<<"$(docker_state "$MYSQL_CONTAINER")"
+
+  {
+    printf 'generated_at\t%s\n' "$(date '+%Y-%m-%d %H:%M:%S')"
+    printf 'mode\t%s\n' "$MODE"
+    printf 'compose\t%s\n' "$COMPOSE_FILE"
+    printf 'hostname\t%s\n' "$(hostname 2>/dev/null || echo unknown)"
+    printf 'kangle_state\t%s\n' "$ks"
+    printf 'kangle_health\t%s\n' "$kh"
+    printf 'mysql_state\t%s\n' "$ms"
+    printf 'mysql_health\t%s\n' "$mh"
+    printf 'http_80\t%s\n' "$(port_code 'http://127.0.0.1/')"
+    printf 'http_443\t%s\n' "$(port_code_https 'https://127.0.0.1/')"
+    printf 'http_3311\t%s\n' "$(port_code 'http://127.0.0.1:3311/')"
+    printf 'http_3312\t%s\n' "$(port_code 'http://127.0.0.1:3312/')"
+    printf 'disk_free_kb\t%s\n' "$(df -Pk . 2>/dev/null | awk 'NR==2{print $4}' || echo 0)"
+    printf 'disk_total_kb\t%s\n' "$(df -Pk . 2>/dev/null | awk 'NR==2{print $2}' || echo 0)"
+  } >"$tmp/meta.kv"
+
+  if container_running "$CONTAINER"; then
+    docker exec "$CONTAINER" "$PHP_BIN" "$PLATFORM_CTL" status --json >"$tmp/platform.json" 2>"$tmp/platform.json.err" || true
+  else
+    printf '{"ok":false,"error":"kangle 容器未运行"}\n' >"$tmp/platform.json"
+  fi
+
+  if container_running "$CONTAINER"; then
+    "$ROOT/cdn.sh" status --json >"$tmp/cdn.json" 2>"$tmp/cdn.json.err" || true
+    ./dns.sh --status --json >"$tmp/dns.json" 2>"$tmp/dns.json.err" || true
+  else
+    printf '{"ok":false,"error":"kangle 容器未运行"}\n' >"$tmp/cdn.json"
+    ./dns.sh --status --json >"$tmp/dns.json" 2>"$tmp/dns.json.err" || true
+  fi
+
+  "$ROOT/auto-update.sh" --status >"$tmp/auto-update.txt" 2>/dev/null || true
+
+  local py=""
+  py="$(command -v python3 2>/dev/null || command -v python 2>/dev/null || true)"
+
+  if [[ -z "$py" ]]; then
+    [[ "$json" -eq 1 ]] && die "--json 需要 python3/python（或安装 jq 后重试）"
+    # 无 Python 时降级为最小文本输出
+    echo "模式: $MODE  编排: $COMPOSE_FILE"
+    echo "kangle: $ks/$kh  panel: $(port_code 'http://127.0.0.1:3312/')  3311: $(port_code 'http://127.0.0.1:3311/')"
+    echo "详情: ./ep.sh status --json（需要 python3）"
+    rm -rf "$tmp"
+    return 0
+  fi
+
+  "$py" - "$tmp" "$json" <<'PY'
+from __future__ import print_function
+import json, os, sys
+
+tmp, want_json = sys.argv[1], sys.argv[2] == "1"
+
+meta = {}
+with open(os.path.join(tmp, "meta.kv")) as f:
+    for line in f:
+        k, _, v = line.rstrip("\n").partition("\t")
+        meta[k] = v
+
+def load(name):
+    path = os.path.join(tmp, name)
+    try:
+        with open(path) as f:
+            data = json.load(f)
+        if isinstance(data, dict) and "error" not in data:
+            data.setdefault("ok", True)
+        return data
+    except Exception:
+        err = ""
+        try:
+            with open(path + ".err") as f:
+                err = f.read().strip()
+        except Exception:
+            pass
+        return {"ok": False, "error": err or ("无法解析 " + name)}
+
+platform = load("platform.json")
+cdn = load("cdn.json")
+dns = load("dns.json")
+auto = ""
+try:
+    with open(os.path.join(tmp, "auto-update.txt")) as f:
+        auto = f.read().strip()
+except Exception:
+    pass
+
+def num(v):
+    try:
+        return int(v)
+    except Exception:
+        return 0
+
+disk_free = num(meta.get("disk_free_kb")) * 1024
+disk_total = num(meta.get("disk_total_kb")) * 1024
+
+critical = []
+if meta.get("kangle_state") != "running":
+    critical.append("kangle 未运行")
+if meta.get("http_3312") == "000":
+    critical.append("面板端口 3312 不可达")
+if meta.get("mode") == "full" and meta.get("mysql_state") not in ("running", "absent"):
+    pass
+
+out = {
+    "generated_at": meta.get("generated_at", ""),
+    "mode": meta.get("mode", ""),
+    "compose": meta.get("compose", ""),
+    "host": {
+        "hostname": meta.get("hostname", ""),
+        "disk_free_bytes": disk_free,
+        "disk_total_bytes": disk_total,
+    },
+    "critical": critical,
+    "components": {
+        "kangle": {"state": meta.get("kangle_state"), "health": meta.get("kangle_health"), "http_3311": meta.get("http_3311")},
+        "panel": {"http_3312": meta.get("http_3312"), "platform": platform},
+        "mysql": {"state": meta.get("mysql_state"), "health": meta.get("mysql_health")},
+        "cdn": cdn,
+        "dns": dns,
+        "auto_update": {"status_text": auto},
+    },
+}
+
+if want_json:
+    print(json.dumps(out, ensure_ascii=False, indent=2, sort_keys=True))
+    sys.exit(1 if critical else 0)
+
+def human_bytes(n):
+    units = ["B", "KiB", "MiB", "GiB", "TiB"]
+    n = float(n)
+    for u in units:
+        if n < 1024 or u == units[-1]:
+            return "%.1f%s" % (n, u)
+        n /= 1024.0
+
+print("EasyPanel 平台状态  %s" % out["generated_at"])
+print("  模式: %s   编排: %s   主机: %s" % (out["mode"], out["compose"], out["host"]["hostname"]))
+print("  Kangle: %s/%s   3311 -> %s" % (meta.get("kangle_state"), meta.get("kangle_health"), meta.get("http_3311")))
+ver = platform.get("version", "") if isinstance(platform, dict) else ""
+print("  面板  : 3312 -> %s   版本: %s" % (meta.get("http_3312"), ver or "-"))
+print("  MySQL : %s/%s" % (meta.get("mysql_state"), meta.get("mysql_health")))
+
+if isinstance(cdn, dict) and cdn.get("ok"):
+    print("  CDN   : 节点 %s / 失败 %s   本机: %s" % (
+        cdn.get("nodes_total", "-"), cdn.get("nodes_failed", "-"), cdn.get("local_cdn_name", "-")))
+else:
+    print("  CDN   : %s" % (cdn.get("error", "不可用") if isinstance(cdn, dict) else "不可用"))
+
+if isinstance(dns, dict) and dns.get("servers") is not None:
+    print("  DNS   : %s   锁定=%s 守护=%s" % (
+        dns.get("servers") or "-",
+        "是" if dns.get("locked") else "否",
+        "是" if dns.get("guard") else "否"))
+else:
+    print("  DNS   : %s" % (dns.get("error", "不可用") if isinstance(dns, dict) else "不可用"))
+
+if isinstance(platform, dict) and platform.get("ok"):
+    cert = platform.get("cert", {}) or {}
+    cron = platform.get("cron", {}) or {}
+    print("  证书  : pending=%s running=%s failed=%s" % (cert.get("pending", 0), cert.get("running", 0), cert.get("failed", 0)))
+    print("  Cron  : enabled=%s failed=%s   站点=%s" % (cron.get("enabled", 0), cron.get("failed", 0), (platform.get("vhosts", {}) or {}).get("total", 0)))
+
+print("  磁盘  : 可用 %s / 总 %s" % (human_bytes(disk_free), human_bytes(disk_total)))
+if auto:
+    first = auto.splitlines()[0]
+    print("  自动更新: %s" % first)
+if critical:
+    print("  严重: " + "；".join(critical))
+sys.exit(1 if critical else 0)
+PY
+  local rc=$?
+  rm -rf "$tmp"
+  return "$rc"
+}
+
+reconcile_cmd() {
+  local do_cdn=0
+  [[ "${1:-}" == "--cdn" ]] && do_cdn=1
+
+  need_cmd docker || die "未找到 docker 命令"
+  container_running "$CONTAINER" || die "容器 $CONTAINER 未运行"
+
+  ensure_state_dir
+  if need_cmd flock; then
+    exec 9>"$STATE_DIR/platform.lock"
+    flock -n 9 || die "已有 reconcile / 升级任务在运行"
+  fi
+
+  local failed=0 tmp
+  tmp="$(mktemp -d 2>/dev/null)" || die "无法创建临时目录"
+
+  log "1/4 重建系统计划任务（cronresync）"
+  if docker exec "$CONTAINER" "$PHP_BIN" /vhs/kangle/nodewww/webftp/framework/cronresync.php >"$tmp/cron.log" 2>&1; then
+    ok "cronresync 完成"
+  else
+    warn "cronresync 失败，详见 $tmp/cron.log"
+    failed=$((failed + 1))
+  fi
+
+  log "2/4 校准自动更新调度"
+  if [[ "$(dotenv_get AUTO_UPDATE)" != "0" ]]; then
+    if "$ROOT/auto-update.sh" --install-schedule >"$tmp/auto.log" 2>&1; then
+      ok "自动更新定时任务已就绪"
+    else
+      warn "自动更新调度安装失败，详见 $tmp/auto.log"
+      failed=$((failed + 1))
+    fi
+  else
+    ok "AUTO_UPDATE=0，跳过"
+  fi
+
+  log "3/4 DNS 守护状态（只读）"
+  if ./dns.sh --status --json >"$tmp/dns.json" 2>/dev/null; then
+    if grep -q '"guard":true' "$tmp/dns.json"; then
+      ok "DNS 守护已安装"
+    else
+      warn "DNS 守护未安装；如需锁定请运行 ./dns.sh --set=<preset>"
+    fi
+  else
+    warn "无法读取 DNS 状态"
+  fi
+
+  log "4/4 平台健康"
+  if container_running "$CONTAINER" && docker exec "$CONTAINER" "$PHP_BIN" "$PLATFORM_CTL" health >"$tmp/health.log" 2>&1; then
+    ok "面板数据层与外置依赖正常"
+  else
+    warn "面板健康检查未通过，详见 $tmp/health.log"
+    failed=$((failed + 1))
+  fi
+
+  if [[ "$do_cdn" -eq 1 ]]; then
+    log "附：CDN 全量同步"
+    if "$ROOT/cdn.sh" sync >"$tmp/cdn.log" 2>&1; then
+      ok "CDN 全量同步完成"
+    else
+      warn "CDN 同步失败，详见 $tmp/cdn.log"
+      failed=$((failed + 1))
+    fi
+  fi
+
+  {
+    printf 'TIME=%s\n' "$(date '+%Y-%m-%d %H:%M:%S')"
+    printf 'FAILED=%s\n' "$failed"
+    printf 'CDN_SYNC=%s\n' "$do_cdn"
+  } >"$STATE_DIR/reconcile.status"
+
+  if [[ "$failed" -gt 0 ]]; then
+    warn "reconcile 完成，$failed 项失败；状态: $STATE_DIR/reconcile.status"
+    rm -rf "$tmp"
+    return 1
+  fi
+
+  ok "reconcile 完成；状态: $STATE_DIR/reconcile.status"
+  rm -rf "$tmp"
+  return 0
+}
+
+version_cmd() {
+  local gitv="" pv=""
+  gitv="$(git -C "$ROOT" describe --tags --always --dirty 2>/dev/null || git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo unknown)"
+  if container_running "$CONTAINER"; then
+    pv="$(docker exec "$CONTAINER" "$PHP_BIN" "$PLATFORM_CTL" version --json 2>/dev/null || true)"
+  fi
+  printf '项目: %s\n模式: %s\n编排: %s\n' "$gitv" "$MODE" "$COMPOSE_FILE"
+  [[ -n "$pv" ]] && printf '面板: %s\n' "$pv"
+  return 0
+}
+
+cmd="${1:-status}"
+shift || true
+
+case "$cmd" in
+  status)     status_cmd "$@" ;;
+  reconcile)  reconcile_cmd "$@" ;;
+  doctor)     exec "$ROOT/tools/doctor.sh" "$@" ;;
+  version)    version_cmd ;;
+  -h|--help|help) usage ;;
+  *) usage; exit 2 ;;
+esac

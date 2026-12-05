@@ -204,6 +204,18 @@ make auto-update-status              # 同上（Makefile 封装）
 
 > 模式以项目根 `.install_mode` 文件为准（同时写入 `.env` 的 `KANGLE_MODE`）。`upgrade.sh` / `uninstall.sh` / `add_php.sh` 均读取该标记：CDN 模式下 `add_php.sh` 会拒绝接入额外 PHP（该操作属于网站环境，放行后会"配置了却不生效"）。
 
+### 平台控制面（`ep.sh`）
+
+```bash
+./ep.sh status              # Kangle / 面板 / MySQL / CDN / DNS / 自动更新 一屏汇总
+./ep.sh status --json       # 监控用 JSON；关键项失败时退出码 1
+./ep.sh reconcile           # 幂等重建系统 cron、校准自动更新、检查 DNS 守护与面板健康
+./ep.sh reconcile --cdn     # 追加一次 CDN 全量同步
+./ep.sh doctor              # 转调 tools/doctor.sh
+```
+
+`status` 的容器侧数据来自 `crontab/platform_ctl.php`（站点/CDN/证书/计划任务/DNS 记录计数），宿主侧补齐容器健康、端口、磁盘与 DNS 守护，避免多脚本口径不一致。
+
 ### 容器健康与会话
 
 - 健康检查统一走 `kangle/healthcheck.sh`：kangle 进程、3311、80、`config.xml` 良构、会话目录可写；任一失败容器标记 unhealthy。
@@ -278,6 +290,8 @@ make auto-update-status              # 同上（Makefile 封装）
 | DNS 还原到修改前 | `./dns.sh --restore` |
 | CDN 节点状态 | `./cdn.sh status` |
 | CDN 全量同步 / 清理缓存 | `./cdn.sh sync` / `./cdn.sh purge <url>` |
+| 平台聚合状态 / 机器可读 | `./ep.sh status` / `./ep.sh status --json` |
+| 幂等收敛 cron / 自动更新 / 健康 | `./ep.sh reconcile [--cdn]` |
 | 部署体检（容器/DB/日志） | `./tools/doctor.sh` |
 | 系统源还原到修改前 | `./mirror.sh --restore` |
 | 删除 registry 加速 | `./dns.sh --restore`（其一并移除 `registry-mirrors`）或手改 `/etc/docker/daemon.json` |
@@ -296,6 +310,7 @@ make auto-update-status              # 同上（Makefile 封装）
 ├── mirror.sh               # EOL 换源 + Docker registry 镜像加速
 ├── dns.sh                  # DNS 修改与锁定 / 解锁
 ├── cdn.sh                  # CDN 节点状态 / 同步 / 缓存清理（容器内 cdn_ctl.php 的宿主包装）
+├── ep.sh                   # 平台统一控制面：status / reconcile / doctor / version
 ├── lib/                    # 可复用能力层（被各入口脚本 source，不直接执行）
 │   ├── common.sh           # 日志 / daemon.json 安全合并 / 状态目录 / 模式识别
 │   ├── os.sh               # 发行版识别 / 版本门禁 / Docker 安装 / BBR
@@ -346,6 +361,8 @@ make lint                 # bash -n + shellcheck + php -l + PHP8 审计 + compos
 make smoke                # 静态冒烟（无 Docker 也可跑）
 make smoke-up             # 真实起容器冒烟（构建 + 健康 + HTTP + SQLite）
 make doctor               # 只读部署体检（容器 / 端口 / 磁盘 / 备份完整性）
+make status               # 平台聚合状态（Kangle/面板/MySQL/CDN/DNS/自动更新）
+make reconcile            # 幂等收敛 cron / 自动更新 / 健康检查
 make auto-update          # 立即检查并同步 origin 最新代码
 make auto-update-check    # 只检查是否有更新
 make auto-update-status   # 查看自动更新调度与最近结果

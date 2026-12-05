@@ -7,6 +7,12 @@
 ## [Unreleased]
 
 ### Added
+- `ep.sh` 平台统一控制面：`status [--json]` 聚合 Kangle/面板/MySQL/CDN/DNS/自动更新，
+  `reconcile [--cdn]` 幂等收敛系统 cron、自动更新调度、DNS 守护检查与面板健康。
+- `crontab/platform_ctl.php`：面板侧状态 CLI（站点、CDN 节点、证书任务、计划任务、
+  DNS 记录、错误日志、磁盘），供宿主 `ep.sh` 聚合。
+- `lib/common.sh` 新增 `json_escape` / `atomic_write` / `dotenv_get` 公共原语。
+- `tests/platform-test.sh`：控制面 JSON 结构、无 Docker 降级、子命令接线回归。
 - `kangle/healthcheck.sh`：容器健康统一判定（kangle 进程 / 3311 / 80 / config.xml 良构 /
   会话目录可写），Dockerfile 与两份 compose 复用。
 - 面板运行时内核：统一 `X-Request-Id`、PHP fatal/未捕获异常落盘到
@@ -41,6 +47,7 @@
 - CI 增加 PHP 8.2 语法矩阵，与 7.4 并行验证。
 
 ### Changed
+- `http_code()` 在 curl 失败时不再把 `000` 与兜底值拼成 `000000`（影响所有端口/源探测）。
 - Kangle 容器入口重构：kangle 进程看护（退出即让容器重启）、TERM/INT 优雅收敛、
   启动前 XML 校验、MySQL 就绪探测口令改走环境变量（不再出现在 argv）、
   `vhs.db` 重建失败自动回滚、凭据注入改为 PHP 回调 + 原子替换（支持 `& ' < $ \`）。

@@ -8,7 +8,7 @@ SHELL := /bin/bash
 ARGS  ?=
 
 .DEFAULT_GOAL := help
-.PHONY: help install upgrade uninstall add-php backup lint shellcheck php-lint php8-audit sql-audit exec-audit compose-config os-test dns-test kangle-test cdn smoke smoke-up doctor test
+.PHONY: help install upgrade uninstall add-php backup lint shellcheck php-lint php8-audit sql-audit exec-audit compose-config os-test dns-test kangle-test platform-test cdn status reconcile smoke smoke-up doctor test
 
 help: ## 显示可用目标
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -57,12 +57,12 @@ backup: ## 离线一致性备份（短暂停机 + 完整性校验）
 lint: shellcheck php-lint php8-audit sql-audit exec-audit compose-config ## 全量静态校验
 
 shellcheck: ## Shell 语法与静态检查（仅 error 级阻断）
-	@for f in install.sh upgrade.sh uninstall.sh add_php.sh mirror.sh dns.sh cdn.sh lib/*.sh tools/*.sh tests/*.sh kangle/entrypoint.sh kangle/healthcheck.sh; do \
+	@for f in install.sh upgrade.sh uninstall.sh add_php.sh mirror.sh dns.sh cdn.sh ep.sh auto-update.sh lib/*.sh tools/*.sh tests/*.sh kangle/entrypoint.sh kangle/healthcheck.sh; do \
 		bash -n "$$f" || exit 1; \
 	done
 	@if command -v shellcheck >/dev/null 2>&1; then \
 		shellcheck -x -S error install.sh upgrade.sh uninstall.sh add_php.sh \
-			mirror.sh dns.sh cdn.sh auto-update.sh lib/*.sh tools/*.sh tests/*.sh kangle/entrypoint.sh kangle/healthcheck.sh; \
+			mirror.sh dns.sh cdn.sh ep.sh auto-update.sh lib/*.sh tools/*.sh tests/*.sh kangle/entrypoint.sh kangle/healthcheck.sh; \
 	else echo "shellcheck 未安装，已跳过（bash -n 已通过）"; fi
 
 php-lint: ## 面板 PHP 语法检查
@@ -98,6 +98,15 @@ dns-test: ## DNS 预设/校验/渲染夹具测试（不修改系统）
 kangle-test: ## Kangle 入口/健康检查/凭据注入回归（离线）
 	@tests/kangle-test.sh
 
+platform-test: ## 平台聚合状态/控制面回归（离线）
+	@tests/platform-test.sh
+
+status: ## 平台聚合状态（人类可读）
+	@./ep.sh status
+
+reconcile: ## 幂等收敛 cron / 自动更新 / 健康
+	@./ep.sh reconcile
+
 cdn: ## CDN 运维（make cdn ARGS="status --json"）
 	@./cdn.sh $(ARGS)
 
@@ -122,4 +131,4 @@ auto-update-status: ## 查看自动更新调度与最近结果
 auto-update-schedule: ## 安装 / 更新每日定时任务
 	@./auto-update.sh --install-schedule
 
-test: lint os-test dns-test kangle-test smoke ## 兼容别名
+test: lint os-test dns-test kangle-test platform-test smoke ## 兼容别名

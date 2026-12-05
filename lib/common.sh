@@ -65,8 +65,11 @@ http_code() {
   #   mirror.sh 在所有候选源**实际都可用**的情况下误报"未能定位可用的 yum 归档源"，
   #   使 EOL 换源（v3 的 P0 能力）在 centos/centos-stream/rhel/epel 上全部失效。
   #   加 -L 后同一 URL 返回 200，候选可被正确选中。
-  local url="$1" to="${2:-8}"
-  curl -sL -o /dev/null -m "$to" -w "%{http_code}" "$url" 2>/dev/null || printf '000'
+  local url="$1" to="${2:-8}" code
+  # curl 失败时可能仍向 stdout 写了部分内容（如 "000"），这里先收集再兜底，
+  # 避免 `curl ... || printf 000` 把失败输出与兜底值拼成 "000000"。
+  code="$(curl -sL -o /dev/null -m "$to" -w "%{http_code}" "$url" 2>/dev/null)" || code=""
+  printf '%s' "${code:-000}"
 }
 
 http_ok() {
@@ -78,6 +81,51 @@ http_ok() {
 http_body() {
   # 输出响应体（用于探测 manifest 是否非空）
   curl -s -m "${2:-10}" "$1" 2>/dev/null || true
+}
+
+# ───────────────────────── 通用文本 / 文件原语 ─────────────────────────
+# JSON 字符串字段转义（不用于构造整个文档；仅用于 printf 拼装小对象）
+json_escape() {
+  local s="${1:-}"
+  s="${s//\\/\\\\}"
+  s="${s//\"/\\\"}"
+  s="${s//$'\n'/\\n}"
+  s="${s//$'\r'/\\r}"
+  s="${s//$'\t'/\\t}"
+  printf '%s' "$s"
+}
+
+# 原子写文件：stdin -> 同目录临时文件 -> chmod -> rename
+# 用法：printf '%s\n' "$content" | atomic_write /path/file 0644
+atomic_write() {
+  local path="$1" mode="${2:-0644}" dir tmp
+  dir="$(dirname "$path")"
+  mkdir -p "$dir" 2>/dev/null || return 1
+  tmp="$(mktemp "$dir/.tmp.XXXXXX" 2>/dev/null)" || return 1
+  if ! cat >"$tmp"; then
+    rm -f "$tmp"
+    return 1
+  fi
+  chmod "$mode" "$tmp" 2>/dev/null || true
+  if ! mv -f "$tmp" "$path" 2>/dev/null; then
+    rm -f "$tmp"
+    return 1
+  fi
+  return 0
+}
+
+# 读取 .env 中的键（只读，不执行文件内容）
+dotenv_get() {
+  local key="$1" file="${2:-.env}" line
+  [[ -f "$file" ]] || return 0
+  line="$(grep -E "^[[:space:]]*${key}=" "$file" 2>/dev/null | tail -1 || true)"
+  [[ -n "$line" ]] || return 0
+  line="${line#*=}"
+  line="${line%\"}"
+  line="${line#\"}"
+  line="${line%\'}"
+  line="${line#\'}"
+  printf '%s' "$line"
 }
 
 # ───────────────────────── JSON 工具保障 ─────────────────────────

@@ -100,6 +100,20 @@ PHP 请求 → runtime.php
   └─ 审计：audit.api.php（角色、目标、结果、详情）
 ```
 
+**平台控制面（宿主 `ep.sh`）**
+```
+./ep.sh status [--json]
+  ├─ 宿主：docker 容器状态/健康、80/443/3311/3312、磁盘、auto-update 状态
+  ├─ 容器：platform_ctl.php（站点/CDN 节点/证书任务/cron/DNS 记录/日志/磁盘）
+  ├─ CDN：cdn.sh status --json（节点总数/失败数/最近同步）
+  └─ DNS：dns.sh --status --json（nameserver/锁定/守护/双栈/管理器）
+./ep.sh reconcile
+  ├─ cronresync.php（重建 /etc/cron.d）
+  ├─ auto-update.sh --install-schedule（幂等）
+  ├─ DNS 守护只读检查
+  └─ platform_ctl health（DB/目录/cron/CDN 失败计数）
+```
+
 **容器健康**
 ```
 docker HEALTHCHECK → kangle/healthcheck.sh

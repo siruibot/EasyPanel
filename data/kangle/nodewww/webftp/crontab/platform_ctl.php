@@ -1,0 +1,221 @@
+<?php
+/**
+ * platform_ctl.php — 平台级状态 CLI（容器内执行）
+ *
+ * 把 Kangle / 面板 / CDN / 证书 / DNS / 计划任务的状态收敛成一个 JSON，
+ * 供宿主 ./ep.sh status 聚合，避免运维分别进容器查多套数据。
+ *
+ * 用法：
+ *   php platform_ctl.php status [--json]
+ *   php platform_ctl.php health [--json]    # 退出码 0=健康，1=有失败项
+ *   php platform_ctl.php version [--json]
+ */
+if (php_sapi_name() !== 'cli' || !isset($_SERVER['argv'])) {
+	exit('platform_ctl.php 仅支持 CLI 运行');
+}
+
+date_default_timezone_set('Asia/Shanghai');
+define('APPLICATON_ROOT', dirname(__FILE__));
+define('SYS_ROOT', dirname(dirname(__FILE__)) . '/framework');
+define('DEFAULT_CONTROL', 'index');
+include SYS_ROOT . '/runtime.php';
+
+$args = array_slice($_SERVER['argv'], 1);
+$json = false;
+$rest = array();
+
+foreach ($args as $a) {
+	if ($a === '--json') {
+		$json = true;
+	}
+	else if ($a === '-h' || $a === '--help') {
+		$rest[] = 'help';
+	}
+	else {
+		$rest[] = $a;
+	}
+}
+
+$cmd = count($rest) > 0 ? $rest[0] : 'status';
+
+function platform_emit($data, $json)
+{
+	if ($json) {
+		echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . "\n";
+		return;
+	}
+
+	if (!is_array($data)) {
+		echo $data . "\n";
+		return;
+	}
+
+	foreach ($data as $k => $v) {
+		if (is_array($v)) {
+			echo $k . ":\n";
+
+			foreach ($v as $ik => $iv) {
+				if (is_array($iv)) {
+					echo '  ' . $ik . ': ' . json_encode($iv, JSON_UNESCAPED_UNICODE) . "\n";
+				}
+				else {
+					echo '  ' . $ik . ': ' . $iv . "\n";
+				}
+			}
+		}
+		else {
+			echo $k . ': ' . $v . "\n";
+		}
+	}
+}
+
+/** 防御式计数：DAO 不可用 / 表不存在时返回 0，而不是把 CLI 打崩 */
+function platform_rows($dao, $method, $args = array())
+{
+	try {
+		$ret = daocall($dao, $method, $args);
+		return is_array($ret) ? $ret : array();
+	}
+	catch (Throwable $e) {
+		return array();
+	}
+}
+
+function platform_status()
+{
+	$setting = platform_rows('setting', 'getAll');
+	$vhosts = platform_rows('vhost', 'listVhost', array(null, 'rows', array('name', 'status')));
+	$cdn_vhosts = platform_rows('vhost', 'listCdnVhost', array(null, array('name')));
+	$nodes = platform_rows('manynode', 'get');
+	$cron = platform_rows('admincron', 'getList');
+	$cert = platform_rows('certtask', 'countByStatus');
+
+	// DNS 使用独立 dns.db；文件不存在时不要用 DAO 触发建库副作用。
+	$dns_db = isset($GLOBALS['safe_dir']) ? $GLOBALS['safe_dir'] . 'dns.db' : '';
+	$domains = ($dns_db !== '' && is_file($dns_db)) ? platform_rows('domains', 'domainList') : array();
+	$records = ($dns_db !== '' && is_file($dns_db)) ? platform_rows('records', 'recordList') : array();
+
+	$node_failed = 0;
+	$last_sync = 0;
+
+	foreach ($nodes as $n) {
+		if (isset($n['syncstatus']) && intval($n['syncstatus']) === 2) {
+			$node_failed++;
+		}
+
+		if (!empty($n['synctime']) && intval($n['synctime']) > $last_sync) {
+			$last_sync = intval($n['synctime']);
+		}
+	}
+
+	$cron_enabled = 0;
+	$cron_failed = 0;
+
+	foreach ($cron as $c) {
+		if (empty($c['enabled'])) {
+			continue;
+		}
+
+		$cron_enabled++;
+
+		if (!empty($c['last_run']) && intval($c['last_status']) !== 0) {
+			$cron_failed++;
+		}
+	}
+
+	$log = '/vhs/kangle/var/log/php-error.log';
+	$log_size = is_file($log) ? intval(@filesize($log)) : 0;
+	$log_mtime = is_file($log) ? intval(@filemtime($log)) : 0;
+
+	return array(
+		'version' => defined('EASYPANEL_VERSION') ? EASYPANEL_VERSION : '',
+		'php' => PHP_VERSION,
+		'mode' => (getenv('CDN_ONLY') === '1' || (isset($setting['KANGLE_MODE']) && $setting['KANGLE_MODE'] === 'cdn')) ? 'cdn' : 'full',
+		'local_cdn_name' => isset($setting['local_cdn_name']) ? $setting['local_cdn_name'] : '',
+		'vhosts' => array('total' => count($vhosts), 'cdn' => count($cdn_vhosts)),
+		'cdn' => array(
+			'nodes_total' => count($nodes),
+			'nodes_failed' => $node_failed,
+			'last_sync' => $last_sync > 0 ? date('Y-m-d H:i:s', $last_sync) : '',
+		),
+		'cert' => is_array($cert) ? $cert : array(),
+		'cron' => array('enabled' => $cron_enabled, 'failed' => $cron_failed),
+		'dns' => array('domains' => count($domains), 'records' => count($records)),
+		'log' => array(
+			'php_error_bytes' => $log_size,
+			'php_error_mtime' => $log_mtime > 0 ? date('Y-m-d H:i:s', $log_mtime) : '',
+		),
+		'disk' => array(
+			'free_bytes' => @disk_free_space('/vhs/kangle'),
+			'total_bytes' => @disk_total_space('/vhs/kangle'),
+		),
+	);
+}
+
+function platform_health()
+{
+	$checks = array();
+	$ok = true;
+
+	$db = null;
+
+	if (!function_exists('db_connectx')) {
+		load_lib('pub:db');
+	}
+
+	if (!empty($GLOBALS['db_cfg']['default']['dsn']) && function_exists('db_connectx')) {
+		$db = db_connectx($GLOBALS['db_cfg']['default']['dsn']);
+	}
+
+	$db_ok = false;
+
+	if ($db) {
+		try {
+			$db_ok = $db->query('SELECT 1') !== false;
+		}
+		catch (Throwable $e) {
+			$db_ok = false;
+		}
+	}
+
+	$checks['db'] = $db_ok;
+	$ok = $ok && $db_ok;
+
+	$dirs = array('/vhs/kangle/nodewww/tmp', '/vhs/kangle/var/log');
+	$writable = true;
+
+	foreach ($dirs as $d) {
+		if (!is_dir($d) || !is_writable($d)) {
+			$writable = false;
+		}
+	}
+
+	$checks['writable'] = $writable;
+	$ok = $ok && $writable;
+
+	$status = platform_status();
+	$checks['cron_failed'] = $status['cron']['failed'];
+	$checks['cdn_nodes_failed'] = $status['cdn']['nodes_failed'];
+	$checks['ok'] = $ok;
+
+	return $checks;
+}
+
+switch ($cmd) {
+case 'status':
+	platform_emit(platform_status(), $json);
+	exit(0);
+
+case 'health':
+	$h = platform_health();
+	platform_emit($h, $json);
+	exit(!empty($h['ok']) ? 0 : 1);
+
+case 'version':
+	platform_emit(array('version' => defined('EASYPANEL_VERSION') ? EASYPANEL_VERSION : '', 'php' => PHP_VERSION), $json);
+	exit(0);
+
+default:
+	echo "用法: platform_ctl.php <status|health|version> [--json]\n";
+	exit(2);
+}

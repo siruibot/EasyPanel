@@ -864,5 +864,10 @@ fi
 echo "    - acme.sh 已集成（用于 SSL 证书）"
 [[ -n "$MIRROR_BASE" ]] && echo "    - 容器构建镜像站: $MIRROR_BASE"
 echo
+echo "  日常运维："
+echo "    ./ep.sh status          # 平台聚合状态（Kangle/面板/MySQL/CDN/DNS）"
+echo "    ./ep.sh reconcile       # 幂等收敛 cron / 自动更新 / 健康检查"
+echo "    ./tools/doctor.sh       # 只读部署体检"
+echo
 echo -e "  \033[1;31m请妥善保管以上密码（尤其是随机生成时，仅此一处可见）。\033[0m"
 echo "=================================================================="
