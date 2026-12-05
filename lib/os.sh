@@ -6,12 +6,14 @@
 # 行为与原 install.sh 内联实现逐字保持一致（严格向后兼容）。
 #
 # 提供：
-#   - os_load                 —— 读取 /etc/os-release，设置 OS_ID/OS_NAME/OS_VERSION/OS_MAJOR
-#   - detect_pkg_manager      —— 设置 FAMILY(deb|rhel|unknown) 与 PKG_MGR
+#   - os_load                 —— 读取 /etc/os-release（可用 OS_RELEASE_FILE 覆盖），设置 OS_ID/OS_NAME/OS_VERSION/OS_MAJOR
+#   - detect_pkg_manager      —— 设置 FAMILY(deb|rhel|suse|arch|alpine|unknown) 与 PKG_MGR
 #   - check_version_gate      —— 设置 DEPRECATED / UNTESTED / UNSUPPORTED
 #   - install_docker_debian   —— deb 系安装 Docker CE
 #   - install_docker_rhel     —— rhel 系安装 Docker CE
+#   - install_docker_distro   —— 发行版仓库兜底（国产/衍生系统）
 #   - ensure_docker           —— 幂等确保 Docker + Compose 可用
+#   - os_preflight            —— 架构 / 容器内 / 内核 / 内存 / 磁盘 / 端口 预检
 #   - kernel_supports_bbr     —— 内核是否 >= 4.9
 #   - enable_bbr              —— 启用 TCP BBR
 #
@@ -27,35 +29,73 @@ os_load() {
   OS_NAME=""
   OS_VERSION=""
   OS_MAJOR=0
+  OS_ID_LIKE=""
 
-  if [[ -f /etc/os-release ]]; then
+  # OS_RELEASE_FILE 可覆盖，便于用夹具在任意机器上测试发行版识别
+  local osr="${OS_RELEASE_FILE:-/etc/os-release}"
+
+  if [[ -f "$osr" ]]; then
     # shellcheck source=/dev/null
-    . /etc/os-release
+    . "$osr"
     OS_ID="${ID:-}"
     OS_NAME="${NAME:-}"
     OS_VERSION="${VERSION_ID:-}"
+    OS_ID_LIKE="${ID_LIKE:-}"
     OS_MAJOR="${OS_VERSION%%.*}"
+    [[ "$OS_MAJOR" =~ ^[0-9]+$ ]] || OS_MAJOR=0
   fi
 }
 
 # 基于已 source 的 ID / ID_LIKE / VERSION_ID 推断家族与包管理器。
+# 先按 ID/ID_LIKE 关键词归类，再按实际存在的包管理器兜底，覆盖国内外衍生发行版。
 detect_pkg_manager() {
   FAMILY="unknown"
   PKG_MGR="unknown"
 
   local hay
-  hay="$(echo "${ID:-} ${ID_LIKE:-}" | tr '[:upper:]' '[:lower:]')"
+  hay=" $(echo "${ID:-} ${ID_LIKE:-}" | tr '[:upper:]' '[:lower:]') "
 
+  # Debian 系（含 Deepin / UOS / Mint 等衍生）
   case "$hay" in
-    *debian*|*ubuntu*|*linuxmint*|*raspbian*|*kali*)
+    *debian*|*ubuntu*|*linuxmint*|*raspbian*|*kali*|*deepin*|*uniontech*|*uos*)
       FAMILY="deb"
       PKG_MGR="apt"
       return 0
       ;;
   esac
 
+  # SUSE 系
   case "$hay" in
-    *rhel*|*centos*|*fedora*|*ol*|*oracle*|*amzn*|*alma*|*rocky*)
+    *suse*|*sles*|*sled*|*opensuse*)
+      FAMILY="suse"
+      PKG_MGR="zypper"
+      return 0
+      ;;
+  esac
+
+  # Arch 系
+  case "$hay" in
+    *arch*|*manjaro*|*endeavouros*|*garuda*)
+      FAMILY="arch"
+      PKG_MGR="pacman"
+      return 0
+      ;;
+  esac
+
+  # Alpine（宿主可用，但容器仍为 glibc 镜像）
+  case "$hay" in
+    *alpine*)
+      FAMILY="alpine"
+      PKG_MGR="apk"
+      return 0
+      ;;
+  esac
+
+  # RHEL 系：包含国际发行版与国内主流衍生版
+  case "$hay" in
+    *rhel*|*centos*|*fedora*|*ol*|*oracle*|*amzn*|*alma*|*rocky*|\
+    *anolis*|*opencloudos*|*tencentos*|*openeuler*|*euleros*|*alinux*|*alibaba*|\
+    *kylin*|*neokylin*|*bclinux*|*hce*)
       FAMILY="rhel"
       if command -v dnf >/dev/null 2>&1; then
         PKG_MGR="dnf"
@@ -66,8 +106,20 @@ detect_pkg_manager() {
       ;;
   esac
 
-  FAMILY="unknown"
-  PKG_MGR="unknown"
+  # 兜底：按实际存在的包管理器判定（适配未写明 ID_LIKE 的国产/定制系统）
+  if command -v apt-get >/dev/null 2>&1; then
+    FAMILY="deb"; PKG_MGR="apt"; return 0
+  elif command -v dnf >/dev/null 2>&1; then
+    FAMILY="rhel"; PKG_MGR="dnf"; return 0
+  elif command -v yum >/dev/null 2>&1; then
+    FAMILY="rhel"; PKG_MGR="yum"; return 0
+  elif command -v zypper >/dev/null 2>&1; then
+    FAMILY="suse"; PKG_MGR="zypper"; return 0
+  elif command -v pacman >/dev/null 2>&1; then
+    FAMILY="arch"; PKG_MGR="pacman"; return 0
+  elif command -v apk >/dev/null 2>&1; then
+    FAMILY="alpine"; PKG_MGR="apk"; return 0
+  fi
 }
 
 # 设置版本门禁标志：DEPRECATED / UNTESTED / UNSUPPORTED。
@@ -77,6 +129,9 @@ check_version_gate() {
   UNSUPPORTED=0
   UNSUPPORTED_REASON=""
 
+  local major="${OS_MAJOR:-0}"
+  [[ "$major" =~ ^[0-9]+$ ]] || major=0
+
   if [[ "$FAMILY" == "deb" ]]; then
     local is_ubuntu=0
     case " $(echo "${ID:-} ${ID_LIKE:-}" | tr '[:upper:]' '[:lower:]') " in
@@ -84,10 +139,9 @@ check_version_gate() {
     esac
 
     if [[ "$is_ubuntu" -eq 1 ]]; then
-      local major minor ver
-      major="$(echo "${OS_VERSION:-}" | cut -d. -f1)"
+      local minor ver
       minor="$(echo "${OS_VERSION:-}" | cut -d. -f2)"
-      major="${major:-0}"; minor="${minor:-0}"
+      minor="${minor:-0}"
       ver=$(( major * 100 + minor ))
       if (( ver < 1604 )); then
         UNSUPPORTED=1
@@ -97,9 +151,7 @@ check_version_gate() {
       elif (( ver > 2604 )); then
         UNTESTED=1
       fi
-    else
-      local major="${OS_MAJOR:-0}"
-      major="${major:-0}"
+    elif [[ "${ID:-}" == "debian" ]]; then
       if (( major < 9 )); then
         UNSUPPORTED=1
         UNSUPPORTED_REASON="Debian ${major}：Docker CE 官方 apt 仓库最早支持 Debian 9(stretch)，本版本无可用源"
@@ -108,10 +160,11 @@ check_version_gate() {
       elif (( major > 13 )); then
         UNTESTED=1
       fi
+    else
+      # Deepin / UOS 等 Debian 衍生：版本号与 Debian 不对应，按测试矩阵外处理
+      UNTESTED=1
     fi
   elif [[ "$FAMILY" == "rhel" ]]; then
-    local major="${OS_MAJOR:-0}"
-    major="${major:-0}"
     if [[ "$OS_ID" == "centos" || "$OS_ID" == "centos-linux" ]]; then
       if (( major <= 6 )); then
         UNSUPPORTED=1
@@ -123,6 +176,10 @@ check_version_gate() {
       DEPRECATED=1
     elif [[ "$OS_ID" == "alinux" || "$OS_ID" == "alinux3" ]]; then
       :
+    elif [[ "$OS_ID" =~ ^(anolis|opencloudos|tencentos|openeuler|euleros|kylin|neokylin|bclinux|hce)$ ]]; then
+      # 国产 RHEL 衍生：版本号体系各异（如 TencentOS 3、Kylin V10），
+      # 不按 major 推断可用性，统一标记为测试矩阵外，由发行版仓库兜底安装。
+      UNTESTED=1
     elif (( major <= 6 )) && [[ "$OS_ID" != "ol" && "$OS_ID" != "oracle" && "$OS_ID" != "amzn" && "$OS_ID" != "alinux" && "$OS_ID" != "alinux3" ]]; then
       UNSUPPORTED=1
       UNSUPPORTED_REASON="${OS_NAME} ${OS_VERSION}：Docker CE 官方无对应仓库，无法自动安装 Docker"
@@ -131,6 +188,23 @@ check_version_gate() {
     elif (( major > 10 )) && [[ "$OS_ID" != "fedora" && "$OS_ID" != "amzn" ]]; then
       UNTESTED=1
     fi
+  elif [[ "$FAMILY" == "suse" ]]; then
+    if [[ "$OS_ID" == "opensuse-leap" || "$OS_ID" == "opensuse" ]]; then
+      local minor
+      minor="$(echo "${OS_VERSION:-}" | cut -d. -f2)"
+      minor="${minor:-0}"
+      if (( major < 15 || (major == 15 && minor < 4) )); then
+        DEPRECATED=1
+      fi
+    else
+      # SLES / SLED 等商业版本差异较大，按测试矩阵外处理
+      UNTESTED=1
+    fi
+  elif [[ "$FAMILY" == "arch" ]]; then
+    UNTESTED=1
+  elif [[ "$FAMILY" == "alpine" ]]; then
+    # Alpine 可作为宿主，但容器仍是 glibc 镜像，属实验性支持
+    UNTESTED=1
   fi
 }
 
@@ -201,6 +275,44 @@ install_docker_rhel() {
   fi
 }
 
+install_docker_suse() {
+  zypper --non-interactive --gpg-auto-import-keys refresh >/dev/null 2>&1 || true
+  zypper --non-interactive install docker docker-compose
+}
+
+install_docker_arch() {
+  pacman -Sy --noconfirm docker docker-compose
+}
+
+install_docker_alpine() {
+  apk add --no-cache docker docker-cli-compose 2>/dev/null \
+    || apk add --no-cache docker docker-compose
+}
+
+# 发行版仓库兜底：官方 Docker CE 仓库不覆盖的国产/衍生系统走这里
+install_docker_distro() {
+  case "$FAMILY" in
+    deb)
+      apt-get update || true
+      apt-get install -y docker.io docker-compose-v2 2>/dev/null \
+        || apt-get install -y docker.io docker-compose
+      ;;
+    rhel)
+      if [[ "$PKG_MGR" == "dnf" ]]; then
+        dnf install -y docker docker-compose-plugin 2>/dev/null \
+          || dnf install -y docker docker-compose
+      else
+        yum install -y docker docker-compose-plugin 2>/dev/null \
+          || yum install -y docker docker-compose
+      fi
+      ;;
+    suse) install_docker_suse ;;
+    arch) install_docker_arch ;;
+    alpine) install_docker_alpine ;;
+    *) return 1 ;;
+  esac
+}
+
 ensure_docker() {
   if command -v docker >/dev/null 2>&1; then
     if docker info >/dev/null 2>&1; then
@@ -215,24 +327,93 @@ ensure_docker() {
   fi
 
   log "开始安装 Docker Engine + Compose 插件..."
+  local installed=0
   case "$FAMILY" in
     deb)
-      install_docker_debian "$OS_ID"
+      if install_docker_debian "$OS_ID"; then installed=1; fi
       ;;
     rhel)
-      install_docker_rhel
+      if install_docker_rhel; then installed=1; fi
+      ;;
+    suse | arch | alpine)
+      : # 直接走发行版仓库
       ;;
     *)
       die "当前发行版未实现自动安装 Docker，请手动安装后重试。"
       ;;
   esac
 
-  systemctl enable --now docker
+  if [[ "$installed" -ne 1 ]]; then
+    warn "官方 Docker 仓库安装不可用，改用发行版仓库（版本可能较旧）..."
+    if ! install_docker_distro; then
+      die "Docker 自动安装失败。请参考 https://docs.docker.com/engine/install/ 手动安装后重试。"
+    fi
+  fi
+
+  # 服务管理：systemd 为主，Alpine 走 OpenRC
+  if command -v systemctl >/dev/null 2>&1; then
+    systemctl enable --now docker >/dev/null 2>&1 || true
+  elif command -v rc-update >/dev/null 2>&1; then
+    rc-update add docker default >/dev/null 2>&1 || true
+    service docker start >/dev/null 2>&1 || true
+  fi
 
   if ! docker info >/dev/null 2>&1; then
     die "Docker 安装后无法启动，请检查系统日志。"
   fi
   ok "Docker 安装完成并已启动"
+}
+
+# ───────────────────────── 宿主预检 ─────────────────────────
+# 非致命检查：架构、容器内环境、内核、内存、磁盘、init 系统与端口占用。
+# 只告警不阻断，避免在定制系统上误杀可用环境。
+os_preflight() {
+  HOST_ARCH="$(uname -m)"
+  case "$HOST_ARCH" in
+    x86_64 | amd64) ;;
+    aarch64 | arm64) warn "当前架构 ${HOST_ARCH}：kangle 镜像当前仅验证 x86_64，可能无法启动" ;;
+    *) warn "当前架构 ${HOST_ARCH} 未经验证，如启动失败请换用 x86_64" ;;
+  esac
+
+  if [[ -f /.dockerenv || -f /run/.containerenv ]]; then
+    warn "检测到当前环境本身运行在容器内，Docker-in-Docker 不受支持"
+  fi
+
+  local k_major k_minor
+  k_major="$(uname -r | cut -d. -f1)"
+  k_minor="$(uname -r | cut -d. -f2)"
+  k_major="${k_major:-0}"; k_minor="${k_minor:-0}"
+  if (( k_major < 3 || (k_major == 3 && k_minor < 10) )); then
+    warn "内核 $(uname -r) 低于 Docker 建议的 3.10，可能无法运行"
+  fi
+
+  local mem_kb
+  mem_kb="$(awk '/MemTotal/{print $2}' /proc/meminfo 2>/dev/null || echo 0)"
+  if [[ "$mem_kb" =~ ^[0-9]+$ ]] && (( mem_kb > 0 && mem_kb < 1048576 )); then
+    warn "可用内存不足 1GB（当前 $((mem_kb / 1024))MB），面板与 MySQL 可能 OOM"
+  fi
+
+  local avail_kb
+  avail_kb="$(df -Pk /var/lib/docker 2>/dev/null | awk 'NR==2{print $4}' || true)"
+  [[ "$avail_kb" =~ ^[0-9]+$ ]] || avail_kb="$(df -Pk / 2>/dev/null | awk 'NR==2{print $4}' || true)"
+  if [[ "$avail_kb" =~ ^[0-9]+$ ]] && (( avail_kb < 5242880 )); then
+    warn "可用磁盘不足 5GB（当前 $((avail_kb / 1024))MB），镜像构建与备份可能失败"
+  fi
+
+  if ! command -v systemctl >/dev/null 2>&1 && ! command -v rc-update >/dev/null 2>&1; then
+    warn "未检测到 systemd / OpenRC，Docker 服务需手动启动"
+  fi
+
+  if command -v ss >/dev/null 2>&1; then
+    local p
+    for p in 80 443 3311 3312 3313; do
+      if ss -ltn 2>/dev/null | awk '{print $4}' | grep -qE "[:.]${p}$"; then
+        warn "端口 ${p} 已被占用，安装后可能无法启动"
+      fi
+    done
+  fi
+
+  return 0
 }
 
 # ───────────────────────── BBR ─────────────────────────

@@ -4,6 +4,7 @@
 #
 # 提供：
 #   - compose_detect / compose_require —— 统一 Docker Compose（plugin 优先，v1 回退）
+#   - compose_available / docker_ready —— 安装前可用的 Compose / Docker 判定
 #   - compose_mode_args              —— 按 full / cdn 模式生成 COMPOSE_ARGS 数组
 #   - read_env_var                   —— 读取 .env 变量（去引号，绝不回显敏感值）
 #   - wait_port                      —— 端口 HTTP 就绪等待
@@ -34,6 +35,20 @@ compose_detect() {
 compose_require() {
   compose_detect && return 0
   die "未检测到可用的 Docker Engine 与 Compose 插件，请先安装并启动 Docker。"
+}
+
+# 仅判断 Compose 是否可用（不依赖 daemon，供安装前门禁使用）
+compose_available() {
+  command -v docker >/dev/null 2>&1 && docker compose version >/dev/null 2>&1 && return 0
+  command -v docker-compose >/dev/null 2>&1 && return 0
+  return 1
+}
+
+# Docker daemon + Compose 均可用（兼容 docker-compose v1 的老系统）
+docker_ready() {
+  command -v docker >/dev/null 2>&1 \
+    && docker info >/dev/null 2>&1 \
+    && compose_available
 }
 
 # ───────────────────────── 编排文件解析 ─────────────────────────

@@ -20,17 +20,19 @@
 ## 文档
 
 - [架构总览](docs/architecture.md)：分层、请求链路、数据与安全边界
+- [系统兼容矩阵](docs/compatibility.md)：国际 + 国产发行版与验证状态
 - [迁移与演进方案](docs/migration-plan.md)：CentOS 7 / PHP 8 / 编排去重
 - [变更记录](CHANGELOG.md)
 
 ## 支持的发行版
 
-本项目仅支持 **deb 系** 与 **rhel 系** 发行版（包管理器为 `apt` / `dnf` / `yum`）。**不支持 Alpine、不支持 openSUSE。**
+支持 **deb / rhel / suse / arch / alpine** 五类包管理家族，覆盖国际主流发行版与国产衍生系统（麒麟、统信、龙蜥、OpenCloudOS、openEuler、TencentOS、阿里云 Linux 等）。完整版本矩阵与验证状态见 [docs/compatibility.md](docs/compatibility.md)。
 
-**deb 系（Debian / Ubuntu 及衍生，如 Linux Mint）**
+**deb 系（Debian / Ubuntu 及衍生，如 Linux Mint、Deepin、UOS）**
 
 - ✅ Debian 11 / 12 / 13
 - ✅ Ubuntu 20.04 / 22.04 / 24.04 / 26.04 LTS（及衍生 deb 系）
+- 🟡 Deepin / UOS：走 Debian 兼容路径
 - ⚠️ Debian ≤ 10、Ubuntu ≤ 18.04：已 EOL，仍可用但不推荐
 
 **rhel 系（CentOS / RHEL / AlmaLinux / Rocky / Oracle Linux / Amazon Linux / Fedora）**
@@ -44,10 +46,24 @@
 - ✅ Fedora
 - ⚠️ CentOS 6 / 7 / 8、CentOS Stream 8、RHEL 7：已 EOL，仍可用但不推荐
 
+**国产 RHEL 衍生（🟡 可用未测，走发行版仓库兜底）**
+
+- 银河麒麟 Kylin V10 / V11、中标麒麟 NeoKylin 7
+- OpenCloudOS 8 / 9、Anolis OS 7 / 8、TencentOS Server 2 / 3
+- openEuler 20.03 / 22.03 / 24.03、EulerOS、Alibaba Cloud Linux 2 / 3、BClinux、HCE
+
+**其他家族**
+
+- 🟡 openSUSE Leap 15.4+、SLES 15：`zypper` 安装
+- 🟡 Arch / Manjaro：`pacman` 安装
+- 🟡 Alpine 宿主机（实验性）：`apk` 安装，容器仍为 glibc 镜像
+
 **说明**
 
 - 内核版本 < 4.9 时，安装脚本会**自动隐藏 BBR 选项**（TCP BBR 需内核 ≥ 4.9）。
-- 未在上述清单中的发行版：若已预装 Docker Engine + Compose 插件，可直接运行安装脚本；否则需参考 [Docker 官方文档](https://docs.docker.com/engine/install/) 手动安装 Docker 后重跑。
+- 安装前会执行宿主预检（架构 / 容器内环境 / 内核 / 内存 / 磁盘 / 端口），仅告警不阻断。
+- 未在清单中的发行版：若已预装 Docker Engine + Compose（含 v1），可直接运行；否则需参考 [Docker 官方文档](https://docs.docker.com/engine/install/) 手动安装后重跑。
+- kangle 镜像当前仅验证 `x86_64`；Windows / macOS 宿主不支持。
 
 ### 支持边界（EOL / 换源 / 装 Docker 三栏对照）
 
@@ -229,6 +245,7 @@ cd /opt/kangle-build
 │   └── smoke.sh            # 冒烟测试：--static 静态 / --up 真实起容器
 ├── docs/
 │   ├── architecture.md     # 分层架构、请求链路、数据与安全边界
+│   ├── compatibility.md    # 国际 / 国产发行版兼容矩阵
 │   └── migration-plan.md   # CentOS 7 / PHP 8 / 编排去重演进方案
 ├── data/                   # 持久化数据（bind 挂载）
 │   ├── kangle/             # Kangle / EasyPanel 配置与站点数据

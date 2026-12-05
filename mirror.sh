@@ -91,20 +91,10 @@ if [[ -z "$CODENAME" ]]; then
   CODENAME="${UBUNTU_CODENAME:-${DEBIAN_CODENAME:-}}"
 fi
 
-FAMILY="unknown"; PKG_MGR="unknown"
-detect_family() {
-  local hay; hay="$(echo "$OS_ID $OS_LIKE" | tr '[:upper:]' '[:lower:]')"
-  case "$hay" in
-    *debian*|*ubuntu*|*linuxmint*|*raspbian*|*kali*) FAMILY="deb"; PKG_MGR="apt"; return ;;
-  esac
-  case "$hay" in
-    *rhel*|*centos*|*fedora*|*ol*|*oracle*|*amzn*|*alma*|*rocky*|*scientific*)
-      FAMILY="rhel"
-      if command -v dnf >/dev/null 2>&1; then PKG_MGR="dnf"; else PKG_MGR="yum"; fi
-      return ;;
-  esac
-}
-detect_family
+# 复用 lib/os.sh 的家族识别，避免与安装脚本出现两份逻辑漂移
+# shellcheck source=/dev/null
+source "$PROJECT_DIR/lib/os.sh"
+detect_pkg_manager
 
 [[ "$CHECK_ONLY" -eq 0 && "$DO_RESTORE" -eq 0 ]] && require_root
 
@@ -478,6 +468,17 @@ derive_docker_repo() {
     alinux|alinux3)
       # 阿里云 Linux 兼容 RHEL 8，使用 centos/8 仓库（download.docker.com/linux/centos/8 实测 200）
       repo="centos"; rel="8" ;;
+    anolis|opencloudos|euleros|kylin|neokylin|bclinux|hce)
+      # 国产 RHEL 衍生：按兼容大版本映射到 centos/{7,8,9}
+      repo="centos"; rel="8" ;;
+    tencentos)
+      # TencentOS 2 -> centos/7，3 -> centos/8
+      repo="centos"
+      if (( OS_MAJOR >= 3 )); then rel="8"; else rel="7"; fi ;;
+    openeuler)
+      # 20.03/22.03 -> centos/8，24.03+ -> centos/9
+      repo="centos"
+      if (( OS_MAJOR >= 24 )); then rel="9"; else rel="8"; fi ;;
     centos-stream|centos_stream)
       (( OS_MAJOR >= 9 )) && rel="9"    # Stream 9 用 centos/9 仓库
       ;;

@@ -13,6 +13,8 @@
 - `tools/sql-audit.sh`：SQL 注入面静态审计，`--strict` 作为 CI 门禁。
 - `tools/exec-audit.sh`：命令 / 文件 / 反序列化攻击面审计，含 shell 拼接人工复核清单。
 - `docs/architecture.md`：分层架构、请求链路、数据与安全边界总览。
+- `docs/compatibility.md`：国际 + 国产发行版兼容矩阵与新增适配指引。
+- `tests/os-detect.sh`：发行版识别 / 版本门禁夹具测试，`make os-test`。
 - `upgrade.sh`：升级后优先等待容器 healthcheck 变为 healthy，旧镜像自动回退端口探测。
 - `tools/php8-audit.sh`：PHP 8 兼容性静态审计，`--strict` 可作为迁移门禁。
 - CI：`bash -n`、`shellcheck(error)`、`php -l`、`compose config`、PHP 8 审计。
@@ -44,6 +46,12 @@
 - `sysinfo.lib.php` 用动态属性访问替代 `eval`，并对属性名做标识符校验。
 - zip 解压增加 zip-slip 预校验与解压后符号链接检测；上传导入增加 `is_uploaded_file` 校验。
 - 面板全局增加 `X-Content-Type-Options` / `X-Frame-Options` / `Referrer-Policy` 安全响应头。
+- 系统适配层扩展至 deb / rhel / suse / arch / alpine，覆盖麒麟、统信、龙蜥、
+  OpenCloudOS、openEuler、TencentOS、阿里云 Linux 等国产衍生。
+- Docker 官方仓库不可用时自动回退发行版仓库；Compose 门禁兼容 `docker-compose` v1。
+- `mirror.sh` 复用 `lib/os.sh` 家族识别，消除两份检测逻辑；国产衍生 Docker 源
+  按兼容大版本映射到 `centos/{7,8,9}`。
+- 安装前新增宿主预检：架构、容器内环境、内核、内存、磁盘、init 与端口占用。
 - 修正 `define(TPL_ROOT)` 常量名与重复拼接的页面标题。
 
 ## [2.6.30]

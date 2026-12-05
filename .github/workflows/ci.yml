@@ -41,6 +41,9 @@ jobs:
       - name: 命令/文件攻击面审计
         run: tools/exec-audit.sh --strict
 
+      - name: 发行版识别测试
+        run: tests/os-detect.sh
+
   php:
     name: PHP ${{ matrix.php }} 语法检查
     runs-on: ubuntu-latest

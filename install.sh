@@ -232,7 +232,7 @@ detect_pkg_manager
 
 if [[ "$FAMILY" == "unknown" ]]; then
   # 未知发行版兜底：若已装且可用的 Docker 则直接进入安装，否则给出文档链接并优雅退出
-  if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1 && docker compose version >/dev/null 2>&1; then
+  if docker_ready; then
     warn "当前发行版不在支持清单，但检测到 Docker 已安装，将直接进入安装"
     SKIP_DOCKER_INSTALL=1
   else
@@ -253,7 +253,7 @@ else
     echo -e "\033[1;31m[UNSUPPORTED]\033[0m $UNSUPPORTED_REASON"
     if [[ "$ALLOW_UNSUPPORTED" -eq 1 ]]; then
       warn "--allow-unsupported 已指定，强制继续（Docker 安装大概率失败，风险自负）"
-    elif command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1 && docker compose version >/dev/null 2>&1; then
+    elif docker_ready; then
       warn "检测到本机已有可用的 Docker + Compose，跳过 Docker 安装并继续"
       SKIP_DOCKER_INSTALL=1
     else
@@ -261,6 +261,9 @@ else
     fi
   fi
 fi
+
+# 宿主预检：架构 / 容器内环境 / 内核 / 内存 / 磁盘 / init / 端口（仅告警，不阻断）
+os_preflight
 
 # ───────────────────────── Docker 安装 ─────────────────────────
 # 安装实现见 lib/os.sh（install_docker_debian / install_docker_rhel / ensure_docker）

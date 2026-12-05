@@ -8,7 +8,7 @@ SHELL := /bin/bash
 ARGS  ?=
 
 .DEFAULT_GOAL := help
-.PHONY: help install upgrade uninstall add-php backup lint shellcheck php-lint php8-audit sql-audit exec-audit compose-config smoke smoke-up doctor test
+.PHONY: help install upgrade uninstall add-php backup lint shellcheck php-lint php8-audit sql-audit exec-audit compose-config os-test smoke smoke-up doctor test
 
 help: ## 显示可用目标
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -89,6 +89,9 @@ sql-audit: ## SQL 注入面静态审计（高危项阻断）
 exec-audit: ## 命令/文件/反序列化攻击面审计（高危项阻断）
 	@tools/exec-audit.sh --strict
 
+os-test: ## 发行版识别与版本门禁夹具测试
+	@tests/os-detect.sh
+
 smoke: ## 静态冒烟（无 Docker 也可跑）
 	@tests/smoke.sh --static
 
@@ -98,4 +101,4 @@ smoke-up: ## 真实起容器冒烟（构建 + 健康 + HTTP + SQLite）
 doctor: ## 只读部署体检（容器 / 端口 / 磁盘 / 备份）
 	@tools/doctor.sh
 
-test: lint smoke ## 兼容别名
+test: lint os-test smoke ## 兼容别名
