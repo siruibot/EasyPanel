@@ -265,6 +265,9 @@ fi
 # 容器内 Kangle 以 root 运行（config.xml <run user=''/>），不影响服务。
 chmod 600 /vhs/kangle/etc/config.xml /vhs/kangle/etc/node.cfg.php 2>/dev/null || true
 
+# vhs.db 含口令哈希、站点与远程备份凭据，连同日志/预写文件一并收紧。
+chmod 600 /vhs/kangle/etc/vhs.db* 2>/dev/null || true
+
 # 注册 easypanel sync_flow 定时任务（内嵌 php，自带 mysql 驱动，可连 mysql 容器）
 if [ -n "$PHP_BIN" ] && [ -f /vhs/kangle/nodewww/webftp/framework/shell.php ]; then
 cat > /etc/cron.d/ep_sync_flow <<EOF

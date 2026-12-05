@@ -8,6 +8,13 @@ function db_connectx($dsn)
 		// "database is locked"，表现为后台偶发保存失败。这里统一退避 5s，
 		// 只影响锁等待，不改变数据语义与事务边界。
 		if (stripos($dsn, 'sqlite:') === 0) {
+			$dbfile = substr($dsn, 7);
+
+			// vhs.db 含口令哈希、站点与远程备份凭据，限制为仅属主可读写。
+			if (basename($dbfile) === 'vhs.db' && is_file($dbfile)) {
+				@chmod($dbfile, 0600);
+			}
+
 			try {
 				$link->exec('PRAGMA busy_timeout = 5000');
 			}

@@ -103,6 +103,12 @@ has docker-compose.yml 'pids_limit: 1024' \
   && ok "MySQL 容器 PID 上限" || bad "MySQL 容器缺 PID 上限"
 has kangle/entrypoint.sh 'chmod 600 /vhs/kangle/etc/config.xml' \
   && ok "config.xml 启动后收紧 600" || bad "config.xml 未收紧权限"
+if grep -Fq 'chmod 600 /vhs/kangle/etc/vhs.db*' "$ROOT/kangle/entrypoint.sh" \
+   && grep -Fq 'chmod($dbfile, 0600)' "$ROOT/data/kangle/nodewww/webftp/framework/lib/db.lib.php"; then
+  ok "vhs.db 权限收紧 600"
+else
+  bad "vhs.db 权限未收紧"
+fi
 if [[ ! -x "$ROOT/data/kangle/etc/config.xml" ]]; then
   ok "仓库 config.xml 无可执行位"
 else

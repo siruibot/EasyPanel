@@ -177,6 +177,8 @@
 ### Fixed
 - Kangle `config.xml` 启动后强制 `chmod 600`，并移除仓库文件的可执行位；避免宿主
   多用户环境读取明文管理员口令。
+- `vhs.db` 启动及每次连接时收紧为 `0600`（含 WAL/journal），避免宿主多用户读取口令
+  哈希、站点数据与远程备份凭据。
 - DA API 鉴权缺口：`CMD_API_MODIFY_USER` 未调用 `checkAuth()`，未授权请求可直接修改站点
   产品；`CMD_API_MANAGE_RESELLER_PACKAGES` / `CMD_ACCOUNT_RESELLER` 同步补鉴权；登录与
   改包关键参数改为标量校验，畸形数组输入不再触发警告或 500。
