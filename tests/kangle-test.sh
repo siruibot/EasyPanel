@@ -110,6 +110,9 @@ has data/kangle/nodewww/webftp/admin/control/session.ctl.php 'img_input !== $img
 has data/kangle/nodewww/webftp/vhost/control/session.ctl.php 'img_input !== $img_expected' && ok "用户端验证码严格比较" || bad "用户端验证码仍用宽松比较"
 grep -Fq "unset(\$_SESSION['admin_img_number'])" "$ROOT/data/kangle/nodewww/webftp/admin/control/session.ctl.php" && ok "管理端验证码一次性使用" || bad "管理端验证码可重放"
 grep -Fq "unset(\$_SESSION['vhost_img_number'])" "$ROOT/data/kangle/nodewww/webftp/vhost/control/session.ctl.php" && ok "用户端验证码一次性使用" || bad "用户端验证码可重放"
+# ── phpMyAdmin 配置：权限与生成模板安全 ─────────────────
+has data/kangle/nodewww/webftp/admin/control/nodes.ctl.php 'chmod($phpmyadmin_cfg, 0600)' && ok "phpMyAdmin 配置 0600" || bad "phpMyAdmin 配置权限未收紧"
+grep -Fq 'preg_replace' "$ROOT/data/kangle/nodewww/webftp/admin/control/nodes.ctl.php" && ok "phpMyAdmin host 白名单过滤" || bad "phpMyAdmin host 未过滤"
 if grep -q "passwd=' \. \$this->db_passwd" data/kangle/nodewww/webftp/framework/api/restore.api.php; then
   bad "恢复日志仍打印数据库口令"
 else

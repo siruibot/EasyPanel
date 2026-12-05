@@ -280,15 +280,26 @@ class NodesControl extends Control
 
 		$tpl = tpl::template_config(dirname(dirname(__FILE__)) . '/template_config/');
 		$node = $GLOBALS['node_cfg'][$name];
+		/* 该模板直接生成 PHP 源码：host 非白名单字符 / 非数字端口会破坏语法，
+		 * 甚至被拼成额外 PHP 语句。写入前统一收敛。 */
+		if (isset($node['db_host'])) {
+			$node['db_host'] = preg_replace('/[^A-Za-z0-9_.:\-]/', '', strval($node['db_host']));
+		}
+		if (isset($node['db_port'])) {
+			$node['db_port'] = intval($node['db_port']);
+		}
 		$tpl->assign('node', $node);
 		$tpl->assign('db_skey', getRandPasswd(29));
 		$tpl->assign('auth_type', extension_loaded('mcrypt') ? 'cookie' : 'http');
 		$phpmyadmin_config = $tpl->fetch('phpmyadmin_config.html');
-		$fp = fopen(dirname($GLOBALS['safe_dir']) . '/nodewww/dbadmin/mysql/config.inc.php', 'wb');
+		$phpmyadmin_cfg = dirname($GLOBALS['safe_dir']) . '/nodewww/dbadmin/mysql/config.inc.php';
+		$fp = fopen($phpmyadmin_cfg, 'wb');
 
 		if ($fp) {
 			fwrite($fp, $phpmyadmin_config);
 			fclose($fp);
+			/* 含 MySQL 账号与 blowfish secret，仅属主可读。 */
+			@chmod($phpmyadmin_cfg, 0600);
 		}
 
 		if ($_SESSION['setup_wizard'] == 1) {
