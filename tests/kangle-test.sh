@@ -62,6 +62,21 @@ has data/kangle/nodewww/webftp/framework/runtime.php 'is_file($model_file)' && o
 has data/kangle/nodewww/webftp/framework/runtime.php 'ep_session_dir' && ok "会话目录有兜底创建" || bad "会话目录无兜底"
 has data/kangle/nodewww/webftp/framework/runtime.php 'chmod($file, 0600)' && ok "错误日志仅属主可读" || bad "错误日志权限未收紧"
 
+# ── 备份 / 恢复口令链路 ─────────────────────────────────
+has data/kangle/nodewww/webftp/framework/api/backup.api.php 'function mysqlEnv' && ok "备份使用 MYSQL_PWD 环境变量" || bad "备份未使用 MYSQL_PWD"
+has data/kangle/nodewww/webftp/framework/api/restore.api.php 'function mysqlEnv' && ok "恢复使用 MYSQL_PWD 环境变量" || bad "恢复未使用 MYSQL_PWD"
+if grep -q "passwd=' \. \$this->db_passwd" data/kangle/nodewww/webftp/framework/api/restore.api.php; then
+  bad "恢复日志仍打印数据库口令"
+else
+  ok "恢复日志不打印数据库口令"
+fi
+has data/kangle/nodewww/webftp/framework/api/restore.api.php 'escapeshellarg($val)' && ok "恢复命令参数已转义" || bad "恢复命令参数未转义"
+if grep -q 'cmd2\[7\]' data/kangle/nodewww/webftp/framework/api/backup.api.php; then
+  bad "备份仍引用未初始化 cmd2"
+else
+  ok "备份无未初始化变量"
+fi
+
 # ── entrypoint 关键结构 ─────────────────────────────────
 has kangle/entrypoint.sh 'trap .*TERM' && ok "entrypoint 注册 TERM trap" || bad "entrypoint 缺 TERM trap"
 has kangle/entrypoint.sh 'kangle_running' && ok "entrypoint 有进程看护" || bad "entrypoint 缺进程看护"

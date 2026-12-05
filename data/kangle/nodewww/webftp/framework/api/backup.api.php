@@ -1166,15 +1166,12 @@ class BackupAPI extends API
 		return $this->mysql_bin_dir . $filename;
 	}
 
-	private function getMysqldumpCmdArray()
+	private function mysqlEnv()
 	{
-		$mysqldumpexe = 'mysqldump';
-
-		if ($this->os == 'win') {
-			$mysqldumpexe .= '.exe';
+		// Linux 下通过环境变量传口令，避免出现在 exec 的 argv / ps 中。
+		if ($this->os != 'win') {
+			@putenv('MYSQL_PWD=' . $this->db_passwd);
 		}
-
-		$cmd = array($mysqldumpexe, '-f', '-h', $this->db_host);
 	}
 
 	private function getMysqldumpChCmd()
@@ -1186,7 +1183,12 @@ class BackupAPI extends API
 			$cmd = $this->kangle_bin_dir . 'mysqldump';
 		}
 
-		$cmd .= ' -f -h ' . $this->db_host . ' -u ' . $this->db_user . ' -p' . $this->db_passwd;
+		$this->mysqlEnv();
+		$cmd .= ' -f -h ' . $this->db_host . ' -u ' . escapeshellarg($this->db_user);
+		if ($this->os == 'win') {
+			$cmd .= ' -p' . $this->db_passwd;
+		}
+
 		return $cmd;
 	}
 
@@ -1199,7 +1201,12 @@ class BackupAPI extends API
 			$cmd .= '.exe';
 		}
 
-		$cmd .= '" -f -h ' . $this->db_host . ' -u ' . $this->db_user . ' -p' . $this->db_passwd;
+		$this->mysqlEnv();
+		$cmd .= '" -f -h ' . $this->db_host . ' -u ' . escapeshellarg($this->db_user);
+		if ($this->os == 'win') {
+			$cmd .= ' -p' . $this->db_passwd;
+		}
+
 		return $cmd;
 	}
 
@@ -1222,10 +1229,6 @@ class BackupAPI extends API
 
 		if ($this->os == 'win') {
 			$cmd[] = '-ssw';
-		}
-
-		if ($this->os == 'win') {
-			$cmd2[7] = '-scsWIN';
 		}
 
 		$cmd[] = '-v' . $this->setting['volumn_size'] . 'm';
@@ -1285,34 +1288,6 @@ class BackupAPI extends API
 		}
 
 		$cmd .= ' -v' . $this->setting['volumn_size'] . 'm ';
-		return $cmd;
-	}
-
-	/**
-	 * @deprecated
-	 * Enter description here ...
-	 */
-	private function get7zUpCmd()
-	{
-		$cmd = '"';
-		$cmd .= $this->kangle_bin_dir . '7z';
-
-		if ($this->os == 'win') {
-			$cmd .= '.exe';
-		}
-
-		$cmd .= '"';
-		$cmd .= ' u';
-
-		if ($this->setting['backup_passwd']) {
-			$cmd .= ' -p' . $this->setting['backup_passwd'] . ' -mhe';
-		}
-
-		if ($this->os == 'win') {
-			$cmd .= ' -ssw';
-		}
-
-		$cmd .= ' ';
 		return $cmd;
 	}
 
@@ -1515,10 +1490,18 @@ class BackupAPI extends API
 		closedir($rd);
 	}
 
+	private function maskCmd($cmd)
+	{
+		$cmd = preg_replace('/MYSQL_PWD=(\'[^\']*\'|"[^"]*"|\S+)/', 'MYSQL_PWD=***', $cmd);
+		$cmd = preg_replace('/(^|\s)-p(\S+)/', '$1-p***', $cmd);
+		$cmd = preg_replace('/(--password=)(\S+)/', '$1***', $cmd);
+		return $cmd;
+	}
+
 	private function showCmd($cmd)
 	{
 		if ($this->setting['showCmd'] == 'out') {
-			echo $cmd;
+			echo $this->maskCmd($cmd);
 		}
 	}
 

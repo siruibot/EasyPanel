@@ -199,7 +199,7 @@ class RestoreAPI extends API
 
 		if (!$this->pdo) {
 			$this->showMsg("connect to mysql failed for restoremysql\n");
-			$this->showMsg('user=' . $this->db_user . '&passwd=' . $this->db_passwd . '&port=' . $this->db_port);
+			$this->showMsg('user=' . $this->db_user . '&passwd=***&port=' . $this->db_port);
 			return false;
 		}
 
@@ -539,13 +539,19 @@ class RestoreAPI extends API
 	private function runCmd($cmd, $cmd2 = null)
 	{
 		$command0 = '';
+		$command2 = '';
 
 		foreach ($cmd as $val) {
 			if ($command0 != '') {
 				$command0 .= ' ';
 			}
 
-			$command0 .= '"' . $val . '"';
+			if ($this->os == 'win') {
+				$command0 .= '"' . $val . '"';
+			}
+			else {
+				$command0 .= escapeshellarg($val);
+			}
 		}
 
 		if ($cmd2) {
@@ -557,7 +563,12 @@ class RestoreAPI extends API
 					$command2 .= ' ';
 				}
 
-				$command2 .= '"' . $val . '"';
+				if ($this->os == 'win') {
+					$command2 .= '"' . $val . '"';
+				}
+				else {
+					$command2 .= escapeshellarg($val);
+				}
 			}
 		}
 
@@ -630,6 +641,14 @@ class RestoreAPI extends API
 		return $cmd;
 	}
 
+	private function mysqlEnv()
+	{
+		// Linux 下通过环境变量传口令，避免出现在 exec 的 argv / ps 中。
+		if ($this->os != 'win') {
+			@putenv('MYSQL_PWD=' . $this->db_passwd);
+		}
+	}
+
 	private function getMysqlCmdArray($database = null)
 	{
 		$mysqlexe = $this->kangle_bin_dir . 'mysql';
@@ -638,7 +657,15 @@ class RestoreAPI extends API
 			$mysqlexe .= '.exe';
 		}
 
-		$cmd = array($mysqlexe, '-f', '-u', $this->db_user, '-p' . $this->db_passwd, '-h', $this->db_host);
+		$this->mysqlEnv();
+		$cmd = array($mysqlexe, '-f', '-u', $this->db_user);
+
+		if ($this->os == 'win') {
+			$cmd[] = '-p' . $this->db_passwd;
+		}
+
+		$cmd[] = '-h';
+		$cmd[] = $this->db_host;
 
 		if ($database) {
 			$cmd[] = $database;
@@ -688,7 +715,12 @@ class RestoreAPI extends API
 			$cmd .= '.exe';
 		}
 
-		$cmd .= ' -h ' . $this->db_host . '  -f -u ' . $this->db_user . ' -p' . $this->db_passwd;
+		$this->mysqlEnv();
+		$cmd .= ' -h ' . $this->db_host . '  -f -u ' . escapeshellarg($this->db_user);
+		if ($this->os == 'win') {
+			$cmd .= ' -p' . $this->db_passwd;
+		}
+
 		return $cmd;
 	}
 
@@ -702,7 +734,12 @@ class RestoreAPI extends API
 		}
 
 		$cmd .= '"';
-		$cmd .= ' -h ' . $this->db_host . '  -f -u ' . $this->db_user . ' -p' . $this->db_passwd;
+		$this->mysqlEnv();
+		$cmd .= ' -h ' . $this->db_host . '  -f -u ' . escapeshellarg($this->db_user);
+		if ($this->os == 'win') {
+			$cmd .= ' -p' . $this->db_passwd;
+		}
+
 		return $cmd;
 	}
 
@@ -1047,10 +1084,18 @@ class RestoreAPI extends API
 		echo $msg;
 	}
 
+	private function maskCmd($cmd)
+	{
+		$cmd = preg_replace('/MYSQL_PWD=(\'[^\']*\'|"[^"]*"|\S+)/', 'MYSQL_PWD=***', $cmd);
+		$cmd = preg_replace('/(^|\s)-p(\S+)/', '$1-p***', $cmd);
+		$cmd = preg_replace('/(--password=)(\S+)/', '$1***', $cmd);
+		return $cmd;
+	}
+
 	private function outCmd($cmd)
 	{
 		if ($this->setting['outcmd'] == 'out') {
-			echo $cmd;
+			echo $this->maskCmd($cmd);
 		}
 	}
 
