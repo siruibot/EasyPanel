@@ -125,6 +125,11 @@ fi
 for f in docker-compose.yml docker-compose.cdn.yml add_php.sh; do
   has "$f" 'pids_limit: 4096' && ok "$f 设置 PID 上限" || bad "$f 缺 PID 上限"
 done
+has php-fpm/Dockerfile 'pm.max_requests = 500' && ok "PHP-FPM 工作进程定期回收" || bad "PHP-FPM 缺 max_requests"
+has php-fpm/Dockerfile 'emergency_restart_threshold' && ok "PHP-FPM 连续崩溃自愈" || bad "PHP-FPM 缺崩溃自愈"
+has php-fpm/Dockerfile 'process_control_timeout' && ok "PHP-FPM 平滑重载" || bad "PHP-FPM 缺平滑重载配置"
+has docker-compose.socket-proxy.yml 'pids_limit: 256' && ok "Socket 代理限制 PID" || bad "Socket 代理缺 PID 上限"
+has docker-compose.socket-proxy.yml 'no-new-privileges:true' && ok "Socket 代理禁止提权" || bad "Socket 代理缺禁止提权"
 if grep -Fq -- '-p${MYSQL_ROOT_PASSWORD}' "$ROOT/docker-compose.yml"; then
   bad "MySQL 健康检查口令仍进 argv / docker inspect"
 else

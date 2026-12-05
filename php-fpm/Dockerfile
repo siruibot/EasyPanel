@@ -51,15 +51,20 @@ RUN groupadd -g 1100 epftpuser 2>/dev/null || true
 RUN { \
     echo '[global]'; \
     echo 'daemonize = no'; \
+    echo 'emergency_restart_threshold = 10'; \
+    echo 'emergency_restart_interval = 1m'; \
+    echo 'process_control_timeout = 10s'; \
     echo '[www]'; \
     echo 'user = www-data'; \
     echo 'group = epftpuser'; \
     echo 'listen = 9000'; \
+    echo 'catch_workers_output = yes'; \
     echo 'pm = dynamic'; \
     echo 'pm.max_children = 5'; \
     echo 'pm.start_servers = 2'; \
     echo 'pm.min_spare_servers = 1'; \
     echo 'pm.max_spare_servers = 3'; \
+    echo 'pm.max_requests = 500'; \
 } > /usr/local/etc/php-fpm.d/zz-easypanel.conf
 
 # ── 性能与安全基线（容器级，不覆盖站点自定义 ini）─────────────────────────

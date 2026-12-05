@@ -36,6 +36,16 @@ services:
       POST: "1"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
+    # 代理只需转发少量 API，限制资源并禁止提权，避免其自身成为放大点
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 268435456
+    pids_limit: 256
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "3"
     networks:
       - kangle_net
     labels:

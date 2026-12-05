@@ -184,6 +184,11 @@
   `docker inspect` 可见的 Healthcheck 配置与容器内 `mysqladmin` 的 argv。
 - 站点发布状态文件改为临时文件 + 原子 `mv` 写入，监控与 `ep.sh status`
   并发读取时不会读到半截内容。
+- 额外 PHP-FPM 容器增加 `pm.max_requests=500`（工作进程定期回收，避免长期运行
+  内存缓慢增长）、`emergency_restart_threshold`（连续崩溃自愈）与
+  `process_control_timeout`（重载/停止时平滑收尾），并开启 `catch_workers_output`。
+- 可选 Docker Socket 代理增加 `no-new-privileges`、内存 / PID 上限与日志轮转，
+  避免代理进程自身成为资源耗尽或提权放大点。
 - Kangle `config.xml` 启动后强制 `chmod 600`，并移除仓库文件的可执行位；避免宿主
   多用户环境读取明文管理员口令。
 - `vhs.db` 启动及每次连接时收紧为 `0600`（含 WAL/journal），避免宿主多用户读取口令
