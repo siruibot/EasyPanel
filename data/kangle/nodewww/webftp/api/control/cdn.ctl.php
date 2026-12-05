@@ -6,20 +6,32 @@ class CdnControl extends Control
 
 	public function get_vhost_info()
 	{
-		$nodename = $_REQUEST['nodename'];
+		$nodename = isset($_REQUEST['nodename']) ? trim(strval($_REQUEST['nodename'])) : '';
+
+		if ($nodename === '' || !preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/', $nodename)) {
+			whm_return(400, array('error' => 'invalid nodename'));
+		}
+
 		$prefix = $this->cdn_prefix . $nodename . '_';
 		$result = apicall('vhost', 'getflow', array($prefix, 0));
 		$vhs = daocall('vhost', 'listCdnVhost', array(
 	$prefix,
 	array('name', 'sync_seq')
 	));
+		$vhs2 = array();
 
-		foreach ($vhs as $vh) {
-			$vh['name'] = substr($vh['name'], strlen($prefix));
-			$vh['flow_limit'] = 0;
-			$vh['flow_cache'] = 0;
-			$vh['sync_seq'] = intval($vh['sync_seq']);
-			$vhs2[$vh['name']] = $vh;
+		if (is_array($vhs)) {
+			foreach ($vhs as $vh) {
+				if (!is_array($vh) || !isset($vh['name'])) {
+					continue;
+				}
+
+				$vh['name'] = substr($vh['name'], strlen($prefix));
+				$vh['flow_limit'] = 0;
+				$vh['flow_cache'] = 0;
+				$vh['sync_seq'] = intval($vh['sync_seq']);
+				$vhs2[$vh['name']] = $vh;
+			}
 		}
 
 		if (is_object($result)) {
@@ -33,15 +45,20 @@ class CdnControl extends Control
 
 					if (1 < count($f)) {
 						$vh_name = substr($f[0], strlen($prefix));
+
+						if (!isset($vhs2[$vh_name])) {
+							$vhs2[$vh_name] = array('name' => $vh_name, 'sync_seq' => 0);
+						}
+
 						$vhs2[$vh_name]['flow_limit'] = $f[1];
-						$vhs2[$vh_name]['flow_cache'] = $f[2];
+						$vhs2[$vh_name]['flow_cache'] = isset($f[2]) ? $f[2] : 0;
 					}
 				}
 			}
 		}
 
 		$ret['vhs'] = json_encode($vhs2);
-		$ret['ip'] = $_SERVER['REMOTE_ADDR'];
+		$ret['ip'] = isset($_SERVER['REMOTE_ADDR']) ? $_SERVER['REMOTE_ADDR'] : '';
 		whm_return(200, $ret);
 	}
 
@@ -53,21 +70,27 @@ class CdnControl extends Control
 	 */
 	public function getflow2()
 	{
-		$nodename = $_REQUEST['nodename'];
+		$nodename = isset($_REQUEST['nodename']) ? trim(strval($_REQUEST['nodename'])) : '';
 		$prefix = $this->cdn_prefix . $nodename . '_';
 		$result = apicall('cdn', 'getflow', array($prefix, 0));
 		$vhs = daocall('vhost', 'listCdnVhost', array($prefix, null));
 
-		if (count($vhs) <= 0) {
+		if (!is_array($vhs) || count($vhs) <= 0) {
 			whm_return(404);
 		}
 
+		$vhs2 = array();
+
 		foreach ($vhs as $vh) {
+			if (!is_array($vh) || !isset($vh['name'])) {
+				continue;
+			}
+
 			$vh['flow_limit'] = 0;
 			$vhs2[$vh['name']] = $vh;
 		}
 
-		$flows = (string) $result->get('flow', 0);
+		$flows = is_object($result) ? (string) $result->get('flow', 0) : '';
 
 		if ($flows != '') {
 			$fls = explode("\n", $flows);
@@ -75,7 +98,7 @@ class CdnControl extends Control
 			foreach ($fls as $fl) {
 				$f = explode('	', $fl);
 
-				if (1 < count($f)) {
+				if (1 < count($f) && isset($vhs2[$f[0]])) {
 					$vhs2[$f[0]]['flow_limit'] = $f[1];
 				}
 			}
@@ -93,8 +116,17 @@ class CdnControl extends Control
 
 	public function del_cdn()
 	{
-		$vhost = trim($_REQUEST['vhost']);
-		$nodename = $_REQUEST['nodename'];
+		$vhost = isset($_REQUEST['vhost']) ? trim(strval($_REQUEST['vhost'])) : '';
+		$nodename = isset($_REQUEST['nodename']) ? trim(strval($_REQUEST['nodename'])) : '';
+
+		if ($vhost === '' || !preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/', $vhost)) {
+			whm_return(400, array('error' => 'invalid vhost'));
+		}
+
+		if ($nodename === '' || !preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/', $nodename)) {
+			whm_return(400, array('error' => 'invalid nodename'));
+		}
+
 		$prefix = $this->cdn_prefix . $nodename . '_';
 		$acess_dir = $GLOBALS['safe_dir'] . '../' . $this->cdn_dir . '/';
 		daocall('vhost', 'delVhost', array($prefix . $vhost, null));
@@ -112,21 +144,33 @@ class CdnControl extends Control
 	 */
 	public function del_all_cdn()
 	{
-		$nodename = $_REQUEST['nodename'];
+		$nodename = isset($_REQUEST['nodename']) ? trim(strval($_REQUEST['nodename'])) : '';
+
+		if ($nodename === '' || !preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/', $nodename)) {
+			whm_return(400, array('error' => 'invalid nodename'));
+		}
+
 		$prefix = $this->cdn_prefix . $nodename . '_';
 		$len = strlen($prefix);
 		$acess_dir = $GLOBALS['safe_dir'] . '../' . $this->cdn_dir . '/';
 		daocall('vhost', 'delNodeCdn', array($prefix));
 		daocall('vhostinfo', 'delNodeCdn', array($prefix));
-		$op = opendir($acess_dir);
 
-		while (($file = readdir($op)) !== false) {
-			if ($file == '.' || $file == '..') {
-				continue;
-			}
+		if (is_dir($acess_dir)) {
+			$op = opendir($acess_dir);
 
-			if (substr($file, 0, $len) == $prefix) {
-				@unlink($acess_dir . $file);
+			if ($op !== false) {
+				while (($file = readdir($op)) !== false) {
+					if ($file == '.' || $file == '..') {
+						continue;
+					}
+
+					if (substr($file, 0, $len) == $prefix) {
+						@unlink($acess_dir . $file);
+					}
+				}
+
+				closedir($op);
 			}
 		}
 
@@ -136,12 +180,43 @@ class CdnControl extends Control
 
 	public function sync()
 	{
-		$nodename = $_REQUEST['nodename'];
-		$sync = (array) json_decode($_REQUEST['sync'], true);
-		$del = (array) json_decode($_REQUEST['del'], true);
-		$url = json_decode($_REQUEST['url'], true);
-		apicall('cdnSlave', 'sync', array($nodename, $sync, $del, $url));
-		whm_return(200);
+		$nodename = isset($_REQUEST['nodename']) ? trim(strval($_REQUEST['nodename'])) : '';
+
+		if ($nodename === '' || !preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/', $nodename)) {
+			whm_return(400, array('error' => 'invalid nodename'));
+		}
+
+		$sync = $this->json_array('sync');
+		$del = $this->json_array('del');
+		$url = $this->json_array('url');
+		$result = apicall('cdnSlave', 'sync', array($nodename, $sync, $del, $url));
+
+		if (!is_array($result) || empty($result['success'])) {
+			$msg = is_array($result) && !empty($result['errors'])
+				? implode('; ', array_slice($result['errors'], 0, 5))
+				: 'cdn sync failed';
+			whm_return(500, array('error' => $msg, 'result' => $result));
+		}
+
+		whm_return(200, $result);
+	}
+
+	/**
+	 * 安全解析 JSON 数组参数：缺省为空数组，非法 JSON 直接 400。
+	 */
+	private function json_array($key)
+	{
+		if (!isset($_REQUEST[$key]) || $_REQUEST[$key] === '') {
+			return array();
+		}
+
+		$value = json_decode($_REQUEST[$key], true);
+
+		if (!is_array($value)) {
+			whm_return(400, array('error' => 'invalid ' . $key . ' payload'));
+		}
+
+		return $value;
 	}
 
 	/**

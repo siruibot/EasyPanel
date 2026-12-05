@@ -1,67 +1,197 @@
 <?php
+/**
+ * CDN 辅节点接收端。
+ *
+ * 主节点通过 WhmCall('api/', 'sync') 推送三段 JSON：sync/del/url。
+ * 本文件是该协议唯一落库 + 落盘入口，加固约束：
+ *   - nodename / vhost 名 / 证书文件名全部白名单校验，阻断目录穿越；
+ *   - 所有文件写入采用「同目录临时文件 + rename」原子替换，权限 0600；
+ *   - base64 严格解码，解码失败/超大载荷拒绝单个条目而不污染事务；
+ *   - 返回聚合结果，主节点与 cdn_ctl 可据此展示失败节点。
+ */
 class CdnSlaveAPI extends API
 {
 	private $acess_dir;
+	/** 单次同步最多处理的虚拟主机数 */
+	const MAX_ITEMS = 5000;
+	/** 单个 xml/crt/key 解码后的最大字节数 */
+	const MAX_FILE_BYTES = 8388608;
+	/** 名称长度上限 */
+	const MAX_NAME_LEN = 64;
+
+	/**
+	 * @param string $nodename 主节点标识
+	 * @param array  $sync     待创建/更新的站点
+	 * @param array  $del      待删除的站点名
+	 * @param array  $url      待清理缓存的 URL
+	 * @return array
+	 */
 	public function sync($nodename, $sync, $del, $url)
 	{
 		$this->acess_dir = $GLOBALS['safe_dir'] . '../cdn/';
-		if (!is_dir($this->acess_dir)) {
-			@mkdir($this->acess_dir, '0700');
+
+		if (!is_dir($this->acess_dir) && !@mkdir($this->acess_dir, 0700, true)) {
+			return $this->result(false, 0, 0, array('无法创建 CDN 目录: ' . $this->acess_dir));
 		}
-		$prefix = '@' . $nodename . '_';
+
+		if (!is_writable($this->acess_dir)) {
+			return $this->result(false, 0, 0, array('CDN 目录不可写: ' . $this->acess_dir));
+		}
+
+		$nodename = $this->safe_name($nodename);
+
+		if ($nodename === false) {
+			return $this->result(false, 0, 0, array('非法的节点名称'));
+		}
+
+		$sync = is_array($sync) ? $sync : array();
+		$del = is_array($del) ? $del : array();
+		$url = is_array($url) ? $url : array();
+		$errors = array();
+
+		if (count($sync) + count($del) > self::MAX_ITEMS) {
+			$sync = array_slice($sync, 0, self::MAX_ITEMS);
+			$del = array();
+			$errors[] = '单次同步超过上限 ' . self::MAX_ITEMS . '，仅处理前 ' . self::MAX_ITEMS . ' 个站点';
+		}
+
+		$del_count = 0;
+		$sync_count = 0;
 		$names = '';
-		if ($del || $sync) {
+
+		if (count($del) > 0 || count($sync) > 0) {
 			daocall('vhost', 'begin');
 
-			foreach ($del as $vh) {
-				$vh_name = $prefix . $vh;
-				$names .= $vh_name . ',';
-				daocall('vhostinfo', 'delAllInfo', array($vh_name));
-				daocall('vhost', 'delVhost', array($vh_name));
-				@unlink($this->get_access_file($nodename, $vh));
+			try {
+				foreach ($del as $vh) {
+					$name = $this->safe_name($vh);
+
+					if ($name === false) {
+						$errors[] = '忽略非法删除名';
+						continue;
+					}
+
+					$vh_name = '@' . $nodename . '_' . $name;
+					$names .= $vh_name . ',';
+					daocall('vhostinfo', 'delAllInfo', array($vh_name));
+					daocall('vhost', 'delVhost', array($vh_name));
+					$this->unlink_cdn_files($nodename, $name);
+					$del_count++;
+				}
+
+				foreach ($sync as $vh) {
+					$ret = $this->sync_vhost($nodename, $vh, $names);
+
+					if (!empty($ret['ok'])) {
+						$sync_count++;
+					}
+					else {
+						$errors[] = isset($ret['error']) ? $ret['error'] : '同步站点失败';
+					}
+				}
+
+				daocall('vhost', 'commit');
+			}
+			catch (Exception $e) {
+				daocall('vhost', 'rollback');
+				return $this->result(false, 0, 0, array('数据库事务失败: ' . $e->getMessage()));
 			}
 
-			foreach ($sync as $vh) {
-				$this->sync_vhost($nodename, $vh, $names);
+			if ($names !== '' && !$this->noticeKangle($names)) {
+				$errors[] = 'kangle 重载失败，配置可能延迟生效';
 			}
-
-			daocall('vhost', 'commit');
-			$this->noticeKangle($names);
 		}
 
-		if (is_array($url)) {
+		$url_count = 0;
+
+		if (count($url) > 0) {
 			foreach ($url as $u) {
-				$result = apicall('vhost', 'cleanCache', array($u, null, false));
+				if (!is_string($u) || trim($u) === '' || strlen($u) > 2048) {
+					$errors[] = '忽略非法缓存清理 URL';
+					continue;
+				}
+
+				$result = apicall('vhost', 'cleanCache', array(trim($u), null, false));
+
+				if ($result === false) {
+					$errors[] = '缓存清理失败: ' . trim($u);
+				}
+				else {
+					$url_count++;
+				}
 			}
 		}
 
-		return true;
+		return $this->result(count($errors) === 0, $sync_count, $del_count, $errors, $url_count);
 	}
 
+	/**
+	 * 同步单个站点。
+	 * @return array('ok'=>bool,'error'=>string)
+	 */
 	private function sync_vhost($nodename, $vh, &$names)
 	{
+		if (!is_array($vh) || !isset($vh['v']) || !is_array($vh['v'])
+			|| !isset($vh['v']['name'])) {
+			return array('ok' => false, 'error' => '站点载荷不完整');
+		}
+
 		$v = $vh['v'];
-		$vh_name = '@' . $nodename . '_' . $v['name'];
-		$names .= $vh_name . ',';
-		$infos = $vh['info'];
-		$access = $vh['access'];
-		$certificate = $vh['certificate'];
-		$certificate_key = $vh['certificate_key'];
-		$v['uid'] = 'cdn' . $nodename . '_' . $v['uid'];
+		$name = $this->safe_name($v['name']);
+
+		if ($name === false) {
+			return array('ok' => false, 'error' => '非法站点名');
+		}
+
+		$vh_name = '@' . $nodename . '_' . $name;
+		$infos = isset($vh['info']) && is_array($vh['info']) ? $vh['info'] : array();
+		$certs = isset($vh['certs']) && is_array($vh['certs']) ? $vh['certs'] : array();
+		$access = isset($vh['access']) ? $vh['access'] : null;
+		$certificate = isset($vh['certificate']) ? $vh['certificate'] : null;
+		$certificate_key = isset($vh['certificate_key']) ? $vh['certificate_key'] : null;
+		$access_file = '';
+		$certificate_file = '';
+		$certificate_key_file = '';
+
+		if ($access !== null && $access !== '') {
+			$access_file = $this->get_access_file($nodename, $name);
+			$data = $this->decode_payload($access);
+
+			if ($data === false || !$this->write_file_atomic($access_file, $data)) {
+				return array('ok' => false, 'error' => '写入 access 文件失败: ' . $access_file);
+			}
+		}
+
+		if ($certificate !== null && $certificate !== '') {
+			$certificate_file = $this->get_certificate_file($nodename, $name);
+			$data = $this->decode_payload($certificate);
+
+			if ($data === false || !$this->write_file_atomic($certificate_file, $data)) {
+				return array('ok' => false, 'error' => '写入证书失败: ' . $certificate_file);
+			}
+		}
+
+		if ($certificate_key !== null && $certificate_key !== '') {
+			$certificate_key_file = $this->get_certificate_key_file($nodename, $name);
+			$data = $this->decode_payload($certificate_key);
+
+			if ($data === false || !$this->write_file_atomic($certificate_key_file, $data)) {
+				return array('ok' => false, 'error' => '写入证书私钥失败: ' . $certificate_key_file);
+			}
+		}
+
+		foreach ($certs as $filename => $filedata) {
+			$filename = basename(strval($filename));
+			$data = $this->decode_payload($filedata);
+
+			if ($data === false || !$this->write_file_atomic($filename, $data)) {
+				return array('ok' => false, 'error' => '写入附加证书失败: ' . $filename);
+			}
+		}
+
+		$v['uid'] = 'cdn' . $nodename . '_' . (isset($v['uid']) ? $v['uid'] : '0');
 		$arr = $v;
 		$arr['name'] = $vh_name;
-		$access_file = '';
-
-		if ($access) {
-			$access_file = $this->get_access_file($nodename, $v['name']);
-		}
-		if ($certificate) {
-			$certificate_file = $this->get_certificate_file($nodename, $v['name']);
-		}
-		if ($certificate_key) {
-			$certificate_key_file = $this->get_certificate_key_file($nodename, $v['name']);
-		}
-
 		$arr['log_file'] = '/nolog';
 		$arr['web_quota'] = 0;
 		$arr['db_quota'] = 0;
@@ -75,68 +205,149 @@ class CdnSlaveAPI extends API
 		$arr['doc_root'] = 'cdn';
 		$arr['certificate'] = $certificate_file;
 		$arr['certificate_key'] = $certificate_key_file;
-		$ip = $arr['ip'];
+
+		$ip = isset($arr['ip']) && $arr['ip'] ? $arr['ip'] : $_SERVER['REMOTE_ADDR'];
 
 		if (!$ip) {
-			$ip = $_SERVER['REMOTE_ADDR'];
+			$ip = '127.0.0.1';
 		}
 
+		$names .= $vh_name . ',';
 		daocall('vhost', 'insertVhost', array($arr));
 		daocall('vhostinfo', 'delAllInfo', array($vh_name));
 
 		foreach ($infos as $info) {
-			$infovalue = $info['value'];
-			if ($info['type'] == 0 && strncasecmp($infovalue, 'http://', 7) != 0 && strncasecmp($infovalue, 'https://', 8) != 0 && strncasecmp($infovalue, 'server://', 9) != 0) {
+			if (!is_array($info) || !isset($info['name'], $info['type'])) {
+				continue;
+			}
+
+			$infovalue = isset($info['value']) ? $info['value'] : '';
+
+			if (intval($info['type']) == 0
+				&& is_string($infovalue)
+				&& strncasecmp($infovalue, 'http://', 7) != 0
+				&& strncasecmp($infovalue, 'https://', 8) != 0
+				&& strncasecmp($infovalue, 'server://', 9) != 0) {
 				$infovalue = 'http://' . $ip . ':0/';
 			}
 
-			daocall('vhostinfo', 'addInfo', array($vh_name, $info['name'], $info['type'], $infovalue, true, $info['id']));
+			$multi = isset($info['multi']) ? $info['multi'] : true;
+			$id = isset($info['id']) ? $info['id'] : 1000;
+			daocall('vhostinfo', 'addInfo', array($vh_name, $info['name'], $info['type'], $infovalue, $multi, $id));
 		}
 
-		if ($arr['port']) {
+		if (!empty($arr['port'])) {
 			daocall('vhostinfo', 'addBind', array($vh_name, '', $arr['port']));
 		}
 
-		if ($access) {
-			$fp = @fopen($this->acess_dir . $access_file, 'wb');
+		return array('ok' => true, 'error' => '');
+	}
 
-			if ($fp) {
-				@fwrite($fp, base64_decode($access));
-				fclose($fp);
-			}
+	/**
+	 * 原子写入：同目录 tempnam(0600) → 写满 → rename 覆盖。
+	 * 文件名必须是白名单内的单段文件名（xml/crt/key）。
+	 */
+	private function write_file_atomic($filename, $data)
+	{
+		$filename = basename(strval($filename));
+
+		if (!$this->safe_filename($filename)) {
+			return false;
 		}
 
-		if ($certificate) {
-			$fp = @fopen($this->acess_dir . $certificate_file, 'wb');
-
-			if ($fp) {
-				@fwrite($fp, base64_decode($certificate));
-				fclose($fp);
-			}
+		if (!is_string($data) || strlen($data) > self::MAX_FILE_BYTES) {
+			return false;
 		}
 
-		if ($certificate_key) {
-			$fp = @fopen($this->acess_dir . $certificate_key_file, 'wb');
+		$target = $this->acess_dir . $filename;
+		$tmp = @tempnam($this->acess_dir, '.cdn-');
 
-			if ($fp) {
-				@fwrite($fp, base64_decode($certificate_key));
-				fclose($fp);
-			}
+		if ($tmp === false) {
+			return false;
 		}
-		if ($vh['certs'] && count($vh['certs'])>0) {
-			foreach($vh['certs'] as $filename=>$filedata){
-				$fp = @fopen($this->acess_dir . $filename, 'wb');
-				if ($fp) {
-					@fwrite($fp, base64_decode($filedata));
-					fclose($fp);
-				}
+
+		$fp = @fopen($tmp, 'wb');
+
+		if ($fp === false) {
+			@unlink($tmp);
+			return false;
+		}
+
+		$len = strlen($data);
+		$written = 0;
+
+		while ($written < $len) {
+			$n = @fwrite($fp, substr($data, $written));
+
+			if ($n === false || $n === 0) {
+				break;
+			}
+
+			$written += $n;
+		}
+
+		@fflush($fp);
+		@fclose($fp);
+
+		if ($written !== $len) {
+			@unlink($tmp);
+			return false;
+		}
+
+		@chmod($tmp, 0600);
+
+		if (!@rename($tmp, $target)) {
+			@unlink($tmp);
+			return false;
+		}
+
+		return true;
+	}
+
+	private function decode_payload($value)
+	{
+		if (!is_string($value) || $value === '') {
+			return false;
+		}
+
+		$data = base64_decode($value, true);
+
+		if ($data === false || strlen($data) > self::MAX_FILE_BYTES) {
+			return false;
+		}
+
+		return $data;
+	}
+
+	private function unlink_cdn_files($nodename, $name)
+	{
+		$files = array(
+			$this->get_access_file($nodename, $name),
+			$this->get_certificate_file($nodename, $name),
+			$this->get_certificate_key_file($nodename, $name),
+		);
+
+		foreach ($files as $f) {
+			$path = $this->acess_dir . $f;
+
+			if (is_file($path)) {
+				@unlink($path);
 			}
 		}
 	}
 
 	private function noticeKangle($vhs)
 	{
+		if ($vhs === '') {
+			return true;
+		}
+
 		$whm = apicall('nodes', 'makeWhm', array('localhost'));
+
+		if (!$whm) {
+			return false;
+		}
+
 		$whmCall = new WhmCall('core.whm', 'reload_vh');
 		$whmCall->addParam('names', $vhs);
 
@@ -145,6 +356,52 @@ class CdnSlaveAPI extends API
 		}
 
 		return true;
+	}
+
+	private function result($success, $synced, $deleted, $errors, $purged = 0)
+	{
+		return array(
+			'success' => $success,
+			'synced' => $synced,
+			'deleted' => $deleted,
+			'purged' => $purged,
+			'errors' => $errors,
+		);
+	}
+
+	/**
+	 * 站点名白名单：字母数字开头，仅 [A-Za-z0-9._-]，≤64。
+	 * @return string|false
+	 */
+	private function safe_name($name)
+	{
+		$name = trim(is_scalar($name) ? strval($name) : '');
+
+		if ($name === '' || strlen($name) > self::MAX_NAME_LEN) {
+			return false;
+		}
+
+		if (strpos($name, '..') !== false || strpos($name, "\0") !== false) {
+			return false;
+		}
+
+		if (!preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]*$/', $name)) {
+			return false;
+		}
+
+		return $name;
+	}
+
+	/** CDN 目录内的文件名：单段 + 扩展名白名单 */
+	private function safe_filename($filename)
+	{
+		if (strlen($filename) > 128 || strpos($filename, '..') !== false
+			|| strpos($filename, '/') !== false || strpos($filename, '\\') !== false
+			|| strpos($filename, "\0") !== false) {
+			return false;
+		}
+
+		return (bool) preg_match('/^[A-Za-z0-9@][A-Za-z0-9@._-]*\.(xml|crt|key)$/i', $filename);
 	}
 
 	private function get_access_file($nodename, $name)

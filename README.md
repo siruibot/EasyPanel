@@ -204,6 +204,22 @@ make auto-update-status              # 同上（Makefile 封装）
 
 > 模式以项目根 `.install_mode` 文件为准（同时写入 `.env` 的 `KANGLE_MODE`）。`upgrade.sh` / `uninstall.sh` / `add_php.sh` 均读取该标记：CDN 模式下 `add_php.sh` 会拒绝接入额外 PHP（该操作属于网站环境，放行后会"配置了却不生效"）。
 
+### CDN 运维（`cdn.sh`）
+
+```bash
+./cdn.sh status [--json]        # 主/辅节点状态、最近同步时间、失败计数
+./cdn.sh nodes                  # 列出辅节点
+./cdn.sh sync                   # 全量同步到所有辅节点
+./cdn.sh sync node-a            # 只同步指定节点
+./cdn.sh purge https://a.com/x.js   # 各节点清理缓存
+./cdn.sh health                 # 节点连通性探测
+```
+
+- 同步协议保持 `sync` / `del` / `url` 三段 JSON 不变，副节点升级后仍兼容旧主节点。
+- 主节点按节点聚合结果：单节点失败只标记该节点 `syncstatus=2`，不再整批静默返回成功。
+- 副节点对 nodename、站点名、证书文件名做白名单校验；文件写入改为同目录临时文件 + `rename` 原子替换（0600），base64 严格解码，单条非法载荷不影响其它站点。
+- `docker-compose.cdn.yml` 增加日志轮转、`nofile` ulimit、30s 优雅停止，并同时探测 3311 与 80。
+
 ## 系统源 / DNS / 镜像加速（v3 能力）
 
 三件能力都由独立脚本实现，安装脚本在装 Docker **之前**自动调用，也可单独运行。
@@ -223,15 +239,22 @@ make auto-update-status              # 同上（Makefile 封装）
 ### 2. DNS 修改与锁定（`dns.sh`）
 
 ```bash
-./dns.sh --status                             # 查看当前 DNS 与锁定状态
-./dns.sh --set=alidns                         # 改用阿里 DNS 并加锁（防还原）
-./dns.sh --set=custom --servers=1.1.1.1,9.9.9.9
+./dns.sh --list                               # 列出预设（IPv4 / IPv6）
+./dns.sh --status [--json]                    # 当前服务器、search、锁定、DoT、Docker DNS
+./dns.sh --set=alidns --family=auto           # 国内推荐；有公网 IPv6 时自动追加 AAAA
+./dns.sh --set=custom --servers=1.1.1.1,9.9.9.9 --dot=opportunistic
+./dns.sh --test[=example.com]                 # 逐服务器真实解析探测
+./dns.sh --doctor                             # 只读体检：管理器 / chattr / 守护 / 容器 DNS
 ./dns.sh --unlock                             # 解除锁定（恢复系统原 DNS 管理）
 ./dns.sh --restore                            # 还原到修改前的 DNS 配置
 ```
 
 - **默认不改 DNS**：不传 `--set` 时系统 DNS 完全不变。
-- **改必加锁**：指定 `--set` 后会用 `chattr +i` 锁定 `/etc/resolv.conf`、`systemd-resolved` 的 DNS 配置；若宿主机文件系统不支持 `chattr`（如 overlayfs / OpenVZ），自动降级为守护进程定期看护。解锁用 `--unlock`。
+- **多管理器适配**：同时覆盖 `systemd-resolved`、NetworkManager（`nmcli` IPv4/IPv6）、`ifcfg`、`ifupdown`、SUSE `NETCONFIG_DNS_STATIC_SERVERS`、cloud-init；netplan 只探测不硬改。
+- **IPv6 感知**：`--family=auto` 仅在宿主具备全局 IPv6 地址与默认路由时加入 IPv6 DNS；`4` / `6` / `both` 可强制。
+- **DoT**：`--dot=no|opportunistic|yes`；resolved ≥ 239 时写入 `DNSOverTLS`，并关闭 `127.0.0.53` stub，确保 `/etc/resolv.conf` 是真实配置。
+- **改必加锁**：`chattr +i` 优先；不支持时降级为守护脚本（完整比对 nameserver 集合 + `rotate`，支持 `alert` / `enforce`），由 systemd timer 或 cron 看护。
+- **容器联动**：同步写入 `/etc/docker/daemon.json` 的 `dns`，避免容器继续使用宿主旧 DNS。
 
 ### 3. Docker registry 镜像加速
 
@@ -242,8 +265,11 @@ make auto-update-status              # 同上（Makefile 封装）
 | 场景 | 命令 |
 |---|---|
 | 查看 DNS 锁定状态 | `./dns.sh --status` |
+| DNS 只读体检 | `./dns.sh --doctor` |
 | 解除 DNS 锁定 | `./dns.sh --unlock` |
 | DNS 还原到修改前 | `./dns.sh --restore` |
+| CDN 节点状态 | `./cdn.sh status` |
+| CDN 全量同步 / 清理缓存 | `./cdn.sh sync` / `./cdn.sh purge <url>` |
 | 系统源还原到修改前 | `./mirror.sh --restore` |
 | 删除 registry 加速 | `./dns.sh --restore`（其一并移除 `registry-mirrors`）或手改 `/etc/docker/daemon.json` |
 
@@ -260,9 +286,11 @@ make auto-update-status              # 同上（Makefile 封装）
 ├── add_php.sh              # 动态接入额外 PHP 版本容器
 ├── mirror.sh               # EOL 换源 + Docker registry 镜像加速
 ├── dns.sh                  # DNS 修改与锁定 / 解锁
+├── cdn.sh                  # CDN 节点状态 / 同步 / 缓存清理（容器内 cdn_ctl.php 的宿主包装）
 ├── lib/                    # 可复用能力层（被各入口脚本 source，不直接执行）
 │   ├── common.sh           # 日志 / daemon.json 安全合并 / 状态目录 / 模式识别
 │   ├── os.sh               # 发行版识别 / 版本门禁 / Docker 安装 / BBR
+│   ├── dns.sh              # DNS 预设 / 校验 / resolv 与守护脚本渲染（纯函数）
 │   └── compose.sh          # Compose 命令与编排文件解析 / .env 读取 / 端口就绪
 ├── docker-compose.yml      # 主编排文件（full：含 MySQL / phpMyAdmin）
 ├── docker-compose.cdn.yml  # CDN-only 主编排文件（不含 mysql / 3313）

@@ -43,7 +43,7 @@ class CdnAPI extends API
 	{
 		$nodes = daocall('manynode', 'get');
 
-		if (count($nodes) <= 0) {
+		if (!is_array($nodes) || count($nodes) <= 0) {
 			// 5.1.2：未配置辅节点属正常跳过，不应与「同步失败」混淆。
 			// 返回结构化结果，调用方据此展示「未启用多节点」而非无反馈。
 			return array('success' => true, 'skipped' => true, 'reason' => '未配置辅节点');
@@ -56,12 +56,16 @@ class CdnAPI extends API
 		}
 
 		$vhostinfo = daocall('vhost', 'getVhost', array($vhost));
+
+		if (!is_array($vhostinfo)) {
+			return false;
+		}
+
 		$poststr['info'] = base64_encode(json_encode($vhostinfo));
 		$domains = daocall('vhostinfo', 'getAll', array($vhost));
 
-		if (0 < count($domains)) {
-			$domains = base64_encode(json_encode($domains));
-			$poststr['domain'] = $domains;
+		if (is_array($domains) && 0 < count($domains)) {
+			$poststr['domain'] = base64_encode(json_encode($domains));
 		}
 
 		$xmlfile = $vhostinfo['doc_root'] . '/' . $vhostinfo['access'];
@@ -70,9 +74,15 @@ class CdnAPI extends API
 			$poststr['access'] = base64_encode(file_get_contents($xmlfile));
 		}
 
+		$ok = 0;
+
 		foreach ($nodes as $node) {
-			$this->sync_cdn($node, $poststr);
+			if ($this->sync_cdn($node, $poststr)) {
+				$ok++;
+			}
 		}
+
+		return array('success' => $ok === count($nodes), 'ok' => $ok, 'total' => count($nodes));
 	}
 
 	public function sync_old_node($node, $vhostname = null)
@@ -84,10 +94,15 @@ class CdnAPI extends API
 		}
 
 		$vhostinfo = daocall('vhost', 'getVhost', array($vhost));
+
+		if (!is_array($vhostinfo)) {
+			return false;
+		}
+
 		$poststr['info'] = base64_encode(json_encode($vhostinfo));
 		$domains = daocall('vhostinfo', 'getAll', array($vhost));
 
-		if (0 < count($domains)) {
+		if (is_array($domains) && 0 < count($domains)) {
 			$domains = base64_encode(json_encode($domains));
 			$poststr['domain'] = $domains;
 		}
@@ -98,7 +113,7 @@ class CdnAPI extends API
 			$poststr['access'] = base64_encode(file_get_contents($xmlfile));
 		}
 
-		$this->sync_cdn($node, $poststr);
+		return $this->sync_cdn($node, $poststr);
 	}
 
 	public function test_node($node)
@@ -135,11 +150,16 @@ class CdnAPI extends API
 	{
 		$vhost = $vhostname ? $vhostname : getRole('vhost');
 		$vhostinfo = daocall('vhost', 'getVhost', array($vhost));
+
+		if (!is_array($vhostinfo)) {
+			return false;
+		}
+
 		$vhostinfo['passwd'] = md5('sync_vhost_cdn____+++11+___');
 		$poststr['info'] = base64_encode(json_encode($vhostinfo));
 		$domains = daocall('vhostinfo', 'getAll', array($vhost));
 
-		if (0 < count($domains)) {
+		if (is_array($domains) && 0 < count($domains)) {
 			$domains = base64_encode(json_encode($domains));
 			$poststr['domain'] = $domains;
 		}
@@ -189,7 +209,7 @@ class CdnAPI extends API
 	{
 		$nodes = $nodes ? $nodes : daocall('manynode', 'get', array());
 
-		if (count($nodes) <= 0) {
+		if (!is_array($nodes) || count($nodes) <= 0) {
 			// 5.1.2：未配置辅节点属正常跳过，不应与「同步失败」混淆。
 			// 返回结构化结果，调用方据此展示「未启用多节点」而非无反馈。
 			return array('success' => true, 'skipped' => true, 'reason' => '未配置辅节点');
@@ -253,9 +273,9 @@ class CdnAPI extends API
 			return false;
 		}
 
-		$whmCall->addParam('access', $poststr['access']);
-		$whmCall->addParam('info', $poststr['info']);
-		$whmCall->addParam('domain', $poststr['domain']);
+		$whmCall->addParam('access', isset($poststr['access']) ? $poststr['access'] : '');
+		$whmCall->addParam('info', isset($poststr['info']) ? $poststr['info'] : '');
+		$whmCall->addParam('domain', isset($poststr['domain']) ? $poststr['domain'] : '');
 		$result = $whm->callEpanel($whmCall, 10);
 		if ($result && $result->getCode() == 200) {
 			return true;
@@ -280,14 +300,14 @@ class CdnAPI extends API
 		$fields = array('name', 'doc_root', 'uid', 'status', 'subdir', 'web_quota', 'log_file', 'access', 'speed_limit', 'cdn', 'sync_seq');
 		$lvhs = daocall('vhost', 'listVhostNotcdn', array($this->cdn_prefix, $fields));
 
-		if (count($lvhs) < 1) {
+		if (!is_array($lvhs) || count($lvhs) < 1) {
 			return false;
 		}
 
 		$sync_failed = 0;
 		$flow_success = 1;
 		$post_failed = 2;
-		$this->updateSyncStatus($node['host'], $sync_failed);
+		$this->updateSyncStatus($node['name'], $sync_failed);
 		$whm = apicall('nodes', 'makeEpanelWhm', array($node['host'], $node['port'], $node['skey']));
 
 		if (!$whm) {
@@ -310,14 +330,19 @@ class CdnAPI extends API
 			return false;
 		}
 
-		$this->updateSyncStatus($node['host'], $flow_success);
-		$vhs = (array) json_decode($result->get('vhs'));
+		$ret = array('nvhs' => array(), 'dvhs' => array());
+		$vhs = json_decode($result->get('vhs'), true);
 
-		if (0 < count($vhs)) {
-			$this->updateSyncStatus($node['host'], $flow_success);
+		if (is_array($vhs) && 0 < count($vhs)) {
+			$this->updateSyncStatus($node['name'], $flow_success);
 			$vhs = $this->delPrefix($this->stdClassToArray($vhs), $this->cdn_prefix . $this->setting['local_cdn_name'] . '_');
 			$this->insert_flow($vhs, $hour, $day, $month, 'global.db');
-			$ret = $this->getNvhs($lvhs, $vhs);
+			$r = $this->getNvhs($lvhs, $vhs);
+
+			if (is_array($r)) {
+				$ret = $r;
+			}
+
 			$nvhs = $ret['nvhs'];
 		}
 		else {
@@ -335,6 +360,8 @@ class CdnAPI extends API
 				$this->del_node_cdn($node, $d['name']);
 			}
 		}
+
+		return true;
 	}
 
 	/**
@@ -347,6 +374,10 @@ class CdnAPI extends API
 	 */
 	private function insert_flow($vhs = array(), $hour, $day, $month, $db_name)
 	{
+		if (!is_array($vhs) || count($vhs) === 0) {
+			return true;
+		}
+
 		load_lib('pub:flow');
 		$flowobj = new flow($db_name);
 
@@ -355,7 +386,11 @@ class CdnAPI extends API
 				$vh = (array) $vh;
 			}
 
-			if ($vh['flow_limit'] <= 0) {
+			if (!is_array($vh) || !isset($vh['flow_limit']) || intval($vh['flow_limit']) <= 0) {
+				continue;
+			}
+
+			if (!isset($vh['name'])) {
 				continue;
 			}
 
@@ -363,14 +398,25 @@ class CdnAPI extends API
 			$flowobj->addFlow('flow_day', $vh['name'], $day, $vh['flow_limit']);
 			$flowobj->addFlow('flow_month', $vh['name'], $month, $vh['flow_limit']);
 		}
+
+		return true;
 	}
 
 	public function delPrefix($vhs, $prefix = null)
 	{
 		$prefix = $prefix ? $prefix : $this->cdn_prefix . $this->setting['local_cdn_name'] . '_';
 		$len = strlen($prefix);
+		$dv = array();
+
+		if (!is_array($vhs)) {
+			return $dv;
+		}
 
 		foreach ($vhs as $vh) {
+			if (!is_array($vh) || !isset($vh['name']) || strlen($vh['name']) < $len) {
+				continue;
+			}
+
 			$vh['name'] = substr($vh['name'], $len);
 			$dv[] = $vh;
 		}
@@ -382,25 +428,38 @@ class CdnAPI extends API
 	 * 取得差集，和同步码不相同的虚拟主机名称。
 	 * @param array $l_vhs 主节点
 	 * @param array $r_vhs 辅节点 已经去除了prefix前缀
+	 * @return array('nvhs'=>array(),'dvhs'=>array())
 	 */
 	public function getNvhs($l_vhs, $r_vhs)
 	{
+		$ret = array('nvhs' => array(), 'dvhs' => array());
+		$l_vhs = is_array($l_vhs) ? $l_vhs : array();
+		$r_vhs = is_array($r_vhs) ? $r_vhs : array();
 		$rvhs_1 = $this->arr2ToArr1($r_vhs, 'name');
 		$lvhs_1 = $this->arr2ToArr1($l_vhs, 'name');
+		$r2 = array();
+		$l2 = array();
 
 		foreach ($r_vhs as $r) {
-			$r2[$r['name']] = $r;
+			if (is_array($r) && isset($r['name'])) {
+				$r2[$r['name']] = $r;
+			}
 		}
 
 		foreach ($l_vhs as $ll) {
-			$l2[$ll['name']] = $ll;
+			if (is_array($ll) && isset($ll['name'])) {
+				$l2[$ll['name']] = $ll;
+			}
 		}
 
 		$sect = array_intersect($rvhs_1, $lvhs_1);
 
 		if (0 < count($sect)) {
 			foreach ($sect as $s) {
-				if ($l2[$s]['sync_seq'] == 0 || $l2[$s]['sync_seq'] != $r2[$s]['sync_seq']) {
+				$local_seq = isset($l2[$s]['sync_seq']) ? $l2[$s]['sync_seq'] : 0;
+				$remote_seq = isset($r2[$s]['sync_seq']) ? $r2[$s]['sync_seq'] : 0;
+
+				if ($local_seq == 0 || $local_seq != $remote_seq) {
 					$ret['nvhs'][] = $l2[$s];
 				}
 			}
@@ -411,21 +470,21 @@ class CdnAPI extends API
 
 		if (0 < count($diff_l)) {
 			foreach ($diff_l as $dl) {
-				$ret['nvhs'][] = $l2[$dl];
+				if (isset($l2[$dl])) {
+					$ret['nvhs'][] = $l2[$dl];
+				}
 			}
 		}
 
 		if (0 < count($diff_r)) {
 			foreach ($diff_r as $dr) {
-				$ret['dvhs'][] = $r2[$dr];
+				if (isset($r2[$dr])) {
+					$ret['dvhs'][] = $r2[$dr];
+				}
 			}
 		}
 
-		if ($ret) {
-			return $ret;
-		}
-
-		return false;
+		return $ret;
 	}
 
 	/**
@@ -465,13 +524,15 @@ class CdnAPI extends API
 	 */
 	public function getDiffArr($s_arr, $c_arr)
 	{
-		if (count($c_arr) < 0) {
-			return false;
+		$v = array();
+
+		if (!is_array($s_arr) || !is_array($c_arr) || count($c_arr) < 1) {
+			return $v;
 		}
 
 		foreach ($c_arr as $c) {
 			foreach ($s_arr as $s) {
-				if ($c == $s['name']) {
+				if (is_array($s) && isset($s['name']) && $c == $s['name']) {
 					$v[] = $s;
 				}
 			}
@@ -487,8 +548,16 @@ class CdnAPI extends API
 	 */
 	public function arr2ToArr1($arr, $filed = 'name')
 	{
+		$a = array();
+
+		if (!is_array($arr)) {
+			return $a;
+		}
+
 		foreach ($arr as $ar) {
-			$a[] = $ar[$filed];
+			if (is_array($ar) && isset($ar[$filed])) {
+				$a[] = $ar[$filed];
+			}
 		}
 
 		return $a;
@@ -501,6 +570,12 @@ class CdnAPI extends API
 	 */
 	public function stdClassToArray($arr)
 	{
+		$ar = array();
+
+		if (!is_array($arr)) {
+			return $ar;
+		}
+
 		foreach ($arr as $a) {
 			$ar[] = (array) $a;
 		}
@@ -531,10 +606,16 @@ class CdnAPI extends API
 	public function getCdnStr($vhs)
 	{
 		$str = '';
+		$v = array();
+
+		if (!is_array($vhs)) {
+			return $v;
+		}
+
 		$info_all = daocall('vhostinfo', 'getAll', array());
 
 		foreach ($vhs as $vh) {
-			if (!file_exists($vh['doc_root'] . '/' . $vh['access'])) {
+			if (!is_array($vh) || !isset($vh['doc_root'], $vh['access']) || !file_exists($vh['doc_root'] . '/' . $vh['access'])) {
 				continue;
 			}
 
@@ -595,9 +676,8 @@ class CdnAPI extends API
 			'http' => array('timeout' => 120, 'header' => "Connection: close\r\n")
 			);
 		$url .= '?c=cdn&a=list_vh';
-		srand((double) microtime() * 1000000);
 		$skey = daocall('setting', 'get', array('skey'));
-		$r = time() . rand();
+		$r = time() . random_int(100000, 999999);
 		$s = md5('list_vh' . $skey . $r);
 		$url .= '&r=' . $r . '&s=' . $s;
 		$msg = @file_get_contents($url, false, stream_context_create($opts));
@@ -641,7 +721,7 @@ class CdnAPI extends API
 	{
 		$nodes = daocall('manynode', 'get');
 
-		if (count($nodes) <= 0) {
+		if (!is_array($nodes) || count($nodes) <= 0) {
 			// 5.1.2：未配置辅节点属正常跳过，不应与「同步失败」混淆。
 			// 返回结构化结果，调用方据此展示「未启用多节点」而非无反馈。
 			return array('success' => true, 'skipped' => true, 'reason' => '未配置辅节点');
@@ -651,22 +731,33 @@ class CdnAPI extends API
 		$poststr['vhost'] = getRole('vhost');
 		$poststr['info'] = json_encode($domain);
 		$poststr['mode'] = $mode;
+		$ok = 0;
 
 		foreach ($nodes as $node) {
-			$url = $this->getWhmUrl($node, $a);
+			$whm = apicall('nodes', 'makeEpanelWhm', array($node['host'], $node['port'], $node['skey']));
 
-			if ($url === false) {
+			if (!$whm) {
+				continue;
+			}
+
+			$whmCall = $this->getWhmUrl($node, $a);
+
+			if ($whmCall === false) {
 				exit('本地节点名称未设置，请联系管理员');
 			}
 
-			$opts = array(
-				'http' => array('timeout' => 120, 'method' => 'POST', 'content' => http_build_query($poststr, '', '&'))
-				);
-			$result = @file_get_contents($url, false, stream_context_create($opts));
-			if ($result === false || $result == 'access denied') {
-				continue;
+			foreach ($poststr as $k => $v) {
+				$whmCall->addParam($k, $v);
+			}
+
+			$result = $whm->callEpanel($whmCall, 120);
+
+			if (is_object($result) && $result->getCode() == 200) {
+				$ok++;
 			}
 		}
+
+		return array('success' => $ok === count($nodes), 'ok' => $ok, 'total' => count($nodes));
 	}
 
 	/**
@@ -678,7 +769,7 @@ class CdnAPI extends API
 	{
 		$nodes = daocall('manynode', 'get');
 
-		if (count($nodes) <= 0) {
+		if (!is_array($nodes) || count($nodes) <= 0) {
 			// 5.1.2：未配置辅节点属正常跳过，不应与「同步失败」混淆。
 			// 返回结构化结果，调用方据此展示「未启用多节点」而非无反馈。
 			return array('success' => true, 'skipped' => true, 'reason' => '未配置辅节点');
@@ -686,30 +777,47 @@ class CdnAPI extends API
 
 		$vhost = getRole('vhost');
 		$vhost_info = daocall('vhost', 'getVhost', array($vhost));
-		$poststr['access'] = file_get_contents($vhost_info['doc_root'] . '/' . $vhost_info['access']);
-		$poststr['vhost'] = $vhost;
 
-		if (!$access) {
+		if (!is_array($vhost_info) || empty($vhost_info['access'])) {
 			return false;
 		}
 
+		$access_file = $vhost_info['doc_root'] . '/' . $vhost_info['access'];
+
+		if (!file_exists($access_file)) {
+			return false;
+		}
+
+		$poststr['access'] = base64_encode(file_get_contents($access_file));
+		$poststr['vhost'] = $vhost;
 		$a = 'sync_cdn_access';
+		$ok = 0;
 
 		foreach ($nodes as $node) {
-			$url = $this->getWhmUrl($node, $a);
+			$whm = apicall('nodes', 'makeEpanelWhm', array($node['host'], $node['port'], $node['skey']));
 
-			if ($url === false) {
+			if (!$whm) {
+				continue;
+			}
+
+			$whmCall = $this->getWhmUrl($node, $a);
+
+			if ($whmCall === false) {
 				exit('本地节点名称未设置，请联系管理员');
 			}
 
-			$opts = array(
-				'http' => array('timeout' => 120, 'method' => 'POST', 'content' => http_build_query($poststr, '', '&'))
-				);
-			$result = @file_get_contents($url, false, stream_context_create($opts));
-			if ($result === false || $result == 'access denied') {
-				continue;
+			foreach ($poststr as $k => $v) {
+				$whmCall->addParam($k, $v);
+			}
+
+			$result = $whm->callEpanel($whmCall, 120);
+
+			if (is_object($result) && $result->getCode() == 200) {
+				$ok++;
 			}
 		}
+
+		return array('success' => $ok === count($nodes), 'ok' => $ok, 'total' => count($nodes));
 	}
 }
 

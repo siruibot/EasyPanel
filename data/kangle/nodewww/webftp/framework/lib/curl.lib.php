@@ -1,4 +1,13 @@
 <?php
+/**
+ * 轻量 curl 封装。
+ *
+ * 加固点：
+ *   - 端口按 scheme 自动推导（https=443），不再硬编码 80；
+ *   - 连接超时有上限，避免面板请求被黑洞地址挂死；
+ *   - 仅允许 HTTP/HTTPS、禁止跟随重定向、HTTPS 强制校验证书；
+ *   - curl_exec 失败/非法 JSON 统一落到 getError()，调用方可判断。
+ */
 class Curl
 {
 	private $port;
@@ -10,7 +19,7 @@ class Curl
 	private $error;
 	private $result;
 
-	public function __construct($url, $port = 80, $post = 1, $timeout = 15)
+	public function __construct($url, $port = null, $post = 1, $timeout = 15)
 	{
 		$this->url = $url;
 		$this->port = $port;
@@ -31,20 +40,46 @@ class Curl
 	public function init()
 	{
 		$this->obj = curl_init($this->url);
+
+		if ($this->obj === false) {
+			$this->error = 'curl_init failed';
+			return false;
+		}
+
+		$port = $this->port;
+		$is_https = (strncasecmp($this->url, 'https://', 8) === 0);
+
+		if ($port === null) {
+			$port = $is_https ? 443 : 80;
+		}
+
 		curl_setopt($this->obj, CURLOPT_URL, $this->url);
-		curl_setopt($this->obj, CURLOPT_PORT, $this->port);
+		curl_setopt($this->obj, CURLOPT_PORT, $port);
 
 		if ($this->post) {
 			curl_setopt($this->obj, CURLOPT_POST, $this->post);
 		}
 
 		curl_setopt($this->obj, CURLOPT_TIMEOUT, $this->timeout);
-		curl_setopt($this->obj, CURLOPT_CONNECTTIMEOUT, 0);
+		curl_setopt($this->obj, CURLOPT_CONNECTTIMEOUT, max(1, min(5, intval($this->timeout))));
 		curl_setopt($this->obj, CURLOPT_RETURNTRANSFER, 1);
+		curl_setopt($this->obj, CURLOPT_FOLLOWLOCATION, false);
+
+		if (defined('CURLPROTO_HTTP') && defined('CURLPROTO_HTTPS')) {
+			curl_setopt($this->obj, CURLOPT_PROTOCOLS, CURLPROTO_HTTP | CURLPROTO_HTTPS);
+			curl_setopt($this->obj, CURLOPT_REDIR_PROTOCOLS, CURLPROTO_HTTP | CURLPROTO_HTTPS);
+		}
+
+		if ($is_https) {
+			curl_setopt($this->obj, CURLOPT_SSL_VERIFYPEER, true);
+			curl_setopt($this->obj, CURLOPT_SSL_VERIFYHOST, 2);
+		}
 
 		if ($this->param) {
 			curl_setopt($this->obj, CURLOPT_POSTFIELDS, $this->param);
 		}
+
+		return true;
 	}
 
 	public function getError()
@@ -55,11 +90,31 @@ class Curl
 	public function call()
 	{
 		$this->result = curl_exec($this->obj);
-		$this->error = curl_error($this->obj);
+
+		if ($this->result === false) {
+			$this->error = 'curl: ' . curl_error($this->obj);
+			curl_close($this->obj);
+			return false;
+		}
+
+		$http_code = intval(curl_getinfo($this->obj, CURLINFO_HTTP_CODE));
+		$this->error = '';
 		curl_close($this->obj);
-		return json_decode($this->result, true);
+
+		if ($http_code >= 400) {
+			$this->error = 'HTTP ' . $http_code;
+			return false;
+		}
+
+		$json = json_decode($this->result, true);
+
+		if (!is_array($json)) {
+			$this->error = 'invalid json response';
+			return false;
+		}
+
+		return $json;
 	}
 }
-
 
 ?>

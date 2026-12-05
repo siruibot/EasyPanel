@@ -6,10 +6,18 @@ class ShellAPI extends API
 	public function cdn_sync($argv)
 	{
 		$fp = fopen('php://stdin', 'r');
-		$stdin = '';
+		$stdin = $fp ? trim(stream_get_contents($fp)) : '';
+
+		if ($fp) {
+			fclose($fp);
+		}
 
 		if (0 < strlen($stdin)) {
-			$argv = explode("\n", $stdin);
+			$argv = preg_split('/\r?\n/', $stdin);
+		}
+
+		if (!is_array($argv)) {
+			$argv = array();
 		}
 
 		$result = apicall('cdnPrimary', 'sync', array($argv));
@@ -250,7 +258,7 @@ class ShellAPI extends API
 			'http' => array('timeout' => 120, 'method' => 'POST', 'content' => http_build_query($poststr, '', '&'))
 			);
 		daocall('manynode', 'updateManynode', array(
-	$node['host'],
+	$node['name'],
 	array('synctime' => time(), 'syncstatus' => 0)
 	));
 		$url = 'http://' . $node['host'] . ':'.$node['port'].'/api/?c=cdn&a=getflow';
@@ -277,18 +285,25 @@ class ShellAPI extends API
 		}
 
 		daocall('manynode', 'updateManynode', array(
-	$node['host'],
+	$node['name'],
 	array('synctime' => time(), 'syncstatus' => 1)
 	));
 		$flow = explode('=200|', $result);
+
+		if (!isset($flow[1])) {
+			echo "sync_host_flow not flow payload\r\n";
+			return false;
+		}
+
 		$lines = explode("\n", $flow[1]);
 
-		if (count($lines) < 0) {
+		if (count($lines) === 0) {
 			echo "sync_host_flow not flow to lines\r\n";
 			return false;
 		}
 
 		$this->insert_flow($lines, $hour, $day, $month, 'global.db');
+		return true;
 	}
 
 	/**
@@ -317,54 +332,68 @@ class ShellAPI extends API
 
 		$flows = (string) $result->get('flow', 0);
 		$lines = explode("\n", $flows);
-
-		if (count($lines) < 0) {
-			echo "sync_localhost_flow not flow to lines\r\n";
-			return false;
-		}
-
 		$this->insert_flow($lines, $hour, $day, $month, $db_name);
 
 		if ($db_name2) {
 			$this->insert_flow($lines, $hour, $day, $month, $db_name2);
 		}
+
+		return true;
 	}
 
 	/**
 	 * 插入数据库
-	 * @param $lines array()
+	 * @param $lines array() dump_flow 输出：name\tflow\tcount
 	 * @param $hour
 	 * @param $day
 	 * @param $month
 	 * @param $db_name global.db || flow.db
-	 * @param $prefix @ || ""
-	 * @param $prfix_len int || 0
 	 */
 	private function insert_flow($lines = array(), $hour, $day, $month, $db_name)
 	{
+		if (!is_array($lines) || count($lines) === 0) {
+			return true;
+		}
+
 		load_lib('pub:flow');
 		$flowobj = new flow($db_name);
 
 		foreach ($lines as $line) {
-			if (strlen($line) < 2) {
+			$line = trim($line);
+
+			if ($line === '') {
 				continue;
 			}
 
 			$item = explode('	', $line);
-			if (strcasecmp($item[0][0], '@') == 0 && ($s = explode(':', $item[0]))) {
-				$name = $s[1];
-			}
-			else {
-				$name = $item[0];
+
+			if (count($item) < 2) {
+				continue;
 			}
 
-			$flow = $item[1];
-			$count = $item[2];
+			$name = trim($item[0]);
+
+			if ($name === '') {
+				continue;
+			}
+
+			if ($name[0] === '@' && strpos($name, ':') !== false) {
+				$s = explode(':', $name, 2);
+				$name = trim($s[1]);
+			}
+
+			if ($name === '') {
+				continue;
+			}
+
+			$flow = intval($item[1]);
 			echo $name . ' flow=' . $flow . ' db_name=' . $db_name . "\n";
 			$flowobj->addFlow('flow_hour', $name, $hour, $flow);
 			$flowobj->addFlow('flow_day', $name, $day, $flow);
 			$flowobj->addFlow('flow_month', $name, $month, $flow);
 		}
+
+		return true;
 	}
 
 	/**

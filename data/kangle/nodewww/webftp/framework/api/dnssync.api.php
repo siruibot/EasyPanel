@@ -17,92 +17,132 @@ class DnssyncAPI extends API
 		$post_arr['number'] = $dns_sync_number;
 		$post_arr['ep_version'] = EASYPANEL_VERSION;
 		$opts = array(
-			'http' => array('method' => 'post', 'timeout' => 5, 'content' => http_build_query($post_arr))
+			'http' => array(
+				'method' => 'POST',
+				'timeout' => 8,
+				'header' => "Content-Type: application/x-www-form-urlencoded\r\n",
+				'content' => http_build_query($post_arr),
+			)
 			);
-		$result = file_get_contents($url, false, stream_context_create($opts));
+		$result = @file_get_contents($url, false, stream_context_create($opts));
 
 		if ($result === false) {
-			trigger_error('网络错误 ' . $url . ' line ' . 27);
+			trigger_error('网络错误 ' . $url);
 			return false;
 		}
 
 		if (trim($result) == '') {
-			trigger_error('网络错误2 line ' . 31);
+			trigger_error('DNS 同步返回空响应');
 			return false;
 		}
 
-		$json = (array) json_decode($result);
+		$json = json_decode($result, true);
 
-		if (intval($json['status']) == 200) {
-			if ($json['view']) {
+		if (!is_array($json)) {
+			trigger_error('DNS 同步返回非法 JSON');
+			return false;
+		}
+
+		if (intval(isset($json['status']) ? $json['status'] : 0) == 200) {
+			if (!empty($json['view'])) {
+				if (!is_array($json['view'])) {
+					trigger_error('DNS view 字段格式错误');
+					return false;
+				}
+
 				daocall('views', 'viewsDel', array());
 
 				foreach ($json['view'] as $view) {
 					$view = (array) $view;
 
 					if (!daocall('views', 'viewsAdd', array($view))) {
-						trigger_error('数据库无法更新  line ' . 41);
+						trigger_error('数据库无法更新 view');
 						return false;
 					}
 				}
 			}
 
-			if ($json['ip']) {
-				if (file_exists($this->ip_file)) {
-					$ip_tmp_file = $this->ip_file . '.tmp';
-					$fp = fopen($ip_tmp_file, 'wt');
-
-					if (!$fp) {
-						trigger_error('无法写入临时文件' . $ip_tmp_file . ' line ' . 51);
-						return false;
-					}
-
-					fwrite($fp, $json['ip']);
-					fclose($fp);
-					$check = apicall('bind', 'checkConf', array($ip_tmp_file));
-
-					if ($check !== true) {
-						exit(print_r($check));
-					}
-
-					@unlink($this->ip_file);
-
-					if (!rename($ip_tmp_file, $this->ip_file)) {
-						trigger_error('无法重命名文件' . $ip_tmp_file . ' line ' . 62);
-						return false;
-					}
+			if (!empty($json['ip'])) {
+				if (!is_string($json['ip'])) {
+					trigger_error('DNS ip 字段格式错误');
+					return false;
 				}
-				else {
-					$fp = fopen($this->ip_file, 'wt');
 
-					if (!$fp) {
-						trigger_error('无法写入文件 line ' . 68);
-						return false;
-					}
-
-					fwrite($fp, $json['ip']);
-					fclose($fp);
-					$check = apicall('bind', 'checkConf', array($this->ip_file));
-
-					if ($check !== true) {
-						if ($check !== false) {
-							trigger_error(@implode(' ', $check));
-						}
-
-						return false;
-					}
+				if (!$this->write_ip_conf($json['ip'])) {
+					return false;
 				}
 			}
 		}
 
-		daocall('setting', 'add', array('dns_sync_number', intval($json['number'])));
+		if (isset($json['number']) && is_numeric($json['number'])) {
+			daocall('setting', 'add', array('dns_sync_number', intval($json['number'])));
+		}
+
+		return true;
+	}
+
+	/**
+	 * 原子写入 ip.conf：临时文件 → checkConf 校验 → rename。
+	 */
+	private function write_ip_conf($content)
+	{
+		$content = strval($content);
+
+		if (strlen($content) > 2097152) {
+			trigger_error('ip.conf 内容过大，已拒绝');
+			return false;
+		}
+
+		$dir = dirname($this->ip_file);
+
+		if (!is_dir($dir) && !@mkdir($dir, 0755, true)) {
+			trigger_error('无法创建 bind 配置目录: ' . $dir);
+			return false;
+		}
+
+		$tmp = @tempnam($dir, '.ipconf-');
+
+		if ($tmp === false) {
+			trigger_error('无法创建 ip.conf 临时文件');
+			return false;
+		}
+
+		if (@file_put_contents($tmp, $content) !== strlen($content)) {
+			@unlink($tmp);
+			trigger_error('无法写入 ip.conf 临时文件');
+			return false;
+		}
+
+		@chmod($tmp, 0644);
+		$check = apicall('bind', 'checkConf', array($tmp));
+
+		if ($check !== true) {
+			@unlink($tmp);
+
+			if (is_array($check)) {
+				trigger_error(@implode(' ', $check));
+			}
+			else if ($check !== false) {
+				trigger_error(strval($check));
+			}
+
+			return false;
+		}
+
+		if (!@rename($tmp, $this->ip_file)) {
+			@unlink($tmp);
+			trigger_error('无法替换 ip.conf');
+			return false;
+		}
+
 		return true;
 	}
 
 	public function getVersion()
 	{
 		$url = $this->sync_host . '/get_version.php';
-		$result = file_get_contents($url, false);
+		$opts = array('http' => array('timeout' => 8));
+		$result = @file_get_contents($url, false, stream_context_create($opts));
 
 		if ($result === false) {
 			$json['code'] = 500;
@@ -110,14 +150,21 @@ class DnssyncAPI extends API
 			return $json;
 		}
 
-		$result = (array) json_decode($result);
+		$result = json_decode($result, true);
 
-		if ($result['version'] == 0) {
+		if (!is_array($result) || !isset($result['version']) || !is_numeric($result['version'])) {
+			$json['code'] = 500;
+			$json['error'] = '同步服务返回格式错误';
+			return $json;
+		}
+
+		if (intval($result['version']) == 0) {
 			$json['code'] = 200;
 			return $json;
 		}
 
 		$local_ver = daocall('setting', 'get', array('dns_sync_number'));
+
 		if (!$local_ver || $local_ver < $result['version']) {
 			$json['code'] = 200;
 			return $json;
@@ -127,6 +174,10 @@ class DnssyncAPI extends API
 			$json['code'] = 400;
 			$json['error'] = '已经是最新版本，不再需要更新';
 		}
+		else {
+			$json['code'] = 400;
+			$json['error'] = '本地版本高于远端';
+		}
 
 		return $json;
 	}
@@ -135,7 +186,7 @@ class DnssyncAPI extends API
 	{
 		$nodes = daocall('slaves', 'slavesGet', array());
 
-		if (count($nodes) <= 0) {
+		if (!is_array($nodes) || count($nodes) <= 0) {
 			return true;
 		}
 
@@ -161,7 +212,7 @@ class DnssyncAPI extends API
 		$whmCall = $this->getWhmUrl($a);
 		$info['domains'] = daocall('domains', 'domainList', array());
 
-		if (count($info['domains']) <= 0) {
+		if (!is_array($info['domains']) || count($info['domains']) <= 0) {
 			return true;
 		}
 
@@ -184,7 +235,11 @@ class DnssyncAPI extends API
 		$views = daocall('views', 'viewsList', array());
 		$nodes = daocall('slaves', 'slavesGet', array());
 
-		if (count($nodes) <= 0) {
+		if (!is_array($views)) {
+			$views = array();
+		}
+
+		if (!is_array($nodes) || count($nodes) <= 0) {
 			return true;
 		}
 

@@ -91,6 +91,26 @@ sequenceDiagram
 
 **管理面（3311 kangle 原生）** 与面板相互独立，健康检查以 3311 为准。
 
+**DNS 两层**
+```
+宿主层： dns.sh → lib/dns.sh（预设/校验/渲染）
+        → systemd-resolved | NetworkManager | ifcfg | ifupdown | SUSE | cloud-init
+        → /etc/resolv.conf（chattr+i 或守护脚本） + /etc/docker/daemon.json
+
+面板层：  *.api.php → dnsdun.lib.php（HTTPS 记录 API） / dnssync.api.php（历史同步）
+        → domains / records / views / slaves（SQLite）
+```
+
+**CDN 主从**
+```
+主节点  vhost.* → cdnPrimary.sync/del/url（JSON）
+        → WhmCall('api/','sync') → 辅节点 cdn.ctl.sync → cdnSlave.sync
+        → SQLite（@<主节点>_<站点>） + /vhs/kangle/cdn/{xml,crt,key}
+        → kangle reload_vh
+
+运维入口：宿主 ./cdn.sh → docker exec → crontab/cdn_ctl.php
+```
+
 ---
 
 ## 4. 数据与状态
@@ -140,6 +160,7 @@ sequenceDiagram
 |---|---|
 | `make lint` | `bash -n`、`shellcheck(error)`、`php -l`、PHP8/SQL/命令文件审计、`compose config` |
 | `tests/smoke.sh --static` | 静态冒烟汇总 |
+| `tests/dns-test.sh` / `make dns-test` | DNS 预设、IPv4/IPv6 校验、resolv/resolved/守护脚本渲染 |
 | `tests/smoke.sh --up` / integration | 真实起容器：健康、HTTP、SQLite、MySQL |
 | `tools/doctor.sh` | 线上只读体检：容器、端口、磁盘、备份完整性 |
 

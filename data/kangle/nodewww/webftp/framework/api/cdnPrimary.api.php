@@ -1,4 +1,15 @@
 <?php
+/**
+ * CDN 主节点同步核心。
+ *
+ * 本文件是「主节点 → 各辅节点」推送的唯一入口，协议字段被 slave 端、
+ * certtask / http3 等模块引用，修改时只允许做**向后兼容**的加固：
+ *   - 保持 sync/del/url 三段 JSON 载荷结构不变；
+ *   - 保持 WhmCall('api/', 'sync') 与 nodename/c/sync/del/url 参数名不变；
+ *   - 所有失败不再静默为 true，而是在返回值中聚合，便于 CLI/后台展示。
+ *
+ * 契约：$sync_vhost_fields 必须与 cdn.api.php、certtask.api.php 的同步口径一致。
+ */
 class CdnPrimaryAPI extends API
 {
 	private $setting;
@@ -7,10 +18,16 @@ class CdnPrimaryAPI extends API
 	private $month;
 	private $day;
 	private $hour;
-	private $local_vhs = null;
+	private $local_vhs = array();
 	private $local_vhs_loaded = false;
 	private $loaded_vhs_info = array();
 	private $acess_dir = '/vhs/kangle/cdn/';
+	/** 单个证书/access 文件读取上限：8 MiB，防止异常大文件拖垮同步 */
+	const MAX_FILE_BYTES = 8388608;
+	/** 单次同步的虚拟主机/URL 上限，避免恶意请求构造超大 JSON */
+	const MAX_ITEMS = 5000;
+	/** 虚拟主机名允许的最大长度 */
+	const MAX_NAME_LEN = 64;
 	static private $sync_vhost_fields = array('name', 'doc_root', 'uid', 'status', 'subdir', 'web_quota', 'log_file', 'access', 'speed_limit', 'max_connect', 'cdn', 'sync_seq', 'ip', 'port', 'certificate', 'certificate_key', 'http2');
 
 	public function __construct()
@@ -33,57 +50,150 @@ class CdnPrimaryAPI extends API
 	 */
 	public function daemon_sync($name)
 	{
-		$result = apicall('process', 'daemon', array(
+		return apicall('process', 'daemon', array(
 	'cdn_sync',
 	array('arg1' => $name),
 	$name . "\n"
-	));
+		));
 	}
 
 	/**
 	 * 同步任意个操作,注意，不要直接使用此方法，此方法应该由shell.api.php调用
 	 * @param $names 操作列表，如果以+开头，则sync,以-开头，则删除
 	 * 以~开头，表示清理url缓存
+	 * @return array 汇总结果（success/nodes/ok/failed/errors/invalid）
 	 */
 	public function sync(array $names)
 	{
 		$nodes = daocall('manynode', 'get');
+
+		if (!is_array($nodes) || count($nodes) === 0) {
+			return array(
+				'success' => true,
+				'skipped' => true,
+				'reason' => '未配置辅节点',
+				'nodes' => 0,
+				'ok' => 0,
+				'failed' => 0,
+				'errors' => array(),
+				'invalid' => array(),
+			);
+		}
+
 		$sync_vhost = array();
 		$del_vhost = array();
 		$url = array();
+		$invalid = array();
+		$count = 0;
 
 		foreach ($names as $name) {
-			$op = $name[0];
+			if (!is_scalar($name)) {
+				continue;
+			}
 
-			if ($op == '-') {
-				$del_vhost[] = substr($name, 1);
+			$name = trim(strval($name));
+
+			if ($name === '') {
+				continue;
 			}
-			else if ($op == '+') {
-				$sync_vhost[] = substr($name, 1);
+
+			if (++$count > self::MAX_ITEMS) {
+				$invalid[] = '超过单次同步上限 ' . self::MAX_ITEMS;
+				break;
 			}
-			else if ($op == '~') {
-				$url[] = substr($name, 1);
+
+			$op = substr($name, 0, 1);
+
+			if ($op === '-' || $op === '+') {
+				$safe = $this->safe_vhost_name(substr($name, 1));
+
+				if ($safe === false) {
+					$invalid[] = $name;
+					continue;
+				}
+
+				if ($op === '-') {
+					$del_vhost[$safe] = $safe;
+				}
+				else {
+					$sync_vhost[$safe] = $safe;
+				}
+			}
+			else if ($op === '~') {
+				$target = trim(substr($name, 1));
+
+				if ($target === '' || strlen($target) > 2048) {
+					$invalid[] = $name;
+					continue;
+				}
+
+				$url[] = $target;
 			}
 			else {
-				if (0 < strlen($name)) {
-					$sync_vhost[] = $name;
+				$safe = $this->safe_vhost_name($name);
+
+				if ($safe === false) {
+					$invalid[] = $name;
+					continue;
 				}
+
+				$sync_vhost[$safe] = $safe;
 			}
 		}
 
-		if (0 < count($sync_vhost) || 0 < count($del_vhost)) {
+		$sync_vhost = array_values($sync_vhost);
+		$del_vhost = array_values($del_vhost);
+
+		/* 同一批里既 sync 又 del 时以删除为准，避免 slave 先建后删产生脏主机 */
+		if (count($del_vhost) > 0) {
+			$sync_vhost = array_values(array_diff($sync_vhost, $del_vhost));
+		}
+
+		$lvhs = array();
+
+		if (count($sync_vhost) > 0) {
 			$lvhs = $this->load_local_vhs();
 		}
 
+		$result = array(
+			'success' => true,
+			'skipped' => false,
+			'nodes' => 0,
+			'ok' => 0,
+			'failed' => 0,
+			'errors' => array(),
+			'invalid' => $invalid,
+			'synced' => count($sync_vhost),
+			'deleted' => count($del_vhost),
+			'purged' => count($url),
+		);
+
 		foreach ($nodes as $node) {
-			$this->sync_node_vhost($node, $lvhs, $sync_vhost, $del_vhost, $url);
+			if (!is_array($node) || empty($node['host'])) {
+				$result['failed']++;
+				$result['errors'][] = '节点配置不完整（缺少 host）';
+				continue;
+			}
+
+			$result['nodes']++;
+			$r = $this->sync_node_vhost($node, $lvhs, $sync_vhost, $del_vhost, $url);
+
+			if (!empty($r['ok'])) {
+				$result['ok']++;
+			}
+			else {
+				$result['failed']++;
+				$result['errors'][] = $this->node_label($node) . ': ' . $r['error'];
+			}
 		}
 
-		return true;
+		$result['success'] = ($result['failed'] === 0);
+		return $result;
 	}
 
 	/**
 	 * 同步一个节点
+	 * @return bool
 	 */
 	public function sync_node($node)
 	{
@@ -95,13 +205,19 @@ class CdnPrimaryAPI extends API
 			}
 		}
 
-		$version = $this->get_version($node);
-		if ($version === false) {
-			echo 'warning: node ' . $node['name'] . " request failed!\n";
+		if (empty($node['host'])) {
 			return false;
 		}
+
+		$version = $this->get_version($node);
+
+		if ($version === false) {
+			echo 'warning: node ' . $this->node_label($node) . " request failed!\n";
+			return false;
+		}
+
 		if ($version < 20402) {
-			echo 'warning: node ' . $node['name'] . " is old. please upgrade.\nnow use old function to sync\n";
+			echo 'warning: node ' . $this->node_label($node) . " is old. please upgrade.\nnow use old function to sync\n";
 			return apicall('cdn', 'sync_old_node', array($node));
 		}
 
@@ -113,20 +229,47 @@ class CdnPrimaryAPI extends API
 
 		$lvhs = $this->load_local_vhs();
 		$sync_vhs = $this->getSyncVhostResult($lvhs, $vhs);
-		return $this->sync_node_vhost($node, $this->local_vhs, $sync_vhs['sync'], $sync_vhs['del']);
+		$ret = $this->sync_node_vhost($node, $lvhs, $sync_vhs['sync'], $sync_vhs['del']);
+
+		return !empty($ret['ok']);
 	}
 
 	/**
 	 * 同步所有节点所有虚拟主机
+	 * @return array 汇总结果
 	 */
 	public function sync_all()
 	{
 		$this->sync_localhost_flow('global.db');
 		$nodes = daocall('manynode', 'get');
+		$result = array('success' => true, 'total' => 0, 'ok' => 0, 'failed' => 0, 'errors' => array());
+
+		if (!is_array($nodes) || count($nodes) === 0) {
+			$result['skipped'] = true;
+			$result['reason'] = '未配置辅节点';
+			return $result;
+		}
 
 		foreach ($nodes as $node) {
-			$this->sync_node($node);
+			if (!is_array($node) || empty($node['host'])) {
+				$result['failed']++;
+				$result['errors'][] = '节点配置不完整（缺少 host）';
+				continue;
+			}
+
+			$result['total']++;
+
+			if ($this->sync_node($node)) {
+				$result['ok']++;
+			}
+			else {
+				$result['failed']++;
+				$result['errors'][] = $this->node_label($node) . ': 同步失败';
+			}
 		}
+
+		$result['success'] = ($result['failed'] === 0);
+		return $result;
 	}
 
 	private function get_version($node)
@@ -134,11 +277,16 @@ class CdnPrimaryAPI extends API
 		$whm = apicall('nodes', 'makeEpanelWhm', array($node['host'], $node['port'], $node['skey']));
 
 		if (!$whm) {
-			echo 'cann\'t makeEpanelWhm for node: ' . $node['name'] . "\n";
+			echo 'cann\'t makeEpanelWhm for node: ' . $this->node_label($node) . "\n";
 			return false;
 		}
 
 		$whmCall = $this->newCdnCall('get_version');
+
+		if (!$whmCall) {
+			return false;
+		}
+
 		$result = $whm->callEpanel($whmCall, 60);
 
 		if ($result === false) {
@@ -157,11 +305,16 @@ class CdnPrimaryAPI extends API
 		$whm = apicall('nodes', 'makeEpanelWhm', array($node['host'], $node['port'], $node['skey']));
 
 		if (!$whm) {
-			echo 'cann\'t makeEpanelWhm for node: ' . $node['name'] . "\n";
+			echo 'cann\'t makeEpanelWhm for node: ' . $this->node_label($node) . "\n";
 			return false;
 		}
 
 		$whmCall = $this->newCdnCall('get_vhost_info');
+
+		if (!$whmCall) {
+			return false;
+		}
+
 		$result = $whm->callEpanel($whmCall, 120);
 
 		if ($result === false) {
@@ -172,12 +325,25 @@ class CdnPrimaryAPI extends API
 			return false;
 		}
 
-		return $result->getJson('vhs');
+		$json = $result->get('vhs');
+
+		if (!is_string($json) || $json === '') {
+			return array();
+		}
+
+		$vhs = json_decode($json, true);
+
+		if (!is_array($vhs)) {
+			trigger_error('node ' . $this->node_label($node) . ' 返回的 vhs 不是合法 JSON');
+			return false;
+		}
+
+		return $vhs;
 	}
 
 	private function newCdnCall($a)
 	{
-		if (!$this->setting['local_cdn_name']) {
+		if (empty($this->setting['local_cdn_name'])) {
 			echo "no setting local_cdn_name\n";
 			return false;
 		}
@@ -192,30 +358,49 @@ class CdnPrimaryAPI extends API
 	 * 插入流量
 	 * @param $vhs
 	 * @param $db_name
+	 * @return bool
 	 */
 	private function insert_flow($vhs, $db_name)
 	{
+		if (!is_array($vhs) || count($vhs) === 0) {
+			return true;
+		}
+
 		load_lib('pub:flow');
 		$flowobj = new flow($db_name);
+		$pdo = $flowobj->getPdo();
 
-		if (!$GLOBALS['clean_flow_flag']) {
+		if (empty($GLOBALS['clean_flow_flag'])) {
 			$flowobj->clean();
 			$GLOBALS['clean_flow_flag'] = 1;
 		}
 
-		$flowobj->getPdo()->beginTransaction();
+		try {
+			$pdo->beginTransaction();
 
-		foreach ($vhs as $name => $vh) {
-			if ($vh['flow_limit'] <= 0) {
-				continue;
+			foreach ($vhs as $name => $vh) {
+				if (!is_array($vh) || !isset($vh['flow_limit']) || intval($vh['flow_limit']) <= 0) {
+					continue;
+				}
+
+				$flow_cache = isset($vh['flow_cache']) ? $vh['flow_cache'] : 0;
+				$flowobj->addFlow('flow_hour', $name, $this->hour, $vh['flow_limit'], $flow_cache);
+				$flowobj->addFlow('flow_day', $name, $this->day, $vh['flow_limit'], $flow_cache);
+				$flowobj->addFlow('flow_month', $name, $this->month, $vh['flow_limit'], $flow_cache);
 			}
 
-			$flowobj->addFlow('flow_hour', $name, $this->hour, $vh['flow_limit'], $vh['flow_cache']);
-			$flowobj->addFlow('flow_day', $name, $this->day, $vh['flow_limit'], $vh['flow_cache']);
-			$flowobj->addFlow('flow_month', $name, $this->month, $vh['flow_limit'], $vh['flow_cache']);
+			$pdo->commit();
+		}
+		catch (Exception $e) {
+			if ($pdo->inTransaction()) {
+				$pdo->rollBack();
+			}
+
+			trigger_error('insert_flow 失败: ' . $e->getMessage());
+			return false;
 		}
 
-		$flowobj->getPdo()->commit();
+		return true;
 	}
 
 	/**
@@ -234,18 +419,39 @@ class CdnPrimaryAPI extends API
 
 		$flows = (string) $result->get('flow', 0);
 		$lines = explode("\n", $flows);
+		$vhs = array();
 
 		foreach ($lines as $line) {
-			$item = explode('	', $line);
-			if (strcasecmp($item[0][0], '@') == 0 && ($s = explode(':', $item[0]))) {
-				$name = $s[1];
-			}
-			else {
-				$name = $item[0];
+			$line = trim($line);
+
+			if ($line === '') {
+				continue;
 			}
 
-			$flow = $item[1];
-			$flow_cache = $item[2];
+			$item = explode('	', $line);
+
+			if (count($item) < 2) {
+				continue;
+			}
+
+			$name = trim($item[0]);
+
+			if ($name === '') {
+				continue;
+			}
+
+			/* 辅节点账号形如 @nodename:user，取冒号后的主机名 */
+			if ($name[0] === '@' && strpos($name, ':') !== false) {
+				$s = explode(':', $name, 2);
+				$name = trim($s[1]);
+			}
+
+			if ($name === '') {
+				continue;
+			}
+
+			$flow = intval($item[1]);
+			$flow_cache = isset($item[2]) ? intval($item[2]) : 0;
 			$vhs[$name] = array('flow_limit' => $flow, 'flow_cache' => $flow_cache);
 		}
 
@@ -254,7 +460,7 @@ class CdnPrimaryAPI extends API
 
 	/**
 	 * 加载本地虚拟主机
-	 * @return NULL
+	 * @return array
 	 */
 	private function load_local_vhs()
 	{
@@ -263,10 +469,15 @@ class CdnPrimaryAPI extends API
 		}
 
 		$this->local_vhs_loaded = true;
+		$this->local_vhs = array();
 		$vhs = daocall('vhost', 'listVhostNotcdn', array($this->cdn_prefix, CdnPrimaryAPI::$sync_vhost_fields));
 
-		foreach ($vhs as $vh) {
-			$this->local_vhs[$vh['name']] = $vh;
+		if (is_array($vhs)) {
+			foreach ($vhs as $vh) {
+				if (is_array($vh) && isset($vh['name'])) {
+					$this->local_vhs[$vh['name']] = $vh;
+				}
+			}
 		}
 
 		return $this->local_vhs;
@@ -280,35 +491,50 @@ class CdnPrimaryAPI extends API
 	 */
 	private function getSyncVhostResult($local_vhs, $remote_vhs)
 	{
-		foreach ($local_vhs as $vh) {
-			if (isset($remote_vhs[$vh['name']])) {
-				if (intval($vh['sync_seq']) != intval($remote_vhs[$vh['name']]['sync_seq'])) {
+		$sync = array();
+		$del = array();
+
+		if (is_array($local_vhs)) {
+			foreach ($local_vhs as $vh) {
+				if (!is_array($vh) || !isset($vh['name'])) {
+					continue;
+				}
+
+				if (is_array($remote_vhs) && isset($remote_vhs[$vh['name']])) {
+					$local_seq = isset($vh['sync_seq']) ? intval($vh['sync_seq']) : 0;
+					$remote = $remote_vhs[$vh['name']];
+					$remote_seq = is_array($remote) && isset($remote['sync_seq']) ? intval($remote['sync_seq']) : 0;
+
+					if ($local_seq != $remote_seq) {
+						$sync[] = $vh['name'];
+					}
+				}
+				else {
 					$sync[] = $vh['name'];
 				}
-			}
-			else {
-				$sync[] = $vh['name'];
 			}
 		}
 
 		if (is_array($remote_vhs)) {
 			foreach ($remote_vhs as $vh) {
-				if (!isset($local_vhs[$vh['name']])) {
+				if (!is_array($vh) || !isset($vh['name'])) {
+					continue;
+				}
+
+				if (!is_array($local_vhs) || !isset($local_vhs[$vh['name']])) {
 					$del[] = $vh['name'];
 				}
 			}
 		}
 
-		$ret['sync'] = $sync;
-		$ret['del'] = $del;
-		return $ret;
+		return array('sync' => $sync, 'del' => $del);
 	}
 
 	/**
 	 * 加载虚拟主机附加信息
 	 * @param  $name 虚拟主机名称
 	 * @param  $vhs  虚拟主机列表
-	 * @return multitype:
+	 * @return array|false
 	 */
 	private function load_vhost_info($name, $vhs)
 	{
@@ -316,67 +542,119 @@ class CdnPrimaryAPI extends API
 			return $this->loaded_vhs_info[$name];
 		}
 
-		$infos = daocall('vhostinfo', 'getAll', array($name));
-		$info2 = array();
+		if (!is_array($vhs) || !isset($vhs[$name]) || !is_array($vhs[$name])) {
+			return false;
+		}
+
 		$vh = $vhs[$name];
+		$infos = daocall('vhostinfo', 'getAll', array($name));
+
+		if (!is_array($infos)) {
+			$infos = array();
+		}
+
+		$info2 = array();
+		$certs = array();
 
 		foreach ($infos as $info) {
-			if ($info['type'] == 2 || $info['type'] == 3 || $info['type'] == 4 || $info['type'] == 5 || $info['type'] == 7) {
+			if (!is_array($info) || !isset($info['type'])) {
 				continue;
 			}
-			if ($info['type'] == 0 && strncasecmp($info['value'], 'server://', 9) == 0 && strpos($info['value'],';') && strpos($info['value'],'.crt') && strpos($info['value'],'.key')){
+
+			$type = intval($info['type']);
+
+			if ($type == 2 || $type == 3 || $type == 4 || $type == 5 || $type == 7) {
+				continue;
+			}
+
+			if ($type == 0 && isset($info['name'], $info['value'])
+				&& strncasecmp($info['value'], 'server://', 9) == 0
+				&& strpos($info['value'], ';') !== false
+				&& strpos($info['value'], '.crt') !== false
+				&& strpos($info['value'], '.key') !== false) {
 				$certificate_file = $info['name'] . '.crt';
-				$fp = @fopen($vh['doc_root'] . '/' . $certificate_file, 'rb');
-				if ($fp) {
-					$data = stream_get_contents($fp);
-					$this->loaded_vhs_info[$name]['certs'][$certificate_file] = base64_encode($data);
-					fclose($fp);
+				$data = $this->read_file_b64($vh['doc_root'], $certificate_file);
+
+				if ($data !== null) {
+					$certs[$certificate_file] = $data;
 				}
+
 				$certificate_key_file = $info['name'] . '.key';
-				$fp = @fopen($vh['doc_root'] . '/' . $certificate_key_file, 'rb');
-				if ($fp) {
-					$data = stream_get_contents($fp);
-					$this->loaded_vhs_info[$name]['certs'][$certificate_key_file] = base64_encode($data);
-					fclose($fp);
+				$data = $this->read_file_b64($vh['doc_root'], $certificate_key_file);
+
+				if ($data !== null) {
+					$certs[$certificate_key_file] = $data;
 				}
 			}
 
 			$info2[] = $info;
 		}
 
-		$this->loaded_vhs_info[$name]['info'] = $info2;
+		$this->loaded_vhs_info[$name] = array('info' => $info2);
 
-		if ($vh['access']) {
-			$fp = @fopen($vh['doc_root'] . '/' . $vh['access'], 'rb');
+		if (count($certs) > 0) {
+			$this->loaded_vhs_info[$name]['certs'] = $certs;
+		}
 
-			if ($fp) {
-				$data = stream_get_contents($fp);
-				$this->loaded_vhs_info[$name]['access'] = base64_encode($data);
-				fclose($fp);
+		if (!empty($vh['access'])) {
+			$data = $this->read_file_b64($vh['doc_root'], $vh['access']);
+
+			if ($data !== null) {
+				$this->loaded_vhs_info[$name]['access'] = $data;
 			}
 		}
 
-		if ($vh['certificate']) {
-			$fp = @fopen($vh['doc_root'] . '/' . $vh['certificate'], 'rb');
+		if (!empty($vh['certificate'])) {
+			$data = $this->read_file_b64($vh['doc_root'], $vh['certificate']);
 
-			if ($fp) {
-				$data = stream_get_contents($fp);
-				$this->loaded_vhs_info[$name]['certificate'] = base64_encode($data);
-				fclose($fp);
+			if ($data !== null) {
+				$this->loaded_vhs_info[$name]['certificate'] = $data;
 			}
 		}
 
-		if ($vh['certificate_key']) {
-			$fp = @fopen($vh['doc_root'] . '/' . $vh['certificate_key'], 'rb');
+		if (!empty($vh['certificate_key'])) {
+			$data = $this->read_file_b64($vh['doc_root'], $vh['certificate_key']);
 
-			if ($fp) {
-				$data = stream_get_contents($fp);
-				$this->loaded_vhs_info[$name]['certificate_key'] = base64_encode($data);
-				fclose($fp);
+			if ($data !== null) {
+				$this->loaded_vhs_info[$name]['certificate_key'] = $data;
 			}
 		}
 
 		return $this->loaded_vhs_info[$name];
+	}
+
+	/**
+	 * 读取 doc_root 下单个文件并 base64；非法名/超大/不可读一律返回 null。
+	 * 只接受 basename，阻断 vhostinfo 被篡改后通过 ../ 读取任意文件。
+	 */
+	private function read_file_b64($doc_root, $filename)
+	{
+		$filename = basename(trim(strval($filename)));
+
+		if ($filename === '' || $filename === '.' || $filename === '..'
+			|| strpos($filename, '..') !== false || strpos($filename, "\0") !== false) {
+			return null;
+		}
+
+		$path = rtrim($doc_root, '/') . '/' . $filename;
+
+		if (!is_file($path) || !is_readable($path)) {
+			return null;
+		}
+
+		$size = filesize($path);
+
+		if ($size === false || $size > self::MAX_FILE_BYTES) {
+			return null;
+		}
+
+		$data = @file_get_contents($path);
+
+		if ($data === false) {
+			return null;
+		}
+
+		return base64_encode($data);
 	}
 
 	/**
@@ -385,14 +663,34 @@ class CdnPrimaryAPI extends API
 	 * @param  $vhs  虚拟主机列表 array('name'=>vh)形式
 	 * @param  $sync_vhost 需要同步的列表
 	 * @param  $del_vhost  需要删除的列表
-	 * @return boolean
+	 * @param  $remove_cache_url 需要清理缓存的 URL
+	 * @return array('ok'=>bool,'error'=>string)
 	 */
 	private function sync_node_vhost($node, $vhs, $sync_vhost, $del_vhost, $remove_cache_url = null)
 	{
+		$sync = array();
+		$del = array();
+		$url = array();
+
 		if (is_array($sync_vhost)) {
 			foreach ($sync_vhost as $name) {
-				if(strpos($name,'@')!==false)continue;
+				$name = trim(strval($name));
+
+				if ($name === '' || strpos($name, '@') !== false) {
+					continue;
+				}
+
+				/* 本地已删除/改名的主机不再推送，避免 slave 端出现幽灵站点 */
+				if (!is_array($vhs) || !isset($vhs[$name])) {
+					continue;
+				}
+
 				$vh = $this->load_vhost_info($name, $vhs);
+
+				if (!is_array($vh)) {
+					continue;
+				}
+
 				$vh['v'] = $vhs[$name];
 				$sync[] = $vh;
 			}
@@ -400,47 +698,113 @@ class CdnPrimaryAPI extends API
 
 		if (is_array($del_vhost)) {
 			foreach ($del_vhost as $name) {
-				$del[] = $name;
+				$name = trim(strval($name));
+
+				if ($name !== '' && strpos($name, '@') === false) {
+					$del[] = $name;
+				}
 			}
 		}
 
 		if (is_array($remove_cache_url)) {
 			foreach ($remove_cache_url as $u) {
-				$url[] = $u;
+				$u = trim(strval($u));
+
+				if ($u !== '') {
+					$url[] = $u;
+				}
 			}
 		}
 
-		if (!isset($sync) && !isset($del) && !isset($url)) {
-			return false;
+		if (count($sync) === 0 && count($del) === 0 && count($url) === 0) {
+			return array('ok' => true, 'error' => '');
 		}
 
 		$whm = apicall('nodes', 'makeEpanelWhm', array($node['host'], $node['port'], $node['skey']));
 
 		if (!$whm) {
-			return false;
+			$this->updateNodeStatus($node['name'], 2);
+			return array('ok' => false, 'error' => '无法建立节点连接');
 		}
 
 		$whmCall = $this->newCdnCall('sync');
-		$whmCall->addParam('sync', json_encode($sync));
-		$whmCall->addParam('del', json_encode($del));
-		$whmCall->addParam('url', json_encode($url));
+
+		if (!$whmCall) {
+			$this->updateNodeStatus($node['name'], 2);
+			return array('ok' => false, 'error' => '本地节点名称未设置');
+		}
+
+		$syncJson = json_encode($sync);
+		$delJson = json_encode($del);
+		$urlJson = json_encode($url);
+
+		if ($syncJson === false || $delJson === false || $urlJson === false) {
+			$this->updateNodeStatus($node['name'], 2);
+			return array('ok' => false, 'error' => '同步载荷 JSON 编码失败');
+		}
+
+		$whmCall->addParam('sync', $syncJson);
+		$whmCall->addParam('del', $delJson);
+		$whmCall->addParam('url', $urlJson);
 		$result = $whm->callEpanel($whmCall, 120);
+
 		if (is_object($result) && $result->getCode() == 200) {
 			$this->updateNodeStatus($node['name'], 1);
-		}
-		else {
-			$this->updateNodeStatus($node['name'], 2);
+			return array('ok' => true, 'error' => '');
 		}
 
-		return $result;
+		$this->updateNodeStatus($node['name'], 2);
+		$code = is_object($result) ? $result->getCode() : '连接失败';
+		return array('ok' => false, 'error' => '同步请求失败（' . $code . '）');
 	}
 
-	private function updateNodeStatus($host, $status)
+	private function updateNodeStatus($name, $status)
 	{
-		daocall('manynode', 'updateManynode', array(
-	$host,
+		if (empty($name)) {
+			return false;
+		}
+
+		return daocall('manynode', 'updateManynode', array(
+	$name,
 	array('synctime' => time(), 'syncstatus' => $status)
-	));
+		));
+	}
+
+	/** 节点展示名：优先 name，退化到 host */
+	private function node_label($node)
+	{
+		if (!is_array($node)) {
+			return 'unknown';
+		}
+
+		if (!empty($node['name'])) {
+			return $node['name'];
+		}
+
+		return !empty($node['host']) ? $node['host'] : 'unknown';
+	}
+
+	/**
+	 * 虚拟主机名白名单：字母数字开头，仅允许字母数字 . _ -，长度 ≤64。
+	 * @return string|false
+	 */
+	private function safe_vhost_name($name)
+	{
+		$name = trim(is_scalar($name) ? strval($name) : '');
+
+		if ($name === '' || strlen($name) > self::MAX_NAME_LEN) {
+			return false;
+		}
+
+		if (strpos($name, '..') !== false || strpos($name, "\0") !== false) {
+			return false;
+		}
+
+		if (!preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]*$/', $name)) {
+			return false;
+		}
+
+		return $name;
 	}
 }
 

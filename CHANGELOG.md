@@ -7,6 +7,14 @@
 ## [Unreleased]
 
 ### Added
+- `lib/dns.sh`：DNS 预设 / 地址校验 / resolv 与守护脚本渲染的纯函数层；
+  `dns.sh` 重写为多管理器（systemd-resolved / NetworkManager / ifcfg / ifupdown /
+  SUSE / cloud-init）适配，新增 IPv6 感知（`--family`）、DoT（`--dot`）、
+  `--list` / `--doctor` / `--test` / `--status --json`，并同步 Docker `daemon.json` DNS。
+- `cdn.sh` + `crontab/cdn_ctl.php`：CDN 状态 / 节点 / 同步 / 缓存清理 / 连通性探测，
+  宿主侧一条命令操作容器内面板。
+- `tests/dns-test.sh`：DNS 纯函数夹具测试（预设、IPv4/IPv6 校验、resolv/resolved/守护脚本渲染），
+  接入 `make dns-test` 与 CI。
 - `auto-update.sh`：每日自动同步 `origin` 当前分支（systemd timer / cron），只做
   fast-forward，复用 `upgrade.sh` 的备份、健康检查与回滚；脏工作区、分叉、远端不可达、
   同版本失败自动跳过。安装默认启用，可用 `AUTO_UPDATE=0` 或 `--no-auto-update` 关闭。
@@ -27,6 +35,12 @@
 - CI 增加 PHP 8.2 语法矩阵，与 7.4 并行验证。
 
 ### Changed
+- CDN 主节点同步聚合各节点结果，失败节点单独标记 `syncstatus=2`；副节点对
+  nodename / 站点名 / 证书文件名做白名单校验，文件写入改为原子替换（0600），
+  base64 严格解码并限制载荷大小；`docker-compose.cdn.yml` 增加日志轮转、
+  `nofile` ulimit、30s 优雅停止，并同时探测 3311 与 80。
+- DNS provider 客户端 `dnsdun` 默认 HTTPS + 参数 `http_build_query`；`Curl` 按
+  scheme 推导端口、限制连接超时、仅允许 HTTP/HTTPS、强制校验证书。
 - `upgrade.sh` 增加备份前磁盘空间预检，并对备份做 `tar -tzf` 完整性校验 + sha256 留存。
 - `make backup` 改为停容器后的离线一致性备份，同样做完整性校验与 sha256。
 - `add_php.sh` 生成的 php-fpm 服务增加 9000 端口健康检查。
@@ -38,6 +52,13 @@
 
 ### Fixed
 - `entrypoint.sh` 使用 `curl | sh` 安装 acme.sh → 固定版本 + sha256 校验。
+- CDN 同步：修复 `sync` 在仅清理缓存时引用未初始化 `$lvhs`、空主机名触发
+  `$name[0]` 警告、`sync_node_vhost` 未初始化 `$sync/$del/$url`、副节点缺站点时
+  读取未定义索引等问题；节点状态写回统一按 `name` 而非 `host`。
+- CDN 流量：`dump_flow` 空行 / 少列 / 非 `@node:user` 格式不再产生 PHP 警告。
+- `cdn.api.php` 中 `sync_vhost_domain` / `sync_vhost_access` 把 `WhmCall` 对象当
+  URL 传给 `file_get_contents` 的旧 bug，改为走 `makeEpanelWhm` + `callEpanel`；
+  `sync_vhost_access` 补上缺失的 base64 编码。
 - 面板 38 处 `define(CONST, ...)` 未加引号（PHP 8 会致命）统一修正。
 - 会话启用 `use_strict_mode`；口令/流水号改用 CSPRNG。
 - SQLite 连接设置 `busy_timeout=5000`。

@@ -1,0 +1,155 @@
+#!/usr/bin/env bash
+#
+# tests/dns-test.sh — DNS 纯函数夹具测试（无需 root、无需 Docker、不修改系统）
+#
+# 覆盖预设、地址校验、resolv.conf / resolved.conf / 守护脚本渲染。
+# 所有用例只 source lib/dns.sh 并检查 stdout，绝不写 /etc。
+#
+# shellcheck shell=bash
+set -uo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+PASS=0
+FAIL=0
+
+ok()  { printf '\033[1;32m[PASS]\033[0m %s\n' "$*"; PASS=$((PASS + 1)); }
+bad() { printf '\033[1;31m[FAIL]\033[0m %s\n' "$*"; FAIL=$((FAIL + 1)); }
+
+# shellcheck source=/dev/null
+. "$ROOT/lib/dns.sh"
+
+expect() {
+  local desc="$1" want="$2" got="$3"
+  if [[ "$got" == "$want" ]]; then
+    ok "$desc -> $got"
+  else
+    bad "$desc -> got=[$got] want=[$want]"
+  fi
+}
+
+expect_ok()   { if "$@" >/dev/null 2>&1; then ok "接受 $*"; else bad "应接受 $*"; fi; }
+expect_fail() { if "$@" >/dev/null 2>&1; then bad "应拒绝 $*"; else ok "拒绝 $*"; fi; }
+
+# ── IPv4 校验 ────────────────────────────────────────────
+expect_ok   dns_is_ipv4 223.5.5.5
+expect_ok   dns_is_ipv4 0.0.0.0
+expect_ok   dns_is_ipv4 255.255.255.255
+expect_fail dns_is_ipv4 256.1.1.1
+expect_fail dns_is_ipv4 1.2.3
+expect_fail dns_is_ipv4 1.2.3.4.5
+expect_fail dns_is_ipv4 01.2.3.4
+expect_fail dns_is_ipv4 1.2.3.a
+expect_fail dns_is_ipv4 ""
+
+# ── IPv6 校验 ────────────────────────────────────────────
+expect_ok   dns_is_ipv6 2400:3200::1
+expect_ok   dns_is_ipv6 ::1
+expect_ok   dns_is_ipv6 fe80::1
+expect_ok   dns_is_ipv6 2606:4700:4700::1111
+expect_ok   dns_is_ipv6 ::ffff:1.2.3.4
+expect_fail dns_is_ipv6 1.2.3.4
+expect_fail dns_is_ipv6 gggg::1
+expect_fail dns_is_ipv6 1::2::3
+expect_fail dns_is_ipv6 ""
+
+# ── 统一校验 ─────────────────────────────────────────────
+expect_ok   dns_valid_server 223.5.5.5
+expect_ok   dns_valid_server 2400:3200::1
+expect_fail dns_valid_server "not-an-ip"
+
+# ── 预设服务器列表 ───────────────────────────────────────
+expect "alidns v4"  "223.5.5.5 223.6.6.6" "$(dns_preset_servers alidns 4)"
+expect "alidns v6"  "2400:3200::1 2400:3200:baba::1" "$(dns_preset_servers alidns 6)"
+expect "alidns both" "223.5.5.5 223.6.6.6 2400:3200::1 2400:3200:baba::1" \
+  "$(dns_preset_servers alidns both)"
+expect "114 无 v6"  "" "$(dns_preset_servers 114 6)"
+expect "未知预设"   "" "$(dns_preset_servers nosuch 4)"
+expect "mixed v4"   "223.5.5.5 1.1.1.1" "$(dns_preset_servers mixed 4)"
+expect "cloudflare v4" "1.1.1.1 1.0.0.1" "$(dns_preset_servers cloudflare 4)"
+
+# auto 模式：只在宿主具备 IPv6 时才包含 v6；否则必须等于 v4
+if dns_has_ipv6; then
+  expect "auto (有 v6) 含 v6" "223.5.5.5 223.6.6.6 2400:3200::1 2400:3200:baba::1" \
+    "$(dns_preset_servers alidns auto)"
+else
+  expect "auto (无 v6) 仅 v4" "223.5.5.5 223.6.6.6" "$(dns_preset_servers alidns auto)"
+fi
+
+# 每个预设的 auto 输出都必须是合法地址，且无重复
+bad_server=0
+for p in $(dns_preset_names); do
+  for s in $(dns_preset_servers "$p" both); do
+    dns_valid_server "$s" || { bad "预设 $p 含非法地址 $s"; bad_server=1; }
+  done
+  dup="$(dns_preset_servers "$p" both | tr ' ' '\n' | sort | uniq -d)"
+  [[ -z "$dup" ]] || { bad "预设 $p 存在重复: $dup"; bad_server=1; }
+done
+[[ "$bad_server" -eq 0 ]] && ok "全部预设地址合法且无重复"
+
+# 每个预设都有非空说明
+bad_desc=0
+for p in $(dns_preset_names); do
+  [[ -n "$(dns_preset_desc "$p")" ]] || { bad "预设 $p 缺说明"; bad_desc=1; }
+done
+[[ "$bad_desc" -eq 0 ]] && ok "全部预设均有说明"
+
+# ── resolv.conf 渲染 ─────────────────────────────────────
+out="$(dns_render_resolv '223.5.5.5 1.1.1.1' 'example.com corp.local')"
+grep -qx 'nameserver 223.5.5.5' <<<"$out" && grep -qx 'nameserver 1.1.1.1' <<<"$out" \
+  && ok "resolv 渲染 nameserver" || bad "resolv 渲染缺少 nameserver"
+grep -qx 'search example.com corp.local' <<<"$out" && ok "resolv 渲染 search" || bad "resolv 渲染缺少 search"
+grep -q 'rotate' <<<"$out" && ok "resolv 渲染 rotate" || bad "resolv 渲染缺少 rotate（守护脚本依赖）"
+
+out="$(dns_render_resolv '9.9.9.9' '')"
+grep -q '^search ' <<<"$out" && bad "空 search 不应输出 search 行" || ok "空 search 不输出"
+
+# ── resolved.conf 渲染 ───────────────────────────────────
+out="$(dns_render_resolved '223.5.5.5 2400:3200::1' yes)"
+grep -q '^DNS=223.5.5.5 2400:3200::1' <<<"$out" && ok "resolved DNS= 完整" || bad "resolved DNS= 不完整"
+grep -q '^DNSStubListener=no' <<<"$out" && ok "resolved 关闭 stub" || bad "resolved 未关闭 stub"
+grep -q '^DNSOverTLS=yes' <<<"$out" && ok "resolved DoT=yes" || bad "resolved DoT=yes 缺失"
+
+out="$(dns_render_resolved '223.5.5.5' no)"
+grep -q '^DNSOverTLS' <<<"$out" && bad "DoT=no 不应输出 DNSOverTLS" || ok "DoT=no 不输出"
+
+out="$(dns_render_resolved '223.5.5.5' opportunistic)"
+grep -q '^DNSOverTLS=opportunistic' <<<"$out" && ok "resolved DoT=opportunistic" \
+  || bad "resolved DoT=opportunistic 缺失"
+
+# ── 守护脚本渲染：必须语法正确，且包含期望集合与模式 ─────
+for mode in alert enforce; do
+  guard="$(mktemp)"
+  dns_render_guard '223.5.5.5 1.1.1.1' "$mode" '/tmp/kangle-guard.log' >"$guard"
+  if bash -n "$guard" 2>/dev/null; then ok "guard($mode) 语法通过"; else bad "guard($mode) 语法错误"; fi
+  grep -q 'WANT=(223.5.5.5 1.1.1.1)' "$guard" && ok "guard($mode) 含期望集合" \
+    || bad "guard($mode) 缺期望集合"
+  grep -q "MODE=\"$mode\"" "$guard" && ok "guard($mode) 模式正确" || bad "guard($mode) 模式错误"
+  if [[ "$mode" == "enforce" ]]; then
+    grep -q 'chattr -i' "$guard" && grep -q 'mv -f' "$guard" \
+      && ok "guard(enforce) 具备原子还原" || bad "guard(enforce) 缺还原逻辑"
+  else
+    # alert 模式同样携带还原代码，但必须被 MODE 条件包裹，不会实际执行
+    grep -q 'if \[ "\$MODE" = "enforce" \]' "$guard" \
+      && ok "guard(alert) 还原逻辑受条件保护" || bad "guard(alert) 还原逻辑未受保护"
+  fi
+  rm -f "$guard"
+done
+
+# ── search 提取夹具 ──────────────────────────────────────
+fixture="$(mktemp)"
+cat >"$fixture" <<'EOF'
+nameserver 192.168.1.1
+search example.com bad$name corp.local
+domain ignored.example
+EOF
+expect "search 提取过滤非法字符" "example.com corp.local" "$(dns_current_search "$fixture")"
+rm -f "$fixture"
+expect "search 文件不存在" "" "$(dns_current_search /nonexistent/resolv.conf)"
+
+# ── JSON 转义 ────────────────────────────────────────────
+expect "json 转义"     'a\"b\\c' "$(dns_json_escape 'a"b\c')"
+expect "json 换行转义" 'a\nb'   "$(dns_json_escape "$(printf 'a\nb')")"
+
+printf '\n----------------------------------------------\n'
+printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
+[[ "$FAIL" -eq 0 ]] || exit 1
