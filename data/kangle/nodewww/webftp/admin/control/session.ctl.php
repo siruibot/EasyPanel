@@ -264,9 +264,8 @@ class SessionControl extends Control
 			daocall('setting', 'add', array('EASYPANEL_VERSION', EASYPANEL_VERSION));
 		}
 
-		/* T05-H4：登录成功后立即轮换会话 ID，消除 Session Fixation。 */
+		/* T05-H4：登录成功即轮换会话 ID（registerRole 内统一执行），消除 Session Fixation。 */
 		ep_login_guard_clear('admin');
-		session_regenerate_id(true);
 		registerRole('admin', $_REQUEST['username']);
 		unset($_SESSION['login_fail'], $_SESSION['login_force_captcha'], $_SESSION['login_fail_time']);
 		session_write_close();

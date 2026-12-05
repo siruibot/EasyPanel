@@ -1,4 +1,5 @@
 <?php
+require_once dirname(dirname(dirname(__FILE__))) . '/framework/login_guard.php';
 function da_list($attr)
 {
 	$msg = '';
@@ -35,13 +36,25 @@ class DaControl extends Control
 	public function CMD_LOGIN()
 	{
 		session_start();
-		$user = apicall('vhost', 'checkPassword', array($_REQUEST['username'], $_REQUEST['password']));
+
+		/* 与面板用户端共用 IP 节流计数：同一账号在任意入口失败都会累计，
+		 * 防止攻击者改走 API 入口绕过登录锁定。 */
+		$guard_wait = ep_login_guard_check('vhost');
+
+		if ($guard_wait > 0) {
+			header('Content-Type: text/plain; charset=utf-8');
+			exit('登录错误：尝试过于频繁，请 ' . $guard_wait . ' 秒后再试');
+		}
+
+		$user = apicall('vhost', 'checkPassword', array(filterParam($_REQUEST['username']), filterParam($_REQUEST['password'])));
 
 		if (!$user) {
-			header('Content-Type: text/html; charset=utf-8');
+			ep_login_guard_fail('vhost');
+			header('Content-Type: text/plain; charset=utf-8');
 			exit('登录错误');
 		}
 
+		ep_login_guard_clear('vhost');
 		registerRole('vhost', $user['name']);
 		$_SESSION['login_from'] = 'vhost';
 		header('Location: /vhost/');

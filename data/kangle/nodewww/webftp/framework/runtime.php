@@ -501,6 +501,14 @@ function unregisterRole($role)
 function registerRole($role, $user)
 {
 	global $_SESSION;
+
+	/* T05-H4 / HARD-26：任何角色授权（登录 / SSO / 模拟登录 / API 登录）都在此
+	 * 统一轮换会话 ID，避免新增入口时遗漏 Session Fixation 防护。响应已开始或
+	 * 会话未激活时跳过，由 session.use_strict_mode=1 兜底。 */
+	if (session_status() === PHP_SESSION_ACTIVE && !headers_sent()) {
+		@session_regenerate_id(true);
+	}
+
 	$_SESSION['janbao_role_ip'][$role] = $_SERVER['REMOTE_ADDR'];
 	$_SESSION['janbao_role'][$role] = $user;
 

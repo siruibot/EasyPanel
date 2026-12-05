@@ -111,6 +111,15 @@ has data/kangle/nodewww/webftp/admin/control/session.ctl.php "ep_login_guard_che
   && ok "管理端接入 IP 节流" || bad "管理端未接入 IP 节流"
 has data/kangle/nodewww/webftp/vhost/control/session.ctl.php "ep_login_guard_check('vhost')" \
   && ok "用户端接入 IP 节流" || bad "用户端未接入 IP 节流"
+for pat in "ep_login_guard_check('vhost')" "ep_login_guard_fail('vhost')" "ep_login_guard_clear('vhost')" 'login_guard.php'; do
+  has data/kangle/nodewww/webftp/api/control/da.ctl.php "$pat" \
+    && ok "DA API 登录含: $pat" || bad "DA API 登录缺: $pat"
+done
+if awk '/^function registerRole\(/,/^}/' "$ROOT/data/kangle/nodewww/webftp/framework/runtime.php" | grep -q 'session_regenerate_id(true)'; then
+  ok "registerRole 统一轮换会话 ID（防会话固定）"
+else
+  bad "registerRole 未统一轮换会话 ID"
+fi
 
 if command -v php >/dev/null 2>&1; then
   if ROOT="$ROOT" php -r '
