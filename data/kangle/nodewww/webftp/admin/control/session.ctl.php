@@ -221,8 +221,18 @@ class SessionControl extends Control
 				trigger_error('不能写入配置文件:' . $config_file);
 			}
 			else {
-				fwrite($fp, $str);
-				fclose($fp);
+				// 短写/落盘失败会留下语法残缺的 config.php，后续所有请求都会白屏；
+				// 原实现只判 fopen，随后仍 include 该文件。
+				$written = fwrite($fp, $str);
+				$closed = fclose($fp);
+
+				if ($written !== strlen($str) || !$closed) {
+					@unlink($config_file);
+					trigger_error('配置文件写入不完整:' . $config_file);
+					$this->_tpl->assign('msg', '无法生成 config.php，请检查面板目录权限与磁盘空间后重试');
+					return $this->_tpl->display('login_error.html');
+				}
+
 				include $config_file;
 			}
 		}

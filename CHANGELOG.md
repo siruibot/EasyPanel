@@ -95,6 +95,14 @@
   原实现吞掉每个 `unlink` 失败并返回 `true`，残留的旧 `.002/.003` 会与新下载的
   `.001` 混在一起被 7z 解压，恢复出损坏数据；现返回真实清理结果，`restoreMysqlInc`
   与 `wgetFtpfile()` 在清理失败时明确中止。
+- `admin/control/nodes.ctl.php` phpMyAdmin 配置写入校验完整长度：该文件含 MySQL
+  账号与 blowfish secret，`fopen` 成功但 `fwrite` 短写时原实现仍跳转「更新成功」，
+  phpMyAdmin 实际无法解析配置；现失败即删除残片并回到错误提示。
+- `admin/control/session.ctl.php` 首次登录生成 `config.php` 校验 `fwrite` 长度与
+  `fclose`：短写会留下语法残缺的配置文件并被 `include`，之后所有请求白屏；现
+  删除残片并提示检查目录权限 / 磁盘空间。
+- `vhost/control/webftp.ctl.php` 只读 / 可写设置校验 `chmod` 结果：原实现完全忽略
+  失败且不输出任何 msg，用户以为权限已修改；现提示失败文件数。
 - `vhost/control/phpset.ctl.php` 的 PHP 设置与扩展开关不再虚报成功：临时 ini
   短写不再 rename 发布；无自定义项但旧 `php-<vhost>.ini` 删不掉、`reset()` 删除
   失败、部分 `enable-*.ini` 删不掉时均明确报错（原先沿用旧参数/扩展仍提示成功）。

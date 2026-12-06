@@ -394,6 +394,7 @@ class WebftpControl extends Control
 		load_lib('pub:whm');
 		$ro = isset($_REQUEST['ro']) ? filterParam($_REQUEST['ro'], 'param') : '';
 		$success_count = 0;
+		$failed = 0;
 		$whmCall = new WhmCall('vhost.whm', 'acl');
 		$i = 0;
 
@@ -421,19 +422,20 @@ class WebftpControl extends Control
 				else {
 					$filename = $this->getphyfile($file);
 
+					// chmod 失败时文件仍保持原来的可写权限，原实现完全忽略结果，
+					// 用户以为已设为只读（或已恢复可写）。
 					if (is_dir($filename)) {
-						if ($ro) {
-							chmod($filename, 320);
-						}
-						else {
-							chmod($filename, 493);
-						}
+						$mode = $ro ? 320 : 493;
 					}
 					else if ($ro) {
-						chmod($filename, 256);
+						$mode = 256;
 					}
 					else {
-						chmod($filename, 420);
+						$mode = 420;
+					}
+
+					if (!@chmod($filename, $mode)) {
+						++$failed;
 					}
 				}
 
@@ -454,7 +456,11 @@ class WebftpControl extends Control
 			}
 
 			$whmCall->addParam('ur', $ur);
-			$whm->call($whmCall, 60);
+			$result = $whm->call($whmCall, 60);
+			$this->assign('msg', $result ? '权限设置成功' : '权限设置失败');
+		}
+		else {
+			$this->assign('msg', $failed > 0 ? ('部分文件权限设置失败:' . $failed) : '权限设置成功');
 		}
 
 		return $this->index();

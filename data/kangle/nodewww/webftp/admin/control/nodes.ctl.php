@@ -299,12 +299,28 @@ class NodesControl extends Control
 		$phpmyadmin_config = $tpl->fetch('phpmyadmin_config.html');
 		$phpmyadmin_cfg = dirname($GLOBALS['safe_dir']) . '/nodewww/dbadmin/mysql/config.inc.php';
 		$fp = fopen($phpmyadmin_cfg, 'wb');
+		$write_ok = false;
 
 		if ($fp) {
-			fwrite($fp, $phpmyadmin_config);
-			fclose($fp);
-			/* 含 MySQL 账号与 blowfish secret，仅属主可读。 */
-			@chmod($phpmyadmin_cfg, 0600);
+			// 该文件包含 MySQL 账号与 blowfish secret：短写会让 phpMyAdmin 直接
+			// 解析失败，原实现只判 fopen 并照常跳转「更新成功」。
+			$written = fwrite($fp, $phpmyadmin_config);
+			$closed = fclose($fp);
+			$write_ok = ($written === strlen($phpmyadmin_config) && $closed);
+
+			if ($write_ok) {
+				/* 含 MySQL 账号与 blowfish secret，仅属主可读。 */
+				@chmod($phpmyadmin_cfg, 0600);
+			}
+			else {
+				@unlink($phpmyadmin_cfg);
+			}
+		}
+
+		if (!$write_ok) {
+			$GLOBALS['last_error'] = '无法写入 phpMyAdmin 配置（目录权限或磁盘空间不足）';
+			header('Location:?c=nodes&a=editForm&e=flushconfig&name=' . $name);
+			exit();
 		}
 
 		if ($_SESSION['setup_wizard'] == 1) {

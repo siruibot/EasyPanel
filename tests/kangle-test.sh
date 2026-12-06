@@ -1672,6 +1672,18 @@ grep -Fq "assign('msg', '重命名成功')" "$ROOT/data/kangle/nodewww/webftp/vh
   && ok "在线文件重命名结果写入 msg 变量" \
   || bad "rename 文案被当作变量名，页面无提示"
 
+grep -Fq '$written === strlen($phpmyadmin_config) && $closed' "$ROOT/data/kangle/nodewww/webftp/admin/control/nodes.ctl.php" \
+  && ok "phpMyAdmin 配置短写会中止并报错" \
+  || bad "phpMyAdmin 配置写入失败仍跳转更新成功"
+
+grep -Fq '配置文件写入不完整' "$ROOT/data/kangle/nodewww/webftp/admin/control/session.ctl.php" \
+  && ok "首次登录生成 config.php 校验完整长度" \
+  || bad "config.php 短写仍被 include，后续请求白屏"
+
+grep -Fq '部分文件权限设置失败' "$ROOT/data/kangle/nodewww/webftp/vhost/control/webftp.ctl.php" \
+  && ok "只读/可写设置 chmod 失败会反馈" \
+  || bad "chmod 失败仍无任何提示"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1
