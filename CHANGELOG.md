@@ -12,6 +12,21 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
+- `admin/control/dns.ctl.php` `domainAdd()`：原实现把整行记录数组传给
+  `bind::domainAdd(string)`，PHP 8 直接 TypeError，且忽略每个域名的写入结果；
+  现按域名去重、校验类型并统计成功/失败返回。
+- `framework/api/domain.api.php`：新增 `validDomainName()`，域名新增/更新/删除
+  拒绝空白、控制字符、引号、反斜杠、斜杠、分号，阻断 named.conf/zone 注入与
+  `domainDel` 的 `unlink` 路径穿越。
+- `api/control/dns.ctl.php`：`record_add` 在域名不存在或计数查询失败时不再把
+  返回值当 0 条（原实现可绕过 `max_record` 配额）；`domain_add/update/del`、
+  `sync_init` 对数组入参与缺失 `views/ip` 做标量/存在性校验。
+- `api/control/cdn.ctl.php` `sync_vhost_cdn()`：校验 nodename/vhost 名（防穿越）、
+  `mkdir(0700)` 检查结果、回查站点是否落库、access 载荷校验、域名写入失败与
+  `commit()` 失败均回滚并返回 500（原实现失败仅 break 后继续 commit）。
+- `admin/control/acmessl.ctl.php` `writePermToken()`：`chmod 0600` 失败即删除
+  token 文件，避免 DNS API 凭据留在盘上。
+- `vhost/control/session.ctl.php`：修改站点/数据库密码不再在响应中回显明文新密码。
 - `framework/lib/access.lib.php`：`listTable()` 失败统一返回空数组（原返回 `false`，
   所有调用方以 `foreach/count` 消费，PHP 8 下产生告警并误走建表失败分支）。
 - 站点/服务器/节点/备份/DNS 列表页加固：`admin/vhost.ctl.php`、`admin/servers.ctl.php`、

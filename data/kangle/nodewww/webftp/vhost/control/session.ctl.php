@@ -184,7 +184,9 @@ class SessionControl extends Control
 		}
 
 		if (apicall('vhost', 'changePassword', array('localhost', getRole('vhost'), filterParam($_REQUEST['passwd'])))) {
-			exit('修改密码成功，新密码:' . $_REQUEST['passwd']);
+			// 不在响应里回显新密码：它会被浏览器历史/代理日志留存，且直接访问该
+			// URL 时明文口令会以 HTML 呈现。
+			exit('修改密码成功');
 			return NULL;
 		}
 
@@ -212,7 +214,7 @@ class SessionControl extends Control
 
 		$db = apicall('nodes', 'makeDbProduct', array('localhost', $user['db_type']));
 		if ($db && $db->password($user['db_name'], $_REQUEST['passwd'])) {
-			exit('修改数据库密码成功,新密码:' . $_REQUEST['passwd']);
+			exit('修改数据库密码成功');
 			return NULL;
 		}
 

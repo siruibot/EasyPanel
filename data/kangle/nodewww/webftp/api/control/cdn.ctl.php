@@ -228,15 +228,25 @@ class CdnControl extends Control
 		$cdn_dir = 'cdn';
 		$acess_dir = $GLOBALS['safe_dir'] . '../' . $this->cdn_dir . '/';
 
-		if (!file_exists($acess_dir)) {
-			@mkdir($acess_dir, '0700');
+		// 原实现把字符串 '0700' 当十进制 700 解析，且不检查创建结果。
+		if (!is_dir($acess_dir) && !@mkdir($acess_dir, 0700, true) && !is_dir($acess_dir)) {
+			whm_return(500, array('error' => '无法创建 CDN 配置目录'));
 		}
 
-		$nodename = $_REQUEST['nodename'];
+		$nodename = (isset($_REQUEST['nodename']) && is_scalar($_REQUEST['nodename'])) ? trim(strval($_REQUEST['nodename'])) : '';
+		$info_raw = (isset($_REQUEST['info']) && is_scalar($_REQUEST['info'])) ? base64_decode(strval($_REQUEST['info'])) : false;
+		$vhostinfo = is_string($info_raw) ? (array) json_decode($info_raw, true) : array();
+		$vhost_name = (isset($vhostinfo['name']) && is_scalar($vhostinfo['name'])) ? trim(strval($vhostinfo['name'])) : '';
+
+		// 节点名/站点名会拼进 access.d 文件名与 vhost 名，含 / 或 .. 即目录穿越。
+		if ($nodename === '' || !preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/', $nodename)
+			|| $vhost_name === '' || !preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/', $vhost_name)) {
+			whm_return(400, array('error' => 'invalid nodename or vhost name'));
+		}
+
 		$prefix = $this->cdn_prefix . $nodename . '_';
-		$vhostinfo = (array) json_decode(base64_decode($_REQUEST['info']));
 		$arr = $vhostinfo;
-		$arr['name'] = $prefix . $vhostinfo['name'];
+		$arr['name'] = $prefix . $vhost_name;
 		$oldvhost = daocall('vhost', 'getVhost', array($arr['name']));
 		$uid = $oldvhost['uid'] ? $oldvhost['uid'] : null;
 		$xmlfilename = $arr['name'] . '.xml';
@@ -252,8 +262,26 @@ class CdnControl extends Control
 		$arr['product_id'] = 0;
 		$arr['doc_root'] = $this->cdn_dir;
 		daocall('vhost', 'insertVhost', array($arr));
-		$domain = $this->stdClassToArray(json_decode(base64_decode($_REQUEST['domain'])));
-		$access = base64_decode($_REQUEST['access']);
+
+		// insertVhost 无论 REPLACE 是否成功都返回 uid，必须回查确认站点真的落库，
+		// 否则后续 access.xml 已写、DB 却没有站点，CDN 节点会以空配置上线。
+		if (!daocall('vhost', 'getVhost', array($arr['name']))) {
+			@unlink($acess_dir . $xmlfilename);
+			whm_return(500, array('error' => '创建 CDN 站点失败'));
+		}
+
+		$domain_b64 = (isset($_REQUEST['domain']) && is_scalar($_REQUEST['domain'])) ? base64_decode(strval($_REQUEST['domain'])) : false;
+		$domain_raw = is_string($domain_b64) ? json_decode($domain_b64) : null;
+		// stdClassToArray(null) 会遍历 null 并返回 null，count(null) 在 PHP 8 抛 TypeError。
+		$domain = $this->stdClassToArray(is_array($domain_raw) || is_object($domain_raw) ? $domain_raw : array());
+		$domain = is_array($domain) ? $domain : array();
+		$access = (isset($_REQUEST['access']) && is_scalar($_REQUEST['access'])) ? base64_decode(strval($_REQUEST['access'])) : false;
+
+		if (!is_string($access)) {
+			@unlink($acess_dir . $xmlfilename);
+			whm_return(400, array('error' => 'invalid access payload'));
+		}
+
 		$fp = fopen($acess_dir . $xmlfilename, 'wt');
 
 		if (!$fp) {
@@ -297,6 +325,8 @@ class CdnControl extends Control
 				return false;
 			}
 
+			$add_failed = false;
+
 			foreach ($domain as $in) {
 				$check_value = apicall('utils', 'is_ipv4', array($in['value']));
 				$infovalue = $in['value'];
@@ -306,14 +336,24 @@ class CdnControl extends Control
 				}
 
 				if (!daocall('vhostinfo', 'addInfo', array($prefix . $in['vhost'], $in['name'], $in['type'], $infovalue))) {
-					$db->rollBack();
+					$add_failed = true;
 					break;
 				}
+			}
+
+			// 原实现失败后仅 break 并继续 commit：回滚后事务已结束，commit 抛异常，
+			// 且外部仍可能收到成功响应；这里明确回滚并返回 500。
+			if ($add_failed) {
+				$db->rollBack();
+				@unlink($acess_dir . $xmlfilename);
+				whm_return(500, array('error' => '写入 CDN 域名失败'));
 			}
 		}
 
 		if (!$db->commit()) {
-			$default_db->rollBack();
+			$db->rollBack();
+			@unlink($acess_dir . $xmlfilename);
+			whm_return(500, array('error' => '提交 CDN 站点数据失败'));
 		}
 
 		apicall('vhost', 'noticeChange', array('localhost', $arr['name']));

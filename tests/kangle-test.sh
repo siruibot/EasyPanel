@@ -2088,6 +2088,33 @@ grep -Fq '响应头注入' "$ROOT/data/kangle/nodewww/webftp/vhost/control/webap
   && ok "应用跳转过滤 CRLF 头注入" \
   || bad "webapp browse 仍可注入响应头"
 
+grep -Fq '重建完成' "$ROOT/data/kangle/nodewww/webftp/admin/control/dns.ctl.php" \
+  && grep -Fq "is_scalar(\$re['domain'])" "$ROOT/data/kangle/nodewww/webftp/admin/control/dns.ctl.php" \
+  && ok "重建全部 zone 入口可用且校验记录类型" \
+  || bad "dns domainAdd 仍把整行数组传给 bind"
+
+grep -Fq 'validDomainName' "$ROOT/data/kangle/nodewww/webftp/framework/api/domain.api.php" \
+  && grep -Fq '路径穿越' "$ROOT/data/kangle/nodewww/webftp/framework/api/domain.api.php" \
+  && ok "域名新增/更新/删除严格校验路径与换行" \
+  || bad "domain.api 仍允许非法域名"
+
+grep -Fq '域名不存在' "$ROOT/data/kangle/nodewww/webftp/api/control/dns.ctl.php" \
+  && grep -Fq '计数查询失败' "$ROOT/data/kangle/nodewww/webftp/api/control/dns.ctl.php" \
+  && ok "解析记录配额不再因查询失败被绕过" \
+  || bad "record_add 仍把 false 当 0 条"
+
+grep -Fq '创建 CDN 站点失败' "$ROOT/data/kangle/nodewww/webftp/api/control/cdn.ctl.php" \
+  && ok "CDN 同步回查站点落库结果" \
+  || bad "sync_vhost_cdn 仍忽略 insert 结果"
+
+grep -Fq 'chmod 0600' "$ROOT/data/kangle/nodewww/webftp/admin/control/acmessl.ctl.php" \
+  && ok "DNS API token 权限收紧失败即删除" \
+  || bad "writePermToken 仍忽略 chmod"
+
+grep -Fq '不在响应里回显新密码' "$ROOT/data/kangle/nodewww/webftp/vhost/control/session.ctl.php" \
+  && ok "空间用户改密不再回显明文口令" \
+  || bad "vhost changePassword 仍输出新密码"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

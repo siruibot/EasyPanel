@@ -19,6 +19,14 @@ class DomainAPI extends API
 
 	public function domainAdd($arr)
 	{
+		// 域名会拼进 zone 文件名与 named.conf，必须拒绝空白/控制字符/引号/斜杠，
+		// 否则换行可注入配置指令、斜杠可造成文件路径穿越。
+		$arr['name'] = isset($arr['name']) ? $this->validDomainName($arr['name']) : false;
+
+		if ($arr['name'] === false) {
+			return false;
+		}
+
 		// 原实现忽略数据库写入结果：插入失败仍写 zone 并返回成功，面板里看不到
 		// 该域名但 DNS 已存在区域，之后无从管理。
 		if (!daocall('domains', 'domainAdd', array($arr))) {
@@ -34,11 +42,37 @@ class DomainAPI extends API
 		return true;
 	}
 
+	/**
+	 * 严格校验域名：允许通配符、点、连字符与 IDN 字符，但禁止空白/控制字符、
+	 * 引号、反斜杠、斜杠和分号——这些字符会破坏 zone/named.conf 结构或穿越路径。
+	 * @return string|false 合法时返回原域名，否则 false
+	 */
+	private function validDomainName($name)
+	{
+		if (!is_string($name)) {
+			return false;
+		}
+
+		$name = trim($name);
+
+		if ($name === '' || strlen($name) > 253) {
+			return false;
+		}
+
+		if (preg_match('/[\s\x00-\x1F\x7F"\'\\\\\/;]/', $name)) {
+			return false;
+		}
+
+		return $name;
+	}
+
 	public function domainDel($name)
 	{
-		$name = apicall('checkparam', 'checkParam', array($name));
+		// checkParam 不会去掉斜杠/换行，domain 含 ../ 时 bind::domainDel 的
+		// unlink 会穿越到 zone 目录之外；统一走严格校验。
+		$name = $this->validDomainName($name);
 
-		if (!$name) {
+		if ($name === false) {
 			return false;
 		}
 
@@ -53,6 +87,13 @@ class DomainAPI extends API
 
 	public function domainUpdate($name, $arr)
 	{
+		// name 参与 zone 路径/内容，更新前同样做严格校验。
+		$name = $this->validDomainName($name);
+
+		if ($name === false) {
+			return false;
+		}
+
 		// 原实现忽略数据库更新结果，写库失败仍按旧数据重写 zone 并返回成功，
 		// 界面显示已保存但配置实际未变。
 		if (!daocall('domains', 'domainUpdate', array($name, $arr))) {

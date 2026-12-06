@@ -50,7 +50,7 @@ class DnsControl extends Control
 	public function domain_update()
 	{
 		$json['status'] = 400;
-		$name = trim($_REQUEST['name']);
+		$name = (isset($_REQUEST['name']) && is_scalar($_REQUEST['name'])) ? trim(strval($_REQUEST['name'])) : '';
 
 		if (!$name) {
 			$json['msg'] = 'params(name) empty';
@@ -80,24 +80,24 @@ class DnsControl extends Control
 	public function domain_add()
 	{
 		$json['status'] = 400;
-		$arr['name'] = trim($_REQUEST['name']);
+		$arr['name'] = (isset($_REQUEST['name']) && is_scalar($_REQUEST['name'])) ? trim(strval($_REQUEST['name'])) : '';
 
 		if (!$arr['name']) {
 			$json['msg'] = 'name 域名不能为空';
 			exit(json_encode($json));
 		}
 
-		$arr['passwd'] = $_REQUEST['passwd'] ? trim($_REQUEST['passwd']) : $this->get_salt(6);
-		$arr['max_record'] = $_REQUEST['max_record'] ? intval($_REQUEST['max_record']) : 10;
-		$arr['status'] = $_REQUEST['status'] ? intval($_REQUEST['status']) : '0';
-		$arr['server'] = trim($_REQUEST['server']);
+		$arr['passwd'] = (isset($_REQUEST['passwd']) && is_scalar($_REQUEST['passwd']) && $_REQUEST['passwd'] !== '') ? trim(strval($_REQUEST['passwd'])) : $this->get_salt(6);
+		$arr['max_record'] = !empty($_REQUEST['max_record']) ? intval($_REQUEST['max_record']) : 10;
+		$arr['status'] = !empty($_REQUEST['status']) ? intval($_REQUEST['status']) : '0';
+		$arr['server'] = (isset($_REQUEST['server']) && is_scalar($_REQUEST['server'])) ? trim(strval($_REQUEST['server'])) : '';
 
 		if (!$arr['server']) {
 			$json['msg'] = 'server 解析服务器不能为空';
 			exit(json_encode($json));
 		}
 
-		$arr['salt'] = $_REQUEST['salt'] ? trim($_REQUEST['salt']) : $this->get_salt();
+		$arr['salt'] = (isset($_REQUEST['salt']) && is_scalar($_REQUEST['salt']) && $_REQUEST['salt'] !== '') ? trim(strval($_REQUEST['salt'])) : $this->get_salt();
 		$result = apicall('domain', 'domainAdd', array($arr));
 
 		if ($result) {
@@ -133,7 +133,7 @@ class DnsControl extends Control
 	 */
 	public function domain_del()
 	{
-		$name = trim($_REQUEST['name']);
+		$name = (isset($_REQUEST['name']) && is_scalar($_REQUEST['name'])) ? trim(strval($_REQUEST['name'])) : '';
 		$json['status'] = 400;
 
 		if (!$name) {
@@ -246,26 +246,26 @@ class DnsControl extends Control
 	public function record_add()
 	{
 		$json['status'] = 400;
-		$arr['domain'] = trim($_REQUEST['domain']);
+		$arr['domain'] = (isset($_REQUEST['domain']) && is_scalar($_REQUEST['domain'])) ? trim(strval($_REQUEST['domain'])) : '';
 
 		if (!$arr['domain']) {
 			$json['msg'] = 'domain 域名不能为空';
 			exit(json_encode($json));
 		}
 
-		$arr['name'] = $_REQUEST['name'] ? trim($_REQUEST['name']) : '@';
-		$arr['type'] = $_REQUEST['type'] ? trim($_REQUEST['type']) : 'A';
-		$arr['value'] = trim($_REQUEST['value']);
+		$arr['name'] = (isset($_REQUEST['name']) && is_scalar($_REQUEST['name']) && $_REQUEST['name'] !== '') ? trim(strval($_REQUEST['name'])) : '@';
+		$arr['type'] = (isset($_REQUEST['type']) && is_scalar($_REQUEST['type']) && $_REQUEST['type'] !== '') ? trim(strval($_REQUEST['type'])) : 'A';
+		$arr['value'] = (isset($_REQUEST['value']) && is_scalar($_REQUEST['value'])) ? trim(strval($_REQUEST['value'])) : '';
 
 		if (!$arr['value']) {
 			$json['msg'] = 'value 解析值不能为空';
 			exit(json_encode($json));
 		}
 
-		$arr['ttl'] = $_REQUEST['ttl'] ? intval($_REQUEST['ttl']) : 3600;
-		$arr['view'] = $_REQUEST['view'] ? trim($_REQUEST['view']) : 'any';
+		$arr['ttl'] = !empty($_REQUEST['ttl']) ? intval($_REQUEST['ttl']) : 3600;
+		$arr['view'] = (isset($_REQUEST['view']) && is_scalar($_REQUEST['view']) && $_REQUEST['view'] !== '') ? trim(strval($_REQUEST['view'])) : 'any';
 
-		if ($_REQUEST['prio']) {
+		if (!empty($_REQUEST['prio'])) {
 			$arr['prio'] = intval($_REQUEST['prio']);
 		}
 
@@ -273,8 +273,21 @@ class DnsControl extends Control
 		$fields = array('max_record');
 		$max = daocall('domains', 'getDomain', array($attr, $fields));
 
+		// 原实现把 getDomain 的 false 当成 max_record=0（不限条数）：域名不存在时
+		// 配额校验被跳过，随后仍可写入解析记录。这里直接拒绝未知域名。
+		if (!is_array($max)) {
+			$json['msg'] = '域名不存在';
+			exit(json_encode($json));
+		}
+
 		if (intval($max['max_record']) != 0) {
 			$max_re = daocall('records', 'recordGetCount', array($arr['domain']));
+
+			// 计数查询失败时不能当作 0 条：否则达到上限的域名仍可继续添加记录。
+			if (!is_array($max_re)) {
+				$json['status'] = 500;
+				exit(json_encode($json));
+			}
 
 			if ($max['max_record'] <= $max_re['max_record']) {
 				$json['msg'] = '已达到最多解析条数';
@@ -295,8 +308,10 @@ class DnsControl extends Control
 
 	public function sync_init()
 	{
-		$info = (array) json_decode(base64_decode($_REQUEST['info']));
-		$views = $info['views'];
+		$info_b64 = (isset($_REQUEST['info']) && is_scalar($_REQUEST['info'])) ? base64_decode(strval($_REQUEST['info'])) : false;
+		$info = is_string($info_b64) ? (array) json_decode($info_b64) : array();
+		// views 缺失时原实现直接 count(null)（PHP 8 TypeError）且 $info['ip'] 未定义告警。
+		$views = isset($info['views']) ? (array) $info['views'] : array();
 
 		if (0 < count($views)) {
 			foreach ($views as $view) {
@@ -305,7 +320,10 @@ class DnsControl extends Control
 			}
 		}
 
-		if ($info['ip']) {
+		// $info['ip'] 缺失时原实现会告警且跳过 IP 配置同步，这里显式判空。
+		$ip = isset($info['ip']) && is_scalar($info['ip']) ? strval($info['ip']) : '';
+
+		if ($ip !== '') {
 			$ip_tmp_file = $this->ip_file . '.tmp';
 
 			if (file_exists($this->ip_file)) {
@@ -317,7 +335,7 @@ class DnsControl extends Control
 
 				// 磁盘满时 fwrite 返回已写字节数而非 false；原实现忽略返回值，
 				// 残缺 IP 配置经 rename 上位后仍报同步成功，解析记录指向错误地址。
-				if (fwrite($fp, $info['ip']) !== strlen($info['ip']) || !fclose($fp)) {
+				if (fwrite($fp, $ip) !== strlen($ip) || !fclose($fp)) {
 					@unlink($ip_tmp_file);
 					whm_return(500);
 				}

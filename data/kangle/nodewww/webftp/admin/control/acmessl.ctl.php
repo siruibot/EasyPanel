@@ -261,7 +261,11 @@ class AcmesslControl extends control
 			return;
 		}
 
-		@chmod($f, 0600);
+		// token 含 DNS API 权限，权限收紧失败时宁可删除，不让 0644 文件留在盘上。
+		if (!@chmod($f, 0600)) {
+			@unlink($f);
+			$this->ctllog('writePermToken failed (chmod 0600)');
+		}
 	}
 
 	/** 控制器诊断日志（写 safe_dir/dnsapi.log，与 dnsapi.apilog 同文件；静默失败） */
