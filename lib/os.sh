@@ -319,6 +319,21 @@ ensure_docker() {
       ok "Docker 已安装且运行"
       return 0
     fi
+    # 已安装但守护进程没起来：先尝试启动，避免把时间花在"重装 Docker"上
+    # （常见于刚开机 / 手工 stop / 升级内核后未启动；重装既慢又可能失败）。
+    log "检测到 Docker 已安装但未运行，尝试启动守护进程..."
+    if command -v systemctl >/dev/null 2>&1; then
+      systemctl start docker >/dev/null 2>&1 || true
+    elif command -v rc-service >/dev/null 2>&1; then
+      rc-service docker start >/dev/null 2>&1 || true
+    elif command -v service >/dev/null 2>&1; then
+      service docker start >/dev/null 2>&1 || true
+    fi
+    if docker info >/dev/null 2>&1; then
+      ok "Docker 守护进程已启动"
+      return 0
+    fi
+    warn "Docker 已安装但无法启动，继续尝试安装 / 修复 Docker 包"
   fi
 
   if [[ "${SKIP_DOCKER_INSTALL:-0}" -eq 1 ]]; then

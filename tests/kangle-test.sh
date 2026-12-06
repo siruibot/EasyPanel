@@ -807,6 +807,28 @@ grep -Fq '.ep-restore.' "$ROOT/mirror.sh" \
 grep -Fq 'mv "$tmp" "$src"' "$ROOT/mirror.sh" \
   && ok "换源还原成功后原子替换" || bad "换源还原未原子替换"
 
+# ── 容器内临时路径随机化 / Docker 守护进程自启 / 恢复补丁 ──
+if grep -Fq '/tmp/acme-${v}.tar.gz' "$ROOT/lib/acme.sh"; then
+  bad "acme.sh 仍使用可预测的固定临时路径"
+else
+  ok "acme.sh 不使用固定临时路径"
+fi
+grep -Fq 'mktemp -d /tmp/acme-src.XXXXXX' "$ROOT/lib/acme.sh" \
+  && ok "acme.sh 解压目录随机生成" || bad "acme.sh 解压目录仍可预测"
+has lib/acme.sh 'trap' \
+  && ok "acme.sh 失败时清理临时文件" || bad "acme.sh 临时文件未清理"
+
+grep -Fq 'systemctl start docker' "$ROOT/lib/os.sh" \
+  && ok "Docker 已安装未运行时先尝试启动" || bad "Docker 未运行会直接重装"
+has lib/os.sh 'Docker 守护进程已启动' \
+  && ok "启动成功后跳过重装" || bad "Docker 启动成功仍继续安装"
+
+grep -Fq 'pre-restore-$TS.diff' "$ROOT/upgrade.sh" \
+  && ok "恢复时 stash 失败会导出补丁" || bad "恢复时 stash 失败会静默丢失改动"
+
+grep -Fq 'test -x /usr/bin/php74 || test -x /usr/bin/php' "$ROOT/tools/doctor.sh" \
+  && ok "doctor 兼容 php74 / php 两种运行时" || bad "doctor 只认 php74（历史镜像误报）"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

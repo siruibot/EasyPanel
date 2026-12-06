@@ -176,6 +176,15 @@
 - 固定基础镜像小版本：`centos:7.9.2009`、`mysql:8.0`。
 
 ### Fixed
+- `acme.sh` 安装脚本在容器内使用固定临时路径（`/tmp/acme-<版本>.tar.gz`、`/tmp/acme-src-$$`）。
+  站点用户可预置同名符号链接，使容器内 root 的 `curl -o` 写到任意文件（如 `config.xml`）。
+  现改用 `mktemp` 随机名并在退出时清理。
+- `install.sh` 在「Docker 已安装但守护进程未运行」时会走完整重装流程（慢且可能因仓库不可达
+  失败）。现先尝试 `systemctl` / `rc-service` / `service` 启动，成功即继续安装。
+- `upgrade.sh` 恢复服务前 `git stash` 失败时，随后 `reset --hard` 会静默丢弃本地改动。现先把
+  工作区与索引导出为 `backups/pre-restore-<时间戳>.diff`（0600）并明确提示。
+- `tools/doctor.sh` 只探测 `/usr/bin/php74`：历史镜像或自定义构建使用 `/usr/bin/php` 时会被
+  误报 FAIL。现与 entrypoint / healthcheck 口径一致，两者任一存在即通过。
 - `make backup` 在 `tar` 失败后仍继续 `up -d` 并以 0 退出：用户看到「恢复服务」就以为
   备份可用，实际磁盘上没有完整备份。现失败时返回非零并清理残缺 `.tar.gz` / `.sha256`；
   服务恢复失败也会给出明确的手工命令。

@@ -148,6 +148,14 @@ restore_service() {
   if ! git diff --quiet 2>/dev/null || ! git diff --cached --quiet 2>/dev/null; then
     if git stash push -m "pre-restore-$TS" >/dev/null 2>&1; then
       warn "未提交的本地改动已暂存到 stash（pre-restore-$TS），可用 git stash list 查看后 git stash pop 恢复"
+    else
+      # stash 失败（如 index.lock 残留 / 存在未合并路径）时不能静默 reset：
+      # 先把工作区与索引导成补丁留档，至少让用户能找回改动。
+      local rescue="$PROJECT_DIR/backups/pre-restore-$TS.diff"
+      mkdir -p "$(dirname "$rescue")" 2>/dev/null || true
+      { git diff 2>/dev/null; git diff --cached 2>/dev/null; } > "$rescue" 2>/dev/null || true
+      chmod 600 "$rescue" 2>/dev/null || true
+      warn "本地改动无法暂存，已导出补丁: $rescue（随后的 reset 会覆盖工作区）"
     fi
   fi
   git reset --hard "$BASE_HEAD" >/dev/null 2>&1 || true

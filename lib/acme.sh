@@ -43,8 +43,11 @@ acme_install() {
   if docker exec -i "$container" sh -s -- "$ACME_VERSION" "$ACME_SHA256" "$ACME_URL" <<'ACME_INSTALL_EOF'
 set -e
 v="$1"; want="$2"; url="$3"
-tmp="/tmp/acme-${v}.tar.gz"
-work="/tmp/acme-src-$$"
+# 容器内以 root 执行：临时路径必须是随机名。固定路径（/tmp/acme-<版本>.tar.gz）
+# 可被站点用户预置符号链接，curl 会跟随链接把内容写到容器内任意文件（如 config.xml）。
+work="$(mktemp -d /tmp/acme-src.XXXXXX)" || exit 1
+tmp="$(mktemp /tmp/acme.XXXXXX.tar.gz)" || { rm -rf "$work"; exit 1; }
+trap 'rm -rf "$work" "$tmp"' EXIT
 
 # 校验工具缺失时不静默放行——没有校验的“固定版本”只剩版本号固定，形同虚设
 if ! command -v sha256sum >/dev/null 2>&1; then

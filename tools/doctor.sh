@@ -113,10 +113,12 @@ fi
 sec "面板运行时"
 if docker inspect kangle >/dev/null 2>&1 \
    && [[ "$(docker inspect --format '{{.State.Running}}' kangle 2>/dev/null)" == "true" ]]; then
-  if docker exec kangle test -x /usr/bin/php74 >/dev/null 2>&1; then
+  # 镜像内置 PHP 可能是 /usr/bin/php74 或 /usr/bin/php（历史镜像 / 自定义构建），
+  # 与 entrypoint、healthcheck 的探测口径保持一致，避免误报。
+  if docker exec kangle sh -c 'test -x /usr/bin/php74 || test -x /usr/bin/php' >/dev/null 2>&1; then
     ok "容器内 PHP 运行时存在"
   else
-    bad "容器内 /usr/bin/php74 不存在"
+    bad "容器内未找到 PHP 运行时（/usr/bin/php74 或 /usr/bin/php）"
   fi
 
   INTEG="$(docker exec kangle sqlite3 /vhs/kangle/etc/vhs.db 'PRAGMA integrity_check;' 2>/dev/null | head -1 || true)"
