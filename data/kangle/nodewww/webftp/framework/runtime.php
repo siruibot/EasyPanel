@@ -700,7 +700,10 @@ function checkIfIn($string) {
 }
 
 function checkDomain($domain){
-	if(empty($domain) || !preg_match('/^[-$a-z0-9_*.]{2,512}$/i', $domain) || (stripos($domain, '.') === false) || substr($domain, -1) == '.' || substr($domain, 0 ,1) == '.' || substr($domain, 0 ,1) == '*' && substr($domain, 1 ,1) != '.' || substr_count($domain, '*')>1) return false;
+	if(empty($domain) || !preg_match('/^[-a-z0-9_*.]{2,512}$/i', $domain) || (stripos($domain, '.') === false) || substr($domain, -1) == '.' || substr($domain, 0 ,1) == '.' || substr_count($domain, '*')>1) return false;
+	// 通配符只允许出现在最左侧且必须形如 `*.example.com`；此前 `a*b.com`
+	// 这类中间带 * 的字符串也会通过校验，写进站点配置后无法解析。
+	if (strpos($domain, '*') !== false && strncmp($domain, '*.', 2) !== 0) return false;
 	return true;
 }
 

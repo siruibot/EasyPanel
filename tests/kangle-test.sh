@@ -81,6 +81,11 @@ else
 fi
 has data/kangle/nodewww/webftp/framework/tpl.php "is_dir(APPLICATON_ROOT . '/view/'" \
   && ok "view_dir 校验真实目录" || bad "view_dir 未校验目录存在"
+# 域名校验：拒绝 $ 与中间通配符
+grep -Fq "preg_match('/^[-a-z0-9_*.]{2,512}$/i'" "$ROOT/data/kangle/nodewww/webftp/framework/runtime.php" \
+  && ok "域名白名单不含 \$" || bad "域名正则仍允许 \$"
+grep -Fq "strncmp(\$domain, '*.', 2)" "$ROOT/data/kangle/nodewww/webftp/framework/runtime.php" \
+  && ok "通配符限定最左侧" || bad "通配符可在域名中间"
 
 # ── 备份 / 恢复口令链路 ─────────────────────────────────
 has data/kangle/nodewww/webftp/framework/api/backup.api.php 'function mysqlEnv' && ok "备份使用 MYSQL_PWD 环境变量" || bad "备份未使用 MYSQL_PWD"

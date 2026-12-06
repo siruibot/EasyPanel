@@ -170,6 +170,14 @@ has vhost/view/default/js/speed.js 'parseInt(limit, 10) <= 0' \
 has vhost/control/speed.ctl.php '$limit <= 0' \
   && ok "带宽值服务端拒绝 0 与负数" || bad "带宽值服务端仍允许 0"
 
+# 同步提示：后端 sync 已为空实现，弹窗必须已移除（否则每次保存残留模态框）
+if grep -q "show_sync_msg" "$WEB/style/public.js"; then
+  bad "保存后仍会弹出不会关闭的同步弹窗"
+else
+  ok "同步弹窗已移除"
+fi
+has style/public.js 'function show_sync' && ok "show_sync 调用点保持兼容" || bad "show_sync 被误删"
+
 # ── 移动端侧栏无障碍 ────────────────────────────────────
 has admin/view/default/common/head.html 'aria-expanded' \
   && ok "菜单按钮同步 aria-expanded" || bad "菜单按钮缺少 aria-expanded"
