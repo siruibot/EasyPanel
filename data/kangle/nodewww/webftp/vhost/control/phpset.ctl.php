@@ -508,10 +508,11 @@ class PhpsetControl extends Control
 		$v = trim($_REQUEST['v']);
 		if(empty($v) || !array_key_exists($v, $versions))exit('参数错误');
 
-		@unlink($this->ini_dir.'/php-'.$vhost.'.ini');
-
-		// 远程 fpm 容器版本的 handler 前缀是 server:（与 modules/php/php.php php_call 同款推导），
-		// 写死 cmd: 会把站点指到不存在的本地 CGI —— 接入 phpXX 后在后台切版本必须走这里。
+		// 先切换版本再清理旧 ini：原实现先 @unlink 且不看结果，updateInfo 失败时
+		// 站点配置已经丢了；unlink 失败（目录只读 / 文件被占用）时旧版本的
+		// disable_functions、open_basedir 等会静默套用到新版本，而界面仍提示成功。
+		// 远程 fpm 容器版本的 handler 前缀是 server:（与 modules/php/php.php 同款推导），
+		// 写死 cmd: 会把站点指到不存在的本地 CGI。
 		$prefix = modcall('php', 'php_get_handler_prefix', array($v));
 		if($prefix !== 'server:' && $prefix !== 'cmd:') $prefix = 'cmd:';
 		$arr['value'] = '1,' . $prefix . $v . ',*';
@@ -523,6 +524,12 @@ class PhpsetControl extends Control
 		if (!apicall('vhostinfo', 'set2', array($vhost, 'moduleversion', 101, $v))) {
 			exit('修改失败');
 		}
+
+		$ini_file = $this->ini_dir.'/php-'.$vhost.'.ini';
+		if (file_exists($ini_file) && !@unlink($ini_file)) {
+			exit('PHP 版本已切换，但站点旧版 PHP 配置删除失败，请手动删除 ' . $ini_file);
+		}
+
 		exit('修改成功');
 	}
 

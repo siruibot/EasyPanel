@@ -95,6 +95,10 @@
   原实现吞掉每个 `unlink` 失败并返回 `true`，残留的旧 `.002/.003` 会与新下载的
   `.001` 混在一起被 7z 解压，恢复出损坏数据；现返回真实清理结果，`restoreMysqlInc`
   与 `wgetFtpfile()` 在清理失败时明确中止。
+- `vhost/control/phpset.ctl.php` 切换站点 PHP 版本改为「先改版本、再清旧 ini」并
+  回读删除结果：原实现先 `@unlink` 且不看结果——`updateInfo` 失败时插件配置已丢；
+  `unlink` 失败时旧版本的 `disable_functions` / `open_basedir` 会静默套用到新版本，
+  界面却提示「修改成功」。
 - `utils.api.php` 的 `syncVhost()`（首装时把本节点站点导入 vhms）捕获 PDO 异常
   并如实返回结果：目标库不可达 / 账号错误 / 缺驱动时原实现直接 500，导入页只
   显示白屏；DSN 也补上此前被忽略的端口参数。

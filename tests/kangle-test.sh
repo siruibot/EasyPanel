@@ -1752,6 +1752,10 @@ grep -Fq '同步失败：无法连接目标数据库' "$ROOT/data/kangle/nodewww
   && ok "vhms 导入连接失败时给出可读错误而非 500" \
   || bad "syncVhost 仍未捕获 PDO 异常"
 
+grep -Fq 'PHP 版本已切换，但站点旧版 PHP 配置删除失败' "$ROOT/data/kangle/nodewww/webftp/vhost/control/phpset.ctl.php" \
+  && ok "切换 PHP 版本先改版本再清理旧 ini，并回读删除结果" \
+  || bad "phpset.ctl.php change() 仍先删 ini 且忽略 unlink 失败"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1
