@@ -7,6 +7,9 @@
 ## [Unreleased]
 
 ### Fixed
+- `mirror.sh` 不再为 deb / suse 家族写入 `DOCKER_REPO` / `DOCKER_RELEASEVER`：
+  Debian/Ubuntu 上会持久化 `repo=centos releasever=24` 这类无效组合到 `mirror.env`，
+  后续排查 Docker 源问题时造成误导；rhel 家族行为不变。
 - `lib/os.sh` Docker 官方 apt 仓库适配 Ubuntu/Debian 衍生版：原先直接用
   `ID`（linuxmint / raspbian / kali / deepin 等）拼 `download.docker.com/linux/<id>`
   必然 404，且 Mint 的 `lsb_release -cs` 返回自身代号也不被上游仓库接受；

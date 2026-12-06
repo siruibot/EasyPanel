@@ -172,6 +172,8 @@ grep -Fq 'UBUNTU_CODENAME' "$ROOT/lib/os.sh" \
   && ok "Docker 源适配 Ubuntu 衍生版代号" || bad "Mint/Pop 上官方 Docker 源会 404"
 grep -Fq '*linuxmint*' "$ROOT/lib/os.sh" \
   && ok "Docker 源映射发行版衍生 ID" || bad "衍生版 ID 会拼出不存在的仓库路径"
+grep -Fq 'if [[ "$FAMILY" != "rhel" ]]' "$ROOT/mirror.sh" \
+  && ok "deb 系不产出 centos 源推导值" || bad "deb 系仍会写入无效 DOCKER_REPO"
 
 # ── prune_backups：仅保留最近 N 份并清理 .sha256 ──
 bt="$(mktemp -d 2>/dev/null || echo /tmp/ep-prune-test)"

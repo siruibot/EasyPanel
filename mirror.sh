@@ -456,6 +456,14 @@ EOF
 #   centos/{39,40,41}(Fedora) = 404（须走 fedora repo）；rhel/7 = 404（须走 centos/7）
 # 因此必须按发行版推导，不能直接套用。
 derive_docker_repo() {
+  # deb / suse 等家族的 Docker 安装不使用 centos 路径；不产出推导值，
+  # 避免把 repo=centos releasever=24 这类无效组合写进 mirror.env 误导后续排查。
+  if [[ "$FAMILY" != "rhel" ]]; then
+    DOCKER_REPO=""
+    DOCKER_RELEASEVER=""
+    export DOCKER_REPO DOCKER_RELEASEVER
+    return 0
+  fi
   local repo="centos" rel="$OS_MAJOR"
   case "$OS_ID" in
     fedora) repo="fedora" ;;
