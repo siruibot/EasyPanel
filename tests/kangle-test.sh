@@ -1854,6 +1854,18 @@ grep -Fq "error=1&text=" "$ROOT/data/kangle/nodewww/webftp/api/control/da.ctl.ph
   && ok "DA 批量操作失败时返回 error=1" \
   || bad "daSelectUser 仍无条件返回 error=0"
 
+grep -Fq 'failed, skip' "$ROOT/data/kangle/nodewww/webftp/framework/api/shell.api.php" \
+  && ok "流量查询失败时跳过站点，不再误放开超流量关停" \
+  || bad "check_flow 查询失败仍按 0 流量恢复站点"
+
+grep -Fq '运维日志会误以为站点已按配额关停' "$ROOT/data/kangle/nodewww/webftp/framework/api/shell.api.php" \
+  && ok "数据库配额关停/恢复失败会如实写入日志" \
+  || bad "check_db_used 仍忽略 changeStatus 结果"
+
+grep -Fq "status failed" "$ROOT/data/kangle/nodewww/webftp/framework/api/shell.api.php" \
+  && ok "超流量关停失败不再输出 successfuly" \
+  || bad "check_flow 关停失败仍打印成功"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

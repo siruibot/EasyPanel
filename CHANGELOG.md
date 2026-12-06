@@ -12,6 +12,11 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
+- `framework/api/shell.api.php` 定时配额任务校验 `changeStatus` 结果：
+  `check_db_used()` 与 `check_flow()` 原先在关停/恢复失败时仍打印「Pause / successfuly」，
+  运维日志掩盖站点实际未按配额关停；现失败会明确记录。
+- `framework/api/shell.api.php` `check_flow()` 在 `getMonthFlow` 返回非数组时跳过该站点：
+  原实现把查询失败当成 0 流量，会把因超流量被关停的站点全部重新放开。
 - `modules/php/php.php` `php_set_cli_version()` 回读软链指向并返回真实结果：
   `ln -sf` / `rm -f` 失败不会抛错，原实现让 `nodes.ctl.php` 在 `/usr/bin` 只读时
   仍提示设置已保存；现切换失败会明确报错。

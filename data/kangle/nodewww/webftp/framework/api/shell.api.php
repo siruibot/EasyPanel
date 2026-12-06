@@ -92,14 +92,23 @@ class ShellAPI extends API
 						echo $db['db_quota'] . '<' . $use['size'] / 1048576 . '<br>';
 
 						if ($db['status'] == 0) {
-							apicall('vhost', 'changeStatus', array('localhost', $db['name'], $db_status));
-							echo 'Pause vhost =' . $db['name'] . '<br>';
+							// 定时任务里写库失败仍打印 Pause，运维日志会误以为站点已按配额关停。
+							if (apicall('vhost', 'changeStatus', array('localhost', $db['name'], $db_status))) {
+								echo 'Pause vhost =' . $db['name'] . '<br>';
+							}
+							else {
+								echo 'Pause vhost =' . $db['name'] . ' failed<br>';
+							}
 						}
 					}
 					else {
 						if ($db['status'] === $db_status) {
-							apicall('vhost', 'changeStatus', array('localhost', $db['name'], 0));
-							echo 'Reopen vhost = ' . $db['name'] . '<br>';
+							if (!apicall('vhost', 'changeStatus', array('localhost', $db['name'], 0))) {
+								echo 'Reopen vhost = ' . $db['name'] . ' failed<br>';
+							}
+							else {
+								echo 'Reopen vhost = ' . $db['name'] . '<br>';
+							}
 						}
 					}
 				}
@@ -204,16 +213,31 @@ class ShellAPI extends API
 
 		foreach ($list_vhosts as $list_vhost) {
 			$result = apicall('flow', 'getMonthFlow', array($list_vhost['name'], $t));
+
+			// 流量查询失败时 $result 非数组，原实现按 0 流量走「恢复」分支，
+			// 会把因超流量被关停的站点全部重新放开；查询失败必须跳过该站点。
+			if (!is_array($result)) {
+				echo 'getMonthFlow ' . $list_vhost['name'] . " failed, skip\r\n";
+				continue;
+			}
+
 			$month_flow = $result['flow'] / 1024;
 			if (0 < $list_vhost['flow_limit'] && $list_vhost['flow_limit'] * 1024 <= $month_flow) {
 				if ($list_vhost['status'] == 0) {
-					apicall('vhost', 'changeStatus', array('localhost', $list_vhost['name'], $flow_stop_status));
-					echo 'change ' . $list_vhost['name'] . " status successfuly\r\n";
+					// 关停失败仍输出 successfuly，日志会掩盖超流量站点未关停的事实。
+					if (apicall('vhost', 'changeStatus', array('localhost', $list_vhost['name'], $flow_stop_status))) {
+						echo 'change ' . $list_vhost['name'] . " status successfuly\r\n";
+					}
+					else {
+						echo 'change ' . $list_vhost['name'] . " status failed\r\n";
+					}
 				}
 			}
 			else {
 				if ($list_vhost['status'] == $flow_stop_status) {
-					apicall('vhost', 'changeStatus', array('localhost', $list_vhost['name'], 0));
+					if (!apicall('vhost', 'changeStatus', array('localhost', $list_vhost['name'], 0))) {
+						echo 'reopen ' . $list_vhost['name'] . " failed\r\n";
+					}
 				}
 			}
 		}
