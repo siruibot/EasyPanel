@@ -95,6 +95,9 @@
   原实现吞掉每个 `unlink` 失败并返回 `true`，残留的旧 `.002/.003` 会与新下载的
   `.001` 混在一起被 7z 解压，恢复出损坏数据；现返回真实清理结果，`restoreMysqlInc`
   与 `wgetFtpfile()` 在清理失败时明确中止。
+- `admin/control/backupremote.ctl.php` 保存远程备份配置时逐项检查写入结果：
+  数据库异常时原实现仍提示「远程备份配置已保存」，实际类型 / 凭据仍是旧值，
+  每小时备份会继续连旧存储。
 - `admin/control/nodes.ctl.php` 保存节点设置时逐项检查 `daocall('setting','add')`
   结果：数据库异常时原实现仍跳转「更新成功」，实际 `skey`、默认 PHP 版本等仍是
   旧值；现失败即回到错误页并标明具体设置项。

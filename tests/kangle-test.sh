@@ -1735,6 +1735,10 @@ grep -Fq '逐项检查写入结果' "$ROOT/data/kangle/nodewww/webftp/admin/cont
   && ok "节点设置逐项检查保存结果" \
   || bad "节点设置写入失败仍提示更新成功"
 
+grep -Fq '保存远程备份配置失败' "$ROOT/data/kangle/nodewww/webftp/admin/control/backupremote.ctl.php" \
+  && ok "远程备份配置逐项检查保存结果" \
+  || bad "远程备份设置写入失败仍提示已保存"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

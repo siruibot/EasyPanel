@@ -139,28 +139,39 @@ class BackupremoteControl extends Control
 			}
 		}
 
-		daocall('setting', 'add', array('backup_remote_type', $type));
-		daocall('setting', 'add', array('ftp_port', $ftp_port));
-		daocall('setting', 'add', array('sftp_host', $sftp_host));
-		daocall('setting', 'add', array('sftp_port', $sftp_port));
-		daocall('setting', 'add', array('sftp_user', $sftp_user));
-		daocall('setting', 'add', array('sftp_passwd', $sftp_passwd));
-		daocall('setting', 'add', array('sftp_key', $sftp_key));
-		daocall('setting', 'add', array('sftp_dir', $sftp_dir));
-		daocall('setting', 'add', array('sftp_timeout', $sftp_timeout));
-		daocall('setting', 'add', array('webdav_url', $webdav_url));
-		daocall('setting', 'add', array('webdav_user', $webdav_user));
-		daocall('setting', 'add', array('webdav_passwd', $webdav_passwd));
-		daocall('setting', 'add', array('webdav_dir', $webdav_dir));
-		daocall('setting', 'add', array('webdav_timeout', $webdav_timeout));
-		daocall('setting', 'add', array('webdav_insecure', $webdav_insecure));
-		daocall('setting', 'add', array('s3_endpoint', $s3_endpoint));
-		daocall('setting', 'add', array('s3_region', $s3_region));
-		daocall('setting', 'add', array('s3_bucket', $s3_bucket));
-		daocall('setting', 'add', array('s3_access_key', $s3_access_key));
-		daocall('setting', 'add', array('s3_secret_key', $s3_secret_key));
-		daocall('setting', 'add', array('s3_dir', $s3_dir));
-		daocall('setting', 'add', array('s3_timeout', $s3_timeout));
+		// 逐项检查写入结果：数据库异常时原实现仍提示「已保存」，实际类型 / 凭据
+		// 仍是旧值，后续每小时备份会继续连旧存储。
+		$settings = array(
+			'backup_remote_type' => $type,
+			'ftp_port' => $ftp_port,
+			'sftp_host' => $sftp_host,
+			'sftp_port' => $sftp_port,
+			'sftp_user' => $sftp_user,
+			'sftp_passwd' => $sftp_passwd,
+			'sftp_key' => $sftp_key,
+			'sftp_dir' => $sftp_dir,
+			'sftp_timeout' => $sftp_timeout,
+			'webdav_url' => $webdav_url,
+			'webdav_user' => $webdav_user,
+			'webdav_passwd' => $webdav_passwd,
+			'webdav_dir' => $webdav_dir,
+			'webdav_timeout' => $webdav_timeout,
+			'webdav_insecure' => $webdav_insecure,
+			's3_endpoint' => $s3_endpoint,
+			's3_region' => $s3_region,
+			's3_bucket' => $s3_bucket,
+			's3_access_key' => $s3_access_key,
+			's3_secret_key' => $s3_secret_key,
+			's3_dir' => $s3_dir,
+			's3_timeout' => $s3_timeout,
+		);
+
+		foreach ($settings as $setting_name => $setting_value) {
+			if (!daocall('setting', 'add', array($setting_name, $setting_value))) {
+				audit('backupremote', 'save', $type, 'error', array('setting' => $setting_name));
+				return $this->addForm('保存远程备份配置失败：' . $setting_name . ' 写入异常，请检查数据库');
+			}
+		}
 
 		// remote_storage 留痕（表未建时静默）
 		apicall('remotestorage', 'saveRecord', array($type, array(
