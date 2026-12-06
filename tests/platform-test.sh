@@ -131,6 +131,12 @@ grep -Fq 'MIRROR_RC=1' "$ROOT/mirror.sh" \
   && ok "mirror 换源失败时以非 0 退出（不再虚报完成）" || bad "换源失败仍打印完成并返回 0"
 grep -Fq '部分条目未能还原' "$ROOT/mirror.sh" \
   && ok "mirror --restore 部分失败时以非 0 退出" || bad "部分还原失败仍返回 0，残留镜像源被当成已恢复"
+grep -Fq '已中止换源（系统源未改动）' "$ROOT/mirror.sh" \
+  && ok "mirror 无法备份 sources.list 时中止（不修改无备份的源）" \
+  || bad "备份失败仍改写 sources.list，失败后无法回滚"
+grep -Fq '已中止换源（仓库配置未改动）' "$ROOT/mirror.sh" \
+  && ok "mirror 无法备份 yum 仓库目录时中止" \
+  || bad "备份失败仍注释 mirrorlist，--restore 无原始内容可还原"
 grep -Fq '脚本缺失、仓库被改坏或' "$ROOT/uninstall.sh" \
   && ok "卸载无条件清理自动更新调度" || bad "auto-update.sh 异常时调度会残留"
 grep -Fq '[[ "$SITE_SYNC_SOURCE" == /* ]] && _site_src="$SITE_SYNC_SOURCE"' "$ROOT/install.sh" \
@@ -272,6 +278,9 @@ has upgrade.sh '代码已回退到 $BASE_SHORT，但容器重建失败' \
 has uninstall.sh '部分本地构建镜像未能删除' \
   && ok "卸载回读本地镜像删除结果" \
   || bad "docker rmi 失败仍报「本地构建镜像已删除」"
+has uninstall.sh '项目网络 kangle_net 仍存在' \
+  && ok "卸载回读项目网络删除结果" \
+  || bad "网络未被删除仍报「容器与项目网络已移除」"
 has uninstall.sh '删除未完成，请手动检查' \
   && ok "卸载删除数据回读结果" \
   || bad "rm -rf 失败仍报「数据已删除」"

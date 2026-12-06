@@ -216,6 +216,9 @@ grep -Fq '自动回滚未完成：部分文件未能还原' "$ROOT/dns.sh" \
 grep -Fq '缺少 chattr/lsattr（e2fsprogs）' "$ROOT/dns.sh" \
   && ok "dns --unlock 缺 e2fsprogs 时拒绝虚报已解锁" \
   || bad "缺 lsattr 时 is_locked 恒为否，--unlock 会谎报「已解锁」"
+grep -Fq -- '--ensure-guard 仍会按旧记录重建守护' "$ROOT/dns.sh" \
+  && ok "dns --restore 修改记录删不掉时明确告警（避免被 reconcile 重新托管）" \
+  || bad "状态文件残留仍报还原完成，reconcile 会把 DNS 改回托管值"
 
 # ── 监控契约：--status --json 必须是合法 JSON（ep.sh / 外部监控直接消费）──
 if command -v python3 >/dev/null 2>&1; then

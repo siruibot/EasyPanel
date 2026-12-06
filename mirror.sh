@@ -203,7 +203,12 @@ apply_deb() {
   sec_base="$(deb_security_base "$chosen")"
 
   local sl=/etc/apt/sources.list
-  backup_path "$sl" >/dev/null 2>&1 || true
+  # 备份失败（磁盘满 / 权限 / STATE_DIR 不可写）时必须中止：继续追加会改动系统源，
+  # 而 apt 验证失败后的自动回滚与 --restore 都没有原始内容可还原。
+  if [[ -f "$sl" ]] && ! backup_path "$sl" >/dev/null 2>&1; then
+    warn "无法备份 $sl（磁盘/权限），已中止换源（系统源未改动）"
+    return 1
+  fi
 
   # deb822 系统（Debian 12 / Ubuntu 24.04）默认没有 sources.list，源在
   # /etc/apt/sources.list.d/*.sources。只追加 sources.list 会让旧（已失效的）官方源
@@ -315,7 +320,12 @@ apply_rhel() {
   local repo_dir=/etc/yum.repos.d
   [[ -d "$repo_dir" ]] || { warn "未找到 $repo_dir"; return 1; }
 
-  backup_path "$repo_dir" >/dev/null 2>&1 || true
+  # 备份失败必须中止：随后会就地注释 mirrorlist 并重写 repo 文件，
+  # 没有备份时 --restore 无法把系统仓库还原到修改前。
+  if ! backup_path "$repo_dir" >/dev/null 2>&1; then
+    warn "无法备份 $repo_dir（磁盘/权限），已中止换源（仓库配置未改动）"
+    return 1
+  fi
 
   # 2) 按发行版定位归档源
   local vault_base chosen="" repo_file="$repo_dir/CentOS-Base.repo"

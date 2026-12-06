@@ -170,7 +170,6 @@ if [[ -n "$DC" ]]; then
   if [[ -n "$($DC "${COMPOSE_ARGS[@]}" ps -q 2>/dev/null || true)" ]]; then
     die "容器未能停止，已中止卸载（避免在容器运行中删除数据）。请先手动执行: $DC ${COMPOSE_ARGS[*]} down --remove-orphans"
   fi
-  ok "容器与项目网络已移除（模式: $INSTALL_MODE）"
 
   # 清理可能残留的旧网络名（项目前缀）
   # compose 项目名取自目录名，可能是任意前缀（如 mypanel_kangle_net）；
@@ -178,6 +177,13 @@ if [[ -n "$DC" ]]; then
   docker network ls --format '{{.Name}}' | grep -E '(^|_)kangle_net$' | while read -r net; do
     docker network rm "$net" >/dev/null 2>&1 && ok "移除网络: $net" || true
   done || true
+  # 删除结果必须回读：网络仍被其它容器占用时 rm 会失败，此前在清理前就打印
+  # 「容器与项目网络已移除」，用户以为干净了，实际残留网络仍占用地址空间。
+  if docker network inspect kangle_net >/dev/null 2>&1; then
+    warn "项目网络 kangle_net 仍存在（可能被其它容器占用），请手动检查: docker network rm kangle_net"
+  else
+    ok "容器与项目网络已移除（模式: $INSTALL_MODE）"
+  fi
 
   # ───────────────────────── 3) 删除镜像 ─────────────────────────
   if [[ "$KEEP_IMAGES" -eq 0 ]]; then

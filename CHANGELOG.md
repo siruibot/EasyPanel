@@ -12,6 +12,15 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
+- `mirror.sh` 备份失败即中止换源：deb 系 `sources.list` / rhel 系仓库目录备份失败
+  （磁盘满 / 权限 / STATE_DIR 不可写）时过去仍继续追加源、注释 mirrorlist，之后
+  `apt` / `makecache` 失败或用户执行 `--restore` 都无原始内容可还原；现在先备份
+  成功再改动，失败直接返回非 0。
+- `dns.sh --restore` 回读修改记录删除结果：`dns.state` 删不掉（只读 / 权限）时仍
+  报「还原完成」，随后 `ep.sh reconcile` 的 `--ensure-guard` 会按残留记录重建守护，
+  把 resolv.conf 再次改回托管服务器；现在明确告警并返回非 0。
+- `uninstall.sh` 回读项目网络删除结果：网络仍被其它容器占用导致 `docker network rm`
+  失败时，过去在清理前就打印「容器与项目网络已移除」；现在清理后再检查 `kangle_net`。
 - `upgrade.sh` 回滚时区分「代码回退失败」与「容器重建失败」：`restore_service`
   在 `git reset` 成功但 `compose up` 失败时只 `warn` 并返回 0，调用方继续打印
   「已回滚到旧版本」，实际站点 / 面板都不可用；现在分别返回 1 / 2 并给出对应的
