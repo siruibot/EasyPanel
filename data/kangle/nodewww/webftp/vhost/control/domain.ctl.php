@@ -22,7 +22,15 @@ class DomainControl extends Control
 			$domain_note = 'CNAME解析到：' . str_replace('*',$user['name'],$cname_host);
 		}
 		else {
-			$domain_note = 'A记录到IP：' . gethostbyname($_SERVER['SERVER_NAME']);
+			// Host 头不可信：非 IP 结果（解析失败会原样返回输入）不写入页面
+			$request_host = ep_request_host();
+			$resolve_ip = $request_host === '' ? '' : gethostbyname($request_host);
+
+			if (!filter_var($resolve_ip, FILTER_VALIDATE_IP)) {
+				$resolve_ip = $request_host === '' ? '服务器IP' : $request_host;
+			}
+
+			$domain_note = 'A记录到IP：' . $resolve_ip;
 		}
 
 		$this->_tpl->assign('domain_note', $domain_note);

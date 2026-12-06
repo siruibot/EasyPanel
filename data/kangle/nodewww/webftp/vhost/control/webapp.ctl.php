@@ -89,7 +89,12 @@ class WebappControl extends Control
 
 			if ($force == 0) {
 				if ($node['host'] == 'localhost') {
-					$node_ip = gethostbyname($_SERVER['SERVER_NAME']);
+					$request_host = ep_request_host();
+					$node_ip = $request_host === '' ? '' : gethostbyname($request_host);
+
+					if (!filter_var($node_ip, FILTER_VALIDATE_IP)) {
+						$node_ip = $request_host;
+					}
 				}
 				else {
 					$node_ip = gethostbyname($node['host']);

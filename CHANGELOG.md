@@ -7,6 +7,10 @@
 ## [Unreleased]
 
 ### Fixed
+- Host 头注入加固：`SERVER_NAME` / `HTTP_HOST` 可被请求头影响，此前直接拼进
+  phpMyAdmin / Kangle 后台链接、`gethostbyname()` 与域名解析提示。新增
+  `ep_request_host()` 白名单过滤（常规域名 / IPv4 / `[IPv6]`），管理端、用户端
+  数据库入口与域名 / 应用安装页统一改用该函数，非法 Host 回退 `localhost`。
 - 用户端 SSO 入口拒绝非 http(s) 目标与畸形地址：`url` 直接取自查询串并用于
   `Location` 跳转，此前可被用作开放重定向，把带签名的登录参数送到任意外部站点；
   现在还拒绝控制字符 / 反斜杠 / 带账号信息的 URL，账号参数改用 `rawurlencode`。

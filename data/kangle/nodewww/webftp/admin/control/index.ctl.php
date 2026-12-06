@@ -38,8 +38,14 @@ class IndexControl extends Control
 		$php_ini = urlencode($GLOBALS['safe_dir'] . '../ext/tpl_php74/php-templete.ini');
 
 		/* 管理面板入口带 pma_admin=1，强制 phpMyAdmin 走自带登录页（详见 index.php 注释） */
-		$dbadmin_url = 'http://' . $_SERVER['SERVER_NAME'] . ':3313/?pma_admin=1';
-		if(is_https()) $dbadmin_url = 'https://' . $_SERVER['SERVER_NAME'] . ':4413/?pma_admin=1';
+		$request_host = ep_request_host();
+
+		if ($request_host === '') {
+			$request_host = 'localhost';
+		}
+
+		$dbadmin_url = 'http://' . $request_host . ':3313/?pma_admin=1';
+		if(is_https()) $dbadmin_url = 'https://' . $request_host . ':4413/?pma_admin=1';
 		$this->_tpl->assign('dbadmin_url', $dbadmin_url);
 
 		if (strncasecmp(PHP_OS, 'WIN', 3) == 0) {
@@ -115,7 +121,8 @@ class IndexControl extends Control
 		$this->assign('kangle_version', $kangle_version);
 		$this->assign('kangle_type', $kangle_type);
 		$this->assign('EASYPANEL_VERSION', EASYPANEL_VERSION);
-		$kangle_console_url = 'http://' . $_SERVER['SERVER_NAME'] . ':3311/';
+		$request_host = ep_request_host();
+		$kangle_console_url = 'http://' . ($request_host === '' ? 'localhost' : $request_host) . ':3311/';
 		$this->assign('kangle_console_url', $kangle_console_url);
 
 		load_lib('pub:sysinfo');

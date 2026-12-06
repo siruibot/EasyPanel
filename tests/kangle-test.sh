@@ -86,6 +86,14 @@ grep -Fq "preg_match('/^[-a-z0-9_*.]{2,512}$/i'" "$ROOT/data/kangle/nodewww/webf
   && ok "域名白名单不含 \$" || bad "域名正则仍允许 \$"
 grep -Fq "strncmp(\$domain, '*.', 2)" "$ROOT/data/kangle/nodewww/webftp/framework/runtime.php" \
   && ok "通配符限定最左侧" || bad "通配符可在域名中间"
+# Host 头不可信：统一走 ep_request_host()，禁止直接拼 SERVER_NAME
+has data/kangle/nodewww/webftp/framework/runtime.php 'function ep_request_host' \
+  && ok "提供 Host 头过滤函数" || bad "缺少 Host 头过滤函数"
+if grep -rq 'SERVER_NAME' "$ROOT/data/kangle/nodewww/webftp/admin/control" "$ROOT/data/kangle/nodewww/webftp/vhost/control"; then
+  bad "控制器仍直接使用 SERVER_NAME"
+else
+  ok "控制器不再直接使用 SERVER_NAME"
+fi
 
 # ── 备份 / 恢复口令链路 ─────────────────────────────────
 has data/kangle/nodewww/webftp/framework/api/backup.api.php 'function mysqlEnv' && ok "备份使用 MYSQL_PWD 环境变量" || bad "备份未使用 MYSQL_PWD"

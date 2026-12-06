@@ -727,6 +727,30 @@ function is_https(){
 	return false;
 }
 
+/**
+ * 取当前请求的主机名（可带端口），并做严格白名单过滤。
+ *
+ * SERVER_NAME / HTTP_HOST 均可被请求头影响，直接拼进 `href` 或 `gethostbyname()`
+ * 会被 Host 头注入利用（污染链接、产生外部 DNS 查询）。这里只允许常规主机名、
+ * IPv4 或 [IPv6]，其余返回空串，由调用方回退到 localhost。
+ */
+function ep_request_host()
+{
+	$host = isset($_SERVER['HTTP_HOST']) ? $_SERVER['HTTP_HOST']
+		: (isset($_SERVER['SERVER_NAME']) ? $_SERVER['SERVER_NAME'] : '');
+	$host = is_string($host) ? trim($host) : '';
+
+	if ($host === '') {
+		return '';
+	}
+
+	if (!preg_match('/^(\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9.-]+)(:[0-9]{1,5})?$/', $host)) {
+		return '';
+	}
+
+	return $host;
+}
+
 /* ==========================================================================
  * 安全内核（T01）：CSRF 防护 / 审计日志 / 凭据读取
  *
