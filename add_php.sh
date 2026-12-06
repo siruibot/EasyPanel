@@ -203,8 +203,14 @@ fi
 echo "    容器 ${CONTAINER_PREFIX}${PHP_KEY} 已启动（服务名 ${PHP_KEY}）"
 
 # 4. 重载 kangle 使其加载新 ext 配置
-if docker exec kangle sh -c 'kill -HUP "$(cat /var/run/kangle.pid 2>/dev/null)" 2>/dev/null' 2>/dev/null; then
-  echo "    已发送 HUP 重载 kangle"
+# 镜像不保证有 pgrep，也不保证写入 /var/run/kangle.pid；取不到 pid 就退化为
+# 重启容器（会短暂中断站点），因此优先直接扫 /proc 取 kangle 主进程。
+KANGLE_PID="$(docker exec kangle sh -c '
+  for f in /proc/[0-9]*/comm; do
+    [ "$(cat "$f" 2>/dev/null)" = kangle ] && { p=${f#/proc/}; echo "${p%/comm}"; break; }
+  done' 2>/dev/null || true)"
+if [[ -n "$KANGLE_PID" ]] && docker exec kangle kill -HUP "$KANGLE_PID" 2>/dev/null; then
+  echo "    已发送 HUP 重载 kangle（pid=$KANGLE_PID）"
 else
   echo "    HUP 失败，尝试重启 kangle 容器..."
   docker restart kangle >/dev/null

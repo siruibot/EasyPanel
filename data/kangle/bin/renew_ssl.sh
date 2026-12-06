@@ -12,7 +12,15 @@ PHP_BIN=/usr/bin/php74
 [ -x "$PHP_BIN" ] || PHP_BIN=/usr/bin/php
 
 if [ -x "$ACME_BIN" ]; then
-    "$ACME_BIN" --cron --home /root/.acme.sh >/dev/null 2>&1
+    # acme.sh 的输出必须留痕：续期失败（DNS 校验失败 / CA 限流 / 网络）时
+    # 历史实现直接丢进 /dev/null，证书到期前没有任何告警可查。正常时只丢弃，
+    # 失败时把尾部输出打到 cron 日志（本脚本的 stdout 已被 cron 重定向）。
+    _acme_out="$(mktemp /tmp/renew_ssl.XXXXXX 2>/dev/null || echo /tmp/renew_ssl.$$.log)"
+    if ! "$ACME_BIN" --cron --home /root/.acme.sh >"$_acme_out" 2>&1; then
+        echo "[renew_ssl] WARN: acme.sh --cron 失败，输出尾部如下："
+        tail -n 50 "$_acme_out" 2>/dev/null
+    fi
+    rm -f "$_acme_out" 2>/dev/null || true
 else
     echo "[renew_ssl] acme.sh not found, skip renewal"
 fi

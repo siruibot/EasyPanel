@@ -1052,6 +1052,10 @@ if grep -Fq '/usr/bin/php74 "$APPLY_SCRIPT"' "$ROOT/data/kangle/bin/renew_ssl.sh
 else
   ok "证书续期使用解析后的 PHP"
 fi
+grep -Fq 'acme.sh --cron 失败' "$ROOT/data/kangle/bin/renew_ssl.sh" \
+  && ok "证书续期失败留痕（不再丢进 /dev/null）" || bad "续期失败无任何可查输出，证书可能静默过期"
+grep -Fq '直接扫 /proc 取 kangle 主进程' "$ROOT/add_php.sh" \
+  && ok "add_php 重载不依赖 pid 文件/pgrep" || bad "缺 pid 文件即整体重启容器（站点中断）"
 
 if grep -Fq 'rm -f "$RESOLV" 2>/dev/null || true' "$ROOT/dns.sh"; then
   bad "dns.sh 写入前删除 resolv.conf（失败将使全机断 DNS）"

@@ -584,7 +584,7 @@ daemon_json_backup >/dev/null 2>&1 || true
   printf 'PREV_SERVERS="%s"\n' "$PREV_SERVERS"
   printf 'RESOLV_LINK="%s"\n' "$RESOLV_LINK"
   printf 'BACKUP_DIR="%s"\n' "$BK_DIR"
-} > "$STATE_FILE" 2>/dev/null || true
+} > "$STATE_FILE" 2>/dev/null || die "写入 DNS 托管记录 $STATE_FILE 失败，已中止（尚未修改任何 DNS 配置）"
 ok "备份目录: $BK_DIR"
 
 # ───────────────────────── 管理者配置 ─────────────────────────

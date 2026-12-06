@@ -12,6 +12,14 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
+- `dns.sh` 托管记录写入失败即中止：`dns.state` 写不进去（磁盘满 / 只读）时仍继续改写并
+  锁定 resolv.conf，随后 `--ensure-guard` 报「未找到托管记录」跳过自愈、`--restore`
+  也没有还原依据，DNS 被改却无从恢复。
+- `data/kangle/bin/renew_ssl.sh` 为 `acme.sh --cron` 的失败留痕：此前输出直接丢弃，
+  证书续期失败（DNS 校验 / 限流 / 网络）在日志里无迹可查，只能等证书过期；现在失败时
+  打印尾部输出，正常时保持安静。
+- `add_php.sh` 重载 kangle 改为扫 `/proc` 取 pid：镜像不保证有 pgrep 或
+  `/var/run/kangle.pid`，取不到就整体 `docker restart`，接入一个 PHP 版本即中断所有站点。
 - `upgrade.sh` 回滚回读 `git reset --hard` 结果：reset 失败（index.lock 残留 / .git 只读）
   时仍宣称「已回滚到旧版本」，实际代码停在新版本而容器已按新代码重建；现在明确
   报告「自动回滚未完成」并给出可复制的手动命令。
