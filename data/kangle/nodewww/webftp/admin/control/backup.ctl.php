@@ -105,23 +105,14 @@ class BackupControl extends control
 
 	public function add()
 	{
-		daocall('setting', 'add', array('backup', trim($_REQUEST['backup'])));
-		daocall('setting', 'add', array('ftp_host', trim($_REQUEST['ftp_host'])));
-		daocall('setting', 'add', array('ftp_port', trim($_REQUEST['ftp_port'])));
-		daocall('setting', 'add', array('ftp_user', trim($_REQUEST['ftp_user'])));
-		daocall('setting', 'add', array('ftp_passwd', trim($_REQUEST['ftp_passwd'])));
-		daocall('setting', 'add', array('backup_all_date', intval($_REQUEST['backup_all_date'])));
-		daocall('setting', 'add', array('backup_date', intval($_REQUEST['backup_date'])));
-		daocall('setting', 'add', array('volumn_size', $_REQUEST['volumn_size'] ? $_REQUEST['volumn_size'] : '200'));
-		daocall('setting', 'add', array('backup_save_place', $_REQUEST['backup_save_place'] ? $_REQUEST['backup_save_place'] : 'l'));
-		daocall('setting', 'add', array('backup_lowrun', intval($_REQUEST['backup_lowrun'])));
-		daocall('setting', 'add', array('backup_mysql_single', intval($_REQUEST['backup_mysql_single'])));
+		// 先完成全部校验再落库：原实现边存边校验，目录含空格等错误发生在中途，
+		// 已经写入了大半设置却直接 exit，形成「部分保存」且没有任何提示。
 		$backup_hour = intval($_REQUEST['backup_hour']);
+
 		if ($backup_hour < 0 || 23 < $backup_hour) {
 			$backup_hour = 0;
 		}
 
-		daocall('setting', 'add', array('backup_hour', $backup_hour));
 		$backsavedir = trim($_REQUEST['backup_dir']);
 
 		if (substr($backsavedir, 0 - 1) == '\\') {
@@ -137,7 +128,6 @@ class BackupControl extends control
 			exit('目录中不能包含空格');
 		}
 
-		daocall('setting', 'add', array('backup_dir', $backsavedir));
 		if ($_REQUEST['ftp_host'] && $_REQUEST['ftp_dir'] == '') {
 			exit('远程目录未设置');
 		}
@@ -151,11 +141,35 @@ class BackupControl extends control
 			exit('目录中不能包含空格');
 		}
 
-		daocall('setting', 'add', array('ftp_dir', $ftp_dir));
-		daocall('setting', 'add', array('backup_mysql', intval($_REQUEST['backup_mysql'])));
-		daocall('setting', 'add', array('backup_passwd', trim($_REQUEST['backup_passwd'])));
-		daocall('setting', 'add', array('backup_save_day', trim($_REQUEST['backup_save_day'])));
-		daocall('setting', 'add', array('backup_web', intval($_REQUEST['backup_web'])));
+		$settings = array(
+			'backup' => trim($_REQUEST['backup']),
+			'ftp_host' => trim($_REQUEST['ftp_host']),
+			'ftp_port' => trim($_REQUEST['ftp_port']),
+			'ftp_user' => trim($_REQUEST['ftp_user']),
+			'ftp_passwd' => trim($_REQUEST['ftp_passwd']),
+			'backup_all_date' => intval($_REQUEST['backup_all_date']),
+			'backup_date' => intval($_REQUEST['backup_date']),
+			'volumn_size' => $_REQUEST['volumn_size'] ? $_REQUEST['volumn_size'] : '200',
+			'backup_save_place' => $_REQUEST['backup_save_place'] ? $_REQUEST['backup_save_place'] : 'l',
+			'backup_lowrun' => intval($_REQUEST['backup_lowrun']),
+			'backup_mysql_single' => intval($_REQUEST['backup_mysql_single']),
+			'backup_hour' => $backup_hour,
+			'backup_dir' => $backsavedir,
+			'ftp_dir' => $ftp_dir,
+			'backup_mysql' => intval($_REQUEST['backup_mysql']),
+			'backup_passwd' => trim($_REQUEST['backup_passwd']),
+			'backup_save_day' => trim($_REQUEST['backup_save_day']),
+			'backup_web' => intval($_REQUEST['backup_web']),
+		);
+
+		// 逐项检查写入结果：数据库异常时原实现仍重新渲染表单，用户以为已保存，
+		// 实际备份开关 / 目录 / 口令仍是旧值。
+		foreach ($settings as $name => $value) {
+			if (!daocall('setting', 'add', array($name, $value))) {
+				exit('保存备份设置失败：' . $name . '（数据库写入异常）');
+			}
+		}
+
 		return $this->addForm();
 	}
 

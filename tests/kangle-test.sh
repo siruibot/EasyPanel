@@ -1725,6 +1725,11 @@ grep -Fq 'new PDO 会抛异常' "$ROOT/data/kangle/nodewww/webftp/admin/control/
   && ok "bin-log 检测在 MySQL 不可用时返回失败而非 500" \
   || bad "check_mysql 在数据库不可达时致命错误"
 
+grep -Fq '先完成全部校验再落库' "$ROOT/data/kangle/nodewww/webftp/admin/control/backup.ctl.php" \
+  && grep -Fq '保存备份设置失败' "$ROOT/data/kangle/nodewww/webftp/admin/control/backup.ctl.php" \
+  && ok "备份设置先校验后批量保存并检查写入结果" \
+  || bad "备份设置中途 exit 留下部分配置，或写入失败仍静默"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

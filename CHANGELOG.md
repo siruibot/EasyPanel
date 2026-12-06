@@ -95,6 +95,9 @@
   原实现吞掉每个 `unlink` 失败并返回 `true`，残留的旧 `.002/.003` 会与新下载的
   `.001` 混在一起被 7z 解压，恢复出损坏数据；现返回真实清理结果，`restoreMysqlInc`
   与 `wgetFtpfile()` 在清理失败时明确中止。
+- `admin/control/backup.ctl.php` 备份设置先完成全部校验再批量保存，并检查每条
+  `daocall('setting','add')` 结果：原实现边存边校验，目录含空格等错误发生在中途，
+  已写入大半设置却直接退出；数据库写入异常时也仍重渲染表单，用户以为已保存。
 - `admin/control/backup.ctl.php` FTP 测试在连接失败时直接返回 `failed`：原实现把
   `ftp_connect` 的 `false` 传给 `ftp_login`，PHP 8 抛 `TypeError`（500），前端
   只能看到异常；同时补上默认端口 21 与超时。
