@@ -1999,6 +1999,14 @@ grep -Fq '更新虚拟主机证书配置失败' "$ROOT/data/kangle/nodewww/webft
   && ok "证书部署校验 vhost 配置写入结果" \
   || bad "cert deployPair 仍忽略 updateVhost 结果"
 
+grep -Fq '产品下拉框整页 500' "$ROOT/data/kangle/nodewww/webftp/framework/api/product.api.php" \
+  && ok "产品列表查询失败不再 count(false) 崩溃" \
+  || bad "getVhostProducts 仍直接 count(daocall 结果)"
+
+grep -Fq '联动下拉直接 500' "$ROOT/data/kangle/nodewww/webftp/admin/control/slave.ctl.php" \
+  && ok "辅节点列表查询失败不再 count(false) 崩溃" \
+  || bad "slaveGetAll 仍直接 count(daocall 结果)"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

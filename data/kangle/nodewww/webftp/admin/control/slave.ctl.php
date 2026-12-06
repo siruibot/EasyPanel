@@ -32,6 +32,13 @@ class SlaveControl extends Control
 	public function slaveGetAll()
 	{
 		$slaves = daocall('slaves', 'slavesGet', array());
+
+		// 查询失败时 DAO 可能返回 false：原实现 count(false) 在 PHP 8 抛 TypeError，
+		// 联动下拉直接 500。降级为空列表并保持统一 JSON 结构。
+		if (!is_array($slaves)) {
+			$slaves = array();
+		}
+
 		$json['count'] = count($slaves);
 		$json['slaves'] = $slaves;
 		exit(json_encode($json));

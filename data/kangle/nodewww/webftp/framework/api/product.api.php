@@ -36,6 +36,13 @@ class ProductAPI extends API
 	{
 		$products[] = array('name' => '--虚拟主机产品--', 'type' => '', 'id' => 0);
 		$data = daocall('vhostproduct', 'getSellProducts', null);
+
+		// 查询失败时 DAO 可能返回 false：原实现直接 count() 在 PHP 8 抛 TypeError，
+		// 产品下拉框整页 500。降级为仅含分组头，其余产品列表为空。
+		if (!is_array($data)) {
+			return;
+		}
+
 		$i = 0;
 
 		while ($i < count($data)) {

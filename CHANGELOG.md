@@ -12,6 +12,11 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
+- `framework/api/product.api.php` `getVhostProducts()` 校验 `getSellProducts` 返回：
+  查询失败返回 false 时原实现直接 `count(false)`，PHP 8 抛 TypeError 使产品下拉框
+  整页 500；现降级为仅含分组头的空列表。
+- `admin/control/slave.ctl.php` `slaveGetAll()` 校验 `slavesGet` 返回：查询失败时
+  原实现 `count(false)` 在 PHP 8 抛 TypeError，联动下拉直接 500；现降级为空列表。
 - `api/control/dns.ctl.php` `get_salt()` 修正随机下标越界：`rand(0, strlen($str))`
   会取到字符串末尾之外，PHP 8 下产生 Uninitialized string offset 警告且该位补空，
   削弱 salt 随机性；改为 `rand(0, $str_len - 1)`。
