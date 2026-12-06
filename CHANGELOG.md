@@ -6,6 +6,10 @@
 
 ## [Unreleased]
 
+### Tests
+- 新增监控契约回归：`dns.sh --status --json` 的输出必须能被 JSON 解析器接受
+  （`ep.sh` 与外部监控直接消费该接口，格式损坏会导致采集失败）。
+
 ### Fixed
 - 安装模式识别改为大小写不敏感（`lib/common.sh` / `tools/doctor.sh` / `Makefile`）：
   手工或 Windows 编辑留下的 `CDN` 原样比较会回落 `full`，升级时错误拉起 MySQL；

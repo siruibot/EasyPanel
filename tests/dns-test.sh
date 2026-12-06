@@ -188,6 +188,15 @@ grep -Fq '未检测到 cron 守护进程' "$ROOT/dns.sh" \
 grep -Fq '"$(guard_active && echo true || echo false)"' "$ROOT/dns.sh" \
   && ok "dns 状态按调度真实性上报守护" || bad "dns 状态仅凭脚本存在上报守护"
 
+# ── 监控契约：--status --json 必须是合法 JSON（ep.sh / 外部监控直接消费）──
+if command -v python3 >/dev/null 2>&1; then
+  if "$ROOT/dns.sh" --status --json 2>/dev/null | python3 -m json.tool >/dev/null 2>&1; then
+    ok "status --json 输出可被 JSON 解析"
+  else
+    bad "status --json 输出不是合法 JSON（监控会解析失败）"
+  fi
+fi
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1
