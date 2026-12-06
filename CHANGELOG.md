@@ -95,6 +95,9 @@
   原实现吞掉每个 `unlink` 失败并返回 `true`，残留的旧 `.002/.003` 会与新下载的
   `.001` 混在一起被 7z 解压，恢复出损坏数据；现返回真实清理结果，`restoreMysqlInc`
   与 `wgetFtpfile()` 在清理失败时明确中止。
+- `admin/control/nodes.ctl.php` 保存节点设置时逐项检查 `daocall('setting','add')`
+  结果：数据库异常时原实现仍跳转「更新成功」，实际 `skey`、默认 PHP 版本等仍是
+  旧值；现失败即回到错误页并标明具体设置项。
 - `admin/control/backup.ctl.php` 备份设置先完成全部校验再批量保存，并检查每条
   `daocall('setting','add')` 结果：原实现边存边校验，目录含空格等错误发生在中途，
   已写入大半设置却直接退出；数据库写入异常时也仍重渲染表单，用户以为已保存。

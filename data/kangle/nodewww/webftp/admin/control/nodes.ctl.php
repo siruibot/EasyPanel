@@ -220,32 +220,47 @@ class NodesControl extends Control
 			exit();
 		}
 
-		daocall('setting', 'add', array('logs_day', intval($_REQUEST['logs_day'])));
-		daocall('setting', 'add', array('view_dir', trim($_REQUEST['view_dir'])));
-		daocall('setting', 'add', array('domain_note', $_REQUEST['domain_note']));
-		daocall('setting', 'add', array('footer', $_REQUEST['footer']));
-		daocall('setting', 'add', array('ftp_port', trim($_REQUEST['ftp_port'])));
-		daocall('setting', 'add', array('ftp_pasv_port', trim($_REQUEST['ftp_pasv_port'])));
-		daocall('setting', 'add', array('no_del_data', intval($_REQUEST['no_del_data'])));
+		// 逐项检查写入结果：原实现忽略所有 daocall 返回值，数据库异常时仍跳转
+		// 「更新成功」，实际设置仍是旧值。
+		$settings = array(
+			'logs_day' => intval($_REQUEST['logs_day']),
+			'view_dir' => trim($_REQUEST['view_dir']),
+			'domain_note' => $_REQUEST['domain_note'],
+			'footer' => $_REQUEST['footer'],
+			'ftp_port' => trim($_REQUEST['ftp_port']),
+			'ftp_pasv_port' => trim($_REQUEST['ftp_pasv_port']),
+			'no_del_data' => intval($_REQUEST['no_del_data']),
+			'webalizer' => $_REQUEST['webalizer'],
+			'vhost_domain' => trim($_REQUEST['vhost_domain']),
+			'dnsdundomain' => $_REQUEST['dnsdundomain'],
+			'dnsdundomainkey' => $_REQUEST['dnsdundomainkey'],
+			'cname_host' => $_REQUEST['cname_host'],
+			'domain_bind' => $_REQUEST['domain_bind'],
+			'default_version' => $_REQUEST['default_version'],
+			'phpcli_version' => $_REQUEST['phpcli_version'],
+			'file_encoding' => $_REQUEST['file_encoding'],
+		);
 
 		if ($_REQUEST['skey']) {
-			daocall('setting', 'add', array('skey', trim($_REQUEST['skey'])));
+			$settings['skey'] = trim($_REQUEST['skey']);
 		}
 
-		daocall('setting', 'add', array('webalizer', $_REQUEST['webalizer']));
-		daocall('setting', 'add', array('vhost_domain', trim($_REQUEST['vhost_domain'])));
-		daocall('setting', 'add', array('dnsdundomain', $_REQUEST['dnsdundomain']));
-		daocall('setting', 'add', array('dnsdundomainkey', $_REQUEST['dnsdundomainkey']));
-		daocall('setting', 'add', array('cname_host', $_REQUEST['cname_host']));
-		daocall('setting', 'add', array('domain_bind', $_REQUEST['domain_bind']));
-		daocall('setting', 'add', array('default_version', $_REQUEST['default_version']));
-		daocall('setting', 'add', array('phpcli_version', $_REQUEST['phpcli_version']));
-		daocall('setting', 'add', array('file_encoding', $_REQUEST['file_encoding']));
+		foreach ($settings as $setting_name => $setting_value) {
+			if (!daocall('setting', 'add', array($setting_name, $setting_value))) {
+				$GLOBALS['last_error'] = '：' . $setting_name . ' 保存失败';
+				header('Location:?c=nodes&a=editForm&e=flushconfig&name=' . $name);
+				exit();
+			}
+		}
 
 		modcall('php', 'php_set_cli_version', [$_REQUEST['phpcli_version']]);
 
 		if (daocall('setting', 'get', array('kangle_type')) == 'enterprise') {
-			daocall('setting', 'add', array('title', $_REQUEST['title']));
+			if (!daocall('setting', 'add', array('title', $_REQUEST['title']))) {
+				$GLOBALS['last_error'] = '：title 保存失败';
+				header('Location:?c=nodes&a=editForm&e=flushconfig&name=' . $name);
+				exit();
+			}
 		}
 
 		$GLOBALS['node_cfg'][$name]['db_user'] = trim($_REQUEST['db_user']);

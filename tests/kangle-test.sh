@@ -1730,6 +1730,11 @@ grep -Fq '先完成全部校验再落库' "$ROOT/data/kangle/nodewww/webftp/admi
   && ok "备份设置先校验后批量保存并检查写入结果" \
   || bad "备份设置中途 exit 留下部分配置，或写入失败仍静默"
 
+grep -Fq '逐项检查写入结果' "$ROOT/data/kangle/nodewww/webftp/admin/control/nodes.ctl.php" \
+  && grep -Fq '保存失败' "$ROOT/data/kangle/nodewww/webftp/admin/control/nodes.ctl.php" \
+  && ok "节点设置逐项检查保存结果" \
+  || bad "节点设置写入失败仍提示更新成功"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1
