@@ -12,6 +12,14 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
+- `upgrade.sh` 回滚回读 `git reset --hard` 结果：reset 失败（index.lock 残留 / .git 只读）
+  时仍宣称「已回滚到旧版本」，实际代码停在新版本而容器已按新代码重建；现在明确
+  报告「自动回滚未完成」并给出可复制的手动命令。
+- `uninstall.sh --delete-data` 删除后回读：`rm -rf` 失败（只读挂载 / 权限）仍打印
+  「数据已删除，不可恢复」，残留目录可能含敏感数据；现在汇总为「删除未完成」并以
+  非 0 退出，删除 Docker 被取消时也不再误报「已卸载」。
+- `lib/panel.sh` 口令软重载改用 `/proc` 扫描取 kangle pid（不再依赖 pgrep）：精简
+  镜像缺 procps 时 SIGHUP 永远失败，新口令要等重启才生效，而安装摘要已提示「已生效」。
 - `ep.sh status` 区分 Docker 守护进程停机与容器缺失：此前 inspect 失败一律报
   `absent`，监控会把「Docker 没起来」当成「面板从未安装」，同时堆出「kangle 未运行 /
   端口不可达」，误导排查方向；现在单独上报 `docker-down` 并点明根因。

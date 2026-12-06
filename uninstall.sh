@@ -227,13 +227,24 @@ if [[ "$DELETE_DATA" -eq 1 ]]; then
     die "业务数据备份失败或校验不通过，已拒绝删除 ./data。请修复磁盘/权限后重试；如确认不需要备份，可显式加 --no-backup。"
   fi
   if confirm "⚠️  确认永久删除 ./data 下全部业务数据（不可恢复）?"; then
+    DATA_DELETE_OK=1
     for d in "${DATA_PATHS[@]}"; do
-      rm -rf "$d"
+      [[ -e "$d" ]] || continue
+      rm -rf "$d" 2>/dev/null || true
+      # 回读确认：只读挂载 / 权限异常时 rm -rf 会静默失败，若仍按「已删除」收尾，
+      # 用户会在「数据已不可恢复」的提示下继续使用残留文件（甚至被再次写入）。
+      [[ -e "$d" ]] && { DATA_DELETE_OK=0; warn "未能删除 $d"; }
     done
     # 同时清理 add_php.sh 生成的 override 与扩展配置，以及 v3 新增的安装模式标记
-    rm -f docker-compose.override.yml .install_mode
-    ok "数据卷、override 与安装模式标记已删除"
+    rm -f docker-compose.override.yml .install_mode 2>/dev/null || true
+    if [[ "$DATA_DELETE_OK" -eq 1 ]]; then
+      ok "数据卷、override 与安装模式标记已删除"
+    else
+      warn "部分数据未能删除（权限/只读挂载），请手动检查后再清理"
+    fi
   else
+    # 2 = 用户取消：汇总时要与「删除失败」区分，不能笼统报「已删除」
+    DATA_DELETE_OK=2
     warn "已取消删除数据卷，数据保留在 ./data"
   fi
 fi
@@ -242,6 +253,7 @@ fi
 if [[ "$PURGE_DOCKER" -eq 1 ]]; then
   warn "即将卸载 Docker Engine。这将影响本机所有 Docker 容器与镜像！"
   if confirm "确认完全卸载 Docker Engine（docker-ce / docker-compose-plugin 等）?"; then
+    PURGE_DOCKER_DONE=1
     log "卸载 Docker Engine..."
     # 本项目仅支持 deb + rhel 系：rhel 系的 Fedora / Oracle Linux / Amazon Linux 同样走 dnf，
     # 已在本分支覆盖；未识别包管理器的发行版走 else 仅告警、不致命，无需新增 zypper/apk。
@@ -270,7 +282,11 @@ fi
 # ───────────────────────── 6) 完成提示（重点提示备份路径）─────────────────────────
 DOCKER_SUMMARY="（已保留）"
 if [[ "$PURGE_DOCKER" -eq 1 ]]; then
-  if command -v docker >/dev/null 2>&1; then
+  if [[ "${PURGE_DOCKER_DONE:-0}" -ne 1 ]]; then
+    # 用户取消确认时不能沿用「command -v docker 不存在」的推断：
+    # 那样会在什么都没做的情况下报告「已卸载」。
+    DOCKER_SUMMARY="（已取消）"
+  elif command -v docker >/dev/null 2>&1; then
     DOCKER_SUMMARY="（未完全卸载，请手动确认）"
   else
     DOCKER_SUMMARY="（已卸载）"
@@ -282,7 +298,15 @@ echo -e "  \033[1;32m卸载完成\033[0m"
 echo "=================================================================="
 echo "  容器 / 网络：$( [[ -n "$DC" ]] && echo '已移除' || echo '未清理（无 Docker）' )"
 echo "  镜像：本地构建镜像$( [[ "$KEEP_IMAGES" -eq 1 ]] && echo '（已保留）' || echo '（已删除）' )"
-echo "  数据卷：./data $( [[ "$DELETE_DATA" -eq 1 ]] && echo '（已删除）' || echo '（已保留）' )"
+DATA_SUMMARY="（已保留）"
+if [[ "$DELETE_DATA" -eq 1 ]]; then
+  case "${DATA_DELETE_OK:-0}" in
+    1) DATA_SUMMARY="（已删除）" ;;
+    2) DATA_SUMMARY="（已取消，数据保留）" ;;
+    *) DATA_SUMMARY="（删除未完成，请手动检查）" ;;
+  esac
+fi
+echo "  数据卷：./data $DATA_SUMMARY"
 echo "  Docker Engine：$DOCKER_SUMMARY"
 [[ "$DO_BACKUP" -eq 1 && -f "${BK_FILE:-}" ]] && echo "  备份文件: $BK_FILE"
 echo
@@ -307,7 +331,16 @@ if [[ "$DELETE_DATA" -ne 1 ]]; then
   echo
   echo "  如需彻底删除这些数据，请执行："
   echo "    ./uninstall.sh --delete-data"
-else
-  echo -e "  \033[1;31m./data 下全部业务数据已删除。若未提前备份，数据不可恢复。\033[0m"
+elif [[ "$DELETE_DATA" -eq 1 ]]; then
+  if [[ "${DATA_DELETE_OK:-0}" -eq 1 ]]; then
+    echo -e "  \033[1;31m./data 下全部业务数据已删除。若未提前备份，数据不可恢复。\033[0m"
+  elif [[ "${DATA_DELETE_OK:-0}" -eq 2 ]]; then
+    echo -e "  \033[1;33m已取消删除：./data 下数据保持不变。\033[0m"
+  else
+    # 删除未完成时绝不能说「已删除」：残留目录仍占磁盘，也可能含敏感数据。
+    echo -e "  \033[1;31m./data 下仍有数据未能删除（权限/只读挂载），请手动执行: rm -rf data/\033[0m"
+    EXIT_CODE=1
+  fi
 fi
 echo "=================================================================="
+exit "${EXIT_CODE:-0}"

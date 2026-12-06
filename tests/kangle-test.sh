@@ -1042,6 +1042,8 @@ grep -Fq '校验失败也要清掉已建的空工作目录' "$ROOT/kangle/entryp
   && ok "acme 校验失败时清理临时工作目录" || bad "acme 校验失败残留 /tmp 工作目录"
 grep -Fq '注入后回读确认' "$ROOT/kangle/entrypoint.sh" \
   && ok "mark_geo 注入后回读校验，不虚报成功" || bad "mark_geo 注入未命中仍打印成功"
+grep -Fq '镜像不保证有 pgrep' "$ROOT/lib/panel.sh" \
+  && ok "口令软重载不依赖 pgrep（扫 /proc）" || bad "缺 procps 时 SIGHUP 失败且静默"
 
 grep -Fq '[ -x "$PHP_BIN" ] || PHP_BIN=/usr/bin/php' "$ROOT/data/kangle/bin/renew_ssl.sh" \
   && ok "证书续期兼容 php74/php" || bad "证书续期写死 php74"

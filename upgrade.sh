@@ -166,7 +166,13 @@ restore_service() {
       warn "本地改动无法暂存，已导出补丁: $rescue（随后的 reset 会覆盖工作区）"
     fi
   fi
-  git reset --hard "$BASE_HEAD" >/dev/null 2>&1 || true
+  if ! git reset --hard "$BASE_HEAD" >/dev/null 2>&1; then
+    # reset 失败（index.lock 残留 / .git 只读 / 权限）时绝不宣称已恢复：
+    # 此时代码仍是新版本，容器却按新代码重建，回滚等于没做。
+    warn "git reset --hard $BASE_SHORT 失败（工作区可能仍停留在新版本）"
+    warn "请手动执行: git reset --hard $BASE_SHORT && $DC ${COMPOSE_FILES[*]} up -d --build"
+    return 1
+  fi
   if $DC "${COMPOSE_FILES[@]}" up -d --build >/dev/null 2>&1; then
     ok "已恢复到 $BASE_SHORT 并重建容器（数据卷自始至终未被改动）"
   else
@@ -179,7 +185,12 @@ rollback() {
   warn "升级失败，开始回滚 ..."
   # 回滚前把当前工作区状态存入 stash，避免 reset --hard 丢弃任何未提交内容
   git stash push -m "pre-rollback-$TS" >/dev/null 2>&1 || true
-  restore_service
+  if ! restore_service; then
+    if [[ -n "$BK_FILE" && -f "$BK_FILE" ]]; then
+      warn "升级前的数据备份位于: $BK_FILE"
+    fi
+    die "升级失败，且自动回滚未完成：代码可能仍停留在新版本，数据卷未被改动。请手动执行: git reset --hard $BASE_SHORT && $DC ${COMPOSE_FILES[*]} up -d --build"
+  fi
   if [[ -n "$BK_FILE" && -f "$BK_FILE" ]]; then
     warn "如需恢复数据，备份位于: $BK_FILE"
   fi
@@ -314,7 +325,9 @@ if [[ "$DO_BACKUP" -eq 1 ]]; then
       fi
     else
       rm -f "$BK_FILE" "$BK_FILE.sha256"
-      restore_service
+      if ! restore_service; then
+        die "备份失败，且自动恢复未完成：代码可能仍停留在新版本，数据卷未做任何改动。请手动执行: git reset --hard $BASE_SHORT && $DC ${COMPOSE_FILES[*]} up -d --build"
+      fi
       if [[ -n "$STASH_NAME" ]]; then
         warn "升级前的本地改动仍保留在 stash 中（$STASH_NAME，git stash list 查看后 git stash pop 恢复）。"
       fi

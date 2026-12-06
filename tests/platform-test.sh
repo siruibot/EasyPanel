@@ -259,6 +259,12 @@ has auto-update.sh 'UPGRADE_LOCK_HELD=1' \
 has upgrade.sh 'UPGRADE_LOCK_HELD' \
   && ok "upgrade 支持外层已持锁时跳过重复加锁" \
   || bad "外层持锁时 upgrade 仍重复加锁，必然自锁失败"
+has upgrade.sh '自动回滚未完成' \
+  && ok "回滚失败不再宣称「已回滚」" \
+  || bad "git reset 失败仍报已回滚到旧版本"
+has uninstall.sh '删除未完成，请手动检查' \
+  && ok "卸载删除数据回读结果" \
+  || bad "rm -rf 失败仍报「数据已删除」"
 has site-sync.sh 'rc <= 1' \
   && ok "site-sync 无 rsync 时区分「有差异」与「比较失败」" \
   || bad "diff 比较失败仍被当成无差异（静默不发布）"

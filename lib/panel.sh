@@ -195,7 +195,14 @@ panel_persist_credentials() {
   fi
 
   # SIGHUP 软重载（此时磁盘已是强口令，重载不会回退）
-  if docker exec "$container" sh -c 'kill -HUP "$(pgrep -o kangle)"' 2>/dev/null; then
+  # 镜像不保证有 pgrep（精简镜像常缺 procps），与 entrypoint 口径一致：直接扫 /proc 取 pid，
+  # 否则 SIGHUP 永远失败，新口令要等容器重启才生效，安装摘要却已提示「已生效」。
+  local kpid=""
+  kpid="$(docker exec "$container" sh -c '
+    for f in /proc/[0-9]*/comm; do
+      [ "$(cat "$f" 2>/dev/null)" = kangle ] && { p=${f#/proc/}; echo "${p%/comm}"; break; }
+    done' 2>/dev/null || true)"
+  if [[ -n "$kpid" ]] && docker exec "$container" kill -HUP "$kpid" 2>/dev/null; then
     sleep 2
     ok "kangle 已软重载，磁盘强口令已生效"
   else
