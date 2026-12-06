@@ -199,6 +199,15 @@ has ep.sh '非 root 跳过调度安装' \
 has Makefile '避免生成不一致快照' \
   && ok "make backup 停机失败时放弃快照" \
   || bad "make backup 停机失败仍会产出不一致备份"
+has upgrade.sh 'systemctl start docker' \
+  && ok "upgrade 区分 Docker 停机与未安装" \
+  || bad "Docker 停机仍被报成未安装"
+has upgrade.sh 'BACKUP_TARGETS+=(".install_mode")' \
+  && ok "升级备份包含安装模式标记" \
+  || bad "升级备份缺 .install_mode，手工恢复会误判模式"
+has lib/compose.sh 'dev/tcp/127.0.0.1/' \
+  && ok "wait_port 无 curl 时回退 /dev/tcp" \
+  || bad "无 curl 时端口探测空等并误触发回滚"
 bt="$(mktemp -d 2>/dev/null || echo /tmp/ep-prune-test)"
 mkdir -p "$bt"
 for i in 1 2 3; do

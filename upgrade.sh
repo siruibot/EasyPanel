@@ -104,6 +104,10 @@ fi
 DC=""
 if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
   compose_detect || true
+elif command -v docker >/dev/null 2>&1; then
+  # 装好但守护进程没起来是常见状态（手工 stop / 重启后未自启），
+  # 报「未安装 Docker」会把排查方向引向重装，这里给出可执行的修复命令。
+  die "Docker 已安装但守护进程未运行，请先执行 systemctl start docker 后重试。"
 fi
 [[ -n "$DC" ]] || die "未检测到可用的 Docker Engine 与 Compose 插件，请先安装并启动 Docker。"
 [[ -f .env ]] || die "未找到 .env（compose env_file 依赖它）。请先运行 install.sh 完成安装，或从备份恢复 .env。"
@@ -273,6 +277,9 @@ if [[ "$DO_BACKUP" -eq 1 ]]; then
   done
   if [[ -f .env ]]; then BACKUP_TARGETS+=(".env"); fi
   if [[ -f docker-compose.override.yml ]]; then BACKUP_TARGETS+=("docker-compose.override.yml"); fi
+  # 与 make backup / uninstall 口径一致：缺了模式标记，按此备份手工恢复的
+  # CDN-only 部署会被 mode_detect 判成全量模式，升级时意外拉起 MySQL。
+  if [[ -f .install_mode ]]; then BACKUP_TARGETS+=(".install_mode"); fi
 
   if [[ ${#BACKUP_TARGETS[@]} -eq 0 ]]; then
     warn "未发现任何业务数据，跳过备份"

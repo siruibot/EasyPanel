@@ -12,6 +12,13 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
+- `upgrade.sh` 备份补上 `.install_mode`：此前升级备份不含模式标记，用该备份手工
+  恢复 CDN-only 部署时会回落全量模式，升级意外拉起 MySQL；与 `make backup` /
+  `uninstall.sh` 口径统一。
+- `lib/compose.sh` 的 `wait_port` 在缺少 `curl` 时回退 bash 内建 `/dev/tcp`：
+  原先每个端口空等满 120 秒后判失败，升级会因此触发不必要的回滚。
+- `upgrade.sh` 区分「Docker 未安装」与「已安装但守护进程未运行」，后者给出
+  `systemctl start docker` 的明确指引，避免误判为重装。
 - `make backup` 在 `docker compose down` 失败且容器仍在运行时，原先仍继续打包，
   产出被标为「已校验」的不一致快照。现在检测到容器未停即放弃备份并恢复服务。
 - `ep.sh reconcile` 在非 root 下仍调用自动更新调度安装，必然失败并计入 failed，

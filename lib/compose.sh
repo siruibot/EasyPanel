@@ -97,6 +97,17 @@ read_env_var() {
 # $1=端口；$2=最大尝试次数（默认 60，每次间隔 2s）。
 wait_port() {
   local port="$1" tries="${2:-60}" i
+  # 无 curl 时退回 bash 内建 /dev/tcp：否则每个端口都空等满 120 秒后判失败，
+  # upgrade.sh 会因此触发不必要的回滚（主机上 curl 被精简掉并不罕见）。
+  if ! command -v curl >/dev/null 2>&1; then
+    for ((i = 1; i <= tries; i++)); do
+      if (exec 3<>"/dev/tcp/127.0.0.1/${port}") 2>/dev/null; then
+        return 0
+      fi
+      sleep 2
+    done
+    return 1
+  fi
   for ((i = 1; i <= tries; i++)); do
     if curl -s -o /dev/null -m 2 "http://localhost:${port}/"; then
       return 0
