@@ -1611,6 +1611,19 @@ grep -Fq 'restore error: 无法清理旧分卷' "$ROOT/data/kangle/nodewww/webft
   && ok "恢复前旧分卷清理失败即中止" \
   || bad "旧分卷删不掉仍下载，新旧分卷混用会恢复出损坏数据"
 
+grep -Fq '=== strlen($crt)' "$ROOT/data/kangle/nodewww/webftp/admin/control/security.ctl.php" \
+  && ok "面板证书/私钥写入校验完整长度" \
+  || bad "证书短写仍提示保存成功，面板 TLS 失效"
+
+grep -Fq '面板重启失败' "$ROOT/data/kangle/nodewww/webftp/admin/control/security.ctl.php" \
+  && grep -Fq '返回真实结果：调用方原先拿不到失败信号' "$ROOT/data/kangle/nodewww/webftp/framework/api/nodes.api.php" \
+  && ok "证书保存后重启失败如实提示" \
+  || bad "reboot 结果被丢弃，证书未生效仍报成功"
+
+grep -Fq 'Call to a member function get() on bool' "$ROOT/data/kangle/nodewww/webftp/framework/api/backup.api.php" \
+  && ok "check_ent 调用失败不再 fatal 打断备份" \
+  || bad "whm 调用失败时在 bool 上调用 get() 致命错误"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

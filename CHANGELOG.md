@@ -95,6 +95,14 @@
   原实现吞掉每个 `unlink` 失败并返回 `true`，残留的旧 `.002/.003` 会与新下载的
   `.001` 混在一起被 7z 解压，恢复出损坏数据；现返回真实清理结果，`restoreMysqlInc`
   与 `wgetFtpfile()` 在清理失败时明确中止。
+- `admin/control/security.ctl.php` 面板证书 / 私钥写入校验完整长度：磁盘满时
+  `file_put_contents` 返回已写字节数而非 `false`，截断的证书会让面板 TLS 直接
+  失效，原实现仍提示「保存成功」。
+- `nodes.api.php` 的 `reboot()` 返回真实调用结果，`security.ctl.php` 在证书已保存
+  但重启失败时明确提示「请手动重启容器」；原先丢弃结果，新证书从未加载却报成功。
+- `framework/api/backup.api.php` 的 `check_ent()` 在 WHM 调用失败时不再致命：
+  `$result` 为 `false` 时调用 `->get()` 在 PHP 8 抛
+  「Call to a member function get() on bool」，整轮备份被打断。
 - `kangle/entrypoint.sh` 的 sed 兜底注入不再虚报「已注入」：PHP 不可用或无匹配时
   调用 sed，`sed` 在字段缺失 / 双引号属性下不替换仍返回 0，原实现无条件 `return 0`；
   现回读确认新口令确实出现在文件中，否则告警并返回失败。

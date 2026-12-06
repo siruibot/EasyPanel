@@ -238,7 +238,8 @@ class NodesAPI extends API
 	{
 		$whm = $this->makeWhm($node);
 		$whmCall = new WhmCall('core.whm', 'reboot');
-		$whm->call($whmCall);
+		// 返回真实结果：调用方原先拿不到失败信号，只能无条件提示「保存成功」。
+		return $whm->call($whmCall);
 	}
 
 	/**

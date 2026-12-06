@@ -70,15 +70,25 @@ class SecurityControl extends Control
 		$crtfile = $GLOBALS['safe_dir'] . 'server.crt';
 		$keyfile = $GLOBALS['safe_dir'] . 'server.key';
 
-		if (false === file_put_contents($crtfile, $crt) || false === file_put_contents($keyfile, $key)) {
-			exit("<script language='javascript'>alert('证书写入失败，请检查目录权限');history.go(-1);</script>");
+		// 磁盘满时 file_put_contents 返回已写字节数而非 false，截断的证书/私钥
+		// 会让面板 TLS 直接失效；原实现只判 false 仍提示保存成功。
+		$crt_ok = (file_put_contents($crtfile, $crt) === strlen($crt));
+		$key_ok = (file_put_contents($keyfile, $key) === strlen($key));
+
+		if (!$crt_ok || !$key_ok) {
+			exit("<script language='javascript'>alert('证书写入失败，请检查目录权限或磁盘空间');history.go(-1);</script>");
 		}
 		/* 面板级私钥收紧为 0600：safe_dir 默认 755，0644 会被同机站点用户读取。 */
 		@chmod($crtfile, 0644);
 		@chmod($keyfile, 0600);
 
-		apicall('nodes', 'reboot', array('localhost'));
-		
+		// 证书已落盘但 kangle 没重启时，新证书不会生效；原实现无条件提示保存成功。
+		$reboot_ok = apicall('nodes', 'reboot', array('localhost'));
+
+		if ($reboot_ok === false) {
+			exit("<script language='javascript'>alert('证书已保存，但面板重启失败，请手动重启容器使新证书生效');history.go(-1);</script>");
+		}
+
 		exit("<script language='javascript'>alert('保存成功');history.go(-1);</script>");
 	}
 

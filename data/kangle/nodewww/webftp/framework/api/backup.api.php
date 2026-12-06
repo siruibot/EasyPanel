@@ -1209,6 +1209,14 @@ class BackupAPI extends API
 		$whm = apicall('nodes', 'makeWhm', array('localhost'));
 		$whmCall = new WhmCall('core.whm', 'info');
 		$result = $whm->call($whmCall);
+
+		// 调用失败时 $result 为 false，直接 ->get() 在 PHP 8 会抛
+		// 「Call to a member function get() on bool」把整轮备份打成致命错误；
+		// 授权判断本身仍保持放行（与原有行为一致）。
+		if (!$result) {
+			return true;
+		}
+
 		$type = $result->get('type');
 		return true;
 	}
