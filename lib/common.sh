@@ -324,13 +324,22 @@ consume_restart_docker() {
 # ───────────────────────── 备份 / 还原原语 ─────────────────────────
 backup_path() {
   # $1=路径；备份到 ${STATE_DIR}，回显备份文件路径
+  #
+  # 幂等：同一路径只保留「首次修改前」的一份备份。mirror.sh 可在重装 / 升级 /
+  # 多次换源时重复执行，若每次都以当前（已修改）内容覆盖备份，--restore 会把
+  # 系统源还原成上一次的镜像源，而不是用户最初的原始源。
   local src="$1"
   [[ -e "$src" ]] || return 1
   ensure_state_dir
-  local base ts
+  local base ts dst existing
   base="$(basename "$src")"
+  existing="$(ls -1tr "$STATE_DIR/${base}.bak."* 2>/dev/null | head -1 || true)"
+  if [[ -n "$existing" ]]; then
+    echo "$existing"
+    return 0
+  fi
   ts="$(date '+%Y%m%d-%H%M%S')"
-  local dst="$STATE_DIR/${base}.bak.$ts"
+  dst="$STATE_DIR/${base}.bak.$ts"
   cp -a "$src" "$dst" 2>/dev/null || return 1
   echo "$dst"
 }

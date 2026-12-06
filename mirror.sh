@@ -608,25 +608,26 @@ apply_registry_mirror() {
 }
 
 # ───────────────────────── 还原 ─────────────────────────
-restore_latest() {
-  # $1=原路径；从 $STATE_DIR 找最新备份还原
-  local src="$1" base latest
+restore_original() {
+  # $1=原路径；从 $STATE_DIR 取**最早**一份备份还原（首次修改前的原始内容）。
+  # 不能取最新：重复运行 mirror.sh 会留下多份备份，最新那份可能已经是镜像源。
+  local src="$1" base bak
   base="$(basename "$src")"
-  latest="$(ls -1t "$STATE_DIR"/"$base".bak.* 2>/dev/null | head -1 || true)"
-  [[ -n "$latest" ]] || return 1
+  bak="$(ls -1tr "$STATE_DIR"/"$base".bak.* 2>/dev/null | head -1 || true)"
+  [[ -n "$bak" ]] || return 1
   if [[ -d "$src" ]]; then rm -rf "$src" 2>/dev/null || true; fi
-  cp -a "$latest" "$src" 2>/dev/null || return 1
-  echo "$latest"
+  cp -a "$bak" "$src" 2>/dev/null || return 1
+  echo "$bak"
 }
 
 do_restore() {
   log "还原系统源到修改前..."
   local ok_any=0
   if [[ -f /etc/apt/sources.list ]]; then
-    if restore_latest /etc/apt/sources.list >/dev/null 2>&1; then ok "已还原 /etc/apt/sources.list"; ok_any=1; fi
+    if restore_original /etc/apt/sources.list >/dev/null 2>&1; then ok "已还原 /etc/apt/sources.list"; ok_any=1; fi
   fi
   if [[ -d /etc/yum.repos.d ]]; then
-    if restore_latest /etc/yum.repos.d >/dev/null 2>&1; then ok "已还原 /etc/yum.repos.d"; ok_any=1; fi
+    if restore_original /etc/yum.repos.d >/dev/null 2>&1; then ok "已还原 /etc/yum.repos.d"; ok_any=1; fi
   fi
   daemon_json_del "registry-mirrors" >/dev/null 2>&1 && { ok "已移除 registry-mirrors"; ok_any=1; }
   [[ "$ok_any" -eq 1 ]] || warn "未找到任何备份，无需还原"

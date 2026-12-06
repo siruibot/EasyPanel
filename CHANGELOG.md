@@ -176,6 +176,9 @@
 - 固定基础镜像小版本：`centos:7.9.2009`、`mysql:8.0`。
 
 ### Fixed
+- `mirror.sh --restore` 从最新备份还原：重复运行换源（重装 / 升级 / 多次换源）后，最新备份
+  已经是镜像源，`--restore` 会把系统源还原成上一次的镜像源而不是最初的原始源。现
+  `backup_path` 幂等、只保留首次修改前的备份，`restore_original` 取最早一份备份。
 - 老部署（没有 `.install_mode`、只有 `.env` 的 `KANGLE_MODE=cdn`）下：`make backup` 只认
   `.install_mode`，会按全量编排 `down/up` 并加载 `docker-compose.override.yml`，在
   CDN-only 机器上意外拉起 MySQL / php-fpm；`tools/doctor.sh` 也会把 CDN 部署当成全量、

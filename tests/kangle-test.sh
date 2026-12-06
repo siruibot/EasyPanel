@@ -716,6 +716,33 @@ grep -Fq 'KANGLE_MODE=cdn' "$ROOT/Makefile" \
 grep -Fq 'if [ "$$co" = "docker-compose.yml" ]' "$ROOT/Makefile" \
   && ok "make backup 仅在 full 模式加载 override" || bad "make backup 在 cdn 模式仍加载 override"
 
+grep -Fq 'restore_original' "$ROOT/mirror.sh" \
+  && ok "换源还原使用最早备份" || bad "换源还原仍可能取到已镜像的备份"
+grep -Fq 'ls -1tr "$STATE_DIR/${base}.bak."*' "$ROOT/lib/common.sh" \
+  && ok "backup_path 幂等复用首次备份" || bad "backup_path 每次覆盖原始备份"
+
+# backup_path 功能测试：重复调用不得用已修改内容覆盖首次原始备份
+_bp="$(mktemp -d 2>/dev/null || true)"
+if [[ -n "$_bp" ]]; then
+  if bash -c '
+    set -uo pipefail
+    STATE_DIR="$1/state"; export STATE_DIR
+    . "$2/lib/common.sh"
+    printf "orig\n" > "$1/repo"
+    backup_path "$1/repo" >/dev/null || exit 1
+    printf "mirrored\n" > "$1/repo"
+    backup_path "$1/repo" >/dev/null || exit 1
+    cnt=$(ls -1 "$STATE_DIR"/repo.bak.* 2>/dev/null | wc -l)
+    content=$(cat "$(ls -1tr "$STATE_DIR"/repo.bak.* | head -1)")
+    [ "$cnt" -eq 1 ] && [ "$content" = "orig" ]
+  ' _ "$_bp" "$ROOT"; then
+    ok "backup_path 重复调用保留首次原始内容"
+  else
+    bad "backup_path 重复调用覆盖了原始备份"
+  fi
+  rm -rf "$_bp"
+fi
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1
