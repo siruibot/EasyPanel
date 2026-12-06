@@ -149,19 +149,25 @@ fi
 
 # ───────────────────────── 端口探活 ─────────────────────────
 sec "端口探活"
-for p in 80 443 3311 3312; do
-  # 443 只跑 TLS：对 TLS 端口先发明文 HTTP 会一直等到超时才失败，
-  # 服务异常时多个端口串起来会把巡检拖长十几秒。其余端口都是 HTTP。
-  case "$p" in
-    443) url="https://127.0.0.1:443/" ;;
-    *)   url="http://127.0.0.1:${p}/" ;;
-  esac
-  if curl -sk -o /dev/null -m 3 "$url"; then
-    ok "端口 $p 有响应"
-  else
-    warn "端口 $p 无响应"
-  fi
-done
+if ! command -v curl >/dev/null 2>&1; then
+  # 缺少 curl 时探测必然失败，会把每个端口都误报成「无响应」；
+  # 这种情况应明确跳过，而不是给出 4 条误导性 WARN。
+  warn "未找到 curl，跳过端口探活（安装 curl 后重试）"
+else
+  for p in 80 443 3311 3312; do
+    # 443 只跑 TLS：对 TLS 端口先发明文 HTTP 会一直等到超时才失败，
+    # 服务异常时多个端口串起来会把巡检拖长十几秒。其余端口都是 HTTP。
+    case "$p" in
+      443) url="https://127.0.0.1:443/" ;;
+      *)   url="http://127.0.0.1:${p}/" ;;
+    esac
+    if curl -sk -o /dev/null -m 3 "$url"; then
+      ok "端口 $p 有响应"
+    else
+      warn "端口 $p 无响应"
+    fi
+  done
+fi
 
 # ───────────────────────── 磁盘余量 ─────────────────────────
 sec "磁盘余量"

@@ -7,6 +7,13 @@
 ## [Unreleased]
 
 ### Fixed
+- `install.sh` 显式拒绝无效组合：`--dns-servers` 只在 `--dns-set=custom` 时有语义，
+  原实现会静默忽略，装完发现 DNS 没变；现在直接报错说明原因。
+- `lib/acme.sh` 不再与 `renew_ssl.sh` 重复续期：entrypoint 已写入每日 `renew_ssl.sh`
+  任务（内部调用 `acme.sh --cron`），而注册逻辑只 grep `acme.sh`，会再插一条 03:00
+  任务，同一分钟重复请求 CA；现在识别 `renew_ssl.sh` 后跳过。
+- `tools/doctor.sh` 在缺少 `curl` 时明确跳过端口探活：原实现每个端口都 curl 失败，
+  输出 4 条「端口无响应」误导性告警。
 - `install.sh` 一键自举收紧仓库识别：原先只要当前目录同时有 `docker-compose.yml`
   与 `install.sh` 就认定「已在本仓库」，在任意其它项目目录运行官网一键命令时会直接
   `exec ./install.sh` 执行那个项目的安装脚本；现在要求本仓库特有的

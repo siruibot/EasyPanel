@@ -91,9 +91,11 @@ acme_register_cron() {
   local container="${1:-kangle}"
   docker exec "$container" sh -c '
     if command -v acme.sh >/dev/null 2>&1 || [ -x /root/.acme.sh/acme.sh ]; then
-      ( crontab -l 2>/dev/null | grep -q "acme.sh" ) || \
+      # renew_ssl.sh 的每日任务内部就调用 acme.sh --cron；entrypoint 启动时已写入，
+      # 这里若只认 "acme.sh" 会再插一条 03:00 任务，同一分钟重复续期、重复请求 CA。
+      ( crontab -l 2>/dev/null | grep -qE "acme\.sh|renew_ssl\.sh" ) || \
       ( ( crontab -l 2>/dev/null; echo "0 3 * * * \"/root/.acme.sh/acme.sh\" --cron --home \"/root/.acme.sh\" > /dev/null 2>&1" ) | crontab - )
-      echo "[install] acme.sh 续期任务已注册"
+      echo "[install] acme.sh 续期任务已就绪"
     fi
   ' 2>/dev/null || true
 }

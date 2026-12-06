@@ -328,6 +328,12 @@ fi
 
 [[ "$BACKUP_KEEP" =~ ^[0-9]+$ ]] || die "--backup-keep 必须是非负整数：$BACKUP_KEEP"
 
+# --dns-servers 只在 custom 预设下有语义；否则用户显式传了服务器却会被静默忽略，
+# 装完发现 DNS 没变，属于最难受的一类「参数被吞」。
+if [[ -n "$DNS_SERVERS" && "$DNS_SET" != "custom" ]]; then
+  die "--dns-servers 仅在 --dns-set=custom 时可用（当前 --dns-set='${DNS_SET}'）"
+fi
+
 if [[ -n "$SITE_SYNC_TARGET" ]]; then
   [[ "$SITE_SYNC_TARGET" == /* ]] || die "--site-sync-target 必须是绝对路径：$SITE_SYNC_TARGET"
   [[ -d "$SITE_SYNC_TARGET" ]] || die "--site-sync-target 目录不存在：$SITE_SYNC_TARGET"

@@ -126,6 +126,12 @@ has mysql/init/01-init.sh 'MYSQL_ROOT_PASSWORD 未设置' \
   && ok "MySQL 初始化不再回落弱口令" || bad "MySQL 初始化仍会写入弱口令 kangle"
 grep -Fq 'manual-backup-*.tar.gz' "$ROOT/Makefile" \
   && ok "make backup 按 BACKUP_KEEP 轮转" || bad "make backup 会无限累积备份"
+has install.sh '仅在 --dns-set=custom 时可用' \
+  && ok "dns-servers 误用时会明确报错" || bad "dns-servers 会被静默忽略"
+grep -Fq 'grep -qE "acme\.sh|renew_ssl\.sh"' "$ROOT/lib/acme.sh" \
+  && ok "acme 续期不重复注入 cron" || bad "acme 会与 renew_ssl 重复续期"
+has tools/doctor.sh '跳过端口探活' \
+  && ok "doctor 无 curl 时不再误报端口" || bad "doctor 缺 curl 仍逐端口误报"
 
 # ── prune_backups：仅保留最近 N 份并清理 .sha256 ──
 bt="$(mktemp -d 2>/dev/null || echo /tmp/ep-prune-test)"
