@@ -176,6 +176,11 @@
 - 固定基础镜像小版本：`centos:7.9.2009`、`mysql:8.0`。
 
 ### Fixed
+- `ep.sh` 与 `cdn.sh` 默认用 `php` 执行容器内脚本，但 kangle 镜像只提供 `/usr/bin/php74`
+  （未建立 `php` 命令）。结果是 `./ep.sh status` / `reconcile` 的平台状态、cron 重建、
+  健康检查全部报 "executable file not found"，`./cdn.sh status|sync|purge` 完全不可用。
+  现新增 `container_php_bin()` 按 `/usr/bin/php74` → `/usr/bin/php` 顺序探测（支持
+  `KANGLE_PHP_BIN` 覆盖），与 entrypoint / panel 的探测口径一致。
 - `acme.sh` 安装脚本在容器内使用固定临时路径（`/tmp/acme-<版本>.tar.gz`、`/tmp/acme-src-$$`）。
   站点用户可预置同名符号链接，使容器内 root 的 `curl -o` 写到任意文件（如 `config.xml`）。
   现改用 `mktemp` 随机名并在退出时清理。

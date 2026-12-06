@@ -23,7 +23,7 @@ LOG_TAG="cdn"
 . "$ROOT/lib/common.sh"
 
 CONTAINER="${KANGLE_CONTAINER:-kangle}"
-PHP_BIN="${KANGLE_PHP_BIN:-php}"
+PHP_BIN="${KANGLE_PHP_BIN:-}"
 CTL_SCRIPT="/vhs/kangle/nodewww/webftp/crontab/cdn_ctl.php"
 
 usage() {
@@ -39,7 +39,7 @@ usage() {
 
 环境变量:
   KANGLE_CONTAINER   容器名（默认 kangle）
-  KANGLE_PHP_BIN     容器内 PHP 可执行文件（默认 php）
+  KANGLE_PHP_BIN     容器内 PHP 可执行文件（默认自动探测 /usr/bin/php74）
 EOF
 }
 
@@ -55,5 +55,8 @@ docker inspect "$CONTAINER" >/dev/null 2>&1 || die "容器 $CONTAINER 不存在�
 
 state="$(docker inspect --format '{{.State.Running}}' "$CONTAINER" 2>/dev/null || echo false)"
 [[ "$state" == "true" ]] || die "容器 $CONTAINER 未运行"
+
+# 镜像只有 /usr/bin/php74，固定写 php 会让所有子命令报 "executable file not found"
+[[ -n "$PHP_BIN" ]] || PHP_BIN="$(container_php_bin "$CONTAINER")"
 
 exec docker exec "$CONTAINER" "$PHP_BIN" "$CTL_SCRIPT" "$@"

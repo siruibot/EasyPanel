@@ -829,6 +829,41 @@ grep -Fq 'pre-restore-$TS.diff' "$ROOT/upgrade.sh" \
 grep -Fq 'test -x /usr/bin/php74 || test -x /usr/bin/php' "$ROOT/tools/doctor.sh" \
   && ok "doctor 兼容 php74 / php 两种运行时" || bad "doctor 只认 php74（历史镜像误报）"
 
+# ── 容器内 PHP 解释器解析（镜像只有 php74，没有 php 命令）──
+has lib/common.sh 'container_php_bin' \
+  && ok "common.sh 提供容器 PHP 探测" || bad "缺少容器 PHP 探测函数"
+has ep.sh 'ensure_php_bin' \
+  && ok "ep.sh 使用容器 PHP 探测" || bad "ep.sh 仍固定使用 php"
+if grep -Fq 'PHP_BIN="${KANGLE_PHP_BIN:-php}"' "$ROOT/ep.sh" \
+   || grep -Fq 'PHP_BIN="${KANGLE_PHP_BIN:-php}"' "$ROOT/cdn.sh"; then
+  bad "ep.sh / cdn.sh 仍把 php 写死"
+else
+  ok "ep.sh / cdn.sh 不再写死 php"
+fi
+has cdn.sh 'container_php_bin "$CONTAINER"' \
+  && ok "cdn.sh 使用容器 PHP 探测" || bad "cdn.sh 仍固定使用 php"
+
+# 功能测试：假 docker 只认 /usr/bin/php74，探测应解析为该路径
+_ph="$(mktemp -d 2>/dev/null || true)"
+if [[ -n "$_ph" ]]; then
+  cat > "$_ph/docker" <<'FAKE'
+#!/bin/sh
+[ "$1" = exec ] && [ "$2" = kangle ] && [ "$3" = test ] && [ "$4" = -x ] && [ "$5" = /usr/bin/php74 ] && exit 0
+exit 1
+FAKE
+  chmod +x "$_ph/docker"
+  _got="$(PATH="$_ph:$PATH" bash -c '. "$1/lib/common.sh"; container_php_bin kangle' _ "$ROOT" 2>/dev/null || true)"
+  if [[ "$_got" == "/usr/bin/php74" ]]; then
+    ok "container_php_bin 解析出 php74"
+  else
+    bad "container_php_bin 未解析 php74（得到: ${_got:-空}）"
+  fi
+  _ovr="$(PATH="$_ph:$PATH" KANGLE_PHP_BIN=/usr/bin/php bash -c '. "$1/lib/common.sh"; container_php_bin kangle' _ "$ROOT" 2>/dev/null || true)"
+  [[ "$_ovr" == "/usr/bin/php" ]] \
+    && ok "container_php_bin 支持环境变量覆盖" || bad "container_php_bin 忽略 KANGLE_PHP_BIN"
+  rm -rf "$_ph"
+fi
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

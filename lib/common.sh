@@ -54,6 +54,26 @@ require_root() {
   [[ "${EUID:-$(id -u)}" -eq 0 ]] || die "请以 root 运行本脚本（需要修改系统级配置）。"
 }
 
+# 解析容器内的 PHP 可执行文件。
+# 镜像只提供 /usr/bin/php74（没有通用的 php 命令）：宿主脚本若固定写 `php`，
+# docker exec 会直接 "executable file not found"，表现为 ep.sh / cdn.sh 全部功能不可用。
+# 与 kangle/entrypoint.sh、lib/panel.sh 的探测顺序保持一致；可用 KANGLE_PHP_BIN 覆盖。
+container_php_bin() {
+  local container="${1:-kangle}" cand
+  if [[ -n "${KANGLE_PHP_BIN:-}" ]]; then
+    printf '%s' "$KANGLE_PHP_BIN"
+    return 0
+  fi
+  for cand in /usr/bin/php74 /usr/bin/php; do
+    if docker exec "$container" test -x "$cand" >/dev/null 2>&1; then
+      printf '%s' "$cand"
+      return 0
+    fi
+  done
+  # 兜底：容器不可用时仍返回 php，调用方会在执行时报出明确错误
+  printf 'php'
+}
+
 # 打印脚本头部注释作为 --help 内容（截止到 set -euo pipefail 之前）。
 # 各入口脚本统一用它，避免 sed 行号范围随注释增删而失准。
 help_header() {

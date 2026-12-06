@@ -30,9 +30,14 @@ MODE="$(mode_detect)"
 COMPOSE_FILE="$(mode_compose_file)"
 CONTAINER="${KANGLE_CONTAINER:-kangle}"
 MYSQL_CONTAINER="${MYSQL_CONTAINER:-mysql8}"
-PHP_BIN="${KANGLE_PHP_BIN:-php}"
+# 镜像内只有 /usr/bin/php74（没有 php 命令）：这里延迟探测，避免把固定值写死。
+PHP_BIN="${KANGLE_PHP_BIN:-}"
 PLATFORM_CTL="/vhs/kangle/nodewww/webftp/crontab/platform_ctl.php"
 STATE_DIR="${STATE_DIR:-/var/lib/kangle-net}"
+
+ensure_php_bin() {
+  [[ -n "$PHP_BIN" ]] || PHP_BIN="$(container_php_bin "$CONTAINER")"
+}
 
 usage() {
   help_header "$0"
@@ -67,6 +72,7 @@ port_code_https() {
 status_cmd() {
   local json=0
   [[ "${1:-}" == "--json" ]] && json=1
+  ensure_php_bin
 
   local tmp
   tmp="$(mktemp -d 2>/dev/null)" || die "无法创建临时目录"
@@ -275,6 +281,7 @@ PY
 reconcile_cmd() {
   local do_cdn=0
   [[ "${1:-}" == "--cdn" ]] && do_cdn=1
+  ensure_php_bin
 
   need_cmd docker || die "未找到 docker 命令"
   container_running "$CONTAINER" || die "容器 $CONTAINER 未运行"
@@ -356,6 +363,7 @@ reconcile_cmd() {
 
 version_cmd() {
   local gitv="" pv=""
+  ensure_php_bin
   gitv="$(git -C "$ROOT" describe --tags --always --dirty 2>/dev/null || git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo unknown)"
   if container_running "$CONTAINER"; then
     pv="$(docker exec "$CONTAINER" "$PHP_BIN" "$PLATFORM_CTL" version --json 2>/dev/null || true)"
