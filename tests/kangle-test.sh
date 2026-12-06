@@ -1684,6 +1684,14 @@ grep -Fq '部分文件权限设置失败' "$ROOT/data/kangle/nodewww/webftp/vhos
   && ok "只读/可写设置 chmod 失败会反馈" \
   || bad "chmod 失败仍无任何提示"
 
+grep -Fq '远端确认完成后再删本地中转包' "$ROOT/data/kangle/nodewww/webftp/admin/control/migrate.ctl.php" \
+  && ok "迁移完成后才删除本地中转包" \
+  || bad "远端迁移失败时本地源包已被删除，无法重试"
+
+grep -Fq '填了数据库账号却连不上' "$ROOT/data/kangle/nodewww/webftp/admin/control/nodes.ctl.php" \
+  && ok "数据库口令未变更时不再提示更新成功" \
+  || bad "fixPriv 失败仍按旧口令保存并提示成功"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

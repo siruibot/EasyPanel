@@ -95,6 +95,10 @@
   原实现吞掉每个 `unlink` 失败并返回 `true`，残留的旧 `.002/.003` 会与新下载的
   `.001` 混在一起被 7z 解压，恢复出损坏数据；现返回真实清理结果，`restoreMysqlInc`
   与 `wgetFtpfile()` 在清理失败时明确中止。
+- `admin/control/migrate.ctl.php` 远端 `migrate_complete` 成功后才删除本地中转包：
+  原实现先删再判结果，远端失败时源包已被删除，用户无法重试迁移。
+- `admin/control/nodes.ctl.php` 数据库口令未实际变更时不再跳转「更新成功」：
+  `fixPriv` 在新旧口令都连不上时返回 `false`，原实现仍按旧口令写配置并提示成功。
 - `admin/control/nodes.ctl.php` phpMyAdmin 配置写入校验完整长度：该文件含 MySQL
   账号与 blowfish secret，`fopen` 成功但 `fwrite` 短写时原实现仍跳转「更新成功」，
   phpMyAdmin 实际无法解析配置；现失败即删除残片并回到错误提示。

@@ -478,11 +478,14 @@ class MigrateControl extends Control
 
 		$arr['vh'] = $vh;
 		$result = $this->callWhm('migrate_complete', $arr);
-		$this->migrateDelFile($vh);
 
 		if ($result === false) {
 			$this->migrate_result(500);
 		}
+
+		// 远端确认完成后再删本地中转包：原实现先删，远端调用失败时源包已丢失，
+		// 用户无法重试迁移。
+		$this->migrateDelFile($vh);
 
 		$this->migrate_result(200, $result->getCode());
 	}

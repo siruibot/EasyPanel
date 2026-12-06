@@ -259,6 +259,12 @@ class NodesControl extends Control
 		if ($db_result) {
 			$GLOBALS['node_cfg'][$name]['db_passwd'] = $_REQUEST['db_passwd'];
 		}
+		else {
+			// 填了数据库账号却连不上：口令并未变更，继续写配置并跳转「更新成功」
+			// 会让用户以为新密码已生效。
+			header('Location:?c=nodes&a=editForm&e=mysql&name=' . $name);
+			exit();
+		}
 
 		if ($_REQUEST['db_user'] && $_REQUEST['db_passwd'] && $_REQUEST['del_test_database']) {
 			apicall('nodes', 'delMysqlTestDatabase', array('localhost'));
