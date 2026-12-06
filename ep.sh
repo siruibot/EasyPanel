@@ -101,6 +101,18 @@ status_cmd() {
     printf 'disk_total_kb\t%s\n' "$(df -Pk . 2>/dev/null | awk 'NR==2{print $2}' || echo 0)"
   } >"$tmp/meta.kv"
 
+  # reconcile 的结果此前只写不读：监控只能翻 /var/lib/kangle-net/reconcile.status。
+  # 并入 meta，让 status --json 能直接反映「上次收敛是否失败」。
+  if [[ -f "$STATE_DIR/reconcile.status" ]]; then
+    local rc_time rc_failed rc_cdn
+    rc_time="$(sed -n 's/^TIME=//p' "$STATE_DIR/reconcile.status" 2>/dev/null | head -1)"
+    rc_failed="$(sed -n 's/^FAILED=//p' "$STATE_DIR/reconcile.status" 2>/dev/null | head -1)"
+    rc_cdn="$(sed -n 's/^CDN_SYNC=//p' "$STATE_DIR/reconcile.status" 2>/dev/null | head -1)"
+    printf 'reconcile_time\t%s\n' "${rc_time:-}" >>"$tmp/meta.kv"
+    printf 'reconcile_failed\t%s\n' "${rc_failed:-0}" >>"$tmp/meta.kv"
+    printf 'reconcile_cdn\t%s\n' "${rc_cdn:-0}" >>"$tmp/meta.kv"
+  fi
+
   # 仅在配置了 SITE_SYNC_TARGET 时展示官网发布状态，避免未启用时的噪声
   if [[ -n "$(dotenv_get SITE_SYNC_TARGET "$ROOT/.env" 2>/dev/null)" && -x "$ROOT/site-sync.sh" ]]; then
     local site_line=""
@@ -217,6 +229,11 @@ out = {
         "cdn": cdn,
         "dns": dns,
         "auto_update": {"status_text": auto},
+        "reconcile": {
+            "time": meta.get("reconcile_time", ""),
+            "failed": num(meta.get("reconcile_failed")),
+            "cdn_sync": num(meta.get("reconcile_cdn")),
+        },
         "site_sync": {"status_text": meta.get("site_sync", "")},
         "security": security,
     },
@@ -267,6 +284,8 @@ if auto:
     print("  自动更新: %s" % first)
 if meta.get("site_sync"):
     print("  官网同步: %s" % meta.get("site_sync"))
+if meta.get("reconcile_time"):
+    print("  收敛检查: %s  失败项 %s" % (meta.get("reconcile_time"), meta.get("reconcile_failed", "0")))
 if isinstance(security, dict) and "cc" in security:
     print("  安全  : BBR=%s/%s  fail2ban=%s  防火墙=%s  基线=%s" % (
         security.get("cc", "-"), security.get("qdisc", "-"),

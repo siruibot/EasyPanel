@@ -37,6 +37,8 @@ if grep -q '^wait_port()' "$ROOT/install.sh"; then
 else
   ok "install 未重复定义 wait_port"
 fi
+# 重复安装遇到已初始化的 MySQL：不得静默轮换弱口令，否则新口令与库内不一致
+has install.sh '沿用现有弱口令以免锁库' && ok "重复安装不轮换已初始化库口令" || bad "重复安装可能轮换库口令导致锁库"
 for pat in 'panel_login_check' 'panel_persist_credentials' 'stream_get_contents(STDIN)'; do
   has lib/panel.sh "$pat" && ok "panel 提供: $pat" || bad "panel 缺: $pat"
 done

@@ -7,6 +7,13 @@
 ## [Unreleased]
 
 ### Fixed
+- 重复执行 `install.sh` 不再轮换已初始化 MySQL 的弱口令：此前 `.env` 中的口令
+  被判为过弱时会重新生成，但数据目录里的 root 口令不会随之改变，导致面板 /
+  phpMyAdmin 连库失败且无法自动恢复；现在已有 `data/mysql/mysql` 时沿用原口令
+  并明确告警，需改密时由用户显式操作。
+- `ep.sh status` 读取 `reconcile.status`：收敛结果此前只写不读，巡检与监控无法
+  从 `status --json` 判断上次 reconcile 是否失败；现在输出 `reconcile.time /
+  failed / cdn_sync`，人类可读模式也会显示失败项数。
 - `ep.sh reconcile` 在 `AUTO_UPDATE=0` 时会把已存在的自动更新调度一并移除：
   此前只跳过安装，手动把 `.env` 改成 0 后定时任务仍会每天执行；现在关闭状态
   同样收敛（非 root 场景安全跳过并提示）。

@@ -270,7 +270,16 @@ if [[ -f "$PROJECT_DIR/.env" ]] && declare -F dotenv_get >/dev/null 2>&1; then
     if [[ -n "$_reuse_p" ]] && _reuse_pass_ok "$_reuse_p"; then
       MYSQL_PASS="$_reuse_p"
     elif [[ -n "$_reuse_p" ]]; then
-      warn "已有 .env 中的 MySQL 口令过弱（示例占位或不足 8 位），将重新生成"
+      # 重新安装时若 MySQL 数据目录已初始化，库内 root 口令是既成事实。
+      # 这里若因「口令过弱」随机换新写进 .env，新口令与库内不一致，
+      # 面板 / phpMyAdmin 会直接连库失败，且没有任何自动修复路径。
+      # 因此已有数据时保持原口令并明确告警，交由用户显式改密。
+      if [[ -d "$PROJECT_DIR/data/mysql/mysql" ]]; then
+        MYSQL_PASS="$_reuse_p"
+        warn "已有 MySQL 数据目录，沿用现有弱口令以免锁库；建议尽快修改数据库口令"
+      else
+        warn "已有 .env 中的 MySQL 口令过弱（示例占位或不足 8 位），将重新生成"
+      fi
     fi
   fi
 

@@ -69,6 +69,10 @@ has ep.sh 'AUTO_UPDATE=0，自动更新调度已移除' \
   && ok "reconcile 关闭时移除调度" || bad "reconcile 关闭后仍保留调度"
 has auto-update.sh 'mkdir -p /etc/cron.d' \
   && ok "cron.d 目录缺失时自动补齐" || bad "cron.d 缺失会安装失败"
+has ep.sh 'reconcile_failed' \
+  && ok "status 读取 reconcile 最近结果" || bad "reconcile 结果只写不读"
+has ep.sh '"reconcile": {' \
+  && ok "status --json 暴露 reconcile 状态" || bad "status JSON 缺 reconcile"
 has lib/common.sh 'prune_backups()' && ok "common 提供备份保留原语" || bad "common 缺 prune_backups"
 has lib/common.sh 'git_fetch_timeout()' && ok "common 提供带超时 git fetch" || bad "common 缺 git_fetch_timeout"
 has auto-update.sh 'git_fetch_timeout --prune' && ok "auto-update 限制 fetch 时长" || bad "auto-update fetch 无超时"
