@@ -190,15 +190,27 @@ class WebftpControl extends Control
 
 	private function getcwd()
 	{
+		// 直接访问 ?c=webftp&a=index（未先经过 enter）时该键尚未建立：
+		// 旧实现读取未定义会话键并把它传给 splitdir/preg_split，触发告警与弃用提示。
+		if (!isset($_SESSION['webftp_cwd']) || $_SESSION['webftp_cwd'] === '' || !is_string($_SESSION['webftp_cwd'])) {
+			$_SESSION['webftp_cwd'] = '/';
+		}
+
 		return $_SESSION['webftp_cwd'];
 	}
 
 	private function setcwd($dir)
 	{
+		// 参数可能是数组（?file[]=x），unescape() 内部的 preg_match_all 会抛 TypeError
+		$dir = filterParam($dir, 'param');
 		$dir = @unescape($dir);
 
+		if ($dir === '') {
+			$dir = '/';
+		}
+
 		if ($dir[0] != '/') {
-			$dir = $_SESSION['webftp_cwd'] . '/' . $dir;
+			$dir = $this->getcwd() . '/' . $dir;
 		}
 
 		$_SESSION['webftp_cwd'] = trimdir($dir);
@@ -207,10 +219,15 @@ class WebftpControl extends Control
 
 	private function getusrfile($dir, $curdir = null)
 	{
+		$dir = filterParam($dir, 'param');
 		$dir = unescape($dir);
 
 		if ($curdir == null) {
-			$curdir = $_SESSION['webftp_cwd'];
+			$curdir = $this->getcwd();
+		}
+
+		if ($dir === '') {
+			$dir = '/';
 		}
 
 		if ($dir[0] != '/') {
@@ -218,6 +235,11 @@ class WebftpControl extends Control
 		}
 
 		$dir = tolocal(trimdir($dir), $this->file_encoding);
+
+		// trimdir('/') 返回空串，此处直接归一为站点根，避免空串下标告警
+		if ($dir === '') {
+			return '/';
+		}
 
 		if ($dir[0] == '/') {
 			return $dir;
@@ -286,19 +308,19 @@ class WebftpControl extends Control
 
 	public function cd()
 	{
-		$this->setcwd($_REQUEST['file']);
+		$this->setcwd(isset($_REQUEST['file']) ? $_REQUEST['file'] : '/');
 		return $this->index();
 	}
 
 	public function getfile()
 	{
-		$dir = $_REQUEST['dir'];
+		$dir = isset($_REQUEST['dir']) ? filterParam($_REQUEST['dir'], 'param') : '';
 
-		if ($dir) {
+		if ($dir !== '') {
 			return $this->cd();
 		}
 
-		return $this->downfile($this->getphyfile($_REQUEST['file']));
+		return $this->downfile($this->getphyfile(isset($_REQUEST['file']) ? $_REQUEST['file'] : ''));
 	}
 
 	private function downfile($file_name)
@@ -366,13 +388,17 @@ class WebftpControl extends Control
 	public function readonly()
 	{
 		load_lib('pub:whm');
-		$ro = $_REQUEST['ro'];
+		$ro = isset($_REQUEST['ro']) ? filterParam($_REQUEST['ro'], 'param') : '';
 		$success_count = 0;
 		$whmCall = new WhmCall('vhost.whm', 'acl');
 		$i = 0;
 
-		if (is_array($_REQUEST['files'])) {
+		if (isset($_REQUEST['files']) && is_array($_REQUEST['files'])) {
 			foreach ($_REQUEST['files'] as $file) {
+				if (!is_string($file)) {
+					continue;
+				}
+
 				if (strncasecmp($file, '/access.xml', strlen('/access.xml')) == 0) {
 					continue;
 				}
@@ -434,7 +460,7 @@ class WebftpControl extends Control
 	{
 		$success_count = 0;
 
-		if (is_array($_REQUEST['files'])) {
+		if (isset($_REQUEST['files']) && is_array($_REQUEST['files'])) {
 			foreach ($_REQUEST['files'] as $file) {
 				$filename = $this->getphyfile($file);
 				$this->denyLogWrite($filename);
@@ -456,7 +482,14 @@ class WebftpControl extends Control
 
 	public function mkdir()
 	{
-		$dir = $this->getphyfile(filterParam($_REQUEST['dir'], 'dir'));
+		$name = filterParam(isset($_REQUEST['dir']) ? $_REQUEST['dir'] : '', 'dir');
+
+		if ($name === '') {
+			$this->assign('msg', '目录名不能为空或包含非法字符');
+			return $this->index();
+		}
+
+		$dir = $this->getphyfile($name);
 		$this->denyLogWrite($dir);
 
 		if (@mkdir($dir)) {
@@ -487,7 +520,8 @@ class WebftpControl extends Control
 			$dir = '/';
 		}
 
-		$clip = array('dir' => $dir, 'op' => $op, 'files' => $_REQUEST['files']);
+		$files = (isset($_REQUEST['files']) && is_array($_REQUEST['files'])) ? $_REQUEST['files'] : array();
+		$clip = array('dir' => $dir, 'op' => $op, 'files' => $files);
 		addClip($clip);
 		header('Content-Type: text/xml; charset=utf-8');
 		$str = '<?xml version="1.0" encoding="utf-8"?>';
@@ -497,8 +531,14 @@ class WebftpControl extends Control
 
 	public function rename()
 	{
-		$oldname = $this->getphyfile($_REQUEST['oldname']);
-		$newname = $this->getphyfile($_REQUEST['newname']);
+		$oldname = $this->getphyfile(isset($_REQUEST['oldname']) ? $_REQUEST['oldname'] : '');
+		$newname = $this->getphyfile(isset($_REQUEST['newname']) ? $_REQUEST['newname'] : '');
+
+		if (filterParam(isset($_REQUEST['newname']) ? $_REQUEST['newname'] : '', 'param') === '') {
+			$this->assign('msg', '新文件名不能为空');
+			return $this->index();
+		}
+
 		$this->denyLogWrite($oldname);
 		$this->denyLogWrite($newname);
 
@@ -564,12 +604,18 @@ class WebftpControl extends Control
 
 	public function compress()
 	{
-		return $this->whmopfile('compress', $_REQUEST['files'], $_REQUEST['dst'], array('password' => $_REQUEST['password']));
+		$files = (isset($_REQUEST['files']) && is_array($_REQUEST['files'])) ? $_REQUEST['files'] : array();
+		$dst = filterParam(isset($_REQUEST['dst']) ? $_REQUEST['dst'] : '', 'param');
+		$password = filterParam(isset($_REQUEST['password']) ? $_REQUEST['password'] : '', 'param');
+		return $this->whmopfile('compress', $files, $dst, array('password' => $password));
 	}
 
 	public function decompress()
 	{
-		return $this->whmopfile('decompress', $_REQUEST['files'], $_REQUEST['dst'], array('password' => $_REQUEST['password']));
+		$files = (isset($_REQUEST['files']) && is_array($_REQUEST['files'])) ? $_REQUEST['files'] : array();
+		$dst = filterParam(isset($_REQUEST['dst']) ? $_REQUEST['dst'] : '', 'param');
+		$password = filterParam(isset($_REQUEST['password']) ? $_REQUEST['password'] : '', 'param');
+		return $this->whmopfile('decompress', $files, $dst, array('password' => $password));
 	}
 
 	private function whmopfile($op, $files, $dst, $arr = null)
@@ -611,14 +657,15 @@ class WebftpControl extends Control
 
 	public function fileaccess()
 	{
-		$file = $_REQUEST['file'];
-		$is_dir = $_REQUEST['is_dir'];
+		$file = filterParam(isset($_REQUEST['file']) ? $_REQUEST['file'] : '', 'param');
+		$is_dir = !empty($_REQUEST['is_dir']) ? 1 : 0;
+		$action = filterParam(isset($_REQUEST['act']) ? $_REQUEST['act'] : '', 'word');
 
-		if ($is_dir) {
-			$is_dir = 1;
+		if ($file === '') {
+			$this->assign('msg', '请指定要设置属性的文件或目录');
+			return $this->index();
 		}
 
-		$action = $_REQUEST['act'];
 		$fa = new FileAccess();
 
 		if ($action == 'clear') {
@@ -626,11 +673,11 @@ class WebftpControl extends Control
 		}
 		else {
 			if ($action == 'auth') {
-				$action = 'auth:' . $_REQUEST['auth_user'];
+				$action = 'auth:' . filterParam(isset($_REQUEST['auth_user']) ? $_REQUEST['auth_user'] : '', 'param');
 			}
 
 			if ($action == 'ip') {
-				$action = 'ip:' . $_REQUEST['ip'];
+				$action = 'ip:' . filterParam(isset($_REQUEST['ip']) ? $_REQUEST['ip'] : '', 'param');
 			}
 
 			$fa->add($file, $is_dir, $action);

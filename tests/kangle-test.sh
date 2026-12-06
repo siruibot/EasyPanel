@@ -624,6 +624,18 @@ if command -v php >/dev/null 2>&1; then
   fi
 fi
 
+# ── 站点文件管理控制器：会话/参数兜底 ──────────────────
+grep -Fq "isset(\$_SESSION['webftp_cwd'])" "$WEBFTP_CTL" \
+  && ok "webftp 当前目录会话有兜底初始化" || bad "webftp 当前目录会话可能未定义"
+grep -Fq "\$dir = filterParam(\$dir, 'param');" "$WEBFTP_CTL" \
+  && ok "webftp 路径参数做标量过滤" || bad "webftp 路径参数仍直接传入"
+grep -Fq "filterParam(isset(\$_REQUEST['password'])" "$WEBFTP_CTL" \
+  && ok "压缩/解压口令做标量过滤" || bad "压缩/解压口令未过滤"
+grep -Fq "\$ro = isset(\$_REQUEST['ro'])" "$WEBFTP_CTL" \
+  && ok "只读操作参数已判空" || bad "只读操作仍直接读 \$_REQUEST"
+grep -Fq "\$name = filterParam(isset(\$_REQUEST['dir'])" "$WEBFTP_CTL" \
+  && ok "新建目录校验空名/非法字符" || bad "新建目录参数未校验"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1
