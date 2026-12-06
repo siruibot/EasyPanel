@@ -87,17 +87,32 @@ ACME_INSTALL_EOF
 }
 
 # 注册每日续期任务（容器 crontab 不持久化，entrypoint 每次启动也会重放）
+# 返回：0=任务已就绪；3=acme.sh 未安装（跳过）；1=写入失败。
+# 写入后必须回读：容器内 crontab 写失败时旧实现仍打印「已就绪」，
+# 证书到期前没有任何告警可查（续期任务根本不存在）。
 acme_register_cron() {
-  local container="${1:-kangle}"
+  local container="${1:-kangle}" rc=0
   docker exec "$container" sh -c '
-    if command -v acme.sh >/dev/null 2>&1 || [ -x /root/.acme.sh/acme.sh ]; then
-      # renew_ssl.sh 的每日任务内部就调用 acme.sh --cron；entrypoint 启动时已写入，
-      # 这里若只认 "acme.sh" 会再插一条 03:00 任务，同一分钟重复续期、重复请求 CA。
-      ( crontab -l 2>/dev/null | grep -qE "acme\.sh|renew_ssl\.sh" ) || \
-      ( ( crontab -l 2>/dev/null; echo "0 3 * * * \"/root/.acme.sh/acme.sh\" --cron --home \"/root/.acme.sh\" > /dev/null 2>&1" ) | crontab - )
-      echo "[install] acme.sh 续期任务已就绪"
+    if ! command -v acme.sh >/dev/null 2>&1 && [ ! -x /root/.acme.sh/acme.sh ]; then
+      exit 3
     fi
-  ' 2>/dev/null || true
+    # renew_ssl.sh 的每日任务内部就调用 acme.sh --cron；entrypoint 启动时已写入，
+    # 这里若只认 "acme.sh" 会再插一条 03:00 任务，同一分钟重复续期、重复请求 CA。
+    if ! ( crontab -l 2>/dev/null | grep -qE "acme\.sh|renew_ssl\.sh" ); then
+      ( ( crontab -l 2>/dev/null; echo "0 3 * * * \"/root/.acme.sh/acme.sh\" --cron --home \"/root/.acme.sh\" > /dev/null 2>&1" ) | crontab - ) || exit 1
+    fi
+    crontab -l 2>/dev/null | grep -qE "acme\.sh|renew_ssl\.sh" || exit 1
+  ' 2>/dev/null || rc=$?
+  if [[ "$rc" -eq 0 ]]; then
+    ok "acme.sh 续期任务已就绪"
+    return 0
+  fi
+  if [[ "$rc" -eq 3 ]]; then
+    log "acme.sh 未安装，跳过续期任务注册"
+    return 3
+  fi
+  warn "acme.sh 续期任务注册失败（容器 crontab 不可写或容器异常），证书可能无法自动续期，请手动检查 crontab -l"
+  return 1
 }
 
 # 输出版本号（acme.sh 3.x 首行是仓库 URL，版本号在后续行）

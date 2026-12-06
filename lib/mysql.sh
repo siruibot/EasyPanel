@@ -43,6 +43,17 @@ mysql_probe() {
 mysql_resume_resident() {
   $DC ${COMPOSE_ARGS[@]+"${COMPOSE_ARGS[@]}"} up -d mysql >/dev/null 2>&1 \
     || docker start mysql8 >/dev/null 2>&1 || true
+  # 回读真实状态：调用方会根据返回值决定是否宣称「已恢复常驻容器」。
+  # 数据目录被占用 / 镜像缺失时 up -d 与 docker start 都可能返回非 0，
+  # 只看命令退出码会让数据库一直停机却报「已恢复」。
+  local i st
+  for i in 1 2 3 4 5; do
+    st="$(docker inspect --format '{{.State.Running}}' mysql8 2>/dev/null || echo false)"
+    [[ "$st" == "true" ]] && return 0
+    sleep 1
+  done
+  warn "常驻 MySQL 容器未能恢复运行，请手动执行: $DC ${COMPOSE_ARGS[*]:-} up -d mysql"
+  return 1
 }
 
 # 幂等确保 MySQL root 口令与 .env 一致。
@@ -105,10 +116,13 @@ SQL
   # 镜像缺失 / 数据目录被占用时 docker run 会立即失败；不提前退出会白等 80 秒，
   # 期间数据库一直停机。这里先探测临时容器是否真的创建成功，失败立刻恢复常驻容器。
   if ! docker inspect mysql_reset_tmp >/dev/null 2>&1; then
-    warn "临时 MySQL 实例启动失败（镜像缺失或数据目录被占用），已恢复常驻容器"
     docker rm -f mysql_reset_tmp >/dev/null 2>&1 || true
     rm -rf "$reset_dir" 2>/dev/null || true
-    mysql_resume_resident
+    if mysql_resume_resident; then
+      warn "临时 MySQL 实例启动失败（镜像缺失或数据目录被占用），已恢复常驻容器"
+    else
+      warn "临时 MySQL 实例启动失败（镜像缺失或数据目录被占用），且常驻容器未能恢复，数据库当前不可用"
+    fi
     return 1
   fi
 

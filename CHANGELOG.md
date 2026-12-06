@@ -12,6 +12,12 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
+- `lib/acme.sh` 续期任务注册回读容器 crontab：写入失败时原先仍打印「已就绪」，
+  证书会在 90 天后静默过期；现在失败明确告警，`install.sh` 也不再被静默吞掉。
+- `lib/mysql.sh` 恢复常驻容器按真实状态上报：`up -d` / `docker start` 失败时
+  原先仍宣称「已恢复常驻容器」，数据库实际一直停机。
+- `ep.sh status` 缺 Python 的文本降级补齐 MySQL 判据：全量模式下 MySQL 停止 /
+  unhealthy 原先仍返回 0，监控在无 Python 主机上会把故障判成健康。
 - `auto-update.sh` 切换 systemd 定时器时回读残留 cron：`/etc/cron.d` 只读导致 `rm`
   失败时，systemd timer 与 cron 会双跑，同一天升级两次；现在明确告警。
 - `uninstall.sh --delete-data` 回读 `docker-compose.override.yml` / `.install_mode`

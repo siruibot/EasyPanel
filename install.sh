@@ -850,7 +850,9 @@ ACME_OK=0
 if acme_install kangle; then
   ACME_OK=1
 fi
-acme_register_cron kangle
+# 续期任务注册失败不能静默：acme_install 成功但 crontab 写不进去时，
+# 证书会在 90 天后静默过期；这里明确告警，不阻断安装收尾。
+acme_register_cron kangle || true
 acme_report_version kangle
 
 # ───────────────────────── 安装额外 PHP 版本 ─────────────────────────

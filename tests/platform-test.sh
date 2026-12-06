@@ -541,6 +541,16 @@ grep -Fq '未能删除 $_mf' "$ROOT/uninstall.sh" \
 grep -Fq '无法写入 Docker 重启标记' "$ROOT/lib/common.sh" \
   && ok "重启标记写失败会告警" \
   || bad "标记写入失败静默，daemon.json 改动永不生效"
+grep -Fq 'acme.sh 续期任务注册失败' "$ROOT/lib/acme.sh" \
+  && grep -Fq 'acme_register_cron kangle || true' "$ROOT/install.sh" \
+  && ok "acme 续期任务回读 crontab，失败告警" \
+  || bad "crontab 写入失败仍报「续期任务已就绪」"
+grep -Fq '常驻 MySQL 容器未能恢复运行' "$ROOT/lib/mysql.sh" \
+  && ok "MySQL 恢复常驻容器按真实状态上报" \
+  || bad "恢复失败仍宣称已恢复常驻容器"
+grep -Fq '文本降级不能只检查 kangle' "$ROOT/ep.sh" \
+  && ok "缺 Python 时文本降级退出码含 MySQL 故障" \
+  || bad "文本降级只看 kangle，MySQL 宕机仍返回 0"
 
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"

@@ -175,6 +175,15 @@ status_cmd() {
     # 否则编排/监控在缺 Python 的主机上永远收到 0，故障被判成健康。
     local f_rc=0
     [[ "$ks" == "running" ]] || f_rc=1
+    # 与 --json 的 critical 口径对齐：全量模式下 MySQL 停止 / running 但 unhealthy
+    # 同样是故障，文本降级不能只检查 kangle 就返回 0。
+    if [[ "$ks" == "running" && "$MODE" == "full" ]]; then
+      if [[ "$ms" != "running" && "$ms" != "absent" ]]; then
+        f_rc=1
+      elif [[ "$ms" == "running" && "$mh" == "unhealthy" ]]; then
+        f_rc=1
+      fi
+    fi
     echo "模式: $MODE  编排: $COMPOSE_FILE"
     echo "kangle: $ks/$kh  panel: $p3312  3311: $p3311"
     echo "详情: ./ep.sh status --json（需要 python3）"
