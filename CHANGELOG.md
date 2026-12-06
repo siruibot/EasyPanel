@@ -51,6 +51,15 @@
   执行，而面板显示已启用。
 - `tools/doctor.sh` 的磁盘余量与备份新鲜度不再静默跳过：`df` 输出异常时明确
   告警「跳过余量检查」，`find` 失败时不再因输出为空把陈旧备份当成很新。
+- `framework/api/backup.api.php` 站点备份的完整清单写入失败即中止：`backupWeb()`
+  原先忽略 `writeListFile($result[0], $txt, $vh)` 的返回值，完整清单只写入一部分时
+  后续 nb 清单照写、7z 只打包清单内的文件，备份被当作成功却缺少站点数据。
+- `framework/api/backup.api.php` 的 `writeListFile()` / `writeFlatListFile()`
+  逐行校验写入长度：磁盘满短写会产生不完整清单，增量备份与恢复会漏文件；另补上
+  空清单提前返回时的 `fclose`。
+- `admin/control/session.ctl.php` 初始化写入 `all_in_one.xml` 校验结果：原实现
+  忽略 `fwrite` 并恒返回 `NULL`，短写后 kangle 站点模板缺失，机器表现为「面板能开、
+  站点起不来」；现失败即中止初始化并明确报错。
 - `kangle/entrypoint.sh` 的 sed 兜底注入不再虚报「已注入」：PHP 不可用或无匹配时
   调用 sed，`sed` 在字段缺失 / 双引号属性下不替换仍返回 0，原实现无条件 `return 0`；
   现回读确认新口令确实出现在文件中，否则告警并返回失败。

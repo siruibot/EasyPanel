@@ -1536,6 +1536,22 @@ grep -Fq '!== strlen($content)' "$ROOT/data/kangle/nodewww/webftp/framework/api/
   && ok "CDN 自动同步 cron 校验写入长度" \
   || bad "ep_cdn_sync 短写残片仍被 rename 发布"
 
+grep -Fq 'if (!$this->writeListFile($result[0], $txt, $vh)) {' "$ROOT/data/kangle/nodewww/webftp/framework/api/backup.api.php" \
+  && ok "站点备份完整清单写失败即中止，不再生成残缺备份" \
+  || bad "完整清单写失败仍继续，7z 只打包残片却报成功"
+
+grep -Fq 'if (@fwrite($fp, $row) !== strlen($row)) {' "$ROOT/data/kangle/nodewww/webftp/framework/api/backup.api.php" \
+  && ok "备份清单逐行校验写入长度" \
+  || bad "清单短写被忽略，增量备份漏文件"
+
+grep -Fq '初始化失败：无法写入 all_in_one.xml（权限或磁盘空间不足）' "$ROOT/data/kangle/nodewww/webftp/admin/control/session.ctl.php" \
+  && ok "初始化写 all_in_one.xml 失败即中止" \
+  || bad "all_in_one.xml 写失败仍继续初始化，站点模板缺失"
+
+grep -Fq 'all_in_one.xml incomplete' "$ROOT/data/kangle/nodewww/webftp/admin/control/session.ctl.php" \
+  && ok "all_in_one.xml 校验完整写入" \
+  || bad "all_in_one.xml 短写仍被当作成功"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

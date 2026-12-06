@@ -360,7 +360,13 @@ class BackupAPI extends API
 		$nbtxt = $fdir . '/' . $this->getFilename($vh['name'] . '.nb');
 		@unlink($nbtxt);
 		$result = $this->listBackupfile($doc_root);
-		$this->writeListFile($result[0], $txt, $vh);
+
+		// 完整清单写入失败时不能继续：后续 nb 清单即便写成功，7z 也只会打包
+		// 残缺清单里的文件，站点备份被当成成功却缺数据。
+		if (!$this->writeListFile($result[0], $txt, $vh)) {
+			$this->showMsg("web: writelistfile failed\n");
+			return false;
+		}
 		$result[1][] = $nbtxt;
 		$result[1][] = $txt;
 
@@ -679,11 +685,23 @@ class BackupAPI extends API
 			return false;
 		}
 
+		// 清单文件短写会让后续 7z/增量备份漏掉文件，而备份流程仍报成功；
+		// 原实现忽略 fwrite 结果。现校验每行写入长度与关闭结果。
+		$ok = true;
+
 		foreach ($lines as $line) {
-			fwrite($fp, $line . "\n");
+			$row = $line . "\n";
+
+			if (@fwrite($fp, $row) !== strlen($row)) {
+				$ok = false;
+			}
 		}
 
-		fclose($fp);
+		if (!@fclose($fp) || !$ok) {
+			$this->showMsg('write ' . $filename . " failed\n");
+			return false;
+		}
+
 		return true;
 	}
 
@@ -1450,8 +1468,11 @@ class BackupAPI extends API
 
 		if (count($list_content) <= 0) {
 			$this->showMsg("list_content count is less than 1 \n");
+			@fclose($fp);
 			return false;
 		}
+
+		$ok = true;
 
 		foreach ($list_content as $file) {
 			$nbtxt = $this->getFilename($name . '.nb');
@@ -1464,10 +1485,20 @@ class BackupAPI extends API
 				$file = substr($file, $cut_len);
 			}
 
-			fwrite($fp, $file . "\n");
+			$row = $file . "\n";
+
+			// 磁盘满短写会得到一个不完整的文件清单，7z 只打包清单内的文件，
+			// 备份看起来成功但内容缺失；必须校验每行写入长度。
+			if (@fwrite($fp, $row) !== strlen($row)) {
+				$ok = false;
+			}
 		}
 
-		fclose($fp);
+		if (!@fclose($fp) || !$ok) {
+			$this->showMsg('write ' . $filename . " failed\n");
+			return false;
+		}
+
 		return true;
 	}
 

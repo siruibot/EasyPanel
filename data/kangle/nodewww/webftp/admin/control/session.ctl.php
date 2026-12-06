@@ -332,7 +332,11 @@ class SessionControl extends Control
 
 	private function install_sql($pdo)
 	{
-		$this->writeAllInOne();
+		// all_in_one.xml 是 kangle 的站点模板配置，写不进去时继续初始化只会
+		// 得到一台「面板能开、站点起不来」的机器；此处必须中止并明确报错。
+		if (!$this->writeAllInOne()) {
+			exit('初始化失败：无法写入 all_in_one.xml（权限或磁盘空间不足）');
+		}
 		apicall('cron', 'install_system_cron');
 		$file = dirname(__FILE__) . '/kangle.sql';
 		apicall('utils', 'createDnsDb', array());
@@ -352,15 +356,24 @@ class SessionControl extends Control
 		$str .= '<init_event event=\'vhost.whm:init_vh\' />';
 		$str .= '<destroy_event event=\'vhost.whm:destroy_vh\'/>';
 		$str .= '</vh_templete></vhs></config>';
-		$fp = fopen($GLOBALS['safe_dir'] . '../ext/all_in_one.xml', 'wb');
+		$file = $GLOBALS['safe_dir'] . '../ext/all_in_one.xml';
+		$fp = @fopen($file, 'wb');
 
-		if ($fp) {
-			fwrite($fp, $str);
-			fclose($fp);
-			return NULL;
+		if (!$fp) {
+			trigger_error('cann\'t write all_in_one.xml');
+			return false;
 		}
 
-		trigger_error('cann\'t write all_in_one.xml');
+		// 短写会留下无法解析的 XML，kangle 启动后站点模板缺失；原实现不校验
+		// fwrite 结果并恒返回 NULL，调用方无从得知初始化已失败。
+		$ok = (@fwrite($fp, $str) === strlen($str));
+
+		if (!@fclose($fp) || !$ok) {
+			trigger_error('all_in_one.xml incomplete');
+			return false;
+		}
+
+		return true;
 	}
 }
 
