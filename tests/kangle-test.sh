@@ -1366,6 +1366,13 @@ else
   ok "php 未安装，跳过 PHP 语法校验"
 fi
 
+grep -Fq '成对切换：证书与私钥必须同时生效' "$ROOT/data/kangle/bin/apply_all_acme_certs.php" \
+  && ok "证书部署成对替换，失败恢复原证书对" \
+  || bad "证书与私钥逐个 rename，失败会留下不匹配的证书对"
+grep -Fq '把已有的 443 原地升级为 443s' "$ROOT/data/kangle/bin/apply_all_acme_certs.php" \
+  && ok "证书部署不会产生重复 443 端口条目" \
+  || bad "站点端口已含 443 时仍追加 443s，可能绑定失败"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

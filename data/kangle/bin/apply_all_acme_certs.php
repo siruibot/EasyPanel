@@ -133,9 +133,30 @@ while (($entry = readdir($dh)) !== false) {
     @chmod($crt_tmp, 0644);
     @chmod($key_tmp, 0600);
 
-    if (!@rename($key_tmp, $key_target) || !@rename($crt_tmp, $crt_target)) {
+    // 成对切换：证书与私钥必须同时生效。逐个 rename 时若第二次失败（磁盘 / 权限），
+    // 会留下「新私钥 + 旧证书」，TLS 握手直接失败直到下一次续期。先备份旧文件，
+    // 全部替换成功才清理备份；任一步失败立即恢复原证书对。
+    $crt_bak = $crt_target . '.bak.' . getmypid();
+    $key_bak = $key_target . '.bak.' . getmypid();
+    $have_crt = @rename($crt_target, $crt_bak);
+    $have_key = @rename($key_target, $key_bak);
+    $swapped = $have_crt && $have_key
+        && @rename($crt_tmp, $crt_target)
+        && @rename($key_tmp, $key_target);
+    if ($swapped) {
+        @unlink($crt_bak);
+        @unlink($key_bak);
+    } else {
+        @unlink($crt_target);
+        @unlink($key_target);
         @unlink($crt_tmp);
         @unlink($key_tmp);
+        if ($have_crt) {
+            @rename($crt_bak, $crt_target);
+        }
+        if ($have_key) {
+            @rename($key_bak, $key_target);
+        }
         echo "[apply_all_acme_certs] skip {$domain}: replace cert/key failed\n";
         continue;
     }
@@ -144,8 +165,22 @@ while (($entry = readdir($dh)) !== false) {
     $port = isset($user['port']) ? trim($user['port']) : '';
     if ($port === '') {
         $arr['port'] = '80,443s';
-    } elseif (strpos($port, '443s') === false) {
-        $arr['port'] = $port . ',443s';
+    } else {
+        // 按逗号分词：站点端口里若有普通 "443"（未带 s），直接追加 ",443s" 会生成
+        // "80,443,443s" 两个 443 条目，kangle 可能绑定失败或只认明文监听。
+        // 这里把已有的 443 原地升级为 443s，缺失时才追加。
+        $parts = array_map('trim', explode(',', $port));
+        $has443 = false;
+        foreach ($parts as $i => $p) {
+            if ($p === '443' || $p === '443s') {
+                $parts[$i] = '443s';
+                $has443 = true;
+            }
+        }
+        if (!$has443) {
+            $parts[] = '443s';
+        }
+        $arr['port'] = implode(',', $parts);
     }
     daocall('vhost', 'updateVhost', array($user['name'], $arr));
 

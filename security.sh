@@ -86,7 +86,13 @@ if [[ "$WANT_BBR" -eq 1 ]]; then
   fi
   require_root
   bbr_optimize
-  exit $?
+  rc=$?
+  # 内核不支持 / OpenVZ / 只读 sysctl 属于预期跳过而非失败，与 security_apply 同口径；
+  # 否则 CI / 编排里的 `./security.sh --bbr` 在不支持 BBR 的机器上恒为非 0。
+  if [[ "$rc" -ne 0 && "${BBR_SUPPORTED:-0}" -ne 1 ]]; then
+    rc=0
+  fi
+  exit "$rc"
 fi
 
 security_status "$([[ "$JSON" -eq 1 ]] && echo --json)"

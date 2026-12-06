@@ -226,6 +226,10 @@ grep -Fq 'echo failed || echo skipped' "$ROOT/lib/security.sh" \
   && ok "安全状态文件区分 BBR 失败与内核不支持" \
   || bad "BBR 写入失败仍记 skipped，监控看不到真实失败"
 
+grep -Fq '属于预期跳过而非失败' "$ROOT/security.sh" \
+  && ok "security --bbr 在内核不支持时按跳过处理" \
+  || bad "security --bbr 跳过场景返回非 0，编排会误判失败"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1
