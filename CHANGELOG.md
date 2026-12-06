@@ -176,6 +176,14 @@
 - 固定基础镜像小版本：`centos:7.9.2009`、`mysql:8.0`。
 
 ### Fixed
+- 重复执行 `install.sh`（修复 / 补组件 / 改配置）会重新随机生成 kangle 与 MySQL 口令并
+  覆盖 `.env`：已有 `data/mysql` 里仍是旧口令、面板配置也是旧口令，重装后 phpMyAdmin /
+  面板可能连库失败，用户已知的密码也被悄悄替换。现检测到 `.env` 即沿用其中口令、安装模式、
+  自动更新与站点发布配置，命令行显式参数仍然优先。
+- `uninstall.sh --delete-data` 在卸载前备份失败时只告警、继续执行 `rm -rf data`，用户会在
+  「已备份」的错觉下永久丢数据。现备份后立即 `tar -tzf` 回读校验并留存 sha256，校验失败
+  直接拒绝删除数据（除非显式 `--no-backup`）；同时确认提示在非交互（stdin EOF）下安全地
+  视为「否」，不再因 `set -e` 异常退出。
 - 升级体检的 MySQL 连通检查仍把口令写进 `docker exec -e MYSQL_PWD=<值>` 的 argv，
   `ps` 可见；现改为客户端环境变量 + `docker exec -e MYSQL_PWD`（不带值）转发，口令只存在于
   进程 environ。

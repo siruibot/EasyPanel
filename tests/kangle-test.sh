@@ -656,6 +656,19 @@ grep -Fq 'GIT_TERMINAL_PROMPT=0' "$ROOT/auto-update.sh" \
 grep -Fq 'chmod 600 "$BK_FILE"' "$ROOT/site-sync.sh" \
   && ok "站点备份仅属主可读" || bad "站点备份权限过宽"
 
+has install.sh 'dotenv_get KANGLE_ADMIN_PASSWORD' \
+  && ok "重复安装沿用既有面板口令" || bad "重复安装会覆盖既有口令"
+has install.sh 'dotenv_get MYSQL_ROOT_PASSWORD' \
+  && ok "重复安装沿用既有 MySQL 口令" || bad "重复安装会覆盖既有 MySQL 口令"
+has install.sh 'SITE_SYNC_TARGET_SET' \
+  && ok "重复安装保留站点发布配置（显式参数优先）" || bad "重复安装会重置站点发布配置"
+has uninstall.sh '已拒绝删除 ./data' \
+  && ok "卸载备份失败时拒绝删除数据" || bad "卸载备份失败仍会删除数据"
+grep -Fq 'tar -tzf "$BK_FILE"' "$ROOT/uninstall.sh" \
+  && ok "卸载备份回读校验" || bad "卸载备份未做完整性校验"
+grep -Fq 'read -r -p "$1 [y/N]: " ans || true' "$ROOT/uninstall.sh" \
+  && ok "卸载确认在非交互下安全退出" || bad "卸载确认遇 EOF 可能异常退出"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

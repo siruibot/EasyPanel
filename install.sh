@@ -55,6 +55,9 @@
 # 用法：
 #   ./install.sh                              # 交互式（逐项询问，可留空随机）
 #   ./install.sh --auto                       # 全部随机密码，不选额外 PHP（BBR/安全基线需显式开启）
+#   注：已存在 .env 时视为重复安装（修复 / 补组件 / 改配置），默认沿用其中的口令、
+#       安装模式、自动更新与站点发布配置；显式传入的参数仍然优先。这样不会把已在
+#       运行的 MySQL / 面板口令悄悄换掉。如需更换口令请显式传 --kangle-pass/--mysql-pass。
 #   ./install.sh --kangle-pass=XXX --mysql-pass=YYY
 #   ./install.sh --php-versions=8.2,8.5       # 非交互安装额外 PHP 版本
 #   ./install.sh --enable-bbr                 # 非交互启用 BBR 自动优化
@@ -175,6 +178,15 @@ SITE_SYNC_TARGET=""  # 官网发布目标目录；留空 = 不自动发布
 SITE_SYNC_SOURCE="official-web"  # 仓库内存放官网静态页的目录
 SITE_SYNC_KEEP=3     # 站点发布备份保留份数
 
+# 记录「命令行是否显式指定」，供重复安装时决定是否沿用 .env 中的既有配置。
+INSTALL_MODE_SET=0
+AUTO_UPDATE_SET=0
+AUTO_UPDATE_TIME_SET=0
+BACKUP_KEEP_SET=0
+SITE_SYNC_TARGET_SET=0
+SITE_SYNC_SOURCE_SET=0
+SITE_SYNC_KEEP_SET=0
+
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --auto) AUTO=1 ;;
@@ -187,18 +199,18 @@ while [[ $# -gt 0 ]]; do
     --mysql-pass=*)  MYSQL_PASS="${1#*=}" ;;
     --easypanel-pass=*) EASYPANEL_PASS="${1#*=}" ;;
     --php-versions=*) PHP_VERSIONS="${1#*=}" ;;
-    --mode=*) INSTALL_MODE="${1#*=}" ;;
+    --mode=*) INSTALL_MODE="${1#*=}"; INSTALL_MODE_SET=1 ;;
     --mirror=*) MIRROR_OPT="${1#*=}" ;;
     --dns-set=*) DNS_SET="${1#*=}" ;;
     --dns-servers=*) DNS_SERVERS="${1#*=}" ;;
     --no-registry-mirror) NO_REGISTRY=1 ;;
-    --no-auto-update) AUTO_UPDATE_ON=0 ;;
-    --auto-update-time=*) AUTO_UPDATE_TIME="${1#*=}" ;;
-    --backup-keep=*) BACKUP_KEEP="${1#*=}" ;;
-    --site-sync-target=*) SITE_SYNC_TARGET="${1#*=}" ;;
-    --site-sync-source=*) SITE_SYNC_SOURCE="${1#*=}" ;;
-    --site-sync-keep=*) SITE_SYNC_KEEP="${1#*=}" ;;
-    --no-site-sync) SITE_SYNC_TARGET="" ;;
+    --no-auto-update) AUTO_UPDATE_ON=0; AUTO_UPDATE_SET=1 ;;
+    --auto-update-time=*) AUTO_UPDATE_TIME="${1#*=}"; AUTO_UPDATE_TIME_SET=1 ;;
+    --backup-keep=*) BACKUP_KEEP="${1#*=}"; BACKUP_KEEP_SET=1 ;;
+    --site-sync-target=*) SITE_SYNC_TARGET="${1#*=}"; SITE_SYNC_TARGET_SET=1 ;;
+    --site-sync-source=*) SITE_SYNC_SOURCE="${1#*=}"; SITE_SYNC_SOURCE_SET=1 ;;
+    --site-sync-keep=*) SITE_SYNC_KEEP="${1#*=}"; SITE_SYNC_KEEP_SET=1 ;;
+    --no-site-sync) SITE_SYNC_TARGET=""; SITE_SYNC_TARGET_SET=1 ;;
     --allow-unsupported) ALLOW_UNSUPPORTED=1 ;;
     -h|--help)
       help_header "$0"
@@ -207,6 +219,49 @@ while [[ $# -gt 0 ]]; do
   esac
   shift
 done
+
+# ───────────────────────── 重复安装：沿用既有配置 ─────────────────────────
+# install.sh 允许重复执行（修复 / 改配置 / 补组件）。但历史实现每次都会重新
+# 随机生成口令并覆盖 .env：已有 MySQL 数据目录里仍是旧口令，面板配置也还是旧口令，
+# 会造成 phpMyAdmin / 面板连库失败，用户的已知密码也被悄悄替换。
+# 因此在生成新口令之前，优先沿用 .env 中的值；命令行显式参数始终优先。
+if [[ -f "$PROJECT_DIR/.env" ]] && declare -F dotenv_get >/dev/null 2>&1; then
+  ENV_EXISTING="$PROJECT_DIR/.env"
+  log "检测到已有 .env：沿用现有口令与自动更新 / 站点发布配置（显式参数优先）"
+
+  [[ -n "$KANGLE_PASS" ]] || KANGLE_PASS="$(dotenv_get KANGLE_ADMIN_PASSWORD "$ENV_EXISTING" 2>/dev/null || true)"
+  [[ -n "$MYSQL_PASS" ]]  || MYSQL_PASS="$(dotenv_get MYSQL_ROOT_PASSWORD "$ENV_EXISTING" 2>/dev/null || true)"
+
+  if [[ "$INSTALL_MODE_SET" -eq 0 ]]; then
+    _reuse_v="$(dotenv_get KANGLE_MODE "$ENV_EXISTING" 2>/dev/null || true)"
+    [[ -n "$_reuse_v" ]] && INSTALL_MODE="$_reuse_v"
+  fi
+  if [[ "$AUTO_UPDATE_SET" -eq 0 ]]; then
+    _reuse_v="$(dotenv_get AUTO_UPDATE "$ENV_EXISTING" 2>/dev/null || true)"
+    [[ "$_reuse_v" == "0" ]] && AUTO_UPDATE_ON=0
+  fi
+  if [[ "$AUTO_UPDATE_TIME_SET" -eq 0 ]]; then
+    _reuse_v="$(dotenv_get AUTO_UPDATE_TIME "$ENV_EXISTING" 2>/dev/null || true)"
+    [[ -n "$_reuse_v" ]] && AUTO_UPDATE_TIME="$_reuse_v"
+  fi
+  if [[ "$BACKUP_KEEP_SET" -eq 0 ]]; then
+    _reuse_v="$(dotenv_get BACKUP_KEEP "$ENV_EXISTING" 2>/dev/null || true)"
+    [[ "$_reuse_v" =~ ^[0-9]+$ ]] && BACKUP_KEEP="$_reuse_v"
+  fi
+  if [[ "$SITE_SYNC_TARGET_SET" -eq 0 ]]; then
+    _reuse_v="$(dotenv_get SITE_SYNC_TARGET "$ENV_EXISTING" 2>/dev/null || true)"
+    [[ -n "$_reuse_v" ]] && SITE_SYNC_TARGET="$_reuse_v"
+  fi
+  if [[ "$SITE_SYNC_SOURCE_SET" -eq 0 ]]; then
+    _reuse_v="$(dotenv_get SITE_SYNC_SOURCE "$ENV_EXISTING" 2>/dev/null || true)"
+    [[ -n "$_reuse_v" ]] && SITE_SYNC_SOURCE="$_reuse_v"
+  fi
+  if [[ "$SITE_SYNC_KEEP_SET" -eq 0 ]]; then
+    _reuse_v="$(dotenv_get SITE_SYNC_KEEP "$ENV_EXISTING" 2>/dev/null || true)"
+    [[ "$_reuse_v" =~ ^[0-9]+$ ]] && SITE_SYNC_KEEP="$_reuse_v"
+  fi
+  unset _reuse_v
+fi
 
 # --mode 取值校验（越早失败越好，避免装到一半才发现模式非法）
 case "$INSTALL_MODE" in

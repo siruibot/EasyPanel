@@ -62,11 +62,12 @@ for a in "$@"; do
 done
 
 confirm() {
-  # $1 = 提示语；返回 0 表示确认
+  # $1 = 提示语；返回 0 表示确认。
+  # 非交互（stdin 关闭）时 read 会失败，必须兜底为「否」，不能因 set -e 直接退出。
   if [[ "$YES" -eq 1 ]]; then return 0; fi
-  local ans
-  read -r -p "$1 [y/N]: " ans
-  [[ "$ans" =~ ^[Yy]$ ]]
+  local ans=""
+  read -r -p "$1 [y/N]: " ans || true
+  [[ "${ans:-}" =~ ^[Yy]$ ]]
 }
 
 # 检测 compose 命令（优先 plugin，回退独立二进制；无 Docker 时为空并跳过清理）
@@ -107,6 +108,8 @@ ok "已移除自动更新定时任务"
 
 # ───────────────────────── 1) 备份 ─────────────────────────
 BK_FILE=""
+BK_OK=0
+any_data=0
 if [[ "$DO_BACKUP" -eq 1 ]]; then
   any_data=0
   for d in "${DATA_PATHS[@]}"; do
@@ -126,11 +129,21 @@ if [[ "$DO_BACKUP" -eq 1 ]]; then
       [[ -d "$d" ]] && EXISTING_PATHS+=("$d")
     done
     log "卸载前备份业务数据 -> $BK_FILE"
-    if ( umask 077; tar -czf "$BK_FILE" "${EXISTING_PATHS[@]}" 2>/dev/null ); then
+    # 与 upgrade.sh 一致：写完立即回读校验，并留存 sha256。
+    # 卸载前备份是「删除数据」的最后一道保障，必须 fail-closed。
+    if ( umask 077; tar -czf "$BK_FILE" "${EXISTING_PATHS[@]}" 2>/dev/null ) \
+       && tar -tzf "$BK_FILE" >/dev/null 2>&1; then
       chmod 600 "$BK_FILE" 2>/dev/null || true
-      ok "备份完成: $BK_FILE"
+      if command -v sha256sum >/dev/null 2>&1; then
+        ( umask 077; sha256sum "$BK_FILE" > "$BK_FILE.sha256" )
+      elif command -v shasum >/dev/null 2>&1; then
+        ( umask 077; shasum -a 256 "$BK_FILE" > "$BK_FILE.sha256" )
+      fi
+      BK_OK=1
+      ok "备份完成并已校验: $BK_FILE"
     else
-      warn "备份失败，请手动检查 ./data"
+      rm -f "$BK_FILE" "$BK_FILE.sha256"
+      warn "备份失败或校验不通过: $BK_FILE"
     fi
   else
     log "未发现 ./data 业务数据，跳过备份"
@@ -188,6 +201,10 @@ fi
 
 # ───────────────────────── 4) 删除 bind 数据卷（高危）─────────────────────────
 if [[ "$DELETE_DATA" -eq 1 ]]; then
+  # 备份失败/校验不通过时绝不删数据：否则用户会在「已备份」的错觉下永久丢数据。
+  if [[ "$DO_BACKUP" -eq 1 && "$any_data" -eq 1 && "$BK_OK" -ne 1 ]]; then
+    die "业务数据备份失败或校验不通过，已拒绝删除 ./data。请修复磁盘/权限后重试；如确认不需要备份，可显式加 --no-backup。"
+  fi
   if confirm "⚠️  确认永久删除 ./data 下全部业务数据（不可恢复）?"; then
     for d in "${DATA_PATHS[@]}"; do
       rm -rf "$d"
