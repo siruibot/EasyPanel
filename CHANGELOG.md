@@ -7,6 +7,14 @@
 ## [Unreleased]
 
 ### Fixed
+- `lib/common.sh` 修复 `daemon.json` 合并的 python 回退路径：python2（CentOS 7）
+  的内置 `open` 不支持 `encoding` 参数，抛异常后被当成「空配置」并整文件覆盖，
+  用户原有的 `data-root` / `insecure-registries` 会被抹掉；现在改用 `io.open`，
+  且 JSON 语法错误一律 fail-closed、保留原文件权限（0600 不再被改成 0644）。
+- `lib/common.sh` `is_ipv4` 四个字节统一拒绝前导零，并按十进制（`10#`）比较，
+  避免 `017` 被当作八进制 15 导致私网网段误判。
+- `auto-update.sh --status` 区分「cron 文件存在」与「cron 守护进程可用」：
+  最小化系统无 cron/crond 时不再显示成「已计划」，与安装时的校验口径一致。
 - `install.sh` 显式拒绝无效组合：`--dns-servers` 只在 `--dns-set=custom` 时有语义，
   原实现会静默忽略，装完发现 DNS 没变；现在直接报错说明原因。
 - `lib/acme.sh` 不再与 `renew_ssl.sh` 重复续期：entrypoint 已写入每日 `renew_ssl.sh`

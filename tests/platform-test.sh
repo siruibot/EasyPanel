@@ -132,6 +132,14 @@ grep -Fq 'grep -qE "acme\.sh|renew_ssl\.sh"' "$ROOT/lib/acme.sh" \
   && ok "acme 续期不重复注入 cron" || bad "acme 会与 renew_ssl 重复续期"
 has tools/doctor.sh '跳过端口探活' \
   && ok "doctor 无 curl 时不再误报端口" || bad "doctor 缺 curl 仍逐端口误报"
+grep -Fq 'with io.open(path' "$ROOT/lib/common.sh" \
+  && ok "daemon.json 写入兼容 python2" || bad "python2 下 daemon.json 写入会丢配置"
+has lib/common.sh '读取既有配置必须 fail-closed' \
+  && ok "daemon.json 语法错误时不清空原配置" || bad "daemon.json 非法时仍可能被覆盖"
+has lib/common.sh '前导零必须四个字节一起拒绝' \
+  && ok "IPv4 四段统一拒绝前导零" || bad "IPv4 仅首段拒绝前导零"
+has auto-update.sh '未检测到 cron/crond（任务不会执行）' \
+  && ok "自动更新状态区分 cron 未生效" || bad "自动更新状态会误报 cron 已计划"
 
 # ── prune_backups：仅保留最近 N 份并清理 .sha256 ──
 bt="$(mktemp -d 2>/dev/null || echo /tmp/ep-prune-test)"

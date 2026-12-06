@@ -248,25 +248,42 @@ daemon_json_set() {
 
   # python 路径（python3 或 python2，由 ensure_json_tool 返回的工具名决定）
   if "$tool" - "$DAEMON_JSON" "$key" "$val" <<'PY'
-import json, sys, os
+import json, sys, os, io
 path, key, raw = sys.argv[1], sys.argv[2], sys.argv[3]
 try:
     val = json.loads(raw)
 except Exception:
     sys.exit(1)
+# 读取既有配置必须 fail-closed：语法错误若被当成 {} 处理，会把用户手写的
+# data-root / insecure-registries 等配置整体覆盖掉，docker 直接起不来。
 try:
-    with open(path, 'r', encoding='utf-8') as f:
+    with io.open(path, 'r', encoding='utf-8') as f:
         data = json.load(f) if os.path.getsize(path) else {}
 except Exception:
-    data = {}
+    sys.exit(1)
 if not isinstance(data, dict):
     sys.exit(1)
 data[key] = val
+try:
+    mode = os.stat(path).st_mode & 0o777
+except OSError:
+    mode = 0o644
 tmp = path + '.tmp'
-with open(tmp, 'w', encoding='utf-8') as f:
-    json.dump(data, f, indent=2, ensure_ascii=False)
-    f.write('\n')
-os.replace(tmp, path)
+try:
+    # io.open 在 python2 / python3 下都支持 encoding：
+    # python2 的内置 open 不认 encoding，旧写法会抛异常并走到 data={} 分支。
+    with io.open(tmp, 'w', encoding='utf-8') as f:
+        json.dump(data, f, indent=2, ensure_ascii=False)
+        f.write(u'\n')
+    os.chmod(tmp, mode)
+    # python2 没有 os.replace；同分区 os.rename 覆盖既有文件即为原子替换。
+    os.rename(tmp, path)
+except Exception:
+    try:
+        os.unlink(tmp)
+    except OSError:
+        pass
+    sys.exit(1)
 PY
   then
     return 0
@@ -293,20 +310,35 @@ daemon_json_del() {
   fi
 
   "$tool" - "$DAEMON_JSON" "$key" <<'PY'
-import json, sys, os
+import json, sys, os, io
 path, key = sys.argv[1], sys.argv[2]
+# 解析失败时 fail-closed：既不能假装删除成功，也不能用空对象覆盖原文件。
 try:
-    with open(path, 'r', encoding='utf-8') as f:
+    with io.open(path, 'r', encoding='utf-8') as f:
         data = json.load(f) if os.path.getsize(path) else {}
 except Exception:
-    data = {}
-if isinstance(data, dict) and key in data:
+    sys.exit(1)
+if not isinstance(data, dict):
+    sys.exit(1)
+if key in data:
     data.pop(key)
+    try:
+        mode = os.stat(path).st_mode & 0o777
+    except OSError:
+        mode = 0o644
     tmp = path + '.tmp'
-    with open(tmp, 'w', encoding='utf-8') as f:
-        json.dump(data, f, indent=2, ensure_ascii=False)
-        f.write('\n')
-    os.replace(tmp, path)
+    try:
+        with io.open(tmp, 'w', encoding='utf-8') as f:
+            json.dump(data, f, indent=2, ensure_ascii=False)
+            f.write(u'\n')
+        os.chmod(tmp, mode)
+        os.rename(tmp, path)
+    except Exception:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        sys.exit(1)
 PY
 }
 
@@ -452,10 +484,11 @@ is_ipv4() {
   [[ "$ip" =~ ^[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}$ ]] || return 1
   read -r a b c d <<< "$ip"
   for o in "$a" "$b" "$c" "$d"; do
-    (( o >= 0 && o <= 255 )) || return 1
+    # 前导零必须四个字节一起拒绝：不仅与 dns.sh 的校验口径一致，
+    # 也避免后续算术把 017 当八进制（=15）导致网段判定错误。
+    [[ "$o" == 0* && ${#o} -gt 1 ]] && return 1
+    (( 10#$o >= 0 && 10#$o <= 255 )) || return 1
   done
-  # 禁止前导零造成的歧义（如 010）
-  [[ "$a" == 0* && ${#a} -gt 1 ]] && return 1
   return 0
 }
 

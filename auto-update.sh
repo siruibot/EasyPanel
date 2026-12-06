@@ -230,7 +230,13 @@ show_status() {
   if command -v systemctl >/dev/null 2>&1 && systemctl is-active --quiet "${UNIT_NAME}.timer" 2>/dev/null; then
     sched="systemd timer 运行中"
   elif [[ -f "$CRON_FILE" ]]; then
-    sched="cron（$CRON_FILE）"
+    # 文件存在不等于会执行：最小化系统可能没有 cron 守护进程，
+    # 与 install_schedule 的校验口径保持一致，避免巡检误判「已计划」。
+    if need_cmd crond || need_cmd cron; then
+      sched="cron（$CRON_FILE）"
+    else
+      sched="cron 配置存在，但未检测到 cron/crond（任务不会执行）"
+    fi
   elif command -v systemctl >/dev/null 2>&1 && [[ -f "/etc/systemd/system/${UNIT_NAME}.timer" ]]; then
     sched="systemd timer 未运行"
   fi
