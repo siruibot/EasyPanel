@@ -1029,6 +1029,26 @@ grep -Fq 'security_fail2ban_body' "$ROOT/lib/security.sh" \
 grep -Fq 'port = ${port:-22}' "$ROOT/lib/security.sh" \
   && ok "fail2ban jail 使用 SSH 实际端口" || bad "fail2ban jail 仍写死端口"
 
+# 生产环境自动检测 + 严格安全基线
+has lib/security.sh 'security_env_detect' \
+  && ok "security 提供运行环境自动识别" || bad "security 缺少运行环境识别"
+has lib/security.sh 'net.ipv4.tcp_rfc1337 = 1' \
+  && ok "严格基线包含 TIME_WAIT 刺杀防护" || bad "严格基线缺少 tcp_rfc1337"
+has lib/security.sh 'kernel.randomize_va_space = 2' \
+  && ok "严格基线启用地址空间随机化" || bad "严格基线缺少 randomize_va_space"
+has security.sh '--no-strict' \
+  && ok "security.sh 提供严格模式开关" || bad "security.sh 缺少 --strict/--no-strict"
+grep -Fq 'security_apply_sysctl "$strict"' "$ROOT/lib/security.sh" \
+  && ok "安全基线按环境自动选择严格程度" || bad "安全基线未接入严格模式"
+
+# BBR 持久化失败必须返回非零，不能“本次生效、重启丢失”却报成功
+grep -Fq 'atomic_write "$BBR_SYSCTL_FILE" 0644; then' "$ROOT/lib/bbr.sh" \
+  && ok "BBR 检查 sysctl 持久化写入结果" || bad "BBR 忽略 sysctl 持久化失败"
+grep -Fq 'atomic_write "$BBR_MODULE_FILE" 0644; then' "$ROOT/lib/bbr.sh" \
+  && ok "BBR 检查模块加载配置写入结果" || bad "BBR 忽略模块配置写入失败"
+grep -Fq "modinfo tcp_bbr" "$ROOT/lib/bbr.sh" \
+  && ok "BBR 用 modinfo 非 root 检测模块" || bad "BBR 非 root 检测会误判"
+
 # 语法校验（宿主有 php 时）
 if command -v php >/dev/null 2>&1; then
   _php_bad=0

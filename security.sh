@@ -8,6 +8,8 @@
 #   ./security.sh --apply             一键：网络安全基线 + BBR 自动优化 + fail2ban
 #   ./security.sh --apply --firewall  额外用系统已有 ufw / firewalld 放行面板端口
 #   ./security.sh --apply --no-fail2ban
+#   ./security.sh --apply --strict    强制启用严格基线（生产部署默认自动启用）
+#   ./security.sh --apply --no-strict 即使检测为生产部署也不追加严格项
 #   ./security.sh --bbr               仅做 BBR 自动检测 / 自适应 / 优化
 #   ./security.sh --bbr --revert      回滚 BBR（恢复首次优化前的参数）
 #
@@ -38,6 +40,7 @@ WITH_FIREWALL=0
 WITH_FAIL2BAN=1
 WANT_BBR=0
 WANT_REVERT=0
+STRICT_OVERRIDE=""   # 空=自动（生产部署启用）；1=强制；0=关闭
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -47,6 +50,8 @@ while [[ $# -gt 0 ]]; do
     --revert) WANT_REVERT=1 ;;
     --firewall) WITH_FIREWALL=1 ;;
     --no-fail2ban) WITH_FAIL2BAN=0 ;;
+    --strict) STRICT_OVERRIDE=1 ;;
+    --no-strict) STRICT_OVERRIDE=0 ;;
     --json) JSON=1 ;;
     --yes|-y) : ;;   # 兼容自动化调用；--apply 本身即为显式确认
     -h|--help) help_header "$0"; exit 0 ;;
@@ -65,6 +70,9 @@ fi
 if [[ "$WITH_FIREWALL" -eq 1 && "$ACTION" != "apply" ]]; then
   die "--firewall 需与 --apply 一起使用"
 fi
+
+# 显式 --strict / --no-strict 覆盖自动检测结果（lib/security.sh 读取 SECURITY_STRICT）
+[[ -n "$STRICT_OVERRIDE" ]] && SECURITY_STRICT="$STRICT_OVERRIDE"
 
 if [[ "$ACTION" == "apply" ]]; then
   security_apply "$WITH_FIREWALL" "$WITH_FAIL2BAN"

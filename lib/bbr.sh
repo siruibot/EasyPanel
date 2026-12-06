@@ -52,7 +52,10 @@ bbr_cc_available() {
 
 bbr_module_available() {
   grep -qw 'bbr' /proc/sys/net/ipv4/tcp_available_congestion_control 2>/dev/null && return 0
-  modprobe -n tcp_bbr >/dev/null 2>&1
+  # modinfo 不需要 root，可判断模块是否随内核提供；历史上直接 `modprobe -n`，
+  # 非 root 执行 security.sh --check 时必然失败，会把「可用但未加载」误报为不可用。
+  command -v modinfo >/dev/null 2>&1 && modinfo tcp_bbr >/dev/null 2>&1 && return 0
+  command -v modprobe >/dev/null 2>&1 && modprobe -n tcp_bbr >/dev/null 2>&1
 }
 
 bbr_sysctl_writable() {
@@ -98,7 +101,7 @@ bbr_detect() {
   elif [[ "$BBR_VIRT" == "openvz" ]]; then
     BBR_REASON="OpenVZ 宿主机不允许容器修改拥塞控制算法"
   elif ! bbr_sysctl_writable; then
-    BBR_REASON="当前环境不允许修改 net.ipv4.tcp_congestion_control（容器 / 只读 sysctl）"
+    BBR_REASON="当前环境不允许修改 net.ipv4.tcp_congestion_control（非 root / 容器 / 只读 sysctl）"
   elif ! bbr_module_available; then
     BBR_REASON="tcp_bbr 模块不可用（内核未编译且无法加载）"
   else
@@ -117,6 +120,13 @@ bbr_persisted() {
 # 生成 BBR 持久化配置：$1=缓冲上限 KB，$2=队列算法
 bbr_sysctl_body() {
   local max_kb="${1:-32768}" qdisc="${2:-fq}" bytes
+  [[ "$max_kb" =~ ^[0-9]+$ ]] || max_kb=32768
+  # 队列算法只接受已知值：设置失败时调用方可能把 "unknown" 传进来，
+  # 直接写进 sysctl 文件会让开机 sysctl -p 报错并丢掉整块配置。
+  case "$qdisc" in
+    fq|fq_codel|pfifo_fast) ;;
+    *) qdisc="fq" ;;
+  esac
   bytes=$(( max_kb * 1024 ))
   cat <<EOF
 # 由 EasyPanel security.sh / bbr.sh 自动生成（可删除后执行 --bbr --revert）
@@ -158,8 +168,15 @@ bbr_optimize() {
     return 1
   fi
 
-  bbr_save_prev
-  printf 'tcp_bbr\n' | atomic_write "$BBR_MODULE_FILE" 0644
+  # 先保存原参数：保存失败则不继续，避免改了内核参数却无法回滚。
+  if ! bbr_save_prev; then
+    warn "无法保存原始网络参数到 $BBR_PREV_FILE（磁盘/权限），已跳过 BBR 以避免无法回滚。"
+    return 1
+  fi
+  if ! printf 'tcp_bbr\n' | atomic_write "$BBR_MODULE_FILE" 0644; then
+    warn "无法写入模块加载配置 $BBR_MODULE_FILE，跳过 BBR（重启后无法自动加载 tcp_bbr）。"
+    return 1
+  fi
 
   # 队列算法逐个尝试，内核不支持 fq 时自动退到 fq_codel
   local qdisc="" q
@@ -180,8 +197,13 @@ bbr_optimize() {
     return 1
   fi
 
-  printf '%s\n' "$(bbr_sysctl_body "$BBR_BUFFER_KB" "$qdisc")" | atomic_write "$BBR_SYSCTL_FILE" 0644
-  sysctl -p "$BBR_SYSCTL_FILE" >/dev/null 2>&1 || true
+  # 持久化失败必须让调用方看到：历史上忽略 atomic_write 返回值，
+  # 结果本次运行生效、重启后 BBR 消失，却仍报告“已启用”。
+  if ! printf '%s\n' "$(bbr_sysctl_body "$BBR_BUFFER_KB" "$qdisc")" | atomic_write "$BBR_SYSCTL_FILE" 0644; then
+    warn "无法持久化 BBR 配置到 $BBR_SYSCTL_FILE（当前已生效，重启后会丢失）。"
+    return 1
+  fi
+  sysctl -p "$BBR_SYSCTL_FILE" >/dev/null 2>&1 || warn "sysctl -p $BBR_SYSCTL_FILE 有告警（个别键可能不被内核支持）"
 
   local cc qc
   cc="$(sysctl -n net.ipv4.tcp_congestion_control 2>/dev/null || echo unknown)"

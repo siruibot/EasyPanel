@@ -79,6 +79,11 @@ for needle in "net.core.default_qdisc = fq" "net.ipv4.tcp_congestion_control = b
 done
 body="$(bbr_sysctl_body 16384 fq_codel)"
 [[ "$body" == *"default_qdisc = fq_codel"* ]] && ok "队列算法可自适应为 fq_codel" || bad "fq_codel 未写入"
+# 队列设置失败时调用方可能传入 unknown；持久化文件不能写入非法值
+body="$(bbr_sysctl_body 16384 unknown)"
+[[ "$body" == *"default_qdisc = fq"* ]] && ok "非法队列回落 fq" || bad "非法队列未回落，开机 sysctl 会报错"
+body="$(bbr_sysctl_body bogus fq)"
+[[ "$body" == *"rmem_max = 33554432"* ]] && ok "非法缓冲参数回落默认 32MB" || bad "非法缓冲参数未校验"
 
 # ── 安全基线内容 ──────────────────────────────────────────
 sec="$(security_sysctl_body)"
@@ -88,6 +93,27 @@ for needle in "net.ipv4.tcp_syncookies = 1" "net.ipv4.conf.all.rp_filter = 2" \
   [[ "$sec" == *"$needle"* ]] && ok "安全基线包含: $needle" || bad "安全基线缺少: $needle"
 done
 [[ "$sec" == *"rp_filter = 2"* ]] && ok "rp_filter 使用宽松模式，兼容多线/CDN" || bad "rp_filter 可能误杀非对称路由"
+
+# ── 严格模式基线（生产部署自动启用，--strict 可强制）────────
+sec_strict="$(security_sysctl_body 1)"
+for needle in "net.ipv4.conf.all.secure_redirects = 0" "net.ipv4.conf.default.secure_redirects = 0" \
+              "net.ipv4.tcp_rfc1337 = 1" "kernel.randomize_va_space = 2" "fs.suid_dumpable = 0"; do
+  [[ "$sec_strict" == *"$needle"* ]] && ok "严格基线包含: $needle" || bad "严格基线缺少: $needle"
+done
+if [[ "$sec" == *"kernel.randomize_va_space"* ]]; then
+  bad "非严格基线不应包含严格项"
+else
+  ok "非严格基线保持原有低风险项"
+fi
+
+# ── 生产环境自动识别 ─────────────────────────────────────
+security_env_detect
+case "$SEC_ENV_PROFILE" in
+  host|vm|container) ok "环境识别结果合法: $SEC_ENV_PROFILE/$SEC_ENV_VIRT" ;;
+  *) bad "环境识别结果非法: ${SEC_ENV_PROFILE:-空}" ;;
+esac
+[[ "$SEC_ENV_DEPLOYED" =~ ^[01]$ ]] \
+  && ok "已部署标记为布尔值" || bad "已部署标记异常: ${SEC_ENV_DEPLOYED:-空}"
 
 # fail2ban jail 必须使用 SSH 实际端口：写死 `port = ssh` 时自定义端口不受保护，
 # 反而封禁 22 端口。这里直接调用渲染函数验证端口被写入。
@@ -112,9 +138,12 @@ if command -v python3 >/dev/null 2>&1; then
   if python3 - "$out" <<'PY'
 import json, sys
 d = json.loads(sys.argv[1])
-for k in ("bbr_supported", "cc", "qdisc", "kernel", "sysctl_baseline", "fail2ban", "firewall", "warnings"):
+for k in ("env", "strict", "bbr_supported", "cc", "qdisc", "kernel", "sysctl_baseline", "fail2ban", "firewall", "warnings"):
     assert k in d, k
 assert isinstance(d["warnings"], list)
+assert isinstance(d["strict"], bool)
+assert d["env"]["profile"] in ("host", "vm", "container")
+assert isinstance(d["env"]["deployed"], bool)
 PY
   then ok "安全检查 JSON 结构合法"; else bad "安全检查 JSON 结构非法"; fi
 else
@@ -150,6 +179,18 @@ if "$ROOT/security.sh" --revert >/dev/null 2>&1; then
   bad "--revert 未要求 --bbr"
 else
   ok "--revert 必须与 --bbr 同用"
+fi
+
+# 严格模式开关在只读体检下也应被接受（不影响系统）
+if "$ROOT/security.sh" --check --json --no-strict >/dev/null 2>&1; then
+  ok "--no-strict 可关闭严格模式"
+else
+  bad "--no-strict 不被识别"
+fi
+if "$ROOT/security.sh" --check --json --strict >/dev/null 2>&1; then
+  ok "--strict 可强制严格模式"
+else
+  bad "--strict 不被识别"
 fi
 
 printf '\n----------------------------------------------\n'

@@ -27,6 +27,14 @@
 - 新增 `tests/ui-test.sh`（39 项）覆盖资源存在性、主题单一来源、登录页结构、版本号与图表语法。
 
 ### Added
+- 生产环境自动识别与严格安全基线：`lib/security.sh` 新增 `security_env_detect`，
+  自动判断宿主机 / 虚拟机 / 容器（含 OpenVZ）与常见云厂商（阿里云、腾讯云、AWS、
+  Azure、GCP、华为云），并以 `.install_mode` 或「编排文件 + `.env`」判定为已部署生产环境。
+  生产部署默认在基础基线之上追加严格项（安全重定向、`accept_local`、`tcp_rfc1337`、
+  `randomize_va_space`、`fs.suid_dumpable`），均不影响 Docker 转发与正常路由；
+  `--strict` / `--no-strict` 可显式覆盖，`--check --json` 输出新增 `env` 与 `strict` 字段。
+- 安全基线生效判定不再只看文件存在与 `tcp_syncookies`：同时校验 `rp_filter=2`，
+  容器或受限 sysctl 环境下不会再误报「已启用」。
 - 官网与代码同仓自动发布：`official-web/` 纳入仓库，新增 `site-sync.sh`  按 `.env` 的 `SITE_SYNC_TARGET` 发布到网站根目录；`rsync -a --delete` 收敛、
   发布前 `tar.gz` 备份、失败自动回滚、保留 `.well-known/`，并拒绝系统目录。
   `auto-update.sh` 每次成功升级后自动发布；`install.sh` 新增
@@ -176,6 +184,16 @@
 - 固定基础镜像小版本：`centos:7.9.2009`、`mysql:8.0`。
 
 ### Fixed
+- `lib/bbr.sh` 的 `bbr_optimize()` 忽略 `atomic_write` 返回值：sysctl 持久化文件或模块
+  加载配置写入失败（磁盘满、只读 `/etc`）时，本次运行 BBR 已生效、重启后却丢失，
+  函数仍报告「已启用」。现在任一持久化写入失败都会告警并返回非零；原参数也无法
+  保存时直接跳过优化，避免改完内核参数却无法回滚。
+- `lib/bbr.sh` 的 `bbr_module_available()` 直接执行 `modprobe -n`，非 root 运行
+  `security.sh --check` 时必然失败，把「内核支持但模块未加载」误报为不可用。
+  现优先用无需 root 的 `modinfo tcp_bbr` 判断。
+- `lib/bbr.sh` 的持久化配置可能写入非法队列算法（设置 fq / fq_codel 均失败时传入
+  `unknown` 或旧值），导致开机 `sysctl -p` 报错并丢掉整块 BBR 配置。现对队列算法
+  与缓冲上限做白名单 / 数值校验，非法值回落 `fq` 与 32MB。
 - `kangle/entrypoint.sh` 上一版把 cronresync 日志在 `mktemp` 失败时回落到 `/dev/null`，
   而结尾无条件 `rm -f "$CRONRESYNC_LOG"` 会删除 `/dev/null` 字符设备节点（root 有权限）。
   之后容器内 crond、PHP 及所有 `>/dev/null` 重定向都会失败。现用空字符串区分「无日志」，

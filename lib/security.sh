@@ -17,7 +17,9 @@ SECURITY_FAIL2BAN_FILE="${SECURITY_FAIL2BAN_FILE:-/etc/fail2ban/jail.d/easypanel
 SECURITY_STATUS_FILE="${SECURITY_STATUS_FILE:-${STATE_DIR:-/var/lib/kangle-net}/security.status}"
 
 # 网络安全基线（保守值：rp_filter=2 为宽松模式，避免多线 / CDN 非对称路由被误杀）
+# $1=1 时追加严格模式项（生产部署默认启用，仍不涉及 SSH / 转发等易锁死项）
 security_sysctl_body() {
+  local strict="${1:-0}"
   cat <<'EOF'
 # 由 EasyPanel security.sh 生成；删除本文件并执行 sysctl --system 即可还原
 # 说明：rp_filter 使用 2（宽松），兼顾多线 / CDN 非对称路由
@@ -42,21 +44,90 @@ fs.protected_symlinks = 1
 kernel.dmesg_restrict = 1
 kernel.kptr_restrict = 2
 EOF
+  if [[ "$strict" == "1" ]]; then
+    cat <<'EOF'
+
+# ── 严格模式（生产部署 / --strict）──────────────────────────────
+# 只增加低风险、不影响 Docker 与正常路由的项：
+#   - 关闭 ICMP 安全重定向与本地源地址接收，降低中间人重定向攻击面
+#   - tcp_rfc1337 防止 TIME_WAIT 刺杀导致连接异常
+#   - 地址空间随机化 + 禁止 setuid 程序产生 core，降低内存破坏利用价值
+net.ipv4.conf.all.secure_redirects = 0
+net.ipv4.conf.default.secure_redirects = 0
+net.ipv4.conf.all.accept_local = 0
+net.ipv4.tcp_rfc1337 = 1
+kernel.randomize_va_space = 2
+fs.suid_dumpable = 0
+EOF
+  fi
 }
 
 security_sysctl_applied() {
-  [[ -f "$SECURITY_SYSCTL_FILE" ]] && [[ "$(sysctl -n net.ipv4.tcp_syncookies 2>/dev/null || echo 0)" == "1" ]]
+  # 文件存在只代表写过；还必须抽查关键键真正生效（syncookies 与宽松 rp_filter），
+  # 否则容器 / 受限 sysctl 环境下会误报“已启用”。
+  [[ -f "$SECURITY_SYSCTL_FILE" ]] || return 1
+  [[ "$(sysctl -n net.ipv4.tcp_syncookies 2>/dev/null || echo 0)" == "1" ]] || return 1
+  [[ "$(sysctl -n net.ipv4.conf.all.rp_filter 2>/dev/null || echo 0)" == "2" ]]
+}
+
+# 自动识别运行环境：物理机 / 虚拟机 / 容器、云厂商、是否已部署（生产）。
+# 结果写入 SEC_ENV_* 全局变量，供安全基线选择严格程度与状态输出。
+# 路径可用 SECURITY_DOCKERENV_FILE / SECURITY_DMI_VENDOR_FILE 覆盖，便于离线测试。
+security_env_detect() {
+  SEC_ENV_PROFILE="host"
+  SEC_ENV_VIRT="none"
+  SEC_ENV_CLOUD="none"
+  SEC_ENV_DEPLOYED=0
+
+  if [[ -f "${SECURITY_DOCKERENV_FILE:-/.dockerenv}" || -f /run/.containerenv ]]; then
+    SEC_ENV_PROFILE="container"
+    SEC_ENV_VIRT="docker"
+  elif [[ -e /proc/user_beancounters ]]; then
+    SEC_ENV_PROFILE="container"
+    SEC_ENV_VIRT="openvz"
+  elif command -v systemd-detect-virt >/dev/null 2>&1; then
+    local v
+    v="$(systemd-detect-virt 2>/dev/null || true)"
+    case "$v" in
+      ""|none) ;;
+      *) SEC_ENV_PROFILE="vm"; SEC_ENV_VIRT="$v" ;;
+    esac
+  fi
+
+  local vendor_file="${SECURITY_DMI_VENDOR_FILE:-/sys/class/dmi/id/sys_vendor}"
+  if [[ -r "$vendor_file" ]]; then
+    local vendor
+    vendor="$(tr '[:upper:]' '[:lower:]' < "$vendor_file" 2>/dev/null || true)"
+    case "$vendor" in
+      *alibaba*|*aliyun*)   SEC_ENV_CLOUD="alibaba" ;;
+      *tencent*|*qcloud*)   SEC_ENV_CLOUD="tencent" ;;
+      *amazon*|*aws*)       SEC_ENV_CLOUD="aws" ;;
+      *microsoft*|*azure*)  SEC_ENV_CLOUD="azure" ;;
+      *google*)             SEC_ENV_CLOUD="gcp" ;;
+      *huawei*)             SEC_ENV_CLOUD="huawei" ;;
+    esac
+  fi
+
+  # 已安装部署（.install_mode 或 编排文件 + .env）视为生产环境。
+  if [[ -f .install_mode ]] || [[ -f docker-compose.yml && -f .env ]]; then
+    SEC_ENV_DEPLOYED=1
+  fi
 }
 
 security_apply_sysctl() {
-  security_sysctl_body | atomic_write "$SECURITY_SYSCTL_FILE" 0644 || {
+  local strict="${1:-0}"
+  security_sysctl_body "$strict" | atomic_write "$SECURITY_SYSCTL_FILE" 0644 || {
     warn "写入 $SECURITY_SYSCTL_FILE 失败"
     return 1
   }
   # sysctl --system 会一并加载其它 drop-in；失败不阻断（个别键可能被内核裁剪）
   sysctl --system >/dev/null 2>&1 || sysctl -p "$SECURITY_SYSCTL_FILE" >/dev/null 2>&1 || true
   if [[ "$(sysctl -n net.ipv4.tcp_syncookies 2>/dev/null || echo 0)" == "1" ]]; then
-    ok "网络安全基线已生效（syncookies / rp_filter / 重定向 / 资源保护）"
+    if [[ "$strict" == "1" ]]; then
+      ok "网络安全基线已生效（含严格模式：安全重定向 / TIME_WAIT / 内存保护）"
+    else
+      ok "网络安全基线已生效（syncookies / rp_filter / 重定向 / 资源保护）"
+    fi
     return 0
   fi
   warn "网络安全基线已写入，但当前未完全生效（部分内核可能不支持个别键）"
@@ -221,8 +292,14 @@ security_apply() {
   local failed=0 bbr_rc=0 f2b_state fw_state bbr_word="跳过"
 
   require_root
+  # 自动识别生产部署并默认启用严格基线；SECURITY_STRICT=0/1 可显式覆盖。
+  security_env_detect
+  local strict="${SECURITY_STRICT:-$SEC_ENV_DEPLOYED}"
+  [[ "$strict" == "1" ]] || strict=0
+  log "运行环境: ${SEC_ENV_PROFILE}（虚拟化=${SEC_ENV_VIRT} 云厂商=${SEC_ENV_CLOUD} 已部署=${SEC_ENV_DEPLOYED}）严格模式=${strict}"
+
   log "1/3 网络安全基线（sysctl）"
-  security_apply_sysctl || failed=$((failed + 1))
+  security_apply_sysctl "$strict" || failed=$((failed + 1))
 
   log "2/3 BBR 自动检测 / 自适应 / 优化"
   if bbr_optimize; then
@@ -265,6 +342,9 @@ security_apply() {
 
 security_status_json() {
   bbr_detect
+  security_env_detect
+  local strict="${SECURITY_STRICT:-$SEC_ENV_DEPLOYED}"
+  [[ "$strict" == "1" ]] || strict=0
   local bbr_eff=0 bbr_pers=0 warnings=() w jw="" f2b fw ssh_pw ssh_root
   bbr_effective && bbr_eff=1
   bbr_persisted && bbr_pers=1
@@ -287,8 +367,11 @@ security_status_json() {
     done
   fi
 
-  printf '{"time":"%s","bbr_supported":%s,"bbr_effective":%s,"bbr_persisted":%s,"cc":"%s","qdisc":"%s","kernel":"%s","virt":"%s","buffer_kb":%s,"sysctl_baseline":%s,"fail2ban":"%s","firewall":"%s","ssh_password_auth":"%s","ssh_root_login":"%s","warnings":[%s]}\n' \
+  printf '{"time":"%s","env":{"profile":"%s","virt":"%s","cloud":"%s","deployed":%s},"strict":%s,"bbr_supported":%s,"bbr_effective":%s,"bbr_persisted":%s,"cc":"%s","qdisc":"%s","kernel":"%s","virt":"%s","buffer_kb":%s,"sysctl_baseline":%s,"fail2ban":"%s","firewall":"%s","ssh_password_auth":"%s","ssh_root_login":"%s","warnings":[%s]}\n' \
     "$(date '+%Y-%m-%d %H:%M:%S')" \
+    "$(json_escape "$SEC_ENV_PROFILE")" "$(json_escape "$SEC_ENV_VIRT")" "$(json_escape "$SEC_ENV_CLOUD")" \
+    "$([[ "$SEC_ENV_DEPLOYED" -eq 1 ]] && echo true || echo false)" \
+    "$([[ "$strict" == "1" ]] && echo true || echo false)" \
     "$([[ "$BBR_SUPPORTED" -eq 1 ]] && echo true || echo false)" \
     "$([[ "$bbr_eff" -eq 1 ]] && echo true || echo false)" \
     "$([[ "$bbr_pers" -eq 1 ]] && echo true || echo false)" \
@@ -309,6 +392,9 @@ security_status() {
   fi
 
   bbr_detect
+  security_env_detect
+  local strict="${SECURITY_STRICT:-$SEC_ENV_DEPLOYED}"
+  [[ "$strict" == "1" ]] || strict=0
   local f2b fw ssh_pw ssh_root bbr_note
   bbr_note="不可用（$BBR_REASON）"
   [[ "$BBR_SUPPORTED" -eq 1 ]] && bbr_note="支持"
@@ -318,6 +404,7 @@ security_status() {
   ssh_root="$(security_ssh_value permitrootlogin)"
 
   echo "EasyPanel 服务器安全体检"
+  echo "  运行环境     : ${SEC_ENV_PROFILE}（虚拟化=${SEC_ENV_VIRT} 云厂商=${SEC_ENV_CLOUD} 已部署=${SEC_ENV_DEPLOYED}）严格模式=$strict"
   echo "  网络安全基线 : $(security_sysctl_applied && echo 已启用 || echo 未启用)  ($SECURITY_SYSCTL_FILE)"
   echo "  BBR          : $(bbr_effective && echo 已生效 || echo 未启用)  ${bbr_note}"
   echo "  当前网络参数 : congestion=${BBR_CC_CURRENT:-unknown} qdisc=${BBR_QDISC_CURRENT:-unknown}  缓冲=${BBR_BUFFER_KB}KB"
