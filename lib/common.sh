@@ -156,6 +156,28 @@ dotenv_get() {
   printf '%s' "$line"
 }
 
+# 原子写入 / 更新 .env 中的键（保留其它行；值按原样写入，用于 0/1、HH:MM 等简单值）
+dotenv_set() {
+  local key="$1" val="$2" file="${3:-.env}" dir tmp
+  [[ -f "$file" ]] || return 1
+  dir="$(dirname "$file")"
+  tmp="$(mktemp "$dir/.env.tmp.XXXXXX" 2>/dev/null)" || return 1
+  {
+    grep -v -E "^[[:space:]]*${key}[[:space:]]*=" "$file" 2>/dev/null || true
+    printf '%s=%s\n' "$key" "$val"
+  } >"$tmp" || {
+    rm -f "$tmp"
+    return 1
+  }
+  # .env 含口令，临时文件与最终文件都保持 0600
+  chmod 600 "$tmp" 2>/dev/null || true
+  if ! mv -f "$tmp" "$file" 2>/dev/null; then
+    rm -f "$tmp"
+    return 1
+  fi
+  return 0
+}
+
 # ───────────────────────── JSON 工具保障 ─────────────────────────
 # daemon.json 必须"合并"写入，因此需要 jq 或 python3。
 # 两者皆无时尝试安装（此时系统源应已由 mirror.sh 修好）；仍失败则 fail-closed。

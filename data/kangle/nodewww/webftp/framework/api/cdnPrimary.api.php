@@ -889,7 +889,9 @@ class CdnPrimaryAPI extends API
 			. "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin\n"
 			. '*/' . self::AUTO_SYNC_INTERVAL . ' * * * * root '
 			. escapeshellarg($php) . ' ' . escapeshellarg(self::CTL_SCRIPT)
-			. " sync >/dev/null 2>&1\n";
+			// --if-enabled：即使关闭时 unlink 失败（只读挂载 / 文件被占用），
+			// 残留任务也会先读 setting 再决定是否同步，避免开关关了仍在推送。
+			. " sync --if-enabled >/dev/null 2>&1\n";
 
 		$tmp = self::CRON_FILE . '.tmp.' . getmypid();
 

@@ -123,6 +123,7 @@ admin/view/default + vhost/view/default
   ├─ DNS 守护只读检查
   └─ platform_ctl health（DB/目录/cron/CDN 失败计数）
 ./ep.sh security [args] → security.sh（安全体检 / 一键加固 / BBR 优化与回滚）
+./ep.sh autoupdate on|off|status → auto-update.sh（写 .env + 立即装/卸 systemd timer / cron）
 ```
 
 **容器健康**

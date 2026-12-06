@@ -156,6 +156,7 @@ cd /opt/kangle-build
 ```bash
 ./ep.sh status          # Kangle / 面板 / MySQL / CDN / DNS / 自动更新 / 安全状态
 ./ep.sh reconcile       # 幂等重建 cron、校准自动更新、DNS 守护与面板健康
+./ep.sh autoupdate off  # 一键关闭每日自动更新（status / on 同理）
 ./security.sh           # 安全体检（只读）；加 --apply 一键加固
 ./tools/doctor.sh       # 容器 / 数据库 / 日志 / 磁盘 / 备份完整性
 ```
@@ -421,6 +422,7 @@ make site-sync                 # Makefile 封装
 | CDN 全量同步 / 清理缓存 | `./cdn.sh sync` / `./cdn.sh purge <url>` |
 | 平台聚合状态 / 机器可读 | `./ep.sh status` / `./ep.sh status --json` |
 | 幂等收敛 cron / 自动更新 / 健康 | `./ep.sh reconcile [--cdn]` |
+| 一键开关每日自动更新 | `./ep.sh autoupdate on\|off\|status` |
 | 部署体检（容器/DB/日志） | `./tools/doctor.sh` |
 | 系统源还原到修改前 | `./mirror.sh --restore` |
 | 删除 registry 加速 | `./mirror.sh --restore`（会一并移除 `registry-mirrors`）或手改 `/etc/docker/daemon.json` |

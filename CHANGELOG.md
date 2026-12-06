@@ -27,6 +27,9 @@
 - 新增 `tests/ui-test.sh`（39 项）覆盖资源存在性、主题单一来源、登录页结构、版本号与图表语法。
 
 ### Added
+- `ep.sh autoupdate on|off|status`：一键开关每日自动更新。开关同时写入 `.env`
+  （`AUTO_UPDATE`）并立即安装 / 移除 systemd timer 或 cron，`reconcile` 不会再
+  把用户手动关闭的自动更新重新装回；`lib/common.sh` 新增原子 `dotenv_set`。
 - 一键批量黑 / 白名单：站点 IP 黑名单与白名单页均新增「批量导入」文本框与
   「一键导入并启用」按钮，支持换行 / 逗号 / 分号 / 空格分隔，自动去重、跳过非法
   项、单次上限 500 条；导入即自动挂载对应 access 表并立即让 kangle 重载。
@@ -203,6 +206,9 @@
 - 固定基础镜像小版本：`centos:7.9.2009`、`mysql:8.0`。
 
 ### Fixed
+- CDN 自动同步的 cron 行只执行 `sync`，关闭开关依赖删除 `/etc/cron.d/ep_cdn_sync`；
+  该文件只读挂载 / 被占用导致删除失败时，任务仍会每 10 分钟继续推送。现 cron 行
+  改为 `sync --if-enabled`，执行前先读 setting 与节点数，关闭或零节点时静默跳过。
 - 站点黑名单新增 IP / URL 后没有调用 `updateVhostSyncseq`，面板已显示“禁止”但
   kangle 不会重新加载 access 链，规则要等下一次无关变更才生效；现新增/批量导入后
   立即重载。

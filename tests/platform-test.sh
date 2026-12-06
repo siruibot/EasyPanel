@@ -46,6 +46,25 @@ printf 'A="x y"\r\nB=\x27z\x27\r\nC=plain\r\n' > "$tmpd/env"
 ) && ok "dotenv_get 解析单引号" || bad "dotenv_get 单引号解析异常"
 rm -rf "$tmpd"
 has lib/compose.sh 'dotenv_get "\$1" .env' && ok ".env 读取统一走 dotenv_get" || bad ".env 读取仍重复实现"
+
+# ── dotenv_set：原地更新且不产生重复键 ──
+tmpd="$(mktemp -d 2>/dev/null || echo /tmp/ep-dotenv-set-test)"
+mkdir -p "$tmpd"
+printf 'A=1\nAUTO_UPDATE=1\nB=2\n' > "$tmpd/env"
+(
+  # shellcheck source=lib/common.sh
+  . "$ROOT/lib/common.sh"
+  dotenv_set AUTO_UPDATE 0 "$tmpd/env" || exit 1
+  [[ "$(dotenv_get AUTO_UPDATE "$tmpd/env")" == "0" ]] || exit 1
+  [[ "$(dotenv_get A "$tmpd/env")" == "1" ]] || exit 1
+  [[ "$(grep -c '^AUTO_UPDATE=' "$tmpd/env")" -eq 1 ]] || exit 1
+  [[ "$(stat -c %a "$tmpd/env" 2>/dev/null)" == "600" ]] || exit 1
+) && ok "dotenv_set 更新键、去重并保持 0600" || bad "dotenv_set 更新/去重/权限异常"
+rm -rf "$tmpd"
+
+has ep.sh 'autoupdate|auto-update)' && ok "ep.sh 提供 autoupdate 子命令" || bad "ep.sh 缺 autoupdate 子命令"
+has ep.sh 'dotenv_set AUTO_UPDATE 1' && ok "autoupdate on 持久化开关" || bad "autoupdate on 未写 .env"
+has ep.sh 'dotenv_set AUTO_UPDATE 0' && ok "autoupdate off 持久化开关" || bad "autoupdate off 未写 .env"
 has lib/common.sh 'prune_backups()' && ok "common 提供备份保留原语" || bad "common 缺 prune_backups"
 has lib/common.sh 'git_fetch_timeout()' && ok "common 提供带超时 git fetch" || bad "common 缺 git_fetch_timeout"
 has auto-update.sh 'git_fetch_timeout --prune' && ok "auto-update 限制 fetch 时长" || bad "auto-update fetch 无超时"

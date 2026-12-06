@@ -13,6 +13,7 @@
 #   ./ep.sh cdn [参数]          转调 cdn.sh（status / sync / autosync on|off ...）
 #   ./ep.sh dns [参数]          转调 dns.sh（--status / --ensure-guard / --set=...）
 #   ./ep.sh security [参数]     转调 security.sh（安全体检 / BBR / 一键加固）
+#   ./ep.sh autoupdate on|off|status  一键开关每日自动更新（持久化到 .env）
 #   ./ep.sh site-sync [参数]    转调 site-sync.sh（发布官网 / 差异检查 / 查看结果）
 #   ./ep.sh version             项目 / 面板 / 模式版本
 #
@@ -373,6 +374,31 @@ reconcile_cmd() {
   return 0
 }
 
+# 一键开关自动更新：既要改 .env（reconcile 依据它决定是否恢复调度），
+# 也要立即装 / 卸定时任务，避免「关了还跑、开了没任务」。
+autoupdate_cmd() {
+  local action="${1:-status}"
+
+  case "$action" in
+    status)
+      exec "$ROOT/auto-update.sh" --status
+      ;;
+    on|off)
+      [[ -f "$ROOT/.env" ]] || die "未找到 .env，请先执行 ./install.sh"
+      if [[ "$action" == "on" ]]; then
+        dotenv_set AUTO_UPDATE 1 "$ROOT/.env" || die "写入 .env 失败"
+        exec "$ROOT/auto-update.sh" --install-schedule
+      fi
+      dotenv_set AUTO_UPDATE 0 "$ROOT/.env" || die "写入 .env 失败"
+      "$ROOT/auto-update.sh" --remove-schedule || exit $?
+      ok "自动更新已关闭（AUTO_UPDATE=0）"
+      ;;
+    *)
+      die "用法: $0 autoupdate on|off|status"
+      ;;
+  esac
+}
+
 version_cmd() {
   local gitv="" pv=""
   ensure_php_bin
@@ -395,6 +421,7 @@ case "$cmd" in
   cdn)        exec "$ROOT/cdn.sh" "$@" ;;
   dns)        exec "$ROOT/dns.sh" "$@" ;;
   security)   exec "$ROOT/security.sh" "$@" ;;
+  autoupdate|auto-update) autoupdate_cmd "$@" ;;
   site-sync|sitesync) exec "$ROOT/site-sync.sh" "$@" ;;
   version)    version_cmd ;;
   -h|--help|help) usage ;;

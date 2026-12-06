@@ -25,11 +25,16 @@ include SYS_ROOT . '/runtime.php';
 
 $args = array_slice($_SERVER['argv'], 1);
 $json = false;
+$only_if_enabled = false;
 $rest = array();
 
 foreach ($args as $a) {
 	if ($a === '--json') {
 		$json = true;
+	}
+	else if ($a === '--if-enabled') {
+		// 仅 cron 使用：开关已关或没有辅节点时静默跳过，防止残留任务继续推送。
+		$only_if_enabled = true;
 	}
 	else if ($a === '-h' || $a === '--help') {
 		$rest[] = 'help';
@@ -154,6 +159,14 @@ case 'nodes':
 	exit(0);
 
 case 'sync':
+	if ($only_if_enabled) {
+		$st = apicall('cdnPrimary', 'autoSyncStatus', array());
+
+		if (!is_array($st) || empty($st['enabled']) || empty($st['nodes'])) {
+			exit(0);
+		}
+	}
+
 	$name = isset($rest[1]) ? $rest[1] : '';
 
 	if ($name !== '') {

@@ -1079,6 +1079,11 @@ has cdn.sh 'autosync' \
   && ok "宿主 cdn.sh 暴露 autosync" || bad "宿主 cdn.sh 未接线 autosync"
 has data/kangle/nodewww/webftp/admin/control/manynode.ctl.php "apicall('cdnPrimary', 'install_cron'" \
   && ok "节点增删后立即校准同步任务" || bad "节点增删后同步任务不收敛"
+# 关闭自动同步后即使 cron 文件删除失败，残留任务也必须先读开关再决定是否推送
+has data/kangle/nodewww/webftp/framework/api/cdnPrimary.api.php 'sync --if-enabled' \
+  && ok "CDN cron 任务带开关自检" || bad "CDN cron 任务关闭后仍可能推送"
+has data/kangle/nodewww/webftp/crontab/cdn_ctl.php "a === '--if-enabled'" \
+  && ok "cdn_ctl 识别 --if-enabled" || bad "cdn_ctl 忽略 --if-enabled"
 
 # 一键开关 / 配置按钮（面板侧）
 has data/kangle/nodewww/webftp/admin/control/manynode.ctl.php 'function autoSync' \
