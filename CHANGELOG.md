@@ -12,6 +12,15 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
+- `lib/common.sh` `daemon_json_get` 改用 `io.open`：python2 的内置 `open` 不支持
+  `encoding` 关键字，异常被 `except` 吞掉 → CentOS 7（仅 python2）上读取 daemon.json
+  永远返回空，调用方会误判键不存在。
+- `auto-update.sh --remove-schedule` 删除后回读确认：`rm -f` 在只读挂载 / 权限异常时
+  失败仍打印「已移除」，`ep.sh autoupdate off` 据此把 `.env` 写成关闭，实际每天仍在跑。
+- `kangle/entrypoint.sh` `mark_geo` 注入失败回落到 BEGIN 表头：老配置写成自闭合
+  `<mark_replace_ip .../>` 时 sed 无法匹配，此前只告警，地区封禁永远不生效。
+- `dns.sh` cloud-init 固化只在真正写入时提示：内容未变化（`write_if_changed` 返回 1）
+  不再打印「已固化」，避免每次 `--set` 都给出并不存在的动作。
 - `lib/os.sh` Debian 代号回退 `VERSION_CODENAME`：最小化 Debian 的 os-release 没有
   `UBUNTU_CODENAME`，也未安装 `lsb_release`（需先装包才能有），原实现直接 `die`，
   一键安装在最常见的 Debian 12 精简镜像上无法开始；现在优先读发行版自带代号。

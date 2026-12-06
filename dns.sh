@@ -652,8 +652,13 @@ if [[ "$DNS_MGR_CLOUDINIT" -eq 1 ]]; then
   ci="$ci$(printf '\n    timeout: 2')"
   ci="$ci$(printf '\n    attempts: 2')"
   ci="$ci$(printf '\n    rotate: true')"
-  write_if_changed "$CLOUDINIT_CONF" "$ci" 644 || true
-  ok "cloud-init resolv.conf 已固化（$CLOUDINIT_CONF）"
+  # write_if_changed 返回 1 表示内容未变化，失败会直接 die；
+  # 因此这里成功提示只在真正写入时给出，避免每次 --set 都虚报“已固化”。
+  if write_if_changed "$CLOUDINIT_CONF" "$ci" 644; then
+    ok "cloud-init resolv.conf 已固化（$CLOUDINIT_CONF）"
+  else
+    info "cloud-init 配置未变化（$CLOUDINIT_CONF）"
+  fi
 fi
 
 if [[ "$DNS_MGR_NETPLAN" -eq 1 ]]; then

@@ -234,6 +234,12 @@ remove_schedule() {
     systemctl daemon-reload >/dev/null 2>&1 || true
   fi
   rm -f "$CRON_FILE"
+  # 删除失败（/etc 只读挂载、权限异常）时不能报「已移除」：ep.sh autoupdate off
+  # 会据此认为已关闭，实际每天仍在跑。回读确认后再给结论。
+  if [[ -f "/etc/systemd/system/${UNIT_NAME}.timer" || -f "/etc/systemd/system/${UNIT_NAME}.service" || -f "$CRON_FILE" ]]; then
+    warn "定时任务文件未能完全删除，请手动检查 /etc/systemd/system/${UNIT_NAME}.* 与 $CRON_FILE"
+    return 1
+  fi
   ok "已移除自动更新定时任务（手动执行 ./auto-update.sh 仍可用）"
 }
 

@@ -196,6 +196,9 @@ grep -Fq 'DNS 守护未就绪且 chattr 锁定不可用' "$ROOT/dns.sh" \
 grep -Fq 'daemon.json 的 DNS 配置未能移除' "$ROOT/dns.sh" \
   && ok "dns --restore 清理 daemon.json 失败时告警" \
   || bad "daemon.json 清理失败会静默留下旧 DNS"
+grep -Fq 'cloud-init 配置未变化' "$ROOT/dns.sh" \
+  && ok "cloud-init 固化只在真正写入时提示" \
+  || bad "cloud-init 未变化仍虚报「已固化」"
 grep -Fq 'DNS 配置还原失败，已保留修改记录' "$ROOT/dns.sh" \
   && ok "dns --restore 逐文件还原失败时 fail-closed" \
   || bad "dns --restore 复制失败仍报还原完成并删除修改记录"

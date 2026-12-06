@@ -356,10 +356,12 @@ daemon_json_get() {
   else return 0
   fi
   "$py" - "$DAEMON_JSON" "$1" <<'PY'
-import json, sys, os
+import json, sys, os, io
 path, key = sys.argv[1], sys.argv[2]
 try:
-    with open(path, 'r', encoding='utf-8') as f:
+    # 必须用 io.open：python2 的内置 open 不接受 encoding 关键字，
+    # 会抛 TypeError 被下面 except 吞掉 → CentOS 7 上此处永远返回空。
+    with io.open(path, 'r', encoding='utf-8') as f:
         data = json.load(f) if os.path.getsize(path) else {}
     if isinstance(data, dict) and key in data:
         print(json.dumps(data[key], ensure_ascii=False))

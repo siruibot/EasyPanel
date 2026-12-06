@@ -487,21 +487,24 @@ GEODATA
         # 挂 BEGIN 首位时 X-Real-Ip  spoof 不生效，挂 mark_replace_ip 后正常）。
         # GNU sed 0,/re/ 只改首个匹配。config 无 mark_replace_ip（老配置）时
         # 回落插入首个 BEGIN 表头。
+        _geo_injected=0
         if grep -q 'mark_replace_ip' "$GEO_CFG"; then
             sed -i "0,/<\/mark_replace_ip>/s//<\/mark_replace_ip>\n\t\t\t\t<mark_geo  file='\/vhs\/kangle\/etc\/geo-ipdata.txt'  flush_time='86400' name='_geo' > <\/mark_geo>/" "$GEO_CFG" 2>/dev/null || true
             # 注入后回读确认：配置若写成自闭合 <mark_replace_ip .../>，上面的 sed 不会匹配，
             # 但 sed 仍返回 0。不校验就会打印「已注入」而地区封禁实际从未生效。
             if grep -q 'mark_geo' "$GEO_CFG"; then
+                _geo_injected=1
                 echo "[entrypoint] mark_geo chain injected after mark_replace_ip"
-            else
-                echo "[entrypoint] WARN: mark_geo injection failed (no matching </mark_replace_ip>)"
             fi
-        else
+        fi
+        if [ "$_geo_injected" -eq 0 ]; then
+            # 无 mark_replace_ip，或它是自闭合标签导致上面的 sed 无法匹配时，
+            # 回落到 BEGIN 表头插入——保证老配置也能启用地区封禁，而不是只告警。
             sed -i "0,/<table name='BEGIN'>/s//<table name='BEGIN'>\n\t\t\t<chain  action='continue' >\n\t\t\t\t<mark_geo  file='\/vhs\/kangle\/etc\/geo-ipdata.txt'  flush_time='86400' name='_geo' > <\/mark_geo>\n\t\t\t<\/chain>/" "$GEO_CFG" 2>/dev/null || true
             if grep -q 'mark_geo' "$GEO_CFG"; then
-                echo "[entrypoint] mark_geo chain injected at BEGIN head (no mark_replace_ip present)"
+                echo "[entrypoint] mark_geo chain injected at BEGIN head (no matching </mark_replace_ip>)"
             else
-                echo "[entrypoint] WARN: mark_geo injection failed (no matching <table name='BEGIN'>)"
+                echo "[entrypoint] WARN: mark_geo injection failed (no matching </mark_replace_ip> or <table name='BEGIN'>)"
             fi
         fi
     fi
