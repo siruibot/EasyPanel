@@ -957,6 +957,46 @@ grep -Fq 'exit($problems > 0 ? 1 : 0)' "$ROOT/data/kangle/nodewww/webftp/framewo
 grep -Fq '++$problems' "$ROOT/data/kangle/nodewww/webftp/framework/cronresync.php" \
   && ok "cronresync 汇总各单元失败" \
   || bad "cronresync 未汇总单元失败"
+grep -Fq "is_array(\$rr) && isset(\$rr['success'])" \
+     "$ROOT/data/kangle/nodewww/webftp/framework/cronresync.php" \
+  && ok "cronresync 识别结构化失败（certtask）" \
+  || bad "cronresync 忽略 certtask 结构化失败"
+
+# restore_latest 是 mirror.sh 失败回滚依赖的公共原语（此前只写在注释里，未实现）
+if grep -Fq 'restore_latest()' "$ROOT/lib/common.sh"; then
+  ok "common.sh 实现 restore_latest"
+else
+  bad "common.sh 缺少 restore_latest（mirror.sh 回滚会静默失效）"
+fi
+_rl="$(mktemp -d 2>/dev/null)"
+if [[ -n "$_rl" ]]; then
+  printf 'original\n' > "$_rl/sources.list"
+  (
+    export STATE_DIR="$_rl/state"
+    . "$ROOT/lib/common.sh"
+    backup_path "$_rl/sources.list" >/dev/null 2>&1
+    printf 'mirror\n' > "$_rl/sources.list"
+    restore_latest "$_rl/sources.list"
+  )
+  if [[ "$(cat "$_rl/sources.list" 2>/dev/null)" == "original" ]]; then
+    ok "restore_latest 还原最早备份内容"
+  else
+    bad "restore_latest 未还原原始内容"
+  fi
+  rm -rf "$_rl"
+fi
+
+# bash 4.2（CentOS 7）空数组展开兼容
+grep -Fq 'if (( ${#warnings[@]} > 0 )); then' "$ROOT/lib/security.sh" \
+  && ok "security 状态对空 warnings 数组做长度保护" \
+  || bad "security 空 warnings 数组在 bash 4.2 下会 unbound"
+
+# DNS 守护脚本原子写入
+if grep -Fq 'dns_render_guard "$VALID" "$mode" "$GUARD_LOG" > "$GUARD_BIN"' "$ROOT/dns.sh"; then
+  bad "dns.sh 仍以非原子方式写守护脚本"
+else
+  ok "dns.sh 守护脚本改为原子写入"
+fi
 
 # 语法校验（宿主有 php 时）
 if command -v php >/dev/null 2>&1; then

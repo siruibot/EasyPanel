@@ -176,6 +176,17 @@
 - 固定基础镜像小版本：`centos:7.9.2009`、`mysql:8.0`。
 
 ### Fixed
+- `lib/common.sh` 文档声明提供 `restore_latest`，但实际未实现；`mirror.sh` 在
+  `apt-get update` 失败后调用它回滚 `/etc/apt/sources.list` 时是 127 空操作（被 `|| true`
+  吞掉），系统源会停留在不可用的镜像源上。现实现该原语：取最早备份、先临时复制再替换。
+- `lib/security.sh` 的 JSON 状态在 `warnings` 为空数组时执行 `"${warnings[@]}"`：
+  bash 4.2（CentOS 7）在 `set -u` 下会报 unbound variable，`./ep.sh status` 的安全段
+  直接失败。现先判断数组长度再遍历（与 install.sh 的 `EXTRA_PHP` 写法一致）。
+- `framework/cronresync.php` 只把 `install_cron` 返回 `false` 视为失败，而
+  `certtask` 返回 `array('success'=>false,'msg'=>...)`，结构化失败仍被当成功。
+  现统一归一化并按失败计数（同时输出 msg 便于排查）。
+- `dns.sh` 生成的守护脚本直接 `> $GUARD_BIN` 写入：磁盘满 / 中断会留下半截脚本，
+  守卫定时器随后执行损坏脚本且不恢复 DNS。现改用 `atomic_write` 原子替换。
 - `lib/panel.sh` 的登录检查在 `mktemp` 失败时回落到固定路径 `/tmp/ep_install_cookie.txt`
   与 `/dev/null`：前者含会话 cookie，固定名 + 默认权限会让同机用户读取，预置同名符号
   链接还会把写入重定向到任意文件。现改为临时文件创建失败即判定登录检查失败（fail-closed）。

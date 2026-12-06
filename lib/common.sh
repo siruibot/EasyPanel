@@ -364,6 +364,30 @@ backup_path() {
   echo "$dst"
 }
 
+# restore_latest <path>
+# 把 backup_path 保存的**最早**一份备份还原回原路径（首次修改前的原始内容）。
+# 不能取最新：重复执行换源 / 修改会堆积多份备份，最新那份可能已是修改后的内容。
+# 先复制到同目录临时名，成功后再替换原路径：避免复制失败（磁盘满/权限）时
+# 原文件/目录已被删除，导致 apt/yum 等立即不可用。
+restore_latest() {
+  local src="${1:-}" base bak tmp
+  [[ -n "$src" ]] || return 1
+  base="$(basename "$src")"
+  bak="$(ls -1tr "$STATE_DIR/${base}.bak."* 2>/dev/null | head -1 || true)"
+  [[ -n "$bak" ]] || return 1
+  tmp="${src}.ep-restore.$$"
+  rm -rf "$tmp" 2>/dev/null || true
+  cp -a "$bak" "$tmp" 2>/dev/null || { rm -rf "$tmp" 2>/dev/null || true; return 1; }
+  if [[ -e "$src" || -L "$src" ]]; then
+    rm -rf "$src" 2>/dev/null || true
+  fi
+  if ! mv "$tmp" "$src" 2>/dev/null; then
+    rm -rf "$tmp" 2>/dev/null || true
+    return 1
+  fi
+  return 0
+}
+
 # prune_backups <dir> <keep> [pattern]
 # 按修改时间仅保留最近 keep 个匹配文件，并同步删除同名 .sha256。
 # 用于升级备份与站点发布备份，避免定时自动更新把磁盘累积占满。

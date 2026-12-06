@@ -269,9 +269,13 @@ security_status_json() {
   [[ "$ssh_root" == "yes" ]] && warnings+=("SSH 允许 root 密码登录，建议改为 prohibit-password")
   [[ "$f2b" == "absent" ]] && warnings+=("未安装 fail2ban")
 
-  for w in "${warnings[@]}"; do
-    jw="${jw}${jw:+,}\"$(json_escape "$w")\""
-  done
+  # bash 4.2（CentOS 7）在 set -u 下对空数组展开 "${arr[@]}" 会报 unbound variable，
+  # 因此先判断长度再遍历（与 install.sh 的 EXTRA_PHP 处理保持一致）。
+  if (( ${#warnings[@]} > 0 )); then
+    for w in "${warnings[@]}"; do
+      jw="${jw}${jw:+,}\"$(json_escape "$w")\""
+    done
+  fi
 
   printf '{"time":"%s","bbr_supported":%s,"bbr_effective":%s,"bbr_persisted":%s,"cc":"%s","qdisc":"%s","kernel":"%s","virt":"%s","buffer_kb":%s,"sysctl_baseline":%s,"fail2ban":"%s","firewall":"%s","ssh_password_auth":"%s","ssh_root_login":"%s","warnings":[%s]}\n' \
     "$(date '+%Y-%m-%d %H:%M:%S')" \

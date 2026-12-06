@@ -525,8 +525,11 @@ GUARD_MODE="alert"
 [[ "$CHATTR_OK" -eq 0 ]] && GUARD_MODE="enforce"
 install_guard() {
   local mode="$1"
-  dns_render_guard "$VALID" "$mode" "$GUARD_LOG" > "$GUARD_BIN"
-  chmod 755 "$GUARD_BIN" 2>/dev/null || true
+  # 原子写入：直接 `>` 在磁盘满 / 中断时会留下半截脚本，守护定时器随后执行损坏脚本。
+  if ! dns_render_guard "$VALID" "$mode" "$GUARD_LOG" | atomic_write "$GUARD_BIN" 0755; then
+    warn "写入守护脚本 $GUARD_BIN 失败（磁盘/权限），跳过守护安装"
+    return 1
+  fi
   if need_cmd systemctl && [[ -d /etc/systemd/system ]]; then
     cat > "$GUARD_SERVICE" <<EOF
 [Unit]

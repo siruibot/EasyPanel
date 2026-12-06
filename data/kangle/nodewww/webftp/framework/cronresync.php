@@ -77,9 +77,17 @@ foreach (array('healthprobe', 'certtask', 'remotestorage') as $mod) {
 	}
 
 	$rr = @apicall($mod, 'install_cron', array());
-	echo '[cronresync] ' . $mod . ' install_cron: ' . ($rr === false ? 'FAILED' : 'ok') . "\n";
+	// 各单元返回约定不一致：healthprobe/remotestorage 返回 bool，certtask 返回
+	// array('success'=>false,'msg'=>...)。只判 `=== false` 会把 certtask 的
+	// 结构化失败当成成功，这里统一归一化。
+	$mod_ok = !($rr === false || (is_array($rr) && isset($rr['success']) && $rr['success'] === false));
+	echo '[cronresync] ' . $mod . ' install_cron: ' . ($mod_ok ? 'ok' : 'FAILED') . "\n";
 
-	if ($rr === false) {
+	if (!$mod_ok) {
+		if (is_array($rr) && !empty($rr['msg'])) {
+			echo '[cronresync]   ' . $rr['msg'] . "\n";
+		}
+
 		++$problems;
 	}
 }
