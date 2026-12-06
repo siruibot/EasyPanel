@@ -4,9 +4,9 @@ class RecordControl extends Control
 {
 	public function recordDel()
 	{
-		$arr['id'] = intval($_REQUEST['id']);
-		$arr['domain'] = trim($_REQUEST['domain']);
-		$arr['name'] = trim($_REQUEST['name']);
+		$arr['id'] = intval(filterParam(isset($_REQUEST['id']) ? $_REQUEST['id'] : '', 'int'));
+		$arr['domain'] = filterParam(isset($_REQUEST['domain']) ? $_REQUEST['domain'] : '', 'param');
+		$arr['name'] = filterParam(isset($_REQUEST['name']) ? $_REQUEST['name'] : '', 'param');
 
 		if (!$arr['name']) {
 			$arr['name'] = '@';
@@ -21,14 +21,16 @@ class RecordControl extends Control
 
 	public function domainDig()
 	{
-		$domain = $_REQUEST['name'] . '.' . $_REQUEST['domain'];
+		$name = filterParam(isset($_REQUEST['name']) ? $_REQUEST['name'] : '', 'param');
+		$domain = filterParam(isset($_REQUEST['domain']) ? $_REQUEST['domain'] : '', 'param');
 		$json['code'] = 404;
 
-		if (!$domain) {
+		// 原实现用拼接结果判断空值，'.' 永远为真；改为校验域名主体。
+		if ($domain === '') {
 			exit(json_encode($json));
 		}
 
-		$dig = apicall('bind', 'domainDig', array($domain));
+		$dig = apicall('bind', 'domainDig', array($name . '.' . $domain));
 
 		if ($dig === false) {
 			$json['code'] = 400;

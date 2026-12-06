@@ -176,6 +176,11 @@
 - 固定基础镜像小版本：`centos:7.9.2009`、`mysql:8.0`。
 
 ### Fixed
+- 管理端 DNS 解析页的错误提示写成了 `m.innterHTML`（正确为 `innerHTML`），查询失败时
+  只弹出一个空提示框；解析结果又用 `.html()` 直出外部 DNS 文本，存在被当作 HTML 执行
+  的风险。现改为 `textContent` / `.text()`，并说明为纯文本渲染。删除与查询请求的
+  `domain`/`name` 改为对象编码（jQuery 自动 `encodeURIComponent`），特殊字符不再截断
+  请求；`domainDig` 的空值判断由「拼接后的 `.` 恒真」改为校验域名主体。
 - 分页列表总数恒为 0：`records.dao.php` 与 `slaves.dao.php` 的 `PageList` 方法把 `$count`
   声明成了值参数，控制器传入的引用在函数返回时被丢弃，列表能显示但页码始终是 `0/0`，
   翻页链接失效。现改为 `&$count`，与 `domains/servers/views` 一致。

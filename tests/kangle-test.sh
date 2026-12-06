@@ -532,6 +532,18 @@ grep -Fq "isset(\$flows[0]['t'])" "$ROOT/data/kangle/nodewww/webftp/admin/contro
 has data/kangle/nodewww/webftp/vhost/control/flow.ctl.php '$t_type = filterParam' \
   && ok "站点流量参数已做标量过滤" || bad "站点流量参数仍直接读 \$_REQUEST"
 
+# DNS 解析页：错误提示拼写与请求参数编码
+RECORD_JS="$ROOT/data/kangle/nodewww/webftp/admin/view/default/scripts/record.js"
+if grep -Fq 'innterHTML' "$RECORD_JS"; then
+  bad "DNS 解析错误提示仍写错属性名（innterHTML）"
+else
+  grep -Fq 'textContent' "$RECORD_JS" && ok "DNS 解析错误提示可正常显示" || bad "DNS 解析错误提示缺失"
+fi
+grep -Fq 'data:{domain: domain, name: name}' "$RECORD_JS" \
+  && ok "DNS 查询参数按对象编码" || bad "DNS 查询参数未编码，特殊字符会截断"
+grep -Fq "filterParam(isset(\$_REQUEST['domain'])" "$ROOT/data/kangle/nodewww/webftp/admin/control/record.ctl.php" \
+  && ok "DNS 记录增删参数已做标量过滤" || bad "DNS 记录参数仍直接读 \$_REQUEST"
+
 # 真实运行 DAO::selectPage：非法排序字段不得拼出 ORDER BY，分页参数兜底
 if command -v php >/dev/null 2>&1; then
   out=$(php -r '

@@ -13,7 +13,7 @@ function record_del(id,domain,name)
 	$.ajax({
 		type:'post',
 		url: '?c=record&a=recordDel',
-		data:'id=' + id + '&domain=' + domain + '&name=' + name,
+		data:{id: id, domain: domain, name: name},
 		success:function(msg) {
 			if (msg != "成功") {
 				return alert(msg);
@@ -27,7 +27,7 @@ function domain_dig(domain,name)
 	$.ajax({
 		type:'get',
 		url: '?c=record&a=domainDig',
-		data:'domain=' + domain + '&name=' + name,
+		data:{domain: domain, name: name},
 		dataType:'json',
 		success:function(msg){
 				if (msg['code'] == 404) {
@@ -36,11 +36,12 @@ function domain_dig(domain,name)
 				var m = document.getElementById('msg');
 				if (msg['code'] != 200) {
 					//$("#msg").html("查询出错");
-					m.innterHTML = '查询出错';
+					m.textContent = '查询出错';
 					m.style.display = 'block';
 					return;
 				}
-				$("#msg").html(msg['dig']);
+				// 解析结果是外部 DNS 数据，按纯文本写入，避免被当成 HTML 执行
+				$("#msg").text(msg['dig'] == null ? '' : String(msg['dig']));
 				var o = "<input type=button value=关闭 onclick=close_piao('msg')>";
 				$("#msg").append(o);
 				m.style.display = 'block';
