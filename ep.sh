@@ -54,7 +54,17 @@ usage() {
 
 docker_state() {
   local c="$1" out
-  if ! command -v docker >/dev/null 2>&1 || ! docker inspect "$c" >/dev/null 2>&1; then
+  if ! command -v docker >/dev/null 2>&1; then
+    printf 'absent\t-'
+    return 0
+  fi
+  # 守护进程未运行时 inspect 同样失败：直接报 absent 会让监控以为面板从未安装，
+  # 运维会去找容器而不是修 Docker，因此单独标识 docker-down。
+  if ! docker info >/dev/null 2>&1; then
+    printf 'docker-down\t-'
+    return 0
+  fi
+  if ! docker inspect "$c" >/dev/null 2>&1; then
     printf 'absent\t-'
     return 0
   fi
@@ -161,12 +171,15 @@ status_cmd() {
 
   if [[ -z "$py" ]]; then
     [[ "$json" -eq 1 ]] && die "--json 需要 python3 或 python（jq 仅用于解析 daemon.json，不能生成状态 JSON）"
-    # 无 Python 时降级为最小文本输出
+    # 无 Python 时降级为最小文本输出；但退出码必须与 --json 口径一致，
+    # 否则编排/监控在缺 Python 的主机上永远收到 0，故障被判成健康。
+    local f_rc=0
+    [[ "$ks" == "running" ]] || f_rc=1
     echo "模式: $MODE  编排: $COMPOSE_FILE"
     echo "kangle: $ks/$kh  panel: $p3312  3311: $p3311"
     echo "详情: ./ep.sh status --json（需要 python3）"
     rm -rf "$tmp"
-    return 0
+    return "$f_rc"
   fi
 
   "$py" - "$tmp" "$json" <<'PY'
@@ -220,14 +233,20 @@ disk_free = num(meta.get("disk_free_kb")) * 1024
 disk_total = num(meta.get("disk_total_kb")) * 1024
 
 critical = []
-if meta.get("kangle_state") != "running":
-    critical.append("kangle 未运行")
-if meta.get("http_3312") == "000":
-    critical.append("面板端口 3312 不可达")
+# Docker 守护进程未运行时容器/端口状态全部不可判定，直接点明根因，
+# 避免同时堆出「kangle 未运行 / 端口不可达」误导排查方向。
+docker_down = meta.get("kangle_state") == "docker-down"
+if docker_down:
+    critical.append("Docker 守护进程未运行（无法判定容器与端口状态）")
+else:
+    if meta.get("kangle_state") != "running":
+        critical.append("kangle 未运行")
+    if meta.get("http_3312") == "000":
+        critical.append("面板端口 3312 不可达")
 # 全量模式下 MySQL 停止 / 反复重启同样属于故障（面板与 phpMyAdmin 都依赖它）。
 # 历史实现此处是空 pass，导致 --json 的 critical 永远不含 MySQL，监控据此判定「一切正常」。
 # absent 仍放行：兼容极旧部署（容器可能被手工重命名）与外置数据库场景。
-if meta.get("mode") == "full" and meta.get("mysql_state") not in ("running", "absent"):
+if not docker_down and meta.get("mode") == "full" and meta.get("mysql_state") not in ("running", "absent"):
     critical.append("MySQL 未运行（%s）" % (meta.get("mysql_state") or "未知"))
 
 out = {

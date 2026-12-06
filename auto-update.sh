@@ -362,7 +362,10 @@ run_update() {
 
   [[ "$EUID" -eq 0 ]] || die "自动升级需要 root 权限（需要操作 Docker）。"
 
-  # 不与手动升级并发：优先探测 upgrade.sh 的 flock，缺失时退回进程扫描
+  # 不与手动升级并发：探测 upgrade.sh 的 flock，缺失时退回进程扫描。
+  # 注意必须「持有」锁直到升级结束：历史实现探测后立即关闭 fd，flock 随之释放，
+  # 两个自动更新（cron 与手动）可同时通过检测，随后 upgrade.sh 自身加锁失败，
+  # 被误计为一次升级失败，最终耗尽 MAX_FAILED_RETRIES 而停更。
   UPGRADE_LOCK="$STATE_DIR/upgrade.lock"
   if command -v flock >/dev/null 2>&1; then
     exec 8>"$UPGRADE_LOCK"
@@ -372,7 +375,8 @@ run_update() {
       write_status "skipped" "" "upgrade already running"
       return 0
     fi
-    exec 8>&-
+    # 锁已由本进程持有，告知 upgrade.sh 跳过重复加锁（但仍需正常拉取）
+    export UPGRADE_LOCK_HELD=1
   elif command -v pgrep >/dev/null 2>&1 && pgrep -f '(^|/)upgrade\.sh( |$)' >/dev/null 2>&1; then
     warn "检测到 upgrade.sh 正在运行，本次跳过。"
     write_status "skipped" "" "upgrade already running"
@@ -380,7 +384,11 @@ run_update() {
   fi
 
   log "发现新提交：$(git rev-parse --short "$LOCAL_HEAD") -> $(git rev-parse --short "$REMOTE_HEAD")，开始升级..."
-  if ./upgrade.sh --yes; then
+  local up_rc=0
+  ./upgrade.sh --yes || up_rc=$?
+  # 升级结束即释放共享锁，后续 sync_site 不再占用 upgrade.lock
+  exec 8>&- 2>/dev/null || true
+  if [[ "$up_rc" -eq 0 ]]; then
     rm -f "$FAILED_FILE"
     ok "自动更新完成：$(git rev-parse --short HEAD)"
     write_status "success" "$(git rev-parse --short HEAD)" "updated from $(git rev-parse --short "$LOCAL_HEAD")"
@@ -388,7 +396,7 @@ run_update() {
     sync_site
     return 0
   else
-    local code=$?
+    local code="$up_rc"
     local attempts=$((FAILED_ATTEMPTS + 1))
     printf '%s %s\n' "$REMOTE_HEAD" "$attempts" > "$FAILED_FILE" 2>/dev/null || true
     warn "自动更新失败（exit=$code，第 ${attempts}/${MAX_FAILED_RETRIES} 次），upgrade.sh 已按自身流程回滚。"

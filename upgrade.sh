@@ -113,8 +113,9 @@ fi
 [[ -f .env ]] || die "未找到 .env（compose env_file 依赖它）。请先运行 install.sh 完成安装，或从备份恢复 .env。"
 
 # 升级互斥锁：避免自动更新与手动升级同时停机 / 重建
-# 自更新（INNER=1）由外层进程继承同一把锁，不重复加锁
-if [[ "$INNER" -ne 1 && "$EUID" -eq 0 ]] && command -v flock >/dev/null 2>&1; then
+# 自更新（INNER=1）由外层进程继承同一把锁；自动更新（UPGRADE_LOCK_HELD=1）
+# 已在调用前持有同一锁文件，也不重复加锁（重复加锁会让自身被判成「已有任务在运行」）。
+if [[ "$INNER" -ne 1 && "${UPGRADE_LOCK_HELD:-0}" != "1" && "$EUID" -eq 0 ]] && command -v flock >/dev/null 2>&1; then
   ensure_state_dir
   exec 8>"$STATE_DIR/upgrade.lock"
   flock -n 8 || die "已有升级或自动更新正在运行，请稍后重试。"

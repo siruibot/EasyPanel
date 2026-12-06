@@ -244,6 +244,21 @@ has upgrade.sh 'BACKUP_TARGETS+=(".install_mode")' \
 has lib/compose.sh 'dev/tcp/127.0.0.1/' \
   && ok "wait_port 无 curl 时回退 /dev/tcp" \
   || bad "无 curl 时端口探测空等并误触发回滚"
+has ep.sh 'docker-down' \
+  && ok "ep status 区分 Docker 停机与容器缺失" \
+  || bad "Docker 守护进程停机被报成容器不存在"
+has ep.sh 'Docker 守护进程未运行（无法判定容器与端口状态）' \
+  && ok "ep status 指明 Docker 停机为根因" \
+  || bad "Docker 停机时仍堆出容器/端口故障，误导排查"
+has ep.sh '缺 Python 的主机上永远收到 0' \
+  && ok "ep status 文本降级退出码与 JSON 一致" \
+  || bad "缺 Python 时状态永远返回 0，故障被判成健康"
+has auto-update.sh 'UPGRADE_LOCK_HELD=1' \
+  && ok "自动更新持锁执行升级（消除探测后释放的竞态）" \
+  || bad "探测后立即释放锁，并发升级会被误计为失败"
+has upgrade.sh 'UPGRADE_LOCK_HELD' \
+  && ok "upgrade 支持外层已持锁时跳过重复加锁" \
+  || bad "外层持锁时 upgrade 仍重复加锁，必然自锁失败"
 has site-sync.sh 'rc <= 1' \
   && ok "site-sync 无 rsync 时区分「有差异」与「比较失败」" \
   || bad "diff 比较失败仍被当成无差异（静默不发布）"

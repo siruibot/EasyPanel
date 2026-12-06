@@ -12,6 +12,15 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
+- `ep.sh status` 区分 Docker 守护进程停机与容器缺失：此前 inspect 失败一律报
+  `absent`，监控会把「Docker 没起来」当成「面板从未安装」，同时堆出「kangle 未运行 /
+  端口不可达」，误导排查方向；现在单独上报 `docker-down` 并点明根因。
+- `auto-update.sh` 持有 `upgrade.lock` 直至升级结束：此前探测后立即关闭 fd，flock
+  随之释放，cron 与手动自动更新可能同时通过检测，随后 `upgrade.sh` 自身加锁失败，
+  被误计为一次升级失败，最终耗尽 `MAX_FAILED_RETRIES` 后停止更新。
+- `upgrade.sh` 支持 `UPGRADE_LOCK_HELD=1`：外层已持锁时跳过重复加锁，避免自锁。
+- `ep.sh status` 无 Python 的文本降级模式按 critical 返回非 0：此前恒定返回 0，
+  精简主机上的编排/监控永远收到「健康」。
 - `lib/dns.sh` 守护还原回读 `mv` 结果：`chattr` 缺失但 resolv.conf 已被 `+i` 锁定时
   原子替换会失败，历史实现无论成败都记「已还原」，自动修复实际未生效且无人察觉。
 - `dns.sh` cron 分支先确认 cron 守护再写 `/etc/cron.d`：此前面包目录存在就落盘，
