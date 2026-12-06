@@ -268,7 +268,14 @@ class BindAPI extends API
 				$this->setErrorMsg("打开文件失败:" . $view_tmp_file . " line " . 301);
 				return false;
 			}
-			fwrite($fp, $str);
+			// 磁盘满时 fwrite 会短写，截断的 zone 若恰好停在记录边界，
+			// checkZone 仍会通过并发布出去；先校验写入长度。
+			if (fwrite($fp, $str) !== strlen($str)) {
+				fclose($fp);
+				@unlink($view_tmp_file);
+				$this->setErrorMsg("写入 zone 临时文件不完整:" . $view_tmp_file . " line " . 301);
+				return false;
+			}
 			fclose($fp);
 			$check = $this->checkZone($domain, $view_tmp_file);
 			if ($check === false) {
@@ -295,7 +302,12 @@ class BindAPI extends API
 			$this->setErrorMsg("打开文件失败: " . $domain_dir . "/" . $view . " line " . 328);
 			return false;
 		}
-		fwrite($fp, $str);
+		if (fwrite($fp, $str) !== strlen($str)) {
+			fclose($fp);
+			@unlink($domain_dir . "/" . $view);
+			$this->setErrorMsg("写入 zone 文件不完整: " . $domain_dir . "/" . $view . " line " . 328);
+			return false;
+		}
 		fclose($fp);
 		return true;
 	}
@@ -374,7 +386,13 @@ class BindAPI extends API
 			$this->setErrorMsg("打开文件失败" . $record_file . " line " . 429);
 			return false;
 		}
-		fwrite($fp, $string);
+		// 短写的 include 文件会让 named 拒绝加载整份配置，原实现直接提示成功。
+		if (fwrite($fp, $string) !== strlen($string)) {
+			fclose($fp);
+			@unlink($record_file);
+			$this->setErrorMsg("写入 zone 配置不完整" . $record_file . " line " . 429);
+			return false;
+		}
 		fclose($fp);
 		$this->rndcReload();
 		if ($master == null) {
@@ -555,7 +573,12 @@ class BindAPI extends API
 			$this->setErrorMsg("打开文件失败:" . $this->domain_config_dir . "/" . $this->rndc_config . " line " . 626);
 			return false;
 		}
-		fwrite($fp, $str);
+		if (fwrite($fp, $str) !== strlen($str)) {
+			fclose($fp);
+			@unlink($this->domain_config_dir . "/" . $this->rndc_config);
+			$this->setErrorMsg("写入 rndc 配置不完整:" . $this->domain_config_dir . "/" . $this->rndc_config . " line " . 626);
+			return false;
+		}
 		fclose($fp);
 		return true;
 	}
@@ -591,7 +614,12 @@ class BindAPI extends API
 			$this->setErrorMsg("不能打开文件" . $name_file . " line " . 669);
 			return false;
 		}
-		fwrite($fp, $string);
+		if (fwrite($fp, $string) !== strlen($string)) {
+			fclose($fp);
+			@unlink($name_file);
+			$this->setErrorMsg("写入 named 配置不完整" . $name_file . " line " . 669);
+			return false;
+		}
 		fclose($fp);
 		return true;
 	}

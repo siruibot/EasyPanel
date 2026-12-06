@@ -95,6 +95,12 @@
   原实现吞掉每个 `unlink` 失败并返回 `true`，残留的旧 `.002/.003` 会与新下载的
   `.001` 混在一起被 7z 解压，恢复出损坏数据；现返回真实清理结果，`restoreMysqlInc`
   与 `wgetFtpfile()` 在清理失败时明确中止。
+- `framework/api/webapp.api.php` 修复 XML 解析死循环：遍历 `childNodes` 时遇到
+  空白文本节点 `continue` 却不递增下标，远端返回带格式化缩进的 XML 会让接口在
+  `while (true)` 中挂死直到超时；同时缺 `<result>` 节点时明确失败而非致命错误。
+- `framework/api/bind.api.php` 的 zone / record.conf / named.conf / rndc.conf
+  写入校验完整长度：`fwrite` 短写会被直接发布，named 拒绝加载整份配置，
+  原实现仍返回成功；临时 zone 文件短写也可能通过 `checkZone`，现一律中止并清理。
 - `admin/control/security.ctl.php` 面板证书 / 私钥写入校验完整长度：磁盘满时
   `file_put_contents` 返回已写字节数而非 `false`，截断的证书会让面板 TLS 直接
   失效，原实现仍提示「保存成功」。

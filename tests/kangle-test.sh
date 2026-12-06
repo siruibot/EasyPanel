@@ -1624,6 +1624,15 @@ grep -Fq 'Call to a member function get() on bool' "$ROOT/data/kangle/nodewww/we
   && ok "check_ent 调用失败不再 fatal 打断备份" \
   || bad "whm 调用失败时在 bool 上调用 get() 致命错误"
 
+grep -Fq '带格式化的 XML 会让本接口在 while(true) 中无限循环' "$ROOT/data/kangle/nodewww/webftp/framework/api/webapp.api.php" \
+  && ok "webapp 解析不再因空白文本节点死循环" \
+  || bad "webapp 遍历 XML 遇到文本节点不推进下标，接口挂死"
+
+grep -Fq '写入 zone 文件不完整' "$ROOT/data/kangle/nodewww/webftp/framework/api/bind.api.php" \
+  && grep -Fq '写入 named 配置不完整' "$ROOT/data/kangle/nodewww/webftp/framework/api/bind.api.php" \
+  && ok "bind zone / named 配置短写会明确失败" \
+  || bad "bind 配置短写仍提示保存成功，DNS 无法加载"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

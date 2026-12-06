@@ -82,6 +82,13 @@ class WebappAPI extends API
 		}
 
 		$result_node = $whm->getElementsByTagName('result')->item(0);
+
+		// 远端返回缺少 <result> 时直接解引用会致命错误，改为明确失败。
+		if (!$result_node) {
+			$this->err_msg = 'invalid whm xml: no result node';
+			return false;
+		}
+
 		$status = $result_node->attributes->getNamedItem('status')->nodeValue;
 
 		if (intval($status) != 200) {
@@ -95,6 +102,9 @@ class WebappAPI extends API
 
 		while (true) {
 			$node = $nodes->item($i);
+			// 先自增：下方遇到空白文本节点会 continue，原实现不推进下标，
+			// 带格式化的 XML 会让本接口在 while(true) 中无限循环。
+			++$i;
 
 			if (!$node) {
 				break;
@@ -105,7 +115,6 @@ class WebappAPI extends API
 			}
 
 			$result[$node->nodeName] = $node->nodeValue;
-			++$i;
 		}
 
 		return $result;
