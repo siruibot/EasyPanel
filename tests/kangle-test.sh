@@ -709,6 +709,13 @@ grep -Fq 'cp .env.example .env' "$ROOT/Makefile" \
 grep -Fq -- '--env-file "$$envf"' "$ROOT/Makefile" \
   && ok "compose 校验使用 --env-file 不落地 .env" || bad "compose 校验未使用 --env-file"
 
+has tools/doctor.sh 'KANGLE_MODE=' \
+  && ok "doctor 回落到 .env 识别安装模式" || bad "doctor 仅认 .install_mode（老部署误报）"
+grep -Fq 'KANGLE_MODE=cdn' "$ROOT/Makefile" \
+  && ok "make backup 按 .env 识别 cdn 模式" || bad "make backup 老 CDN 部署会拉起全量编排"
+grep -Fq 'if [ "$$co" = "docker-compose.yml" ]' "$ROOT/Makefile" \
+  && ok "make backup 仅在 full 模式加载 override" || bad "make backup 在 cdn 模式仍加载 override"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

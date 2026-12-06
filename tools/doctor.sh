@@ -26,7 +26,15 @@ sec()  { printf '\n\033[1;36m== %s ==\033[0m\n' "$*"; }
 MODE="full"
 if [[ -f .install_mode ]]; then
   MODE="$(tr -d '[:space:]' < .install_mode)"
+elif [[ -f .env ]]; then
+  # 老部署可能没有 .install_mode；与 lib/common.sh 的 mode_detect 口径保持一致，
+  # 回落到 .env 的 KANGLE_MODE，避免 CDN-only 部署被当成全量模式误报。
+  MODE="$(grep -E '^[[:space:]]*KANGLE_MODE=' .env 2>/dev/null | tail -1 | cut -d= -f2- | tr -d '[:space:]"')"
 fi
+case "$MODE" in
+  cdn) ;;
+  *) MODE="full" ;;
+esac
 
 COMPOSE_FILE="docker-compose.yml"
 [[ "$MODE" == "cdn" ]] && COMPOSE_FILE="docker-compose.cdn.yml"

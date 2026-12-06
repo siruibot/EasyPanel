@@ -176,6 +176,10 @@
 - 固定基础镜像小版本：`centos:7.9.2009`、`mysql:8.0`。
 
 ### Fixed
+- 老部署（没有 `.install_mode`、只有 `.env` 的 `KANGLE_MODE=cdn`）下：`make backup` 只认
+  `.install_mode`，会按全量编排 `down/up` 并加载 `docker-compose.override.yml`，在
+  CDN-only 机器上意外拉起 MySQL / php-fpm；`tools/doctor.sh` 也会把 CDN 部署当成全量、
+  误报 `mysql8 容器不存在`。两处现与 `mode_detect` 口径一致，回落到 `.env` 的 `KANGLE_MODE`。
 - `make lint` / `make test` 的 `compose-config` 目标会把 `.env.example` 复制成 `.env`
   （口令占位 `kangle/kangle`）。与「重复安装沿用 .env」叠加后，在 CI / 开发机上跑过测试
   再安装会直接把面板装成弱口令。现 compose 校验改用 `--env-file`、不再落地 `.env`；
