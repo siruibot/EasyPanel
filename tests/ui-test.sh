@@ -139,6 +139,19 @@ has admin/view/default/common/head.html 'aria-expanded' \
   && ok "菜单按钮同步 aria-expanded" || bad "菜单按钮缺少 aria-expanded"
 has admin/view/default/common/head.html "e.key === 'Escape'" \
   && ok "Esc 可关闭移动端侧栏" || bad "移动端侧栏无法用 Esc 关闭"
+# 用户端与管理端保持一致：同样的开关按钮无障碍与 Esc 关闭
+has vhost/view/default/common/head.html 'aria-expanded' \
+  && ok "用户端菜单按钮同步 aria-expanded" || bad "用户端菜单按钮缺少 aria-expanded"
+has vhost/view/default/common/head.html 'aria-controls="epSidebar"' \
+  && ok "用户端菜单按钮关联侧栏" || bad "用户端菜单按钮缺少 aria-controls"
+has vhost/view/default/common/head.html "e.key === 'Escape'" \
+  && ok "用户端 Esc 可关闭侧栏" || bad "用户端侧栏无法用 Esc 关闭"
+# 页面不得重复定义 head.html 已提供的 #script 容器
+not_has vhost/view/default/speed/speedfrom.html "id='script'" \
+  && ok "带宽页未重复定义 #script" || bad "带宽页重复定义 #script"
+# 伪静态编辑表单应提交到 rewrites 控制器（多一个 s），否则回车提交会 404
+has vhost/view/default/rewrite.html "c=rewrites&a=edit" \
+  && ok "伪静态表单指向 rewrites 控制器" || bad "伪静态表单提交地址错误"
 
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"

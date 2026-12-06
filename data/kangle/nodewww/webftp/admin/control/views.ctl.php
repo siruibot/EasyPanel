@@ -7,6 +7,44 @@ class ViewsControl extends Control
 		return $this->_tpl->fetch('views/from.html');
 	}
 
+	// 处理「增加 DNS 线路」表单：views 表的 id 为 UNIQUE NOT NULL 且非自增，
+	// 手工新增需自行分配一个未占用的 id，否则 SQLite 会因 NOT NULL 拒绝写入。
+	public function viewsAdd()
+	{
+		$name = isset($_REQUEST['name']) ? trim($_REQUEST['name']) : '';
+		$desc = isset($_REQUEST['desc']) ? trim($_REQUEST['desc']) : '';
+		$key = isset($_REQUEST['key']) ? trim($_REQUEST['key']) : '';
+
+		if ($name === '' || !preg_match('/^[A-Za-z0-9_]{1,64}$/', $name)) {
+			exit('线路名称只能包含字母、数字或下划线');
+		}
+
+		if ($key === '') {
+			exit('key 不能为空');
+		}
+
+		$list = daocall('views', 'viewsList', array());
+		$next_id = 1;
+
+		if (is_array($list)) {
+			foreach ($list as $row) {
+				$id = intval(isset($row['id']) ? $row['id'] : 0);
+
+				if ($id >= $next_id) {
+					$next_id = $id + 1;
+				}
+			}
+		}
+
+		$arr = array('id' => $next_id, 'name' => $name, 'desc' => $desc, 'key' => $key);
+
+		if (!daocall('views', 'viewsAdd', array($arr))) {
+			exit('添加失败');
+		}
+
+		exit('成功');
+	}
+
 	public function getViewVersion()
 	{
 		$json = apicall('dnssync', 'getVersion', array());

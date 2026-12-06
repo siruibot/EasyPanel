@@ -31,24 +31,38 @@ document.addEventListener('DOMContentLoaded', function(){
   var overlay = document.getElementById('epSidebarOverlay');
   var toggles = document.querySelectorAll('.menu-toggle');
   var closeBtns = document.querySelectorAll('.sidebar-close');
+  function syncExpanded(){
+    var open = !!(sidebar && sidebar.classList.contains('is-open'));
+    toggles.forEach(function(btn){ btn.setAttribute('aria-expanded', open ? 'true' : 'false'); });
+  }
   function openSidebar(){
     if(!sidebar) return;
     sidebar.classList.add('is-open');
     if(overlay) overlay.classList.add('is-visible');
+    syncExpanded();
   }
   function closeSidebar(){
     if(!sidebar) return;
     sidebar.classList.remove('is-open');
     if(overlay) overlay.classList.remove('is-visible');
+    syncExpanded();
   }
   function toggleSidebar(){
     if(!sidebar) return;
     sidebar.classList.toggle('is-open');
     if(overlay) overlay.classList.toggle('is-visible');
+    syncExpanded();
   }
-  toggles.forEach(function(btn){ btn.addEventListener('click', toggleSidebar); });
+  toggles.forEach(function(btn){
+    btn.setAttribute('aria-expanded', 'false');
+    btn.addEventListener('click', toggleSidebar);
+  });
   closeBtns.forEach(function(btn){ btn.addEventListener('click', closeSidebar); });
   if(overlay) overlay.addEventListener('click', closeSidebar);
+  // Esc 关闭移动端侧栏，避免键盘用户被困在遮罩下
+  document.addEventListener('keydown', function(e){
+    if(e.key === 'Escape') closeSidebar();
+  });
 
   // Theme toggle
   var themes = ['auto', 'light', 'dark'];
@@ -212,7 +226,7 @@ document.addEventListener('DOMContentLoaded', function(){
   <div class="ep-main">
     <header class="ep-header">
       <div class="ep-breadcrumb">
-        <button type="button" class="menu-toggle" aria-label="切换菜单"><i data-lucide="menu"></i></button>
+        <button type="button" class="menu-toggle" aria-label="切换菜单" aria-expanded="false" aria-controls="epSidebar"><i data-lucide="menu"></i></button>
         <a href="?c=index&amp;a=main">首页</a>
         <span class="sep">/</span>
         <span class="current">{{$breadcrumb|default:'当前页面'}}</span>

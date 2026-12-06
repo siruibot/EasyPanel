@@ -149,6 +149,12 @@ else
   ok "备份无未初始化变量"
 fi
 
+# ── DNS 线路：管理端新增表单有对应处理方法 ──────────────
+has data/kangle/nodewww/webftp/admin/control/views.ctl.php 'public function viewsAdd' \
+  && ok "views 控制器提供 viewsAdd 处理" || bad "views 新增表单无处理方法"
+has data/kangle/nodewww/webftp/admin/control/views.ctl.php 'next_id' \
+  && ok "viewsAdd 自行分配主键 id" || bad "viewsAdd 未分配 id（NOT NULL 约束会失败）"
+
 # ── entrypoint 关键结构 ─────────────────────────────────
 has kangle/entrypoint.sh 'trap .*TERM' && ok "entrypoint 注册 TERM trap" || bad "entrypoint 缺 TERM trap"
 has kangle/entrypoint.sh 'kangle_running' && ok "entrypoint 有进程看护" || bad "entrypoint 缺进程看护"

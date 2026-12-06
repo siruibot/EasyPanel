@@ -33,7 +33,7 @@ class RewritesControl extends Control
 
 		$id = isset($_GET['id'])?intval($_GET['id']):0;
 		$paths = $this->getPathList($vhost);
-		if($paths[$id]){
+		if(isset($paths[$id])){
 			if($paths[$id] == '/'){
 				$file = $user['doc_root'] . '/.htaccess';
 			}else{
@@ -65,7 +65,7 @@ class RewritesControl extends Control
 		$id = isset($_POST['id'])?intval($_POST['id']):exit('请选择目录');
 		$content = isset($_POST['content'])?$_POST['content']:exit('请填写伪静态规则');
 		$paths = $this->getPathList($vhost);
-		if($paths[$id]){
+		if(isset($paths[$id])){
 			if($paths[$id] == '/'){
 				$dir = $user['doc_root'];
 			}else{
