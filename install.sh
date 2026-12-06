@@ -710,6 +710,11 @@ SITE_SYNC_ENABLED=$([[ -n "$SITE_SYNC_TARGET" ]] && echo 1 || echo 0)
 SITE_SYNC_SOURCE="$SITE_SYNC_SOURCE"
 SITE_SYNC_TARGET="$SITE_SYNC_TARGET"
 SITE_SYNC_KEEP="$SITE_SYNC_KEEP"
+
+# ── 面板会话 ──
+# 会话空闲超时（秒，0 = 关闭）；写入默认值是为了让升级 / doctor 的
+# 「.env 缺少模板变量」检查不再对全新安装产生永久性误报。
+EP_SESSION_IDLE=7200
 EOF
 ok ".env 已生成（权限 600）"
 

@@ -158,6 +158,8 @@ has add_php.sh '无法被 compose 解析' \
   && ok "add_php 覆盖 override 前先校验" || bad "add_php 可能写坏 override"
 has mirror.sh '无需推导 centos 路径' \
   && ok "mirror --check 区分 deb 系源推导" || bad "deb 系会显示 centos 推导假故障"
+grep -Fq 'EP_SESSION_IDLE=7200' "$ROOT/install.sh" \
+  && ok "生成的 .env 覆盖模板全部变量" || bad "全新安装会持续提示缺少 EP_SESSION_IDLE"
 
 # ── prune_backups：仅保留最近 N 份并清理 .sha256 ──
 bt="$(mktemp -d 2>/dev/null || echo /tmp/ep-prune-test)"

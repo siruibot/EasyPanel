@@ -7,6 +7,9 @@
 ## [Unreleased]
 
 ### Fixed
+- `install.sh` 生成的 `.env` 补写 `EP_SESSION_IDLE=7200`：模板 `.env.example` 里有
+  该键、面板 PHP 也以 7200 为默认，但安装从不写入，导致全新安装后 `upgrade.sh` /
+  `doctor` 每次都提示「缺少 .env 变量: EP_SESSION_IDLE」，属于永久性误报。
 - `mirror.sh --check` 不再在 Debian / Ubuntu 上打印 centos 路径推导：原先固定套用
   RHEL 的 `centos/$releasever` 校验，Ubuntu 24.04 会显示「repo=centos releasever=24 /
   不可用（需修正映射）」的假故障；deb 系改用官方仓库说明。
