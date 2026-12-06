@@ -7,6 +7,14 @@
 ## [Unreleased]
 
 ### Fixed
+- `lib/bbr.sh` 回滚补全：优化时会写 `tcp_mtu_probing` / `tcp_slow_start_after_idle` /
+  `tcp_notsent_lowat`，但 `--revert` 从未记录与恢复它们，回滚后仍残留优化值却提示
+  「已回滚」；现在首次优化前一并保存，回滚时按数值恢复。
+- `auto-update.sh --install-schedule` 在 cron 分支校验守护进程：写入 `/etc/cron.d`
+  后若系统没有 `cron` / `crond`，原实现仍报「已安装」，实际任务永不执行；现在返回
+  失败并明确提示，install.sh / reconcile 会将其计入告警。
+- `ep.sh status` 在 kangle 容器未运行时跳过 4 次端口探测（每次最长 3 秒），
+  避免停机状态下监控按 10s 超时抓取 status 一直超时；端口值仍统一为 000。
 - `mirror.sh --restore` 不再虚报成功：`daemon_json_del` 对「键不存在」也返回 0，
   原实现据此把 ok_any 置 1，即使没有任何备份也打印「已还原」退出 0；现在只有
   真实存在备份且还原成功才算成功，存在备份却还原失败时返回 1 并保留备份目录。

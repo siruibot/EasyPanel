@@ -190,8 +190,6 @@ EOF
     rm -f "$CRON_FILE" 2>/dev/null || true
     ok "已安装 systemd 定时器：每日 ${SCHED_TIME}（±10 分钟随机延迟，开机补跑）"
   else
-    command -v crond >/dev/null 2>&1 || command -v cron >/dev/null 2>&1 \
-      || warn "未检测到 cron，定时任务可能不会执行，请手动配置。"
     # 部分最小化系统（容器 / 精简镜像）没有 /etc/cron.d，先补齐目录，
     # 否则下面的重定向在 set -e 下直接失败，表现为「安装失败」却无明确原因。
     [[ -d /etc/cron.d ]] || mkdir -p /etc/cron.d 2>/dev/null \
@@ -203,6 +201,13 @@ PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 ${mm} ${hh} * * * root "${PROJECT_DIR}/auto-update.sh" >/dev/null 2>&1
 EOF
     chmod 644 "$CRON_FILE"
+    # 配置写进去不等于会执行：没有 cron 守护进程时任务永远不会跑。
+    # 与 dns.sh 守护安装同一口径，返回失败，让 install.sh / reconcile 明确告警，
+    # 而不是报「已安装」后每天静默不更新。
+    if ! need_cmd crond && ! need_cmd cron; then
+      warn "已写入 $CRON_FILE，但未检测到 cron/crond，任务不会执行；请安装 cron 或改用 systemd"
+      return 1
+    fi
     ok "已安装 cron 定时任务：每日 ${SCHED_TIME}"
   fi
   write_status "schedule" "$(git rev-parse --short HEAD 2>/dev/null || echo '')" "schedule installed at ${SCHED_TIME}"

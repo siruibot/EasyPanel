@@ -112,6 +112,14 @@ grep -Fq '脚本缺失、仓库被改坏或' "$ROOT/uninstall.sh" \
   && ok "卸载无条件清理自动更新调度" || bad "auto-update.sh 异常时调度会残留"
 grep -Fq '[[ "$SITE_SYNC_SOURCE" == /* ]] && _site_src="$SITE_SYNC_SOURCE"' "$ROOT/install.sh" \
   && ok "install 支持绝对路径 site-sync-source" || bad "install 误判绝对路径源目录"
+grep -Fq '但未检测到 cron/crond' "$ROOT/auto-update.sh" \
+  && ok "cron 缺失时自动更新不再报已安装" || bad "cron 缺失仍报调度安装成功"
+grep -Fq '容器未运行时端口必然不可达' "$ROOT/ep.sh" \
+  && ok "status 在容器停机时跳过端口探测" || bad "容器停机时 status 仍逐个超时探测"
+has lib/bbr.sh 'MTU_PROBING=%s' \
+  && ok "BBR 记录 mtu_probing 等附加键" || bad "BBR 回滚会残留优化参数"
+has lib/bbr.sh 'net.ipv4.tcp_slow_start_after_idle=$prev_ss' \
+  && ok "BBR 回滚恢复 slow_start_after_idle" || bad "BBR 回滚未恢复 slow_start_after_idle"
 
 # ── prune_backups：仅保留最近 N 份并清理 .sha256 ──
 bt="$(mktemp -d 2>/dev/null || echo /tmp/ep-prune-test)"

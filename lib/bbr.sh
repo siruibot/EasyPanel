@@ -157,6 +157,10 @@ bbr_save_prev() {
     printf 'WMEM_MAX=%s\n' "$(sysctl -n net.core.wmem_max 2>/dev/null || echo 0)"
     printf 'TCP_RMEM=%s\n' "$(sysctl -n net.ipv4.tcp_rmem 2>/dev/null | tr ' ' ',')"
     printf 'TCP_WMEM=%s\n' "$(sysctl -n net.ipv4.tcp_wmem 2>/dev/null | tr ' ' ',')"
+    # 优化时还会改这三个键；不记录就无法真正回滚（--revert 后仍残留优化值）。
+    printf 'MTU_PROBING=%s\n' "$(sysctl -n net.ipv4.tcp_mtu_probing 2>/dev/null || echo "")"
+    printf 'SLOW_START=%s\n' "$(sysctl -n net.ipv4.tcp_slow_start_after_idle 2>/dev/null || echo "")"
+    printf 'NOTSENT=%s\n' "$(sysctl -n net.ipv4.tcp_notsent_lowat 2>/dev/null || echo "")"
   } | atomic_write "$BBR_PREV_FILE" 0600
 }
 
@@ -231,6 +235,7 @@ enable_bbr() { bbr_optimize; }
 
 bbr_revert() {
   local prev_cc="" prev_qdisc="" prev_rmem="" prev_wmem="" prev_trmem="" prev_twmem="" line k v
+  local prev_mtu="" prev_ss="" prev_ns=""
   if [[ -f "$BBR_PREV_FILE" ]]; then
     while IFS='=' read -r k v; do
       case "$k" in
@@ -240,6 +245,9 @@ bbr_revert() {
         WMEM_MAX) prev_wmem="$v" ;;
         TCP_RMEM) prev_trmem="${v//,/ }" ;;
         TCP_WMEM) prev_twmem="${v//,/ }" ;;
+        MTU_PROBING) prev_mtu="$v" ;;
+        SLOW_START) prev_ss="$v" ;;
+        NOTSENT) prev_ns="$v" ;;
       esac
     done <"$BBR_PREV_FILE"
   fi
@@ -251,6 +259,10 @@ bbr_revert() {
   [[ -n "$prev_wmem" ]] && [[ "$prev_wmem" != "0" ]] && sysctl -w "net.core.wmem_max=$prev_wmem" >/dev/null 2>&1 || true
   [[ -n "$prev_trmem" ]] && sysctl -w "net.ipv4.tcp_rmem=$prev_trmem" >/dev/null 2>&1 || true
   [[ -n "$prev_twmem" ]] && sysctl -w "net.ipv4.tcp_wmem=$prev_twmem" >/dev/null 2>&1 || true
+  # 仅恢复数值型原值；空值代表采集失败，保持现状而不是写入非法内容
+  [[ "$prev_mtu" =~ ^[0-9]+$ ]] && sysctl -w "net.ipv4.tcp_mtu_probing=$prev_mtu" >/dev/null 2>&1 || true
+  [[ "$prev_ss" =~ ^[0-9]+$ ]] && sysctl -w "net.ipv4.tcp_slow_start_after_idle=$prev_ss" >/dev/null 2>&1 || true
+  [[ "$prev_ns" =~ ^[0-9]+$ ]] && sysctl -w "net.ipv4.tcp_notsent_lowat=$prev_ns" >/dev/null 2>&1 || true
 
   [[ -f "$BBR_PREV_FILE" ]] && mv -f "$BBR_PREV_FILE" "$BBR_PREV_FILE.restored" 2>/dev/null || true
   ok "BBR 配置已回滚（congestion=$(sysctl -n net.ipv4.tcp_congestion_control 2>/dev/null || echo -) qdisc=$(sysctl -n net.core.default_qdisc 2>/dev/null || echo -)）"

@@ -90,6 +90,18 @@ status_cmd() {
   IFS=$'\t' read -r ks kh <<<"$(docker_state "$CONTAINER")"
   IFS=$'\t' read -r ms mh <<<"$(docker_state "$MYSQL_CONTAINER")"
 
+  # 容器未运行时端口必然不可达：跳过 4 次 3 秒超时探测（总计可省十余秒），
+  # 否则监控按 10s 超时抓取 status 会一直超时。值统一为 000，critical 仍会报错。
+  local p80 p443 p3311 p3312
+  if container_running "$CONTAINER"; then
+    p80="$(port_code 'http://127.0.0.1/')"
+    p443="$(port_code_https 'https://127.0.0.1/')"
+    p3311="$(port_code 'http://127.0.0.1:3311/')"
+    p3312="$(port_code 'http://127.0.0.1:3312/')"
+  else
+    p80="000"; p443="000"; p3311="000"; p3312="000"
+  fi
+
   {
     printf 'generated_at\t%s\n' "$(date '+%Y-%m-%d %H:%M:%S')"
     printf 'mode\t%s\n' "$MODE"
@@ -99,10 +111,10 @@ status_cmd() {
     printf 'kangle_health\t%s\n' "$kh"
     printf 'mysql_state\t%s\n' "$ms"
     printf 'mysql_health\t%s\n' "$mh"
-    printf 'http_80\t%s\n' "$(port_code 'http://127.0.0.1/')"
-    printf 'http_443\t%s\n' "$(port_code_https 'https://127.0.0.1/')"
-    printf 'http_3311\t%s\n' "$(port_code 'http://127.0.0.1:3311/')"
-    printf 'http_3312\t%s\n' "$(port_code 'http://127.0.0.1:3312/')"
+    printf 'http_80\t%s\n' "$p80"
+    printf 'http_443\t%s\n' "$p443"
+    printf 'http_3311\t%s\n' "$p3311"
+    printf 'http_3312\t%s\n' "$p3312"
     printf 'disk_free_kb\t%s\n' "$(df -Pk . 2>/dev/null | awk 'NR==2{print $4}' || echo 0)"
     printf 'disk_total_kb\t%s\n' "$(df -Pk . 2>/dev/null | awk 'NR==2{print $2}' || echo 0)"
   } >"$tmp/meta.kv"
@@ -148,10 +160,10 @@ status_cmd() {
   py="$(command -v python3 2>/dev/null || command -v python 2>/dev/null || true)"
 
   if [[ -z "$py" ]]; then
-    [[ "$json" -eq 1 ]] && die "--json 需要 python3/python（或安装 jq 后重试）"
+    [[ "$json" -eq 1 ]] && die "--json 需要 python3 或 python（jq 仅用于解析 daemon.json，不能生成状态 JSON）"
     # 无 Python 时降级为最小文本输出
     echo "模式: $MODE  编排: $COMPOSE_FILE"
-    echo "kangle: $ks/$kh  panel: $(port_code 'http://127.0.0.1:3312/')  3311: $(port_code 'http://127.0.0.1:3311/')"
+    echo "kangle: $ks/$kh  panel: $p3312  3311: $p3311"
     echo "详情: ./ep.sh status --json（需要 python3）"
     rm -rf "$tmp"
     return 0
