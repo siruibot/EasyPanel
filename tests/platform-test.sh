@@ -69,6 +69,8 @@ has ep.sh 'AUTO_UPDATE=0，自动更新调度已移除' \
   && ok "reconcile 关闭时移除调度" || bad "reconcile 关闭后仍保留调度"
 has auto-update.sh 'mkdir -p /etc/cron.d' \
   && ok "cron.d 目录缺失时自动补齐" || bad "cron.d 缺失会安装失败"
+has auto-update.sh '自动更新已开启但未安装调度' \
+  && ok "自动更新状态校验调度真实性" || bad "状态只读 .env 会误报已启用"
 has ep.sh 'reconcile_failed' \
   && ok "status 读取 reconcile 最近结果" || bad "reconcile 结果只写不读"
 has ep.sh '"reconcile": {' \

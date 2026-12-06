@@ -170,7 +170,10 @@ fi
 RENEW_SSL_CRON="0 3 * * * /vhs/kangle/bin/renew_ssl.sh >> /vhs/kangle/var/log/renew_ssl.log 2>&1"
 if command -v crontab >/dev/null 2>&1; then
     # 非关键项：crontab 写入失败只告警，不能阻断 kangle 启动。
-    if (crontab -l 2>/dev/null | grep -v '/vhs/kangle/bin/renew_ssl.sh'; echo "$RENEW_SSL_CRON") | crontab -; then
+    # 子 shell 继承 set -e/pipefail：全新容器 crontab 为空时 `crontab -l | grep -v`
+    # 返回非 0，会中断后续 echo，最终用空内容覆盖 crontab，续期任务静默丢失。
+    # 因此读取与过滤两步都显式兜底。
+    if ( { crontab -l 2>/dev/null || true; } | grep -v '/vhs/kangle/bin/renew_ssl.sh' || true; echo "$RENEW_SSL_CRON" ) | crontab -; then
         echo "[entrypoint] acme.sh renewal cron installed"
     else
         echo "[entrypoint] WARN: acme.sh renewal cron install failed, skip"

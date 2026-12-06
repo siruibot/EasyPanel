@@ -227,6 +227,8 @@ has kangle/entrypoint.sh 'kangle_running' && ok "entrypoint 有进程看护" || 
 has kangle/entrypoint.sh 'validate_kangle_config' && ok "entrypoint 启动前校验 config.xml" || bad "缺 config.xml 校验"
 has kangle/entrypoint.sh 'getenv("MYSQL_PWD")' && ok "MySQL 口令不经 argv" || bad "MySQL 口令仍可能进 argv"
 has kangle/entrypoint.sh 'sqlite3 -bail' && ok "vhs.db 重建失败可回滚" || bad "vhs.db 重建未 fail-closed"
+grep -Fq '|| true; echo "$RENEW_SSL_CRON"' "$ROOT/kangle/entrypoint.sh" \
+  && ok "空 crontab 时续期任务不会被覆盖丢失" || bad "空 crontab 会让续期 cron 静默丢失"
 
 # ── healthcheck 关键检查 ─────────────────────────────────
 for pat in 'proc_running' '3311' 'http port 80' 'config.xml is not well-formed'; do

@@ -64,16 +64,53 @@ dns_is_ipv4() {
 }
 
 dns_is_ipv6() {
-  local ip="${1:-}" rest
+  local ip="${1:-}" rest head tail g groups=0 has_v4=0 compressed=0
   [[ "$ip" == *:* ]] || return 1
   [[ "$ip" =~ ^[0-9A-Fa-f:.]+$ ]] || return 1
   [[ "$ip" =~ [0-9A-Fa-f] ]] || return 1      # 排除单独的 ":"
-  rest="${ip/::/}"                            # 移除首个 "::"
-  [[ "$rest" == *::* ]] && return 1           # 至多一个 "::"
-  if [[ "$ip" == *.* ]]; then                 # IPv4-mapped：校验尾部 IPv4
+  # ":::" 永远非法；"::" 只允许出现一次
+  [[ "$ip" == *:::* ]] && return 1
+  rest="${ip/::/}"
+  [[ "$rest" == *::* ]] && return 1
+
+  # 末尾 IPv4（IPv4-mapped，如 ::ffff:1.2.3.4）：校验后从 IPv6 部分剥离
+  if [[ "$ip" == *.* ]]; then
     dns_is_ipv4 "${ip##*:}" || return 1
+    has_v4=1
+    ip="${ip%:*}"
   fi
-  return 0
+
+  [[ "$ip" == *::* ]] && compressed=1
+  if [[ "$compressed" -eq 1 ]]; then
+    head="${ip%%::*}"
+    tail="${ip#*::}"
+    # 压缩符两侧不允许残留孤立冒号（如 ":1::2" / "1::2:"）
+    [[ -z "$head" || ( "$head" != :* && "$head" != *: ) ]] || return 1
+    [[ -z "$tail" || ( "$tail" != :* && "$tail" != *: ) ]] || return 1
+  else
+    head="$ip"; tail=""
+    [[ "$head" != :* && "$head" != *: ]] || return 1
+  fi
+
+  # 逐组校验：1-4 位十六进制；同时统计组数，拒绝 "12345::1" 这类越界写法
+  # shellcheck disable=SC2086
+  for g in ${head//:/ }; do
+    [[ "$g" =~ ^[0-9A-Fa-f]{1,4}$ ]] || return 1
+    groups=$((groups + 1))
+  done
+  # shellcheck disable=SC2086
+  for g in ${tail//:/ }; do
+    [[ "$g" =~ ^[0-9A-Fa-f]{1,4}$ ]] || return 1
+    groups=$((groups + 1))
+  done
+
+  # IPv4 尾部等价两个 16 位组；压缩形式至少省略一组，因此最多 7 组
+  [[ "$has_v4" -eq 1 ]] && groups=$((groups + 2))
+  if [[ "$compressed" -eq 1 ]]; then
+    (( groups <= 7 ))
+  else
+    (( groups == 8 ))
+  fi
 }
 
 dns_valid_server() {

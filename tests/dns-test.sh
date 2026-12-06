@@ -51,6 +51,12 @@ expect_fail dns_is_ipv6 1.2.3.4
 expect_fail dns_is_ipv6 gggg::1
 expect_fail dns_is_ipv6 1::2::3
 expect_fail dns_is_ipv6 ""
+# 结构合法性：拒绝 ":::"、超过 4 位的组、超过 8 组、压缩符旁的孤立冒号
+expect_ok   dns_is_ipv6 1:2:3:4:5:6:7:8
+expect_fail dns_is_ipv6 :::
+expect_fail dns_is_ipv6 12345::1
+expect_fail dns_is_ipv6 1:2:3:4:5:6:7:8:9
+expect_fail dns_is_ipv6 1::2:
 
 # ── 统一校验 ─────────────────────────────────────────────
 expect_ok   dns_valid_server 223.5.5.5

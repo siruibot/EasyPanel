@@ -7,6 +7,14 @@
 ## [Unreleased]
 
 ### Fixed
+- `lib/dns.sh` 的 IPv6 校验改为结构校验：原先只做字符集与 `::` 数量检查，
+  `:::`、`12345::1`、9 组地址、`1::2:` 等非法写法都会被放行并写入
+  `resolv.conf`，直接导致解析失败；现在逐组校验位数与组数，非法输入在落盘前被拒绝。
+- `kangle/entrypoint.sh` 安装续期 cron 时对空 crontab 兜底：子 shell 继承
+  `set -e`/`pipefail`，全新容器上 `crontab -l | grep -v` 返回非 0 会中断后续
+  `echo`，最终用空内容覆盖 crontab，证书续期任务静默丢失；现在读取与过滤均兜底。
+- `auto-update.sh --status` 校验调度真实性：此前只看 `.env` 就报「开启/关闭」，
+  调度未安装或已关闭却残留调度时都会误导巡检；现在显示实际调度器状态并给出告警。
 - `dns.sh --doctor` 在缺少 `dig` / `nslookup` 时不再把每台服务器标成 ✗ 并返回失败：
   工具缺失不等于 DNS 故障，现在提示「跳过逐服务器探测」并正常退出，避免巡检误报。
 - `dns.sh --restore` 在修改记录或备份清单缺失时 fail-closed：此前会继续解锁

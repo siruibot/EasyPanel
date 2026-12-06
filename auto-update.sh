@@ -215,16 +215,26 @@ remove_schedule() {
 }
 
 show_status() {
+  local sched="未安装"
+  # 逐项探测，兼容「systemd timer 已装但未运行」「已迁移到 cron」等中间状态
+  if command -v systemctl >/dev/null 2>&1 && systemctl is-active --quiet "${UNIT_NAME}.timer" 2>/dev/null; then
+    sched="systemd timer 运行中"
+  elif [[ -f "$CRON_FILE" ]]; then
+    sched="cron（$CRON_FILE）"
+  elif command -v systemctl >/dev/null 2>&1 && [[ -f "/etc/systemd/system/${UNIT_NAME}.timer" ]]; then
+    sched="systemd timer 未运行"
+  fi
+
   echo "自动更新：$([[ "$AUTO_UPDATE" == "0" ]] && echo 关闭 || echo 开启)   计划时间：$SCHED_TIME"
-  if use_systemd; then
-    if systemctl is-active --quiet "${UNIT_NAME}.timer" 2>/dev/null; then
-      echo "调度器：systemd timer 运行中"
-      systemctl list-timers "${UNIT_NAME}.timer" --no-pager 2>/dev/null | head -2 || true
-    else
-      echo "调度器：systemd timer 未运行"
-    fi
-  else
-    [[ -f "$CRON_FILE" ]] && echo "调度器：cron（$CRON_FILE）" || echo "调度器：未安装"
+  echo "调度器：$sched"
+  if [[ "$sched" == "systemd timer 运行中" ]]; then
+    systemctl list-timers "${UNIT_NAME}.timer" --no-pager 2>/dev/null | head -2 || true
+  fi
+  # 状态必须与实际调度一致：只读 .env 会给出「开启/关闭」的假象。
+  if [[ "$AUTO_UPDATE" != "0" && "$sched" == "未安装" ]]; then
+    warn "自动更新已开启但未安装调度，请运行 ./auto-update.sh --install-schedule 或 ./ep.sh reconcile"
+  elif [[ "$AUTO_UPDATE" == "0" && "$sched" != "未安装" ]]; then
+    warn "自动更新已关闭（AUTO_UPDATE=0），但检测到残留调度：$sched"
   fi
   if [[ -f "$STATUS_FILE" ]]; then
     echo "最近一次结果："
