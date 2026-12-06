@@ -231,22 +231,37 @@ if [[ "$PURGE_DOCKER" -eq 1 ]]; then
     log "卸载 Docker Engine..."
     # 本项目仅支持 deb + rhel 系：rhel 系的 Fedora / Oracle Linux / Amazon Linux 同样走 dnf，
     # 已在本分支覆盖；未识别包管理器的发行版走 else 仅告警、不致命，无需新增 zypper/apk。
+    # 同时覆盖官方仓库包（docker-ce*）与发行版仓库包（docker.io / docker）：
+    # 后者是 install.sh 在官方源不可用时的回退安装结果，漏掉会「提示已卸载但 Docker 还在」。
     if command -v dnf >/dev/null 2>&1; then
-      dnf remove -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin docker-compose 2>/dev/null || true
+      dnf remove -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin docker-compose docker docker-compose-plugin 2>/dev/null || true
     elif command -v yum >/dev/null 2>&1; then
-      yum remove -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin docker-compose 2>/dev/null || true
+      yum remove -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin docker-compose docker 2>/dev/null || true
     elif command -v apt-get >/dev/null 2>&1; then
-      apt-get remove -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin docker-compose 2>/dev/null || true
+      apt-get remove -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin docker-compose docker.io docker-compose-v2 2>/dev/null || true
     else
       warn "无法识别包管理器，请手动卸载 Docker。"
     fi
-    ok "Docker Engine 已卸载"
+    # 回读真实结果：命令退出 0 不代表已装包都匹配到（发行版包名不同）。
+    if command -v docker >/dev/null 2>&1; then
+      warn "Docker 命令仍存在（可能由其它包提供），请手动确认卸载结果: command -v docker"
+    else
+      ok "Docker Engine 已卸载"
+    fi
   else
     warn "已取消卸载 Docker Engine。"
   fi
 fi
 
 # ───────────────────────── 6) 完成提示（重点提示备份路径）─────────────────────────
+DOCKER_SUMMARY="（已保留）"
+if [[ "$PURGE_DOCKER" -eq 1 ]]; then
+  if command -v docker >/dev/null 2>&1; then
+    DOCKER_SUMMARY="（未完全卸载，请手动确认）"
+  else
+    DOCKER_SUMMARY="（已卸载）"
+  fi
+fi
 echo
 echo "=================================================================="
 echo -e "  \033[1;32m卸载完成\033[0m"
@@ -254,7 +269,7 @@ echo "=================================================================="
 echo "  容器 / 网络：$( [[ -n "$DC" ]] && echo '已移除' || echo '未清理（无 Docker）' )"
 echo "  镜像：本地构建镜像$( [[ "$KEEP_IMAGES" -eq 1 ]] && echo '（已保留）' || echo '（已删除）' )"
 echo "  数据卷：./data $( [[ "$DELETE_DATA" -eq 1 ]] && echo '（已删除）' || echo '（已保留）' )"
-echo "  Docker Engine：$( [[ "$PURGE_DOCKER" -eq 1 ]] && echo '（已卸载）' || echo '（已保留）' )"
+echo "  Docker Engine：$DOCKER_SUMMARY"
 [[ "$DO_BACKUP" -eq 1 && -f "${BK_FILE:-}" ]] && echo "  备份文件: $BK_FILE"
 echo
 if [[ "$DELETE_DATA" -ne 1 ]]; then

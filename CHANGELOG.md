@@ -7,6 +7,9 @@
 ## [Unreleased]
 
 ### Fixed
+- `uninstall.sh --purge-docker` 覆盖发行版仓库安装的 Docker：`install.sh` 在官方源
+  不可用时会回退安装 `docker.io` / `docker`，原卸载命令只删 `docker-ce*`，结果
+  「提示已卸载但 Docker 还在」；现在一并删除并回读 `command -v docker` 给出真实结论。
 - `mirror.sh` 不再为 deb / suse 家族写入 `DOCKER_REPO` / `DOCKER_RELEASEVER`：
   Debian/Ubuntu 上会持久化 `repo=centos releasever=24` 这类无效组合到 `mirror.env`，
   后续排查 Docker 源问题时造成误导；rhel 家族行为不变。
