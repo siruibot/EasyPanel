@@ -1772,6 +1772,19 @@ grep -Fq 'getDomain 在无记录或查询失败时返回 false / null' "$ROOT/da
   && ok "缓存清理域名列表为空时不再对 false 做 foreach" \
   || bad "cachecleanFrom 仍直接 foreach 可能为 false 的返回值"
 
+grep -Fq '先落库新版本，再清理旧自定义 ini' "$ROOT/data/kangle/nodewww/webftp/modules/php/php.php" \
+  && ok "模块内切换 PHP 版本先更新配置再清理旧 ini 并检查结果" \
+  || bad "php_call 仍先删 ini 且忽略版本更新结果"
+
+grep -Fq '同名站点重建时旧 per-site ini 若残留' "$ROOT/data/kangle/nodewww/webftp/modules/php/php.php" \
+  && ok "同名站点重建清理旧 PHP 配置失败会清空并告警" \
+  || bad "php_precreate 仍忽略旧 ini 删除失败"
+
+grep -Fq 'if (!$this->cacheAddChain())' "$ROOT/data/kangle/nodewww/webftp/vhost/control/cache.ctl.php" \
+  && grep -Fq "exit('开启失败')" "$ROOT/data/kangle/nodewww/webftp/vhost/control/cache.ctl.php" \
+  && ok "开启缓存时检查链写入结果" \
+  || bad "cacheCheckOn 仍忽略 addChain 失败并提示成功"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

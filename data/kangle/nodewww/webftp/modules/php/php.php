@@ -16,7 +16,14 @@ function php_precreate($params)
 	}else{
 
 		if (!is_win()) {
-			@unlink('/vhs/kangle/phpini/php-'.$params['name'].'.ini');
+			// 同名站点重建时旧 per-site ini 若残留，会被新站点继承（含
+			// disable_functions/open_basedir 等）。删不掉时清空内容退化为默认配置，
+			// 避免旧配置静默套用；仍失败则留下日志便于排查。
+			$ini_file = '/vhs/kangle/phpini/php-'.$params['name'].'.ini';
+
+			if (file_exists($ini_file) && !@unlink($ini_file) && @file_put_contents($ini_file, '') === false) {
+				error_log('EasyPanel: 无法清理旧 PHP 站点配置 ' . $ini_file);
+			}
 		}
 
 		$prefix = php_get_handler_prefix($default_version);
@@ -264,6 +271,19 @@ function php_call($params)
 		$ver = php_get_version();
 		if(!array_key_exists($v, $ver)) return;
 
+		$prefix = php_get_handler_prefix($v);
+		$arr['value'] = '1,' . $prefix . $v . ',*';
+
+		// 先落库新版本，再清理旧自定义 ini：原实现先删 ini 且忽略两个 apicall
+		// 的结果，升级失败时旧配置已经丢失、旧 handler 仍生效，状态与界面不一致。
+		if (!apicall('vhost', 'updateInfo', array($vhost, '1,php', $arr, 3))) {
+			return false;
+		}
+
+		if (!apicall('vhostinfo', 'set2', array($vhost, 'moduleversion', 101, $v))) {
+			return false;
+		}
+
 		if (!is_win()) {
 			// 旧版本自定义 ini 删不掉时若继续切换，它会被套用到新版本（含
 			// disable_functions/open_basedir 等），配置与界面不一致；直接中止切换。
@@ -272,15 +292,6 @@ function php_call($params)
 			if (file_exists($ini) && !@unlink($ini)) {
 				return false;
 			}
-		}
-
-		$prefix = php_get_handler_prefix($v);
-		$arr['value'] = '1,' . $prefix . $v . ',*';
-
-		if (!apicall('vhost', 'updateInfo', array($vhost, '1,php', $arr, 3))) {
-		}
-
-		if (!apicall('vhostinfo', 'set2', array($vhost, 'moduleversion', 101, $v))) {
 		}
 	}
 }

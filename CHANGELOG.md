@@ -12,6 +12,16 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
+- `modules/php/php.php` `php_call()` 切换 PHP 版本调整顺序并检查结果：原先先删除
+  per-site ini、再调用 `updateInfo` / `set2` 且完全忽略返回值，数据库更新失败时旧
+  ini 已丢失、handler 未变，界面却无任何失败提示；现先更新两处配置均成功后再清理
+  旧 ini，任一步失败即中止。
+- `modules/php/php.php` `php_precreate()` 同名站点重建清理旧 per-site ini：原先
+  `@unlink` 失败被静默忽略，新站点会继承旧站点的 `disable_functions` /
+  `open_basedir` 等自定义配置；现删不掉时清空文件退化为默认配置，仍失败则写日志。
+- `vhost/control/cache.ctl.php` `cacheCheckOn()` 检查 `addChain` 结果：开启缓存时
+  链写入失败（表不存在 / 配置写入异常）原先仍提示「成功」，缓存实际未启用；现
+  失败返回「开启失败」。
 - `api/control/dns.ctl.php` DNS 同步写入 IP 配置校验长度：磁盘满时 `fwrite`
   返回已写字节数而非 `false`，原实现直接 `fclose`，半截 `ip.conf`（临时文件
   分支还会先经 `checkConf` 再 `rename` 上位）后仍返回同步成功，解析记录会指向

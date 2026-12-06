@@ -117,7 +117,13 @@ class CacheControl extends Control
 			exit('成功');
 		}
 
-		$this->cacheAddChain();
+		// addChain 失败（表不存在 / 写配置失败）时原实现仍提示「成功」，
+		// 缓存实际未启用。同步到其它节点的结果不作判据：单机部署下
+		// updateVhostSyncseq 本就会返回 false。
+		if (!$this->cacheAddChain()) {
+			exit('开启失败');
+		}
+
 		apicall('vhost', 'updateVhostSyncseq', array(getRole('vhost')));
 		exit('成功');
 	}
@@ -145,7 +151,7 @@ class CacheControl extends Control
 		}
 
 		$arr = array('action' => ACTION, 'name' => CACHE_TABLE);
-		$this->access->addChain(BEGIN, $arr);
+		return $this->access->addChain(BEGIN, $arr);
 	}
 
 	/**
