@@ -1982,6 +1982,23 @@ grep -Fq '同步节点失败' "$ROOT/data/kangle/nodewww/webftp/admin/control/ma
   && ok "辅节点同步失败会如实提示" \
   || bad "manynode sync 仍忽略 sync_node 结果"
 
+grep -Fq '越界下标' "$ROOT/data/kangle/nodewww/webftp/api/control/dns.ctl.php" \
+  && grep -Fq 'rand(0, $str_len - 1)' "$ROOT/data/kangle/nodewww/webftp/api/control/dns.ctl.php" \
+  && ok "DNS salt 生成不再越界取字符" \
+  || bad "get_salt 仍使用 rand(0, strlen)"
+
+grep -Fq 'chmod 失败时私钥仍保持' "$ROOT/data/kangle/nodewww/webftp/framework/api/vhost.api.php" \
+  && ok "setSystemFile 校验私钥 chmod 结果" \
+  || bad "setSystemFile 仍忽略 chmod 返回值"
+
+grep -Fq 'chmod 失败会保持默认 0644' "$ROOT/data/kangle/nodewww/webftp/vhost/control/ssl.ctl.php" \
+  && ok "站点证书保存校验私钥权限收紧" \
+  || bad "ssl.ctl 仍忽略 chmod 0644 失败"
+
+grep -Fq '更新虚拟主机证书配置失败' "$ROOT/data/kangle/nodewww/webftp/api/control/cert.ctl.php" \
+  && ok "证书部署校验 vhost 配置写入结果" \
+  || bad "cert deployPair 仍忽略 updateVhost 结果"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

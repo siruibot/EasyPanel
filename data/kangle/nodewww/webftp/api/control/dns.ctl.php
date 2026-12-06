@@ -117,7 +117,9 @@ class DnsControl extends Control
 		$i = 0;
 
 		while ($i < $leng) {
-			$round = rand(0, $str_len);
+			// 原实现 rand(0, strlen($str)) 会取到越界下标：PHP 8 下产生
+			// Uninitialized string offset 警告且该位补空，削弱 salt 随机性。
+			$round = rand(0, $str_len - 1);
 			$salt .= $str[$round];
 			++$i;
 		}

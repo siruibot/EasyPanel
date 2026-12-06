@@ -12,6 +12,17 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
+- `api/control/dns.ctl.php` `get_salt()` 修正随机下标越界：`rand(0, strlen($str))`
+  会取到字符串末尾之外，PHP 8 下产生 Uninitialized string offset 警告且该位补空，
+  削弱 salt 随机性；改为 `rand(0, $str_len - 1)`。
+- `framework/api/vhost.api.php` `setSystemFile()` 校验私钥 `chmod` 结果：原实现
+  忽略返回值，权限收紧失败时私钥仍为默认 0644，同机其它站点用户可直接读取；
+  现失败返回 false。
+- `vhost/control/ssl.ctl.php` 两处证书保存流程校验私钥 `chmod 0600` 结果：失败时
+  清理残片并如实报错，不再在私钥仍可被他人读取时提示「保存成功」。
+- `api/control/cert.ctl.php` `deployPair()` 校验私钥权限与 `updateVhost` 写入结果：
+  原实现 chmod 失败或配置未落库仍返回成功，站点实际仍用旧证书 / 私钥可读；现
+  如实返回失败。
 - `admin/control/acmessl.ctl.php` `remove()` 校验证书目录是否真的消失：原实现不
   检查 acme.sh 删除结果，失败仍记「删除成功」；现目录残留即如实报错。
 - `framework/api/dnssync.api.php` `syncViewAndIp()` 检查 DNS 同步序号写入结果：

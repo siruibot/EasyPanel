@@ -144,8 +144,11 @@ class SslControl extends Control
 				$write_ok = false;
 			}
 			else {
-				// 私钥位于站点根目录且可能被 Web 直接访问，必须仅属主可读。
-				@chmod($key_file, 0600);
+				// 私钥位于站点根目录且可能被 Web 直接访问，必须仅属主可读；
+				// chmod 失败会保持默认 0644，原实现忽略后仍提示保存成功。
+				if (!@chmod($key_file, 0600)) {
+					$write_ok = false;
+				}
 			}
 
 			if (!$write_ok) {
@@ -360,8 +363,11 @@ class SslControl extends Control
 				$write_ok = false;
 			}
 			else {
-				// 私钥位于站点根目录且可能被 Web 直接访问，必须仅属主可读。
-				@chmod($key_file, 0600);
+				// 私钥位于站点根目录且可能被 Web 直接访问，必须仅属主可读；
+				// chmod 失败会保持默认 0644，原实现忽略后仍提示保存成功。
+				if (!@chmod($key_file, 0600)) {
+					$write_ok = false;
+				}
 			}
 
 			if (!$write_ok) {

@@ -970,7 +970,15 @@ class CertControl extends Control
 		}
 		/* 私钥仅属主可读：默认 umask 下 0644 会让同机其它站点用户读到私钥。 */
 		@chmod($crt_target, 0644);
-		@chmod($key_target, 0600);
+
+		// 原实现忽略 chmod 结果：失败时私钥仍是 0644，同机其它站点用户可直接读取。
+		if (!@chmod($key_target, 0600)) {
+			@unlink($crt_target);
+			@unlink($key_target);
+			change_to_super();
+			return '设置 ssl.key 权限失败（私钥可能被其他用户读取）';
+		}
+
 		apicall('vhost', 'setSystemFile', array($vh['name'], $docRoot, array('ssl.crt', 'ssl.key')));
 		change_to_super();
 		$arr = array('certificate' => 'ssl.crt', 'certificate_key' => 'ssl.key');
@@ -981,7 +989,11 @@ class CertControl extends Control
 		elseif (strpos($port, '443s') === false) {
 			$arr['port'] = $port . ',443s';
 		}
-		daocall('vhost', 'updateVhost', array($vh['name'], $arr));
+		// 原实现忽略写库结果直接返回成功：证书已落盘但 vhost 未指向新证书，
+		// 面板显示部署成功、站点实际仍用旧证书或未启用 HTTPS。
+		if (!daocall('vhost', 'updateVhost', array($vh['name'], $arr))) {
+			return '更新虚拟主机证书配置失败（数据库写入异常）';
+		}
 		if (apicall('vhost', 'noticeChange', array('localhost', $vh['name'])) === false) {
 			return 'kangle 重载失败（证书已落盘，稍后可重试）';
 		}

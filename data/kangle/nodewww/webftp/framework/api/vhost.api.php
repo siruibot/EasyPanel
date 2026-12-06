@@ -579,7 +579,11 @@ class VhostAPI extends API
 		}
 		else {
 			foreach ($files as $file) {
-				chmod($doc_root . '/' . $file, 384);
+				// chmod 失败时私钥仍保持 fopen 默认权限（通常 0644），同机其它站点
+				// 用户可直接读取；原实现忽略返回值，调用方仍以为已收紧到 0600。
+				if (!@chmod($doc_root . '/' . $file, 384)) {
+					return false;
+				}
 			}
 		}
 
