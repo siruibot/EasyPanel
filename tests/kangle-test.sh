@@ -444,6 +444,18 @@ grep -Fq 'FILTER_FLAG_IPV6' "$BANIP_CTL" \
 grep -Fq '0 < $expire ? $expire : 0' "$BANIP_CTL" \
   && ok "banip 永久封禁过期时间归一为 0" || bad "banip 过期时间仍可能为负"
 
+# ── 后台链接与方法名一致性 ──────────────────────────────
+if grep -rq 'a=slavesPageList' "$ROOT/data/kangle/nodewww/webftp/admin/view/default" 2>/dev/null; then
+  bad "从节点分页链接指向不存在的方法 slavesPageList"
+else
+  grep -Fq 'a=slavePageList' "$ROOT/data/kangle/nodewww/webftp/admin/view/default/slave/pagelist.html" \
+    && ok "从节点分页链接指向 slavePageList" || bad "从节点分页链接缺失"
+fi
+has data/kangle/nodewww/webftp/admin/view/default/dnsdomain/from.html "a=domainAdd" \
+  && ok "DNS 域名表单动作与控制器一致" || bad "DNS 域名表单提交到不存在的动作"
+has data/kangle/nodewww/webftp/admin/view/default/dnsdomain/from.html "name='domain'" \
+  && ok "DNS 域名表单字段与控制器一致" || bad "DNS 域名表单字段名不匹配"
+
 # ── 一键批量黑名单 / 白名单 ──────────────────────────────
 grep -Fq 'function addBanipBatch' "$BANIP_CTL" \
   && ok "黑名单支持一键批量导入" || bad "黑名单缺少批量导入"

@@ -10,28 +10,31 @@ class DnsdomainControl extends Control
 	public function domainAdd()
 	{
 		$json['code'] = 400;
-		$arr['name'] = trim($_REQUEST['domain']);
-
-		if (!preg_match('/^[0-9a-zA-Z][0-9a-zA-Z_-.]+?[.][a-z0-9]{1,5}$/', $arr['name'])) {
-			$json['msg'] = '域名不合法';
-			exit(json_encode($json));
-		}
+		/* 表单字段为 domain；直接读取未提交的键在 PHP 8 会抛 Undefined array key 警告 */
+		$arr['name'] = isset($_REQUEST['domain']) && is_scalar($_REQUEST['domain'])
+			? trim(strval($_REQUEST['domain'])) : '';
 
 		if ($arr['name'] == '') {
 			$json['msg'] = '域名不能为空';
 			exit(json_encode($json));
 		}
 
-		$arr['passwd'] = trim($_REQUEST['passwd']);
-		$arr['max_record'] = intval($_REQUEST['max_record']);
-		$arr['status'] = 0;
-
-		if ($_REQUEST['server']) {
-			$arr['server'] = trim($_REQUEST['server']);
+		if (!preg_match('/^[0-9a-zA-Z][0-9a-zA-Z_-.]+?[.][a-z0-9]{1,5}$/', $arr['name'])) {
+			$json['msg'] = '域名不合法';
+			exit(json_encode($json));
 		}
 
-		if ($_REQUEST['salt']) {
-			$arr['salt'] = trim($_REQUEST['salt']);
+		$arr['passwd'] = isset($_REQUEST['passwd']) && is_scalar($_REQUEST['passwd'])
+			? trim(strval($_REQUEST['passwd'])) : '';
+		$arr['max_record'] = isset($_REQUEST['max_record']) ? intval($_REQUEST['max_record']) : 0;
+		$arr['status'] = 0;
+
+		if (!empty($_REQUEST['server']) && is_scalar($_REQUEST['server'])) {
+			$arr['server'] = trim(strval($_REQUEST['server']));
+		}
+
+		if (!empty($_REQUEST['salt']) && is_scalar($_REQUEST['salt'])) {
+			$arr['salt'] = trim(strval($_REQUEST['salt']));
 		}
 
 		if (@apicall('domain', 'domainAdd', array($arr))) {

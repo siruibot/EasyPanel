@@ -102,6 +102,25 @@ else
   ok "phpMyAdmin 已移除 source map"
 fi
 
+# ── 主题组件补齐：模板长期使用但此前无样式的类 ──────────
+for c in '\.table-toolbar' '\.toolbar-left' '\.toolbar-right' '\.form-hint' \
+         '\.ep-empty-title' '\.ep-muted' '\.text-success' '\.text-danger' \
+         '\.btn-primary' '\.skeleton'; do
+  grep -q "^${c}" "$WEB/style/ep-theme.css" \
+    && ok "主题已定义 ${c#\\}" || bad "主题缺少样式 ${c#\\}"
+done
+grep -q ':focus-visible' "$WEB/style/ep-theme.css" \
+  && ok "键盘焦点可见" || bad "缺少 :focus-visible 焦点样式"
+grep -q 'epSkeleton' "$WEB/style/ep-theme.css" \
+  && grep -q 'prefers-reduced-motion' "$WEB/style/ep-theme.css" \
+  && ok "骨架屏适配减少动效" || bad "骨架屏未适配 reduced-motion"
+
+# ── 移动端侧栏无障碍 ────────────────────────────────────
+has admin/view/default/common/head.html 'aria-expanded' \
+  && ok "菜单按钮同步 aria-expanded" || bad "菜单按钮缺少 aria-expanded"
+has admin/view/default/common/head.html "e.key === 'Escape'" \
+  && ok "Esc 可关闭移动端侧栏" || bad "移动端侧栏无法用 Esc 关闭"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

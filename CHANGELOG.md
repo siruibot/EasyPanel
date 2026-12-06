@@ -7,6 +7,12 @@
 ## [Unreleased]
 
 ### UI / 前端
+- 后台主题补齐长期缺失的共享组件：`.table-toolbar` / `.toolbar-left/right`、
+  `.form-hint`、`.ep-empty-title`、`.ep-muted`、`.text-success/danger/warning`、
+  `.btn-primary`、`.skeleton`，并为 480px 以下工具栏改为纵向排列；新增全局
+  `:focus-visible` 键盘焦点样式，骨架屏适配 `prefers-reduced-motion`。
+- 管理端移动侧栏补充无障碍：菜单按钮同步 `aria-expanded`，支持 Esc 关闭，
+  键盘用户不再被困在遮罩下。
 - 官网深构：移除 457 个生成器 `data-page-node-id` 与全部注释，`index.html` 52.9KB → 27.3KB；
   CSS/JS 去注释压缩，JS 改为事件委托并加固复制 / Tab / 移动端菜单；新增 1024 / 720 / 480 / 360
   断点、`prefers-reduced-motion` 与移动端安全区，手机与桌面自适应更稳；404 页重做并去除服务器标识；
@@ -206,6 +212,12 @@
 - 固定基础镜像小版本：`centos:7.9.2009`、`mysql:8.0`。
 
 ### Fixed
+- 后台「从节点」列表的分页链接写成 `slavesPageList`，控制器实际方法是
+  `slavePageList`，点击首页 / 上一页 / 下一页 / 尾页只会得到空白页；现已对齐。
+- 后台「DNS 域名添加」表单提交到不存在的 `dnsdomainAdd`，字段名 `name` 也与
+  控制器读取的 `domain` 不一致，提交后既不新增也无提示；现改为 `domainAdd`
+  + `domain` 字段，并用 AJAX 根据返回码跳转或提示。控制器同时补齐
+  `passwd` / `max_record` / `server` / `salt` 的存在性判断，消除 PHP 8 告警。
 - CDN 自动同步的 cron 行只执行 `sync`，关闭开关依赖删除 `/etc/cron.d/ep_cdn_sync`；
   该文件只读挂载 / 被占用导致删除失败时，任务仍会每 10 分钟继续推送。现 cron 行
   改为 `sync --if-enabled`，执行前先读 setting 与节点数，关闭或零节点时静默跳过。
