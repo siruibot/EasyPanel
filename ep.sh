@@ -115,10 +115,17 @@ status_cmd() {
   # 否则监控按 10s 超时抓取 status 会一直超时。值统一为 000，critical 仍会报错。
   local p80 p443 p3311 p3312
   if container_running "$CONTAINER"; then
-    p80="$(port_code 'http://127.0.0.1/')"
-    p443="$(port_code_https 'https://127.0.0.1/')"
-    p3311="$(port_code 'http://127.0.0.1:3311/')"
-    p3312="$(port_code 'http://127.0.0.1:3312/')"
+    if command -v curl >/dev/null 2>&1; then
+      p80="$(port_code 'http://127.0.0.1/')"
+      p443="$(port_code_https 'https://127.0.0.1/')"
+      p3311="$(port_code 'http://127.0.0.1:3311/')"
+      p3312="$(port_code 'http://127.0.0.1:3312/')"
+    else
+      # 无 curl 时无法取得 HTTP 状态码（http_code 无 /dev/tcp 回退）：必须用 "-" 表示
+      # 「未探测」。若记成 000，Python 侧会把 3312 == "000" 判成不可达，在精简主机上
+      # 对健康面板持续误告警；doctor.sh 对缺 curl 也是「跳过」而非判失败，口径一致。
+      p80="-"; p443="-"; p3311="-"; p3312="-"
+    fi
   else
     p80="000"; p443="000"; p3311="000"; p3312="000"
   fi

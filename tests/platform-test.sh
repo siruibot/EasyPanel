@@ -627,6 +627,9 @@ grep -Fq '删除外部镜像失败' "$ROOT/uninstall.sh" \
 grep -Fq '未能完全清理 Smarty 编译缓存' "$ROOT/upgrade.sh" \
   && ok "upgrade 清理模板缓存失败时不再虚报已清理" \
   || bad "模板缓存清理失败仍报已清理，升级后页面可能不更新"
+grep -Fq '无 curl 时无法取得 HTTP 状态码' "$ROOT/ep.sh" \
+  && ok "ep.sh 无 curl 时将端口标记为未探测而非 000" \
+  || bad "无 curl 时健康面板被判 000 不可达，监控持续误告警"
 
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"

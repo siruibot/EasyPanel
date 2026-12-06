@@ -545,6 +545,13 @@ validate_kangle_config()
     local cfg="/vhs/kangle/etc/config.xml"
     [ -s "$cfg" ] || { warn "config.xml 不存在，跳过校验"; return 0; }
     [ -n "$PHP_BIN" ] || { warn "无 PHP，跳过 config.xml 校验"; return 0; }
+    # simplexml 扩展缺失时 php -r 会致命中止（非 0），旧逻辑会把它误判成
+    # 「config.xml 坏」而拒绝启动，容器便无限重启。缺扩展属镜像环境问题，
+    # 应放行启动并告警（与 healthcheck.sh 的口径一致），由 kangle 自行解析配置。
+    if ! "$PHP_BIN" -r 'exit(function_exists("simplexml_load_file") ? 0 : 1);' >/dev/null 2>&1; then
+        warn "PHP 缺少 simplexml 扩展，跳过 config.xml 校验（kangle 仍会自行解析配置）"
+        return 0
+    fi
     if ! "$PHP_BIN" -r 'libxml_use_internal_errors(true); $x = simplexml_load_file($argv[1]); if (!$x) { foreach (libxml_get_errors() as $e) { fwrite(STDERR, "  xml: " . trim($e->message) . "\n"); } exit(1); } exit(0);' "$cfg"; then
         return 1
     fi

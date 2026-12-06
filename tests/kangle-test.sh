@@ -1392,6 +1392,10 @@ grep -Fq 'php simplexml extension unavailable' "$ROOT/kangle/healthcheck.sh" \
   && ok "健康检查区分 simplexml 缺失与 XML 损坏" \
   || bad "缺 simplexml 时误报 config.xml 损坏，触发无意义重启"
 
+grep -Fq 'PHP 缺少 simplexml 扩展，跳过 config.xml 校验' "$ROOT/kangle/entrypoint.sh" \
+  && ok "入口脚本缺 simplexml 时放行启动而非拒绝启动" \
+  || bad "缺 simplexml 被当成 config.xml 损坏，容器无限重启"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

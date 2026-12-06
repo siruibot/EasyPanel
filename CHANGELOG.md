@@ -12,6 +12,13 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
+- `kangle/entrypoint.sh` 缺 `simplexml` 扩展时不再拒绝启动：原先把 php -r 的致命
+  错误（扩展缺失）误判成「config.xml 不良构」而 `exit 1`，容器因此无限重启。
+  现先探测扩展，缺失时告警并跳过校验，由 kangle 自行解析配置（与
+  `healthcheck.sh` 口径一致）。
+- `ep.sh status` 在无 `curl` 的精简主机上不再误报面板端口不可达：`http_code`
+  没有 `/dev/tcp` 回退，缺 curl 时会得到 `000`，Python 侧据 `http_3312 == "000"`
+  判 critical，对健康面板持续误告警。现无 curl 时用 `-` 表示「未探测」。
 - `uninstall.sh --purge-images` 不再吞掉删除失败：外部基础镜像（mysql / php）的
   `docker rmi` 原先在管道子 shell 中执行并 `|| true`，即使全部失败也以 0 收尾、
   汇总无感知。现改为当前 shell 逐个删除并记录 `PURGE_IMG_FAIL`，失败时告警、
