@@ -435,8 +435,13 @@ fi
 
 # 面板模板更新后，旧编译缓存会导致页面未生效（README「常见问题」同款处理；旧部署无此目录时跳过）
 if [[ -d data/kangle/nodewww/webftp/framework/templates_c ]]; then
-  find data/kangle/nodewww/webftp/framework/templates_c -mindepth 1 -delete 2>/dev/null || true
-  ok "已清理 Smarty 编译缓存（模板更新自动生效）"
+  if find data/kangle/nodewww/webftp/framework/templates_c -mindepth 1 -delete 2>/dev/null; then
+    ok "已清理 Smarty 编译缓存（模板更新自动生效）"
+  else
+    # 权限 / 只读导致删除失败时，旧编译模板会被继续命中，升级后页面仍显示旧内容；
+    # 历史实现无条件打印「已清理」，用户会误以为模板已更新而去排查别处。
+    warn "未能完全清理 Smarty 编译缓存（权限/只读），升级后模板可能仍用旧版本；请手动执行: rm -rf data/kangle/nodewww/webftp/framework/templates_c/*"
+  fi
 fi
 
 # ───────────────────── 自动更新调度（老部署首次升级补装）─────────────────────

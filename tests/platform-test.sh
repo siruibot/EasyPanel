@@ -620,6 +620,13 @@ grep -Fq 'PANEL_CRED_OK=1' "$ROOT/install.sh" \
   && grep -Fq '未能写入磁盘，重启后可能失效' "$ROOT/install.sh" \
   && ok "口令持久化失败时摘要不再把密码当有效凭证" \
   || bad "持久化失败仍把打印密码当有效凭证"
+grep -Fq '删除外部镜像失败' "$ROOT/uninstall.sh" \
+  && grep -Fq 'PURGE_IMG_FAIL' "$ROOT/uninstall.sh" \
+  && ok "uninstall --purge-images 失败会计入汇总与退出码" \
+  || bad "--purge-images 失败被管道吞掉，仍以 0 收尾"
+grep -Fq '未能完全清理 Smarty 编译缓存' "$ROOT/upgrade.sh" \
+  && ok "upgrade 清理模板缓存失败时不再虚报已清理" \
+  || bad "模板缓存清理失败仍报已清理，升级后页面可能不更新"
 
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"

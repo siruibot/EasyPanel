@@ -252,6 +252,7 @@ else
   warn "未检测到 docker compose，跳过容器/网络/镜像清理（可能已手动卸载 Docker）"
 fi
 
+PURGE_IMG_SUMMARY=""
 if [[ "$PURGE_IMAGES" -eq 1 && -n "$DC" ]]; then
   log "删除本项目使用的外部基础镜像（mysql / php-fpm）..."
   # 只删本编排引用的镜像。历史实现按 `mysql:8` / `php:*-fpm` 全局匹配，
@@ -261,9 +262,29 @@ if [[ "$PURGE_IMAGES" -eq 1 && -n "$DC" ]]; then
   if [[ -z "$PURGE_LIST" ]]; then
     warn "无法从 compose 获取镜像清单，跳过删除外部基础镜像（避免误删其它项目）"
   else
-    printf '%s\n' "$PURGE_LIST" | grep -E '^(mysql:|php:)' | sort -u | while read -r img; do
-      docker rmi -f "$img" >/dev/null 2>&1 && ok "删除镜像: $img" || true
-    done
+    # 先收集再逐个删除：管道里的 while 在子 shell 执行，失败状态无法回传；
+    # 历史实现即使全部 rmi 失败也照样以 0 收尾，用户以为基础镜像已清干净。
+    # 这里用 here-string 保证循环在当前 shell，失败可计入汇总与退出码。
+    PURGE_IMG_FAIL=0
+    PURGE_IMG_ANY=0
+    while IFS= read -r img; do
+      [[ -n "$img" ]] || continue
+      PURGE_IMG_ANY=1
+      if docker rmi -f "$img" >/dev/null 2>&1; then
+        ok "删除镜像: $img"
+      else
+        PURGE_IMG_FAIL=1
+        warn "删除外部镜像失败: $img（可能仍被其它容器占用）"
+      fi
+    done <<< "$(printf '%s\n' "$PURGE_LIST" | grep -E '^(mysql:|php:)' | sort -u)"
+    if [[ "$PURGE_IMG_FAIL" -eq 1 ]]; then
+      PURGE_IMG_SUMMARY="（部分删除失败，请手动检查）"
+      EXIT_CODE=1
+    elif [[ "$PURGE_IMG_ANY" -eq 1 ]]; then
+      PURGE_IMG_SUMMARY="（已删除）"
+    else
+      PURGE_IMG_SUMMARY="（未找到可删除的外部镜像）"
+    fi
   fi
 fi
 
@@ -371,6 +392,7 @@ elif [[ "${IMAGE_DELETE_OK:-1}" -ne 1 ]]; then
   IMAGE_SUMMARY="（部分删除失败，请手动检查）"
 fi
 echo "  镜像：本地构建镜像$IMAGE_SUMMARY"
+[[ "$PURGE_IMAGES" -eq 1 ]] && echo "  镜像：外部基础镜像${PURGE_IMG_SUMMARY:-（未清理）}"
 DATA_SUMMARY="（已保留）"
 if [[ "$DELETE_DATA" -eq 1 ]]; then
   case "${DATA_DELETE_OK:-0}" in

@@ -12,6 +12,13 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
+- `uninstall.sh --purge-images` 不再吞掉删除失败：外部基础镜像（mysql / php）的
+  `docker rmi` 原先在管道子 shell 中执行并 `|| true`，即使全部失败也以 0 收尾、
+  汇总无感知。现改为当前 shell 逐个删除并记录 `PURGE_IMG_FAIL`，失败时告警、
+  汇总标注「部分删除失败」并将退出码置 1。
+- `upgrade.sh` 清理 Smarty 编译缓存失败时不再虚报「已清理」：`find -delete` 在
+  权限 / 只读下会失败，旧编译模板继续命中导致升级后页面仍是旧内容；现失败时
+  明确告警并给出手动清理命令。
 - `lib/common.sh` 独立补齐 `info()`：`install.sh` 等入口脚本会先自行定义
   `log/ok/warn/die` 再 source 本文件，使原日志块被整体跳过，`info` 未定义；
   `lib/panel.sh` 在「管理员口令含特殊字符」分支调用 `info` 时会报
