@@ -18,10 +18,15 @@ class HostcdnControl extends control
 		$access = new Access();
 		$result = $access->listChain(CDN_TABLE, 1);
 		$id = 0;
+		// listChain 失败会返回 false，原实现直接 ->children() 在 PHP 8 抛
+		// 「Call to a member function children() on bool」整页 500。
+		$cdns = array();
 
-		foreach ($result->children() as $chain) {
-			$c = $chain->children();
-			$cdns[] = array('v' => trim((string) $c[0], '|'), 'host' => (string) $c[1]['host'], 'port' => (string) $c[1]['port'], 'id' => $id++);
+		if ($result !== false) {
+			foreach ($result->children() as $chain) {
+				$c = $chain->children();
+				$cdns[] = array('v' => trim((string) $c[0], '|'), 'host' => (string) $c[1]['host'], 'port' => (string) $c[1]['port'], 'id' => $id++);
+			}
 		}
 
 		$this->assign('cdns', $cdns);

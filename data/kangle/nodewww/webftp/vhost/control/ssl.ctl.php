@@ -405,6 +405,9 @@ class SslControl extends Control
 		$find_result = $this->access->findChain('BEGIN', $table_name);
 		$status = intval($_REQUEST['status']);
 
+		// 与 sslRewrite 同类贯穿问题：break 写在 if 内部，status=1 且单域名跳转链
+		// 已存在时会落入 case 2 将其删除——重复点击「开启」反而关闭跳转。
+		$result = true;
 		switch ($status) {
 		case 1:
 			if ($find_result == false) {
@@ -413,13 +416,13 @@ class SslControl extends Control
 				$models['acl_wide_host'] = array('v' => $domain.'|');
 				$models['mark_url_rewrite'] = array('url' => '^http://(.*)$', 'dst' => 'https://$1', 'nc' => '1', 'code' => '301');
 				$result = $this->access->addChain('BEGIN', $arr, $models);
-				break;
 			}
+			break;
 		case 2:
 			if ($find_result != null) {
 				$result = $this->access->delChainByName('BEGIN', $table_name);
-				break;
 			}
+			break;
 		default:
 			break;
 		}

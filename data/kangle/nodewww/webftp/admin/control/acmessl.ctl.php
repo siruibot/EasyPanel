@@ -877,8 +877,16 @@ class AcmesslControl extends control
 		}
 		/* 私钥仅属主可读：默认 umask 下 0644 会让同机其它站点用户读到私钥。 */
 		@chmod($crt_target, 0644);
-		@chmod($key_target, 0600);
-		apicall('vhost', 'setSystemFile', array($vhostName, $docRoot, array('ssl.crt', 'ssl.key')));
+
+		// 原实现忽略 chmod 与 setSystemFile 结果：收紧失败时仍继续下发，
+		// 私钥可能保持 0644，同机其它站点用户可直接读取。
+		if (!@chmod($key_target, 0600)
+			|| apicall('vhost', 'setSystemFile', array($vhostName, $docRoot, array('ssl.crt', 'ssl.key'))) === false) {
+			@unlink($crt_target);
+			@unlink($key_target);
+			change_to_super();
+			return '设置证书文件权限失败（私钥可能被其他用户读取）';
+		}
 		change_to_super();
 		$arr = array('certificate' => 'ssl.crt', 'certificate_key' => 'ssl.key');
 		$port = isset($user['port']) ? trim($user['port']) : '';
@@ -887,7 +895,11 @@ class AcmesslControl extends control
 		} elseif (strpos($port, '443s') === false) {
 			$arr['port'] = $port . ',443s';
 		}
-		daocall('vhost', 'updateVhost', array($vhostName, $arr));
+		// 原实现忽略写库结果：证书已落盘但 vhost 未指向新证书/未启用 443s，
+		// 面板仍提示申请成功，站点实际未启用 HTTPS。
+		if (!daocall('vhost', 'updateVhost', array($vhostName, $arr))) {
+			return '更新虚拟主机证书配置失败（数据库写入异常）';
+		}
 		apicall('vhost', 'noticeChange', array('localhost', $vhostName));
 		notice_cdn_changed();
 		return true;

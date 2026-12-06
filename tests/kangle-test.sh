@@ -2016,6 +2016,19 @@ grep -Fq '清除旧防护规则失败' "$ROOT/data/kangle/nodewww/webftp/vhost/c
   && ok "重配 CC 防护前校验旧链删除结果" \
   || bad "anticcAdd 仍忽略 delChainByName 结果"
 
+grep -Fq '重复点击「开启」反而关闭跳转' "$ROOT/data/kangle/nodewww/webftp/vhost/control/ssl.ctl.php" \
+  && ok "单域名 HTTPS 跳转不再 switch 贯穿误删链" \
+  || bad "domainSslRewrite 仍存在 switch 贯穿"
+
+grep -Fq 'on bool' "$ROOT/data/kangle/nodewww/webftp/admin/control/hostcdn.ctl.php" \
+  && ok "CDN 回源列表查询失败不再整页 500" \
+  || bad "hostcdn 仍直接 children(listChain 结果)"
+
+grep -Fq '设置证书文件权限失败' "$ROOT/data/kangle/nodewww/webftp/admin/control/acmessl.ctl.php" \
+  && grep -Fq '更新虚拟主机证书配置失败' "$ROOT/data/kangle/nodewww/webftp/admin/control/acmessl.ctl.php" \
+  && ok "ACME 下发证书校验权限与写库结果" \
+  || bad "acmessl deployCertToVhost 仍忽略失败"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

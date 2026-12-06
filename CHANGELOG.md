@@ -12,6 +12,13 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
+- `vhost/control/ssl.ctl.php` `domainSslRewrite()` 同 `sslRewrite()` 的 switch 贯穿：
+  单域名跳转链已存在时再次开启会落入 `case 2` 把链删掉；现分支无条件 `break`。
+- `admin/control/hostcdn.ctl.php` `hostcdn()` 校验 `listChain` 返回：失败时
+  `->children()` 在 PHP 8 抛 `Call to a member function on bool`，整页 500；现降级空列表。
+- `admin/control/acmessl.ctl.php` `deployCertToVhost()` 校验私钥 `chmod`、
+  `setSystemFile` 与 `updateVhost` 结果：原实现忽略失败仍提示申请成功，私钥可能
+  保持 0644 或 vhost 未指向新证书。
 - `vhost/control/ssl.ctl.php` `sslRewrite()` 修正 switch 贯穿：`break` 写在 `if`
   内部，`status=1` 且跳转链已存在时会落入 `case 2` 把链删掉——再次点击「开启」
   反而关闭 HTTPS 跳转；现每个分支无条件 `break`，已是目标状态时直接成功。
