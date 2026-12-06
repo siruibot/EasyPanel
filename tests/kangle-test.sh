@@ -1957,6 +1957,19 @@ grep -Fq '关闭失败：访问链删除异常' "$ROOT/data/kangle/nodewww/webft
   && ok "关闭缓存失败不再报成功" \
   || bad "cacheCheckOn 仍忽略删链结果"
 
+grep -Fq '关闭 IP 封禁失败' "$ROOT/data/kangle/nodewww/webftp/vhost/control/cdn.ctl.php" \
+  && ok "关闭 CDN IP 封禁失败会如实提示" \
+  || bad "cdn switchIp 仍忽略删链结果"
+
+grep -Fq '原实现方法名拼写错误' "$ROOT/data/kangle/nodewww/webftp/vhost/control/cdn.ctl.php" \
+  && ! grep -Fq 'fecth(' "$ROOT/data/kangle/nodewww/webftp/vhost/control/cdn.ctl.php" \
+  && ok "CDN 删除封禁失败分支不再调用错误方法" \
+  || bad "cdn delBanip 仍调用不存在的 fecth"
+
+grep -Fq '重置备份计时失败' "$ROOT/data/kangle/nodewww/webftp/admin/control/backup.ctl.php" \
+  && ok "重置备份计时写入失败会如实提示" \
+  || bad "backup resetTime 仍忽略 setting 写入结果"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

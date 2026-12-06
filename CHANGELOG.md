@@ -12,6 +12,14 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
+- `vhost/control/cdn.ctl.php` `switchIp()` 关闭 IP 封禁时检查删链结果：原实现忽略
+  `delChainByName` 直接跳回列表，删除失败时 CDN 节点仍挂着封禁链，用户以为已关闭；
+  现如实报错。
+- `vhost/control/cdn.ctl.php` `delBanip()` 修正删除失败分支的方法名拼写（`fecth` →
+  `fetch`）：原实现调用不存在的方法，删链失败时抛致命错误，用户只看到 500 而没有
+  「删除失败」提示。
+- `admin/control/backup.ctl.php` `resetTime()` 检查备份计时清零结果：原实现忽略
+  写入结果仍渲染表单，数据库异常时计时未清零，定时备份会被跳过；现失败提示。
 - `admin/control/access.ctl.php` `startFilter()` 检查过滤链增删结果：原实现开启 /
   关闭时忽略 `addChain` / `delChainByName`，链写入失败仍跳回列表并显示成功，
   响应过滤实际未开启或仍在生效；现失败提示。

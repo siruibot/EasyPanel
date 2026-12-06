@@ -83,7 +83,14 @@ class CdnControl extends Control
 		}
 
 		if ($status == 2) {
-			$access->delChainByName(BEGIN, DENY_BANIP_TABLE);
+			// 原实现忽略删链结果直接跳回列表：删除失败时 CDN 节点仍挂着 IP 封禁链，
+			// 用户以为已关闭，封禁实际继续生效。
+			if ($this->access->findChain(BEGIN, DENY_BANIP_TABLE)
+				&& !$access->delChainByName(BEGIN, DENY_BANIP_TABLE)) {
+				$this->_tpl->assign('msg', '关闭 IP 封禁失败：访问链删除异常');
+				return $this->fetch('msg.html');
+			}
+
 			return header('Location: ?c=cdn&a=addTableFrom');
 		}
 
@@ -123,7 +130,9 @@ class CdnControl extends Control
 
 		if (!$access->delChain(DENY_BANIP_TABLE, $id)) {
 			$this->_tpl->assign('msg', '删除失败');
-			return $this->fecth('msg.html');
+			// 原实现方法名拼写错误（fecth），删除失败分支直接抛
+			// Call to undefined method，用户只看到 500 而不是错误提示。
+			return $this->fetch('msg.html');
 		}
 
 		return $this->addTableFrom();

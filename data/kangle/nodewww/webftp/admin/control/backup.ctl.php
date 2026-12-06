@@ -4,8 +4,13 @@ class BackupControl extends control
 {
 	public function resetTime()
 	{
-		daocall('setting', 'add', array('last_all_time', 0));
-		daocall('setting', 'add', array('backup_last_time', 0));
+		// 原实现忽略写入结果仍重新渲染表单：数据库异常时备份计时未清零，
+		// 定时备份会认为本轮已执行而跳过，用户以为重置成功。
+		if (!daocall('setting', 'add', array('last_all_time', 0))
+			|| !daocall('setting', 'add', array('backup_last_time', 0))) {
+			exit('重置备份计时失败（数据库写入异常）');
+		}
+
 		return $this->addForm();
 	}
 
