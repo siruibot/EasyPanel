@@ -1437,6 +1437,10 @@ grep -Fq '[ ! -x /root/.acme.sh/acme.sh ]' "$ROOT/kangle/entrypoint.sh" \
   && ok "入口脚本按可执行文件判定 acme 未装（可自愈半装状态）" \
   || bad "acme 半装（有目录无二进制）后永不重装，续期持续失败"
 
+grep -Fq 'PHP 不可用且 sed 未命中' "$ROOT/kangle/entrypoint.sh" \
+  && ok "sed 兜底写入凭据回读，未命中不再报已注入" \
+  || bad "sed 未命中仍返回成功，入口脚本误报「已注入」"
+
 grep -Fq '未找到 curl，跳过 Basic Auth 强弱口令探测' "$ROOT/lib/panel.sh" \
   && ok "缺 curl 时跳过强弱口令探测而非误报异常" \
   || bad "缺 curl 被当成验证异常，安装日志出现误导告警"

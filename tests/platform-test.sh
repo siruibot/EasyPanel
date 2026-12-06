@@ -654,6 +654,9 @@ grep -Fq "未知安装模式" "$ROOT/install.sh" \
 grep -Fq "未知镜像站" "$ROOT/mirror.sh" \
   && ok "mirror 拒绝未知 --mirror 值" \
   || bad "mirror 静默回落官方源，用户以为已换源"
+grep -Fq '本地与远端已分叉，自动更新已停止' "$ROOT/auto-update.sh" \
+  && ok "自动更新分叉时返回非 0" \
+  || bad "仓库分叉后自动更新仍以 0 结束，失败状态不可见"
 grep -Fq 'PHP 语法检查失败（见上方错误）' "$ROOT/Makefile" \
   && ok "php-lint 语法错误时失败而非打印通过" \
   || bad "php -l 失败仍打印「PHP 语法检查通过」，门禁失效"

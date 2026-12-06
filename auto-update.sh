@@ -353,8 +353,11 @@ run_update() {
       sync_site
       return 0 ;;
     11)
-      write_status "diverged" "$(git rev-parse --short HEAD)" "local and remote diverged"
-      return 0 ;;
+      # 分叉需要人工介入（rebase / 合并），返回非 0 让 systemd/cron 的失败状态可见；
+      # 原实现返回 0，仓库分叉后每天「成功」却永不再更新。
+      warn "本地与远端已分叉，自动更新已停止；请手动 git pull --rebase 处理后重试"
+      write_status "diverged" "$(git rev-parse --short HEAD)" "local and remote diverged, manual action required"
+      return 2 ;;
     12)
       write_status "error" "" "cannot check remote"
       return 2 ;;

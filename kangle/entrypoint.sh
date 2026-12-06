@@ -246,8 +246,8 @@ inject_secret_php()
 
 inject_secret_sed()
 {
-    local file="$1" mode="$2" value="$3"
-    [ -f "$file" ] || return 0
+    local file="$1" mode="$2" value="$3" raw="$3"
+    [ -f "$file" ] || return 1
     # 转义 sed 替换串中的 \ & 及分隔符 | #（口令含 # 时未转义会让整条 sed 失效，
     # 配置保留旧口令而入口脚本仍打印「已注入」，用户改密后无法登录）
     value="$(printf '%s' "$value" | sed -e 's/[\\&|#]/\\&/g')"
@@ -258,6 +258,9 @@ inject_secret_sed()
     else
         sed -i -E "s#('passwd'[[:space:]]*=>[[:space:]]*')[^']*(')#\1${value}\2#g" "$file" 2>/dev/null || true
     fi
+    # 回读：字段缺失 / 属性用双引号时 sed 不会替换但仍返回 0，
+    # 原实现据此让调用方打印「已注入」，实际仍是旧口令。
+    grep -Fq -- "$raw" "$file" 2>/dev/null
 }
 
 inject_secret()
@@ -271,8 +274,11 @@ inject_secret()
     fi
     if [ "$rc" -eq 1 ] || [ "$rc" -eq 2 ]; then
         # PHP 不存在或未命中（例如老配置没有 admin 节点），才允许 sed 兜底
-        inject_secret_sed "$file" "$mode" "$value"
-        return 0
+        if inject_secret_sed "$file" "$mode" "$value"; then
+            return 0
+        fi
+        warn "凭据写入失败（PHP 不可用且 sed 未命中，mode=$mode file=$file），保留原配置"
+        return 1
     fi
     warn "凭据写入失败（mode=$mode file=$file rc=$rc），保留原配置"
     return 1

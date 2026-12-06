@@ -12,6 +12,11 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
+- `kangle/entrypoint.sh` 的 sed 兜底注入不再虚报「已注入」：PHP 不可用或无匹配时
+  调用 sed，`sed` 在字段缺失 / 双引号属性下不替换仍返回 0，原实现无条件 `return 0`；
+  现回读确认新口令确实出现在文件中，否则告警并返回失败。
+- `auto-update.sh` 仓库分叉时返回非 0：原先写一条 `diverged` 状态后 `return 0`，
+  systemd timer / cron 看不出失败，仓库分叉后每天「成功」却永不再更新。
 - `Makefile` 的 `php-lint` 与 `compose-config` 门禁原先忽略失败：`php -l` 报错、
   `docker compose config` 解析失败时仍打印「通过」并以 0 结束；现分别在失败时
   打印明确错误并退出 1，CI 才能真正阻断。
