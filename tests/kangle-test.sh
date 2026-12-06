@@ -1493,6 +1493,22 @@ grep -Fq '!== strlen($script)' "$ROOT/data/kangle/nodewww/webftp/framework/api/d
   && ok "acme DNS bridge 脚本校验写入字节数" \
   || bad "bridge 脚本短写仍报告安装成功，续期时才失败"
 
+grep -Fq 'function delAll($vhost)' "$ROOT/data/kangle/nodewww/webftp/framework/dao/httpauth.dao.php" \
+  && ok "HTTP 认证 DAO 已实现 delAll，删除站点不再遗留认证行" \
+  || bad "httpauth DAO 缺 delAll，daocall 静默返回 false，认证用户永久残留"
+
+grep -Fq '$written !== strlen($str)' "$ROOT/data/kangle/nodewww/webftp/framework/api/httpauth.api.php" \
+  && ok "htpasswd 写入校验字节数，短写不再报成功" \
+  || bad ".htpasswd 短写被忽略，部分用户被锁且无告警"
+
+grep -Fq '删除 HTTP 认证用户失败' "$ROOT/data/kangle/nodewww/webftp/framework/api/httpauth.api.php" \
+  && ok "删除 HTTP 认证用户回读数据库与文件结果" \
+  || bad "delAll 仍无条件成功，残留认证继续生效"
+
+grep -Fq '$ok = (@fwrite($fp, $head) === strlen($head));' "$ROOT/data/kangle/nodewww/webftp/framework/api/utils.api.php" \
+  && ok "面板配置文件写入校验长度，短写不再报成功" \
+  || bad "writeConfig 短写仍返回 true，关键配置可能被截断"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

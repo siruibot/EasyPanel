@@ -310,14 +310,28 @@ class UtilsAPI extends API
 			return trigger_error('cann\'t open ' . $file . ' to write!Please check right');
 		}
 
-		fwrite($fp, "<?php\r\n");
+		// 这是节点 / 设置 / 产品等关键配置文件，短写会留下无法解析的 PHP，
+		// 面板重启后直接白屏；原实现忽略 fwrite / fclose 结果仍返回 true。
+		$head = "<?php\r\n";
+		$ok = (@fwrite($fp, $head) === strlen($head));
 
 		foreach ($nodes as $node) {
-			$this->writeItemConfig($fp, $node, $keyname, $cfg_name);
+			if (!$this->writeItemConfig($fp, $node, $keyname, $cfg_name)) {
+				$ok = false;
+			}
 		}
 
-		fwrite($fp, '?>');
-		fclose($fp);
+		$tail = '?>';
+
+		if (@fwrite($fp, $tail) !== strlen($tail)) {
+			$ok = false;
+		}
+
+		if (!@fclose($fp) || !$ok) {
+			$GLOBALS['last_error'] = '写入 ' . $file . ' 不完整';
+			return false;
+		}
+
 		@chmod($file, 384);
 		return true;
 	}
@@ -342,7 +356,7 @@ class UtilsAPI extends API
 		}
 
 		$str .= $item . ");\r\n";
-		fwrite($fp, $str);
+		return (@fwrite($fp, $str) === strlen($str));
 	}
 
 	public function xmlencode($str)

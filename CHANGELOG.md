@@ -24,6 +24,18 @@
 - `dnsapi.api.php` 安装 acme.sh DNS bridge 插件校验写入长度：短写留下的残缺
   `dns_*.sh` 会在证书续期做 DNS-01 验证时才失败，安装阶段却报告成功；现检测到
   不完整即删除残片并返回失败。
+- `framework/dao/httpauth.dao.php` 补齐 `delAll()`：API 一直在调用
+  `daocall('httpauth','delAll')`，但 DAO 没有该方法，`BaseCall` 在
+  `method_exists` 失败时静默返回 `false`，于是删除站点只删了 `.htpasswd`
+  而数据库行永久残留；同名站点重建后 `sync()` 会把这些旧用户重新写回，旧凭据
+  对新站点仍然有效。
+- `httpauth.api.php` 删除认证用户回读数据库与文件结果：数据库删除失败或
+  `.htpasswd` 删不掉时原先仍返回 `true`，已删除站点的认证继续生效；现如实失败。
+- `httpauth.api.php` 重建 `.htpasswd` 校验写入字节数：磁盘满短写会让部分用户
+  被锁在站点外，而面板仍显示保存成功；现校验 `fwrite` 长度与 `fclose`。
+- `utils.api.php` `writeConfig()` 校验关键配置文件写入长度：节点 / 设置 / 产品
+  配置被短写后会留下无法解析的 PHP，面板重启直接白屏；原先忽略 `fwrite` /
+  `fclose` 结果仍返回 `true`，现不完整即返回失败。
 - `kangle/entrypoint.sh` 的 sed 兜底注入不再虚报「已注入」：PHP 不可用或无匹配时
   调用 sed，`sed` 在字段缺失 / 双引号属性下不替换仍返回 0，原实现无条件 `return 0`；
   现回读确认新口令确实出现在文件中，否则告警并返回失败。

@@ -32,6 +32,20 @@ class HttpauthDAO extends DAO
 		return $this->select(null, $where, 'rows');
 	}
 
+	/**
+	 * 删除某站点的全部 HTTP 认证用户。
+	 *
+	 * 原先 API 直接调用 daocall('httpauth','delAll')，但本 DAO 并未实现该方法，
+	 * BaseCall 在 method_exists 失败时静默返回 false，于是删除站点只删了 .txt
+	 * 而数据库行一直残留；同名站点重建后 sync() 会把这些旧用户重新写回，
+	 * 旧凭据对新站点仍然有效。此处补齐真正的批量删除。
+	 */
+	public function delAll($vhost)
+	{
+		$where = $this->getFieldValue2('vhost', $vhost);
+		return $this->delData($where);
+	}
+
 	private function getPassword($passwd)
 	{
 		$salt = getRandPasswd(8);

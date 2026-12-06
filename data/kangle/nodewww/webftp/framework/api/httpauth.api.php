@@ -30,8 +30,21 @@ class HttpauthAPI extends API
 
 	public function delAll($vhost)
 	{
-		daocall('httpauth', 'delAll', array($vhost));
-		@unlink($this->getFileName($vhost));
+		// 数据库删除失败 / 文件删不掉时都必须如实返回失败：残留的 .txt 会让
+		// 已删除站点的认证继续生效，残留的数据库行会在同名站点重建后复活。
+		$db_ok = daocall('httpauth', 'delAll', array($vhost));
+		$filename = $this->getFileName($vhost);
+		$file_ok = true;
+
+		if (file_exists($filename) || is_link($filename)) {
+			$file_ok = @unlink($filename);
+		}
+
+		if ($db_ok === false || !$file_ok) {
+			$GLOBALS['last_error'] = '删除 HTTP 认证用户失败：' . $filename;
+			return false;
+		}
+
 		return true;
 	}
 
@@ -57,8 +70,16 @@ class HttpauthAPI extends API
 			return false;
 		}
 
-		fwrite($fp, $str);
-		fclose($fp);
+		// 磁盘满时 fwrite 会短写但不会返回 false，截断的 .htpasswd 会让部分
+		// 用户被锁在站点外，而面板仍显示保存成功；现校验完整写入。
+		$written = @fwrite($fp, $str);
+		$closed = @fclose($fp);
+
+		if ($written !== strlen($str) || !$closed) {
+			$GLOBALS['last_error'] = '写入 ' . $filename . ' 不完整';
+			return false;
+		}
+
 		return true;
 	}
 
