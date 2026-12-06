@@ -95,6 +95,12 @@
   原实现吞掉每个 `unlink` 失败并返回 `true`，残留的旧 `.002/.003` 会与新下载的
   `.001` 混在一起被 7z 解压，恢复出损坏数据；现返回真实清理结果，`restoreMysqlInc`
   与 `wgetFtpfile()` 在清理失败时明确中止。
+- `admin/control/session.ctl.php` 首次登录 `config.php` 打不开时同样返回错误页：
+  原实现只 `trigger_error` 后继续执行，后续依赖配置的代码在无 `safe_dir` 时白屏 /
+  报错；现与短写分支同口径。
+- `admin/control/vhost.ctl.php` 删除站点成功后才清理 CDN 同步配置，并让
+  `cdn.api.php::delCdnAccessFile()` 返回真实 `unlink` 结果；原实现先删 CDN 配置，
+  vhost 删除失败时辅节点会先丢掉站点，且删除失败恒返回 `NULL` 无法判定。
 - `modules/php/php.php` 切换 PHP 版本时检查旧 `php-<vhost>.ini` 是否删除成功：
   删不掉时原实现仍继续切换，旧版本的 `disable_functions` / `open_basedir` 等
   会套用到新版本；现直接中止切换。

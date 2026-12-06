@@ -1700,6 +1700,15 @@ grep -Fq '删除完成：成功' "$ROOT/data/kangle/nodewww/webftp/admin/control
   && ok "过期域名清理失败数如实输出" \
   || bad "过期域名删除失败仍只提示删除完成"
 
+grep -Fq '站点确实删除后再清理 CDN 同步配置' "$ROOT/data/kangle/nodewww/webftp/admin/control/vhost.ctl.php" \
+  && grep -Fq '返回真实删除结果' "$ROOT/data/kangle/nodewww/webftp/framework/api/cdn.api.php" \
+  && ok "删除站点成功后才清理 CDN 配置且结果可判定" \
+  || bad "CDN 配置先于站点删除，或 delCdnAccessFile 仍无返回值"
+
+[[ $(grep -Fc '无法生成 config.php' "$ROOT/data/kangle/nodewww/webftp/admin/control/session.ctl.php") -ge 2 ]] \
+  && ok "config.php 打开失败与短写都返回错误页" \
+  || bad "config.php fopen 失败仍继续执行"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

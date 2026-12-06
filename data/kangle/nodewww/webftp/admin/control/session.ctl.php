@@ -219,6 +219,8 @@ class SessionControl extends Control
 
 			if (false === $fp) {
 				trigger_error('不能写入配置文件:' . $config_file);
+				$this->_tpl->assign('msg', '无法生成 config.php，请检查面板目录权限与磁盘空间后重试');
+				return $this->_tpl->display('login_error.html');
 			}
 			else {
 				// 短写/落盘失败会留下语法残缺的 config.php，后续所有请求都会白屏；

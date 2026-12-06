@@ -131,10 +131,15 @@ class VhostControl extends Control
 	{
 		$vhost = trim($_REQUEST['name']);
 		$json['code'] = 400;
-		@apicall('cdn', 'delCdnAccessFile', array($vhost));
 
 		if (@apicall('vhost', 'del', array('localhost', $vhost))) {
 			$json['code'] = 200;
+
+			// 站点确实删除后再清理 CDN 同步配置：原实现先删 CDN 配置，
+			// 若 vhost 删除失败，辅节点会先丢掉该站点而本地站点仍在。
+			if (!apicall('cdn', 'delCdnAccessFile', array($vhost))) {
+				trigger_error('删除 CDN 同步配置失败: ' . $vhost);
+			}
 		}
 		else {
 			if ($GLOBALS['last_error']) {

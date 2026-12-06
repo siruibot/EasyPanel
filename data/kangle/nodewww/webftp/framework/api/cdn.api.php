@@ -31,7 +31,14 @@ class CdnAPI extends API
 		}
 
 		$file = $GLOBALS['safe_dir'] . '../' . $this->cdndir . '/' . $vhostname . '.xml';
-		unlink($file);
+
+		// 返回真实删除结果：文件本就不存在视为成功，删除失败（只读/权限）返回 false，
+		// 原实现恒返回 NULL，调用方无法区分「已清理」与「残留配置」。
+		if (!file_exists($file)) {
+			return true;
+		}
+
+		return @unlink($file);
 	}
 
 	/**
