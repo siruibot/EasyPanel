@@ -95,6 +95,12 @@
   原实现吞掉每个 `unlink` 失败并返回 `true`，残留的旧 `.002/.003` 会与新下载的
   `.001` 混在一起被 7z 解压，恢复出损坏数据；现返回真实清理结果，`restoreMysqlInc`
   与 `wgetFtpfile()` 在清理失败时明确中止。
+- `admin/control/backup.ctl.php` FTP 测试在连接失败时直接返回 `failed`：原实现把
+  `ftp_connect` 的 `false` 传给 `ftp_login`，PHP 8 抛 `TypeError`（500），前端
+  只能看到异常；同时补上默认端口 21 与超时。
+- `admin/control/backup.ctl.php` 的 bin-log 检测捕获 PDO 连接异常：MySQL 未启动
+  或口令错误时原实现抛 `PDOException` 变成 500，备份页连「未开启 bin-log」提示
+  都无法显示。
 - `admin/control/session.ctl.php` 修改管理信息检查本地 `node.cfg.php` 写入结果：
   kangle 侧口令已变更而本地配置写失败时，原实现仍提示「修改成功」，重启后
   管理信息会回退；现明确提示本地配置未落盘。

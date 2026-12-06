@@ -165,8 +165,17 @@ class BackupControl extends control
 		$host = trim($_REQUEST['host']);
 		$passwd = trim($_REQUEST['passwd']);
 		$port = trim($_REQUEST['port']);
-		$ftpcon = ftp_connect($host, $port);
-		$ftplogin = ftp_login($ftpcon, $user, $passwd);
+
+		// 连接失败时 ftp_connect 返回 false，原实现继续把 false 传给 ftp_login，
+		// PHP 8 直接抛 TypeError（500），前端只能显示异常而不是「failed」。
+		$ftpcon = @ftp_connect($host, $port ? $port : 21, 10);
+
+		if (!$ftpcon) {
+			exit('failed');
+		}
+
+		$ftplogin = @ftp_login($ftpcon, $user, $passwd);
+		@ftp_close($ftpcon);
 
 		if ($ftplogin) {
 			exit('success');
@@ -203,13 +212,20 @@ class BackupControl extends control
 		}
 
 		$dsn = 'mysql:host=localhost;port=' . $port;
-		$pdo = new PDO($dsn, $user, $passwd);
-
-		if (!$pdo) {
-			return false;
+		// MySQL 未启动 / 口令错误时 new PDO 会抛异常，原实现直接 500，
+		// 备份页的 bin-log 检测连「未开启」提示都显示不出来。
+		try {
+			$pdo = new PDO($dsn, $user, $passwd);
+		}
+		catch (Exception $e) {
+			exit('falied');
 		}
 
 		$result = $pdo->query('SHOW VARIABLES');
+
+		if (!$result) {
+			exit('falied');
+		}
 
 		foreach ($result as $ret) {
 			if ($ret['Variable_name'] == 'log_bin') {

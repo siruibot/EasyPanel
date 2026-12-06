@@ -1717,6 +1717,14 @@ grep -Fq '首次登录会生成 node.cfg.php' "$ROOT/data/kangle/nodewww/webftp/
   && ok "首次登录写节点配置失败会中止" \
   || bad "node.cfg.php 写失败仍继续安装"
 
+grep -Fq 'PHP 8 直接抛 TypeError' "$ROOT/data/kangle/nodewww/webftp/admin/control/backup.ctl.php" \
+  && ok "FTP 连接失败不再把 false 传给 ftp_login" \
+  || bad "ftp_connect 失败时 ftp_login 触发 TypeError"
+
+grep -Fq 'new PDO 会抛异常' "$ROOT/data/kangle/nodewww/webftp/admin/control/backup.ctl.php" \
+  && ok "bin-log 检测在 MySQL 不可用时返回失败而非 500" \
+  || bad "check_mysql 在数据库不可达时致命错误"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1
