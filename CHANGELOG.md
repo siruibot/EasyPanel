@@ -7,6 +7,12 @@
 ## [Unreleased]
 
 ### UI / 前端
+- 管理后台首页重构为聚合仪表盘：顶部展示站点总数、CDN 节点（含异常数）、
+  数据库完整性、面板/Kangle 版本；下方双栏展示系统资源（内存/磁盘进度条、
+  负载、运行时长）与运行状态 + 六个快捷操作（新增网站、SSL、备份、CDN、
+  计划任务、文件管理），移动端自动单列。
+- 快捷操作网格样式从虚拟主机页内联收敛到主题，新增 `.ep-dash-grid` /
+  `.ep-status-list` / `.ep-section-title` 等聚合页组件。
 - 后台主题补齐长期缺失的共享组件：`.table-toolbar` / `.toolbar-left/right`、
   `.form-hint`、`.ep-empty-title`、`.ep-muted`、`.text-success/danger/warning`、
   `.btn-primary`、`.skeleton`，并为 480px 以下工具栏改为纵向排列；新增全局
@@ -212,6 +218,11 @@
 - 固定基础镜像小版本：`centos:7.9.2009`、`mysql:8.0`。
 
 ### Fixed
+- 后台首页 DNS 状态与服务状态共用 `#localhost`：`checkBind` 先写入 DNS 徽标，
+  随后 `checkNode` 覆盖同一容器，DNS 结果永远看不到。现拆分为 `#dns-status`
+  与 `#node-status`，并给请求失败补「未知 / 查询失败」兜底。
+- 后台首页存在两个 `id="version_note"`（其中一个是空占位），属非法重复 ID；
+  重构仪表盘时一并移除。
 - 后台「从节点」列表的分页链接写成 `slavesPageList`，控制器实际方法是
   `slavePageList`，点击首页 / 上一页 / 下一页 / 尾页只会得到空白页；现已对齐。
 - 后台「DNS 域名添加」表单提交到不存在的 `dnsdomainAdd`，字段名 `name` 也与

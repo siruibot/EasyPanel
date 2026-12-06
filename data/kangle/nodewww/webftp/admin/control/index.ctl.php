@@ -134,6 +134,32 @@ class IndexControl extends Control
 		$diskPct = max(0, min(100, $diskPct));
 		$this->assign('diskPct', $diskPct);
 
+		/* 聚合页概览：站点数、CDN 节点数与同步失败数。
+		 * 全部容错为 0，避免单个 DAO 异常导致首页白屏。 */
+		$vhostRows = daocall('vhost', 'listVhost', array(null, 'rows', array('name')));
+		$vhostCount = is_array($vhostRows) ? count($vhostRows) : 0;
+		$nodeCount = 0;
+		$nodeFailed = 0;
+		$nodes = daocall('manynode', 'get', array(null));
+
+		if (is_array($nodes)) {
+			foreach ($nodes as $node) {
+				if (!is_array($node) || empty($node['host'])) {
+					continue;
+				}
+
+				$nodeCount++;
+
+				if (isset($node['syncstatus']) && intval($node['syncstatus']) === 2) {
+					$nodeFailed++;
+				}
+			}
+		}
+
+		$this->assign('vhost_count', $vhostCount);
+		$this->assign('cdn_nodes', $nodeCount);
+		$this->assign('cdn_failed', $nodeFailed);
+
 		$this->display('main.html');
 	}
 }

@@ -1958,6 +1958,87 @@ input:focus, select:focus, textarea:focus {
   .table-toolbar { align-items: stretch; flex-direction: column; }
   .toolbar-left, .toolbar-right { justify-content: space-between; }
 }
+/* 聚合首页 / 快捷操作（原先只在虚拟主机页内联，现收敛到主题） */
+.ep-dash-grid {
+  display: grid;
+  grid-template-columns: 1.15fr 0.85fr;
+  gap: calc(var(--spacing) * 5);
+  align-items: start;
+}
+.ep-table-plain td {
+  padding: calc(var(--spacing) * 2.5) calc(var(--spacing) * 3);
+  border-bottom: 1px solid var(--color-border);
+}
+.ep-table-plain tr:last-child td { border-bottom: 0; }
+.ep-table-plain td:first-child { width: 38%; white-space: nowrap; }
+.ep-status-list {
+  list-style: none;
+  margin: 0 0 calc(var(--spacing) * 4);
+  padding: 0;
+}
+.ep-status-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(var(--spacing) * 3);
+  padding: calc(var(--spacing) * 2.5) 0;
+  border-bottom: 1px dashed var(--color-border);
+  font-size: var(--font-size-sm);
+}
+.ep-status-list li:last-child { border-bottom: 0; }
+.ep-section-title {
+  margin: calc(var(--spacing) * 2) 0 calc(var(--spacing) * 3);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--color-font-muted);
+}
+.quick-action-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: calc(var(--spacing) * 3);
+}
+.quick-action-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--spacing) * 2);
+  padding: calc(var(--spacing) * 4);
+  background: var(--color-bg-elevated);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  color: var(--color-font-secondary);
+  text-decoration: none;
+  transition: all 0.15s ease;
+}
+.quick-action-btn:hover {
+  border-color: var(--color-brand);
+  color: var(--color-brand);
+  text-decoration: none;
+  box-shadow: var(--shadow-md);
+}
+.qa-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-md);
+  background: var(--color-brand-subtle);
+  color: var(--color-brand);
+}
+.qa-icon svg,
+.qa-icon i[data-lucide] { width: 22px; height: 22px; }
+.qa-label { font-size: var(--font-size-sm); font-weight: 500; }
+
+@media (max-width: 1024px) {
+  .ep-dash-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 480px) {
+  .quick-action-grid { grid-template-columns: repeat(2, 1fr); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .skeleton { animation: none; }
 }

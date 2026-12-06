@@ -444,6 +444,24 @@ grep -Fq 'FILTER_FLAG_IPV6' "$BANIP_CTL" \
 grep -Fq '0 < $expire ? $expire : 0' "$BANIP_CTL" \
   && ok "banip 永久封禁过期时间归一为 0" || bad "banip 过期时间仍可能为负"
 
+# ── 管理聚合首页（仪表盘）─────────────────────────────────
+has data/kangle/nodewww/webftp/admin/control/index.ctl.php "'vhost_count'" \
+  && ok "首页聚合站点总数" || bad "首页未聚合站点总数"
+has data/kangle/nodewww/webftp/admin/control/index.ctl.php "'cdn_nodes'" \
+  && ok "首页聚合 CDN 节点数" || bad "首页未聚合 CDN 节点数"
+has data/kangle/nodewww/webftp/admin/view/default/main.html 'ep-dash-grid' \
+  && ok "首页使用聚合双栏布局" || bad "首页未使用聚合布局"
+has data/kangle/nodewww/webftp/admin/view/default/main.html 'id="dns-status"' \
+  && grep -Fq "id=\"node-status\"" "$ROOT/data/kangle/nodewww/webftp/admin/view/default/main.html" \
+  && ok "DNS 与服务状态分容器展示" || bad "DNS/服务状态仍共用一个容器"
+if [[ "$(grep -c 'id="version_note"' "$ROOT/data/kangle/nodewww/webftp/admin/view/default/main.html" 2>/dev/null || true)" -gt 0 ]]; then
+  bad "首页仍存在重复 version_note 元素"
+else
+  ok "首页无重复元素 ID"
+fi
+has data/kangle/nodewww/webftp/admin/view/default/main.html 'quick-action-grid' \
+  && ok "首页提供快捷操作入口" || bad "首页缺少快捷操作"
+
 # ── 后台链接与方法名一致性 ──────────────────────────────
 if grep -rq 'a=slavesPageList' "$ROOT/data/kangle/nodewww/webftp/admin/view/default" 2>/dev/null; then
   bad "从节点分页链接指向不存在的方法 slavesPageList"

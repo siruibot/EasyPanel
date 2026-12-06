@@ -115,6 +115,14 @@ grep -q 'epSkeleton' "$WEB/style/ep-theme.css" \
   && grep -q 'prefers-reduced-motion' "$WEB/style/ep-theme.css" \
   && ok "骨架屏适配减少动效" || bad "骨架屏未适配 reduced-motion"
 
+# 聚合首页 / 快捷操作样式收敛到主题，页面不再内联重复定义
+for c in '\.ep-dash-grid' '\.ep-status-list' '\.quick-action-grid' '\.quick-action-btn' '\.ep-section-title'; do
+  grep -q "^${c}" "$WEB/style/ep-theme.css" \
+    && ok "主题已定义 ${c#\\}" || bad "主题缺少样式 ${c#\\}"
+done
+grep -q '^\.quick-action-btn' "$WEB/admin/view/default/virtualhost/virtualhost.html" \
+  && bad "虚拟主机页仍内联 quick-action 样式" || ok "快捷操作样式已收敛到主题"
+
 # ── 移动端侧栏无障碍 ────────────────────────────────────
 has admin/view/default/common/head.html 'aria-expanded' \
   && ok "菜单按钮同步 aria-expanded" || bad "菜单按钮缺少 aria-expanded"
