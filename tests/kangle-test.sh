@@ -164,6 +164,15 @@ has data/kangle/nodewww/webftp/vhost/control/domain.ctl.php 'is_array($list)' \
   && ok "域名页对查询结果做数组兜底" || bad "域名页未兜底非数组结果"
 has data/kangle/nodewww/webftp/vhost/control/tplenv.ctl.php 'is_string($_REQUEST' \
   && ok "环境变量保存拒绝数组形式 name" || bad "环境变量保存未校验 name 类型"
+has data/kangle/nodewww/webftp/vhost/control/info.ctl.php '错误码或错误页地址不合法' \
+  && ok "自定义错误页校验错误码与路径" || bad "自定义错误页未校验错误码/路径"
+if grep -Fq "filterParam(\$_REQUEST['value'], 'file')" "$ROOT/data/kangle/nodewww/webftp/vhost/control/info.ctl.php"; then
+  bad "错误页仍使用不存在的 filterParam file 类型"
+else
+  ok "错误页不再使用未定义的 file 过滤类型"
+fi
+has data/kangle/nodewww/webftp/vhost/control/indexfile.ctl.php '文件名不合法' \
+  && ok "首页文件校验单个文件名" || bad "首页文件未校验路径分隔符"
 
 # ── entrypoint 关键结构 ─────────────────────────────────
 has kangle/entrypoint.sh 'trap .*TERM' && ok "entrypoint 注册 TERM trap" || bad "entrypoint 缺 TERM trap"

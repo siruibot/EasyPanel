@@ -24,15 +24,16 @@ class IndexfileControl extends Control
 	 */
 	public function indexfileAdd()
 	{
-		$id = intval($_REQUEST['id']);
-		$file = filterParam($_REQUEST['file']);
+		$id = intval(isset($_REQUEST['id']) ? $_REQUEST['id'] : 0);
+		$file = filterParam(isset($_REQUEST['file']) ? $_REQUEST['file'] : '', 'dir');
 
 		if (!$id) {
 			$id = 100;
 		}
 
-		if ($file == '') {
-			exit('文件名不能为空');
+		// 首页文件名是单个文件名，不允许带路径分隔符（'..' 已被 dir 过滤拦下）。
+		if ($file == '' || strpos($file, '/') !== false || strpos($file, '\\') !== false) {
+			exit('文件名不合法');
 		}
 
 		if (apicall('vhost', 'addInfo', array(getRole('vhost'), $file, 2, $id))) {
@@ -44,7 +45,11 @@ class IndexfileControl extends Control
 
 	public function indexfileDel()
 	{
-		$file = filterParam($_REQUEST['file']);
+		$file = filterParam(isset($_REQUEST['file']) ? $_REQUEST['file'] : '', 'dir');
+
+		if ($file == '' || strpos($file, '/') !== false || strpos($file, '\\') !== false) {
+			exit('文件名不合法');
+		}
 
 		if (apicall('vhost', 'delInfo', array(getRole('vhost'), $file, 2, null))) {
 			exit('成功');

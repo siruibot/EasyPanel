@@ -21,8 +21,15 @@ class InfoControl extends Control
 	public function addErrorPage()
 	{
 		$vhost = getRole('vhost');
-		$name = intval($_REQUEST['name']);
-		$value = filterParam($_REQUEST['value'], 'file');
+		$name = intval(isset($_REQUEST['name']) ? $_REQUEST['name'] : 0);
+		// 错误页地址是站点内路径：用 dir 过滤拒绝 '..' 与 shell/XML 元字符，
+		// 错误码限定为合法 HTTP 状态码，避免把 0 或任意文本写进 kangle 配置。
+		$value = filterParam(isset($_REQUEST['value']) ? $_REQUEST['value'] : '', 'dir');
+
+		if ($name < 100 || $name > 599 || $value === '') {
+			trigger_error('错误码或错误页地址不合法');
+			return $this->showErrorPage();
+		}
 
 		if (!apicall('vhost', 'addInfo', array($vhost, $name, 1, $value, false))) {
 			trigger_error('增加自定义错误失败');
