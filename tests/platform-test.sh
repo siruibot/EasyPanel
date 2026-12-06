@@ -73,6 +73,8 @@ has ep.sh 'reconcile_failed' \
   && ok "status 读取 reconcile 最近结果" || bad "reconcile 结果只写不读"
 has ep.sh '"reconcile": {' \
   && ok "status --json 暴露 reconcile 状态" || bad "status JSON 缺 reconcile"
+grep -Fq 'STATE_DIR="$ROOT/.state"' "$ROOT/ep.sh" \
+  && ok "非 root 时状态目录回落到项目内" || bad "非 root 时锁/状态写入会误报"
 has lib/common.sh 'prune_backups()' && ok "common 提供备份保留原语" || bad "common 缺 prune_backups"
 has lib/common.sh 'git_fetch_timeout()' && ok "common 提供带超时 git fetch" || bad "common 缺 git_fetch_timeout"
 has auto-update.sh 'git_fetch_timeout --prune' && ok "auto-update 限制 fetch 时长" || bad "auto-update fetch 无超时"

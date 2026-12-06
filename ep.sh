@@ -37,6 +37,12 @@ MYSQL_CONTAINER="${MYSQL_CONTAINER:-mysql8}"
 PHP_BIN="${KANGLE_PHP_BIN:-}"
 PLATFORM_CTL="/vhs/kangle/nodewww/webftp/crontab/platform_ctl.php"
 STATE_DIR="${STATE_DIR:-/var/lib/kangle-net}"
+# 非 root / 只读系统目录时回落到项目内 .state：否则 reconcile 无法创建锁文件，
+# flock 会把「打不开锁文件」误报成「已有任务在运行」，收敛状态也写不出去。
+if ! { mkdir -p "$STATE_DIR" 2>/dev/null && [[ -w "$STATE_DIR" ]]; }; then
+  STATE_DIR="$ROOT/.state"
+  mkdir -p "$STATE_DIR" 2>/dev/null || true
+fi
 
 ensure_php_bin() {
   [[ -n "$PHP_BIN" ]] || PHP_BIN="$(container_php_bin "$CONTAINER")"

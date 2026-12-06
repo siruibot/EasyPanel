@@ -191,11 +191,20 @@ do_doctor() {
     echo "  容器 DNS: 未配置 daemon.json"
   fi
   echo "  逐服务器探测:"
-  local d="$HTTP_PROBE_DOMAIN" s rc ok=0
+  local d="$HTTP_PROBE_DOMAIN" s rc ok=0 skip=0
   for s in $cur; do
     probe_server "$s" "$d"; rc=$?
-    [[ "$rc" -eq 0 ]] && { echo "    ✓ $s"; ok=$((ok + 1)); } || echo "    ✗ $s"
+    case "$rc" in
+      0) echo "    ✓ $s"; ok=$((ok + 1)) ;;
+      # 2=缺少 dig/nslookup：这是工具缺失，不是 DNS 故障，不能据此判定体检失败。
+      2) skip=$((skip + 1)) ;;
+      *) echo "    ✗ $s" ;;
+    esac
   done
+  if [[ "$skip" -gt 0 && "$ok" -eq 0 ]]; then
+    echo "    ? 未安装 dig / nslookup，跳过逐服务器探测"
+    return 0
+  fi
   [[ "$ok" -gt 0 ]]
 }
 
@@ -312,9 +321,20 @@ do_unlock() {
 
 do_restore() {
   log "还原 DNS 配置到修改前 ..."
+  # 没有修改记录 / 备份清单时 fail-closed：历史实现会继续解锁并移除守护，
+  # 却没有恢复 resolv.conf，用户以为「已还原」实际留下被改写且无保护的 DNS。
+  if [[ ! -f "$STATE_FILE" ]]; then
+    warn "未找到 DNS 修改记录（$STATE_FILE），没有可还原的备份"
+    return 1
+  fi
+  # shellcheck disable=SC1090
+  . "$STATE_FILE" 2>/dev/null || true
+  if [[ -z "${BACKUP_DIR:-}" || ! -f "$BACKUP_DIR/manifest.tsv" ]]; then
+    warn "备份清单缺失（${BACKUP_DIR:-未知}），已中止还原，当前 DNS 配置未改动"
+    return 1
+  fi
+  BK_DIR="$BACKUP_DIR"; MANIFEST="$BK_DIR/manifest.tsv"
   need_cmd chattr && chattr -i "$RESOLV" 2>/dev/null || true
-  [[ -f "$STATE_FILE" ]] && . "$STATE_FILE" 2>/dev/null || true
-  [[ -n "${BACKUP_DIR:-}" ]] && { BK_DIR="$BACKUP_DIR"; MANIFEST="$BK_DIR/manifest.tsv"; }
   restore_manifest
   if need_cmd systemctl; then
     systemctl disable --now kangle-dns-guard.timer >/dev/null 2>&1 || true
@@ -326,7 +346,7 @@ do_restore() {
   rm -f "$STATE_FILE" 2>/dev/null || true
   [[ "$NO_RESTART" -eq 0 ]] && consume_restart_docker
   ok "还原完成"
-  exit 0
+  return 0
 }
 
 # ───────────────────────── 守护脚本 / 定时器（--set 与自愈共用）─────────────────────────
@@ -362,6 +382,12 @@ EOF
   if [[ -d /etc/cron.d ]]; then
     printf '*/5 * * * * root %s >/dev/null 2>&1\n' "$GUARD_BIN" > "$GUARD_CRON"
     chmod 644 "$GUARD_CRON" 2>/dev/null || true
+    # /etc/cron.d 目录可能随基础系统存在，但 cron 守护进程未必安装 /
+    # 未运行；此时配置写进去了却永远不会执行，不能让调用方误以为守护已就绪。
+    if ! need_cmd crond && ! need_cmd cron; then
+      warn "已写入 cron 守护配置，但未检测到 cron 守护进程（cron/crond），任务可能不会执行"
+      return 1
+    fi
     ok "守护已安装（cron，每 5 分钟，模式=$mode）"
     return 0
   fi

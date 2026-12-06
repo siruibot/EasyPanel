@@ -170,6 +170,14 @@ for pat in 'do_status; exit' 'do_list; exit 0' 'do_unlock; exit' 'do_restore; ex
   fi
 done
 
+# ── 自动化诊断 / 还原 / 守护的真实性 ────────────────────
+grep -Fq '未安装 dig / nslookup' "$ROOT/dns.sh" \
+  && ok "dns --doctor 缺探测工具时不误报失败" || bad "dns --doctor 会因缺 dig/nslookup 误报失败"
+grep -Fq '备份清单缺失' "$ROOT/dns.sh" \
+  && ok "dns --restore 无备份时 fail-closed" || bad "dns --restore 无备份仍会解锁并谎报成功"
+grep -Fq '未检测到 cron 守护进程' "$ROOT/dns.sh" \
+  && ok "dns 守护识别 cron 守护进程缺失" || bad "dns 守护在无 cron 时仍报已就绪"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1
