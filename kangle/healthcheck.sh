@@ -52,9 +52,15 @@ if [ -s "$cfg" ]; then
     for cand in /usr/bin/php74 /usr/bin/php; do
         if [ -x "$cand" ]; then php_bin="$cand"; break; fi
     done
-    if [ -n "$php_bin" ] && ! "$php_bin" -r 'libxml_use_internal_errors(true); exit(simplexml_load_file($argv[1]) ? 0 : 1);' "$cfg"; then
-        echo "config.xml is not well-formed"
-        fail=1
+    # 先确认 simplexml 扩展可用：缺失时 php -r 会致命中止（非 0），
+    # 旧写法会把「扩展没装」误报成「config.xml 不是良构 XML」，触发无意义重启。
+    if [ -n "$php_bin" ] && "$php_bin" -r 'exit(function_exists("simplexml_load_file") ? 0 : 1);' >/dev/null 2>&1; then
+        if ! "$php_bin" -r 'libxml_use_internal_errors(true); exit(simplexml_load_file($argv[1]) ? 0 : 1);' "$cfg"; then
+            echo "config.xml is not well-formed"
+            fail=1
+        fi
+    elif [ -n "$php_bin" ]; then
+        echo "php simplexml extension unavailable, skip config.xml check"
     fi
 fi
 

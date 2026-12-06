@@ -230,6 +230,10 @@ grep -Fq '属于预期跳过而非失败' "$ROOT/security.sh" \
   && ok "security --bbr 在内核不支持时按跳过处理" \
   || bad "security --bbr 跳过场景返回非 0，编排会误判失败"
 
+grep -Fq '持久化配置未能删除' "$ROOT/lib/bbr.sh" \
+  && ok "BBR --revert 回读持久化文件删除结果" \
+  || bad "/etc 只读时仍宣称已回滚，重启后 BBR 再次生效"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

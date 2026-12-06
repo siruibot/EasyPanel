@@ -253,7 +253,11 @@ bbr_revert() {
     done <"$BBR_PREV_FILE"
   fi
 
-  rm -f "$BBR_SYSCTL_FILE" "$BBR_MODULE_FILE"
+  rm -f "$BBR_SYSCTL_FILE" "$BBR_MODULE_FILE" 2>/dev/null || true
+  # 回读持久化文件删除结果：/etc 只读或权限异常时 rm 会静默失败，重启后
+  # sysctl.d / modules-load.d 仍会重新启用 BBR，此时宣称「已回滚」会误导用户。
+  local persist_left=0
+  [[ -e "$BBR_SYSCTL_FILE" || -e "$BBR_MODULE_FILE" ]] && persist_left=1
   [[ -n "$prev_cc" && "$prev_cc" != "unknown" ]] && sysctl -w "net.ipv4.tcp_congestion_control=$prev_cc" >/dev/null 2>&1 || true
   [[ -n "$prev_qdisc" && "$prev_qdisc" != "unknown" ]] && sysctl -w "net.core.default_qdisc=$prev_qdisc" >/dev/null 2>&1 || true
   [[ -n "$prev_rmem" ]] && [[ "$prev_rmem" != "0" ]] && sysctl -w "net.core.rmem_max=$prev_rmem" >/dev/null 2>&1 || true
@@ -266,6 +270,10 @@ bbr_revert() {
   [[ "$prev_ns" =~ ^[0-9]+$ ]] && sysctl -w "net.ipv4.tcp_notsent_lowat=$prev_ns" >/dev/null 2>&1 || true
 
   [[ -f "$BBR_PREV_FILE" ]] && mv -f "$BBR_PREV_FILE" "$BBR_PREV_FILE.restored" 2>/dev/null || true
+  if [[ "$persist_left" -eq 1 ]]; then
+    warn "持久化配置未能删除（只读/权限）：$BBR_SYSCTL_FILE 或 $BBR_MODULE_FILE 仍存在，重启后 BBR 会再次生效，请手动删除"
+    return 1
+  fi
   if [[ "$had_prev" -eq 0 ]]; then
     # 从未优化过也会走到这里（例如 --bbr --revert 重复执行）；此时没有原始参数可恢复，
     # 报「已回滚」会让人误以为网络参数被改动过。

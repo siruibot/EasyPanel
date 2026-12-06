@@ -233,15 +233,21 @@ else
   if [[ -r "$LATEST" ]]; then
     if [[ -f "${LATEST}.sha256" ]]; then
       # 备份与校验文件中的路径均相对仓库根目录生成
+      SHACMD=()
       if command -v sha256sum >/dev/null 2>&1; then
         SHACMD=(sha256sum -c)
-      else
+      elif command -v shasum >/dev/null 2>&1; then
         SHACMD=(shasum -a 256 -c)
-      fi
-      if "${SHACMD[@]}" "${LATEST}.sha256" >/dev/null 2>&1; then
-        ok "sha256 校验通过"
       else
-        bad "sha256 校验失败"
+        # 两个工具都没有时不能直接判「校验失败」：那是工具缺失，不是备份损坏。
+        warn "缺少 sha256sum / shasum，无法校验备份完整性"
+      fi
+      if [[ ${#SHACMD[@]} -gt 0 ]]; then
+        if "${SHACMD[@]}" "${LATEST}.sha256" >/dev/null 2>&1; then
+          ok "sha256 校验通过"
+        else
+          bad "sha256 校验失败"
+        fi
       fi
     else
       warn "备份缺少 .sha256 校验文件"

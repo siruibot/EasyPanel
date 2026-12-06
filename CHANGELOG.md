@@ -12,6 +12,12 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
+- `lib/bbr.sh` 的 `--revert` 回读持久化文件删除结果：`/etc` 只读时 `rm` 失败，
+  原先仍宣称「已回滚」，重启后 sysctl.d / modules-load.d 会把 BBR 重新启用。
+- `tools/doctor.sh` 在缺少 `sha256sum` / `shasum` 时不再误报「备份校验失败」：
+  这是工具缺失而非备份损坏，现在明确 WARN。
+- `kangle/healthcheck.sh` 区分 simplexml 扩展缺失与 XML 损坏：原先缺扩展时
+  php 致命中止会被判成「config.xml 非良构」，触发无意义的容器重启。
 - `install.sh` 写 `.env` 失败即中止：原先 `atomic_write` 失败仍打印「.env 已生成」，
   随后 compose 因缺少 env_file 启动失败，用户却在摘要里看到安装完成与密码。
 - `install.sh` 对显式 `--dns-set` 的结果如实上报：原先 dns.sh 失败只留一条 warn，

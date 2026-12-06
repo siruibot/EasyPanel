@@ -568,6 +568,10 @@ grep -Fq '本次为热备份，MySQL 数据一致性无法完全保证' "$ROOT/M
   && ok "make backup 热备份会明确告警" \
   || bad "容器停不下来仍静默生成热备份"
 
+grep -Fq '缺少 sha256sum / shasum，无法校验备份完整性' "$ROOT/tools/doctor.sh" \
+  && ok "doctor 在缺校验工具时不再误报备份损坏" \
+  || bad "无 sha256sum/shasum 时把工具缺失报成校验失败"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1
