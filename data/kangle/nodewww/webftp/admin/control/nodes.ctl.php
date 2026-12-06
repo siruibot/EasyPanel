@@ -253,7 +253,12 @@ class NodesControl extends Control
 			}
 		}
 
-		modcall('php', 'php_set_cli_version', [$_REQUEST['phpcli_version']]);
+		// 原实现忽略切换结果：/usr/bin 只读时软链未建立，界面仍提示更新成功。
+		if (!modcall('php', 'php_set_cli_version', array($_REQUEST['phpcli_version']))) {
+			$GLOBALS['last_error'] = '：PHP CLI 版本切换失败（/usr/bin 不可写或 php74 缺失）';
+			header('Location:?c=nodes&a=editForm&e=flushconfig&name=' . $name);
+			exit();
+		}
 
 		if (daocall('setting', 'get', array('kangle_type')) == 'enterprise') {
 			if (!daocall('setting', 'add', array('title', $_REQUEST['title']))) {

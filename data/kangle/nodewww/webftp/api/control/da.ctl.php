@@ -215,21 +215,34 @@ class DaControl extends Control
 	{
 		$this->checkAuth();
 
+		$failed = array();
+
 		foreach ($_REQUEST as $k => $v) {
 			if (strncasecmp($k, 'select', 6) == 0) {
+				$ok = true;
+
 				if ($_REQUEST['dounsuspend']) {
-					apicall('vhost', 'changeStatus', array('localhost', $v, 0));
+					$ok = apicall('vhost', 'changeStatus', array('localhost', $v, 0));
 				}
 				else if ($_REQUEST['dosuspend']) {
-					apicall('vhost', 'changeStatus', array('localhost', $v, 1));
+					$ok = apicall('vhost', 'changeStatus', array('localhost', $v, 1));
 				}
 				else {
 					if ($_REQUEST['delete'] == 'yes') {
-						apicall('vhost', 'del', array('localhost', $v));
+						$ok = apicall('vhost', 'del', array('localhost', $v));
 						apicall('cdn', 'del_cdn', array($v));
 					}
 				}
+
+				if (!$ok) {
+					$failed[] = $v;
+				}
 			}
+		}
+
+		// 原实现无论成败都回 error=0，外部计费/迁移系统会误以为批量暂停、解封或删除已生效。
+		if (!empty($failed)) {
+			exit('error=1&text=' . rawurlencode('操作失败: ' . implode(',', $failed)));
 		}
 
 		exit('error=0 done');

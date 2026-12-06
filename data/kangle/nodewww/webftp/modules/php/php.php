@@ -311,8 +311,14 @@ function php_set_cli_version($version)
 	if (empty($version) || $version == 'php74') {
 		if (empty($version)) {
 			shell_exec('rm -f /usr/bin/php');
-		} else {
-			shell_exec('ln -sf /usr/bin/php74 /usr/bin/php');
+			// rm -f 在 /usr/bin 只读时也会返回成功状态，必须回读确认软链已消失。
+			return !file_exists('/usr/bin/php') && !is_link('/usr/bin/php');
 		}
+
+		shell_exec('ln -sf /usr/bin/php74 /usr/bin/php');
+		// ln -sf 失败不会抛错给调用方；回读真实指向，避免界面显示已切换但 CLI 仍是旧版本。
+		return is_link('/usr/bin/php') && readlink('/usr/bin/php') === '/usr/bin/php74';
 	}
+
+	return false;
 }

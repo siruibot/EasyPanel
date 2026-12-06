@@ -12,6 +12,13 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
+- `modules/php/php.php` `php_set_cli_version()` 回读软链指向并返回真实结果：
+  `ln -sf` / `rm -f` 失败不会抛错，原实现让 `nodes.ctl.php` 在 `/usr/bin` 只读时
+  仍提示设置已保存；现切换失败会明确报错。
+- `vhost/control/index.ctl.php` `refreshDbUsed()` 检查 `changeStatus` 结果：数据库
+  容量恢复后自动解封失败仍提示「网站状态恢复成功」，站点实际仍暂停；现如实报错。
+- `api/control/da.ctl.php` `daSelectUser()` 汇总暂停/解封/删除失败项：原实现无论
+  成败都返回 `error=0`，外部计费或迁移系统会误判批量操作已生效；现返回 `error=1`。
 - `vhost/control/rewrite.ctl.php` `rewriteCheckOn()` 校验挂载链的增删与 HTTPS 跳转
   链恢复结果：原先增删失败仍跳回列表、恢复 `!ssl_rewrite` 失败也静默，伪静态或
   80→443 跳转可能实际未生效；现逐项检查并如实报错。

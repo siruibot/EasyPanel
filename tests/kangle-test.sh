@@ -1841,6 +1841,19 @@ grep -Fq '恢复 HTTPS 跳转失败' "$ROOT/data/kangle/nodewww/webftp/vhost/con
   && ok "伪静态开启后恢复 HTTPS 跳转失败会如实报错" \
   || bad "rewriteCheckOn 恢复 !ssl_rewrite 失败仍静默"
 
+grep -Fq "readlink('/usr/bin/php') === '/usr/bin/php74'" "$ROOT/data/kangle/nodewww/webftp/modules/php/php.php" \
+  && grep -Fq 'PHP CLI 版本切换失败' "$ROOT/data/kangle/nodewww/webftp/admin/control/nodes.ctl.php" \
+  && ok "PHP CLI 版本切换回读软链并如实报错" \
+  || bad "php_set_cli_version 仍无返回值，切换失败被忽略"
+
+grep -Fq '自动解封失败' "$ROOT/data/kangle/nodewww/webftp/vhost/control/index.ctl.php" \
+  && ok "刷新数据库容量后解封失败不再谎报成功" \
+  || bad "refreshDbUsed 仍忽略 changeStatus 结果"
+
+grep -Fq "error=1&text=" "$ROOT/data/kangle/nodewww/webftp/api/control/da.ctl.php" \
+  && ok "DA 批量操作失败时返回 error=1" \
+  || bad "daSelectUser 仍无条件返回 error=0"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

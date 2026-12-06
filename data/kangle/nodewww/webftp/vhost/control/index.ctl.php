@@ -397,7 +397,11 @@ class IndexControl extends Control
 
 		if($db_used!==false){
 			if($db_used < $user['db_quota']){
-				apicall('vhost', 'changeStatus', array('localhost', $vhost, 0));
+				// changeStatus 失败时站点仍处于暂停状态，原实现仍提示「恢复成功」。
+				if (!apicall('vhost', 'changeStatus', array('localhost', $vhost, 0))) {
+					exit('数据库容量已恢复，但自动解封失败，请联系管理员');
+				}
+
 				exit('网站状态恢复成功');
 			}else{
 				exit('请先清理数据或升级容量后再刷新');
