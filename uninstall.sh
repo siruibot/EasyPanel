@@ -105,7 +105,19 @@ if command -v systemctl >/dev/null 2>&1; then
   systemctl daemon-reload >/dev/null 2>&1 || true
 fi
 rm -f /etc/cron.d/easypanel-auto-update
-ok "已移除自动更新定时任务"
+# 回读调度文件删除结果：/etc/systemd 只读或权限异常时 rm 会静默失败，
+# 卸载后残留 timer / cron 仍会拉代码并尝试重建容器，而用户已看到「已移除自动更新」。
+UPDATE_SCHED_LEFT=0
+for _uf in /etc/systemd/system/easypanel-auto-update.timer \
+           /etc/systemd/system/easypanel-auto-update.service \
+           /etc/cron.d/easypanel-auto-update; do
+  [[ -e "$_uf" ]] && UPDATE_SCHED_LEFT=1
+done
+if [[ "$UPDATE_SCHED_LEFT" -eq 1 ]]; then
+  warn "自动更新调度文件未能完全删除（只读/权限），卸载后仍可能触发升级；请手动删除 easypanel-auto-update.* 与 /etc/cron.d/easypanel-auto-update"
+else
+  ok "已移除自动更新定时任务"
+fi
 
 # ───────────────────────── 1) 备份 ─────────────────────────
 BK_FILE=""
@@ -174,13 +186,18 @@ if [[ -n "$DC" ]]; then
   # 清理可能残留的旧网络名（项目前缀）
   # compose 项目名取自目录名，可能是任意前缀（如 mypanel_kangle_net）；
   # 原正则只匹配 kangle/easypanel 前缀，克隆目录改名后网络会残留。
-  docker network ls --format '{{.Name}}' | grep -E '(^|_)kangle_net$' | while read -r net; do
+  # 不用管道 while：子 shell 中的删除失败无法回传给下面的汇总。
+  for net in $(docker network ls --format '{{.Name}}' 2>/dev/null \
+               | grep -E '(^|_)kangle_net$' || true); do
     docker network rm "$net" >/dev/null 2>&1 && ok "移除网络: $net" || true
-  done || true
-  # 删除结果必须回读：网络仍被其它容器占用时 rm 会失败，此前在清理前就打印
-  # 「容器与项目网络已移除」，用户以为干净了，实际残留网络仍占用地址空间。
-  if docker network inspect kangle_net >/dev/null 2>&1; then
-    warn "项目网络 kangle_net 仍存在（可能被其它容器占用），请手动检查: docker network rm kangle_net"
+  done
+  # 删除结果必须回读：网络仍被其它容器占用时 rm 会失败；且项目名可能带前缀
+  # （<目录名>_kangle_net），只 inspect 字面量 kangle_net 会漏报并虚报「已移除」。
+  _net_left="$(docker network ls --format '{{.Name}}' 2>/dev/null \
+    | grep -E '(^|_)kangle_net$' || true)"
+  if [[ -n "$_net_left" ]]; then
+    warn "项目网络仍存在（可能被其它容器占用）: $(printf '%s' "$_net_left" | tr '\n' ' ')"
+    warn "请手动检查: docker network rm <名称>"
   else
     ok "容器与项目网络已移除（模式: $INSTALL_MODE）"
   fi
@@ -309,6 +326,9 @@ if [[ "$PURGE_DOCKER" -eq 1 ]]; then
     DOCKER_SUMMARY="（已取消）"
   elif command -v docker >/dev/null 2>&1; then
     DOCKER_SUMMARY="（未完全卸载，请手动确认）"
+    # 自动化（--yes --purge-docker）依赖退出码判断：命令跑了但 Docker 仍在时
+    # 必须返回非 0，否则编排会认为卸载干净并继续下一步。
+    EXIT_CODE=1
   else
     DOCKER_SUMMARY="（已卸载）"
   fi

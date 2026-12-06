@@ -287,9 +287,16 @@ has upgrade.sh '代码已回退到 $BASE_SHORT，但容器重建失败' \
 has uninstall.sh '部分本地构建镜像未能删除' \
   && ok "卸载回读本地镜像删除结果" \
   || bad "docker rmi 失败仍报「本地构建镜像已删除」"
-has uninstall.sh '项目网络 kangle_net 仍存在' \
-  && ok "卸载回读项目网络删除结果" \
+has uninstall.sh '项目网络仍存在（可能被其它容器占用）' \
+  && ok "卸载回读项目网络删除结果（含带前缀网络名）" \
   || bad "网络未被删除仍报「容器与项目网络已移除」"
+has uninstall.sh '自动更新调度文件未能完全删除' \
+  && ok "卸载回读自动更新调度删除结果" \
+  || bad "调度文件删不掉仍报「已移除自动更新定时任务」，卸载后仍会拉代码"
+grep -Fq 'DOCKER_SUMMARY="（未完全卸载，请手动确认）"' "$ROOT/uninstall.sh" \
+  && grep -Fq 'EXIT_CODE=1' "$ROOT/uninstall.sh" \
+  && ok "卸载 Docker 未完成时以非 0 退出" \
+  || bad "--purge-docker 未卸载干净仍返回 0，自动化误判已清理"
 has uninstall.sh '删除未完成，请手动检查' \
   && ok "卸载删除数据回读结果" \
   || bad "rm -rf 失败仍报「数据已删除」"
