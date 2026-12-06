@@ -215,8 +215,11 @@ MODE="$mode"
 LOG="$log"
 SEARCH="$safe_search"
 cur="\$(awk '/^[[:space:]]*nameserver/{print \$2}' /etc/resolv.conf 2>/dev/null | sort | tr '\n' ' ')"
+cur_search="\$(awk '/^[[:space:]]*search[[:space:]]/ || /^[[:space:]]*domain[[:space:]]/{for(i=2;i<=NF;i++) print \$i; exit}' /etc/resolv.conf 2>/dev/null | tr '\n' ' ')"
 want="\$(printf '%s\n' "\${WANT[@]}" | sort | tr '\n' ' ')"
-if [ "\$cur" = "\$want" ] && grep -q 'rotate' /etc/resolv.conf 2>/dev/null; then
+# 同时比对 search/domain：DHCP 重写 resolv.conf 时可能保留 nameserver 却丢掉
+# 内网搜索域，只比对 nameserver 会让守护静默放过，短域名解析随之失效。
+if [ "\$cur" = "\$want" ] && [ "\${SEARCH// /}" = "\${cur_search// /}" ] && grep -q 'rotate' /etc/resolv.conf 2>/dev/null; then
   exit 0
 fi
 echo "[\$(date '+%F %T')] DNS 已变更: \${cur:-空}（期望: \$want）" >> "\$LOG" 2>/dev/null

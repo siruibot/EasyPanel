@@ -305,6 +305,12 @@ has ep.sh 'atomic_write "$STATE_DIR/reconcile.status"' \
 has auto-update.sh '同一天按两个时间各升级一次' \
   && ok "auto-update 回退 cron 前清理残留 systemd 单元" \
   || bad "自动更新可能同时被 timer 与 cron 调度，一天升级两次"
+has lib/compose.sh '缺少 CDN 模式编排文件' \
+  && ok "CDN 模式缺少 cdn 编排时拒绝回落全量" \
+  || bad "docker-compose.cdn.yml 缺失时静默回落到全量，会意外拉起 MySQL/php-fpm"
+has auto-update.sh '自动回滚可能未完成' \
+  && ok "auto-update 升级失败后按 HEAD 判定回滚是否完成" \
+  || bad "auto-update 无条件宣称已回滚，回滚失败时状态/告警失真"
 has_fixed install.sh "INSTALL_MODE=\"\$(printf '%s' \"\$INSTALL_MODE\" | tr '[:upper:]' '[:lower:]')\"" \
   && ok "install 复用旧 .env 时模式大小写不敏感" \
   || bad "KANGLE_MODE=CDN 会让一键安装误报模式非法"

@@ -12,6 +12,14 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
+- `lib/compose.sh` 在 CDN 模式下缺少 `docker-compose.cdn.yml` 时不再静默回落到全量
+  编排：原逻辑会拉起 MySQL / php-fpm，而调用方仍按 cdn 跳过 MySQL 口令初始化，双口径
+  错位；现在直接失败并提示 `git checkout -- docker-compose.cdn.yml`。
+- `dns.sh` 守护脚本同时比对 `search`/`domain`：DHCP 重写 resolv.conf 时可能保留
+  nameserver 却清掉内网搜索域，原先只比对 nameserver 会静默放过，短域名解析失效。
+- `auto-update.sh` 升级失败后按 HEAD 判定回滚结果：原先无条件写「已回滚」，回滚失败
+  （git reset / 容器重建异常）时状态文件与告警会说服务仍是旧版本可用；现在 HEAD 与
+  升级前不一致时明确提示「自动回滚可能未完成」并给出排查命令。
 - `security.sh --check --json` 退出码与文本体检统一：文档承诺「体检发现 SSH 风险
   返回 1」，但 JSON 分支恒返回 0，监控轮询 `--json` 时永远不会告警；现在 SSH 密码
   登录 / root 密码登录命中时同样返回 1（`ep.sh status` 的调用已 `|| true`，不受影响）。

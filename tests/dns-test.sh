@@ -150,6 +150,10 @@ grep -q 'SEARCH="example.com corp.local"' "$guard" \
   && ok "guard 保留合法 search 并过滤非法字符" || bad "guard 未正确保留/过滤 search"
 grep -q 'echo "search \$SEARCH"' "$guard" \
   && ok "guard(enforce) 还原时写回 search" || bad "guard(enforce) 还原丢失 search"
+# 只比对 nameserver 时，DHCP 保留 nameserver 却清掉 search 的漂移会被静默放过。
+grep -q 'cur_search=' "$guard" && grep -qF '${SEARCH// /}' "$guard" \
+  && ok "guard 同时检测 search/domain 漂移" \
+  || bad "guard 只比对 nameserver，search 被清掉也不会还原"
 rm -f "$guard"
 
 # ── search 提取夹具 ──────────────────────────────────────

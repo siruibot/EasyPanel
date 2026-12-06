@@ -69,8 +69,15 @@ compose_mode_args() {
     main="$(mode_compose_file)"
   fi
 
-  # 编排文件缺失时回落到全量主文件；调用方仍可用 -f 显式检测失败
-  [[ -f "$main" ]] || main="docker-compose.yml"
+  # 编排文件缺失时：full 模式回落到全量主文件；但 cdn 模式绝不能回落——
+  # 那会在「仅 CDN」部署里意外拉起 MySQL / php-fpm，而调用方仍按 cdn 跳过
+  # MySQL 口令初始化，双口径错位。这里直接失败，提示仓库不完整。
+  if [[ ! -f "$main" ]]; then
+    if [[ "$mode" == "cdn" ]]; then
+      die "缺少 CDN 模式编排文件 $main，仓库不完整；请先 git checkout -- $main 后重试"
+    fi
+    main="docker-compose.yml"
+  fi
 
   INSTALL_MODE="$mode"
   MAIN_COMPOSE="$main"
