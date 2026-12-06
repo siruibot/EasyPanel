@@ -150,7 +150,13 @@ fi
 # ───────────────────────── 端口探活 ─────────────────────────
 sec "端口探活"
 for p in 80 443 3311 3312; do
-  if curl -sk -o /dev/null -m 3 "http://127.0.0.1:${p}/" || curl -sk -o /dev/null -m 3 "https://127.0.0.1:${p}/"; then
+  # 443 只跑 TLS：对 TLS 端口先发明文 HTTP 会一直等到超时才失败，
+  # 服务异常时多个端口串起来会把巡检拖长十几秒。其余端口都是 HTTP。
+  case "$p" in
+    443) url="https://127.0.0.1:443/" ;;
+    *)   url="http://127.0.0.1:${p}/" ;;
+  esac
+  if curl -sk -o /dev/null -m 3 "$url"; then
     ok "端口 $p 有响应"
   else
     warn "端口 $p 无响应"
@@ -178,29 +184,36 @@ LATEST="$(ls -1t backups/*.tar.gz 2>/dev/null | head -1 || true)"
 if [[ -z "$LATEST" ]]; then
   warn "backups/ 下没有备份文件"
 else
-  if tar -tzf "$LATEST" >/dev/null 2>&1; then
+  # 属主 / 权限不同（backups 目录 700、备份 600）时应报「不可读」而不是「损坏」，
+  # 否则以非 root 巡检会拿到误导性的 FAIL，掩盖真正需要处理的备份损坏。
+  if [[ ! -r "$LATEST" ]]; then
+    warn "最新备份不可读（权限不足，无法校验）: $(basename "$LATEST")"
+  elif tar -tzf "$LATEST" >/dev/null 2>&1; then
     ok "最新备份可解包: $(basename "$LATEST")"
   else
     bad "最新备份损坏: $(basename "$LATEST")"
   fi
-  if [[ -f "${LATEST}.sha256" ]]; then
-    # 备份与校验文件中的路径均相对仓库根目录生成
-    if command -v sha256sum >/dev/null 2>&1; then
-      SHACMD=(sha256sum -c)
+  # 不可读时跳过后续校验，避免再报一次「sha256 校验失败 / 缺少校验文件」的误导信息。
+  if [[ -r "$LATEST" ]]; then
+    if [[ -f "${LATEST}.sha256" ]]; then
+      # 备份与校验文件中的路径均相对仓库根目录生成
+      if command -v sha256sum >/dev/null 2>&1; then
+        SHACMD=(sha256sum -c)
+      else
+        SHACMD=(shasum -a 256 -c)
+      fi
+      if "${SHACMD[@]}" "${LATEST}.sha256" >/dev/null 2>&1; then
+        ok "sha256 校验通过"
+      else
+        bad "sha256 校验失败"
+      fi
     else
-      SHACMD=(shasum -a 256 -c)
+      warn "备份缺少 .sha256 校验文件"
     fi
-    if "${SHACMD[@]}" "${LATEST}.sha256" >/dev/null 2>&1; then
-      ok "sha256 校验通过"
-    else
-      bad "sha256 校验失败"
+    AGE_DAYS="$(find "$LATEST" -mtime +7 -print 2>/dev/null | head -1)"
+    if [[ -n "$AGE_DAYS" ]]; then
+      warn "最新备份超过 7 天，建议重新备份"
     fi
-  else
-    warn "备份缺少 .sha256 校验文件"
-  fi
-  AGE_DAYS="$(find "$LATEST" -mtime +7 -print 2>/dev/null | head -1)"
-  if [[ -n "$AGE_DAYS" ]]; then
-    warn "最新备份超过 7 天，建议重新备份"
   fi
 fi
 

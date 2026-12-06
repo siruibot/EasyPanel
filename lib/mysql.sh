@@ -37,6 +37,14 @@ mysql_probe() {
   ' 2>/dev/null
 }
 
+# 恢复常驻 mysql 容器（重置流程失败时的兜底）。
+# 重置会把常驻容器先停掉；任何失败路径若不恢复，数据库会一直停机，
+# 面板 / 站点随之整体不可用——后果比「口令不一致」严重得多。
+mysql_resume_resident() {
+  $DC ${COMPOSE_ARGS[@]+"${COMPOSE_ARGS[@]}"} up -d mysql >/dev/null 2>&1 \
+    || docker start mysql8 >/dev/null 2>&1 || true
+}
+
 # 幂等确保 MySQL root 口令与 .env 一致。
 # 依赖全局 MYSQL_PASS / DC / PROJECT_DIR；返回 0=一致或已重置，1=失败。
 mysql_ensure_root_password() {
@@ -63,7 +71,7 @@ mysql_ensure_root_password() {
 
   local reset_sql esc
   reset_sql="$(mktemp "$PROJECT_DIR/data/.mysql-reset.XXXXXX.sql" 2>/dev/null)" \
-    || { warn "无法创建临时重置 SQL"; return 1; }
+    || { warn "无法创建临时重置 SQL"; mysql_resume_resident; return 1; }
   esc="$(sql_escape "$pass")"
   cat >"$reset_sql" <<SQL
 ALTER USER 'root'@'localhost' IDENTIFIED WITH mysql_native_password BY '$esc';
@@ -83,6 +91,16 @@ SQL
     -v "$reset_sql:/reset.sql:ro" \
     mysql:8 mysqld --mysql-native-password=ON --init-file=/reset.sql >/dev/null 2>&1 || true
 
+  # 镜像缺失 / 数据目录被占用时 docker run 会立即失败；不提前退出会白等 80 秒，
+  # 期间数据库一直停机。这里先探测临时容器是否真的创建成功，失败立刻恢复常驻容器。
+  if ! docker inspect mysql_reset_tmp >/dev/null 2>&1; then
+    warn "临时 MySQL 实例启动失败（镜像缺失或数据目录被占用），已恢复常驻容器"
+    docker rm -f mysql_reset_tmp >/dev/null 2>&1 || true
+    rm -f "$reset_sql" 2>/dev/null || true
+    mysql_resume_resident
+    return 1
+  fi
+
   local reset_ok=0
   for i in $(seq 1 40); do
     if mysql_probe "$pass" mysql_reset_tmp; then reset_ok=1; break; fi
@@ -94,12 +112,13 @@ SQL
 
   if [[ "$reset_ok" -ne 1 ]]; then
     warn "MySQL 口令重置失败，请手动检查 ./data/mysql"
+    # 常驻容器仍处于 stop 状态，先拉起来保证服务可用；口令问题留给人工处理。
+    mysql_resume_resident
     return 1
   fi
 
   # 按 compose 定义重启常驻 mysql8（已带 --mysql-native-password=ON）
-  $DC ${COMPOSE_ARGS[@]+"${COMPOSE_ARGS[@]}"} up -d mysql >/dev/null 2>&1 \
-    || docker start mysql8 >/dev/null 2>&1 || true
+  mysql_resume_resident
   for i in $(seq 1 60); do
     if mysql_probe "$pass" mysql8; then
       ok "MySQL root 口令已重置为 .env 口令"

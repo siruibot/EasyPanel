@@ -86,6 +86,14 @@ has kangle/entrypoint.sh 'pure-ftpd start failed' && ok "FTP 启动失败不阻�
 has kangle/entrypoint.sh 'sync_flow cron write failed' && ok "sync_flow cron 写失败仅告警" || bad "sync_flow cron 写失败会中断启动"
 has kangle/entrypoint.sh 'geo seed data write failed' && ok "geo 种子写失败仅告警" || bad "geo 种子写失败会中断启动"
 has lib/mysql.sh 'stop mysql ' && ok "MySQL 重置按 compose 服务名停机" || bad "MySQL 重置仍用容器名停机"
+has lib/mysql.sh 'mysql_resume_resident' \
+  && ok "MySQL 重置失败会恢复常驻容器" || bad "重置失败后数据库可能一直停机"
+grep -Fq '^(kangle-)?easypanel-' "$ROOT/uninstall.sh" \
+  && ok "卸载清理匹配 compose 默认镜像名" || bad "卸载会漏删 easypanel-kangle/mysql 镜像"
+has tools/doctor.sh '最新备份不可读' \
+  && ok "doctor 区分备份不可读与损坏" || bad "doctor 会把权限问题误报为备份损坏"
+has tools/doctor.sh 'https://127.0.0.1:443/' \
+  && ok "doctor 443 使用 TLS 探活" || bad "doctor 443 仍先发明文 HTTP"
 
 # ── prune_backups：仅保留最近 N 份并清理 .sha256 ──
 bt="$(mktemp -d 2>/dev/null || echo /tmp/ep-prune-test)"

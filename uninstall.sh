@@ -178,9 +178,13 @@ if [[ -n "$DC" ]]; then
     if [[ "$MAIN_COMPOSE" != "docker-compose.yml" ]]; then
       $DC -f docker-compose.yml down --rmi local >/dev/null 2>&1 || true
     fi
-    # 兜底：显式按项目前缀清除本地构建镜像（不受 compose 状态 / override 缺失影响）
+    # 兜底：显式按项目前缀清除本地构建镜像（不受 compose 状态 / override 缺失影响）。
+    # compose 默认项目名取自目录名（如 EasyPanel -> easypanel），构建镜像名为
+    # easypanel-kangle / easypanel-mysql；旧实现只匹配 kangle-easypanel-，
+    # 在标准目录名部署下永远匹配不到，卸载后仍残留本地镜像。
+    _proj="$(basename "$PROJECT_DIR" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9_-]//g')"
     docker images --format '{{.Repository}}:{{.Tag}}' \
-      | grep -E "^kangle-easypanel-" \
+      | grep -E "^(kangle-)?easypanel-|^${_proj}-(kangle|mysql):" \
       | while read -r img; do
           docker rmi -f "$img" >/dev/null 2>&1 && ok "删除镜像: $img" || true
         done
