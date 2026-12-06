@@ -835,15 +835,21 @@ else
 fi
 
 # ───────────────────────── 强制持久化强口令 ─────────────────────────
-# kangle 的 admin 口令若只存在于运行内存，SIGHUP 会重新读取磁盘 config.xml；
-# 若磁盘仍是镜像默认弱口令 'kangle'，软重载就会回退。实现见 lib/panel.sh：
-# 口令经 stdin 交给容器内 PHP 安全替换（支持任意特殊字符），再 SIGHUP 并校验。
-panel_persist_credentials "$KANGLE_PASS" "$MYSQL_PASS" kangle || true
+# 口令持久化失败不能静默：安装摘要会打印本次密码，若磁盘 config.xml 仍是旧口令，
+# 重启后密码回退，用户会以为打印的密码就是当前口令。返回非 0 时明确告警。
+if panel_persist_credentials "$KANGLE_PASS" "$MYSQL_PASS" kangle; then
+  :
+else
+  warn "管理员口令未能完全持久化：容器重启后可能回退为 config.xml 中的旧口令，请检查上方告警并用 ./tools/doctor.sh 复核"
+fi
 
 # ───────────────────────── 集成 acme.sh（SSL 底层工具）─────────────────────────
 # 固定版本 + sha256 校验，绝不 `curl | sh`。实现与版本常量见 lib/acme.sh。
 log "安装 / 校验 acme.sh（用于 SSL 证书申请 / 续期）..."
-acme_install kangle || true
+ACME_OK=0
+if acme_install kangle; then
+  ACME_OK=1
+fi
 acme_register_cron kangle
 acme_report_version kangle
 
@@ -941,7 +947,7 @@ fi
 [[ ${#EXTRA_PHP[@]} -eq 0 ]] && echo "    - 未安装额外 PHP 版本"
 [[ "$BBR_ACTIVE" -eq 1 ]] && echo "    - TCP BBR 已启用（自动优化）" || echo "    - TCP BBR 未启用"
 [[ "$SECURITY_DONE" -eq 1 ]] && echo "    - 服务器安全基线已应用（./security.sh --check 可复查）"
-echo "    - acme.sh 已集成（用于 SSL 证书）"
+[[ "$ACME_OK" -eq 1 ]] && echo "    - acme.sh 已集成（用于 SSL 证书）" || echo "    - acme.sh 未安装（证书功能需手动补装：./install.sh 重跑或进入容器安装）"
 [[ -n "$MIRROR_BASE" ]] && echo "    - 容器构建镜像站: $MIRROR_BASE"
 echo
 echo "  日常运维："

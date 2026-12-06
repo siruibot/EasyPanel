@@ -521,6 +521,13 @@ grep -Fq 'upgrade.lock 被占用' "$ROOT/ep.sh" \
   && ok "reconcile 探测升级锁，避免升级中误报健康失败" \
   || bad "reconcile 与 upgrade 使用不同锁文件，可能在容器重建期间误判故障"
 
+grep -Fq '管理员口令未能完全持久化' "$ROOT/install.sh" \
+  && ok "install 在口令持久化失败时告警" \
+  || bad "口令持久化失败被 || true 吞掉，摘要仍宣称密码已生效"
+grep -Fq 'acme.sh 未安装（证书功能需手动补装' "$ROOT/install.sh" \
+  && ok "安装摘要如实反映 acme.sh 安装结果" \
+  || bad "acme.sh 安装失败仍宣称已集成"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

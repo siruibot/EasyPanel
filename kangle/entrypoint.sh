@@ -153,7 +153,9 @@ install_acme_verified() {
     rm -rf "$work" "$tmp"
     return 1
 }
-if [ ! -d /root/.acme.sh ]; then
+# 以「可执行文件」为判据而不是目录：安装中途失败会留下 /root/.acme.sh 目录但没有
+# acme.sh 二进制，旧写法只看目录存在就永不重装，续期脚本每天只能打印 not found。
+if [ ! -x /root/.acme.sh/acme.sh ]; then
     if command -v curl >/dev/null 2>&1; then
         echo "[entrypoint] installing acme.sh ${ACME_VERSION} (verified) ..."
         if install_acme_verified; then

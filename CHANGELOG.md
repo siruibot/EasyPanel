@@ -12,6 +12,12 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
+- `install.sh` 口令持久化失败不再静默：`panel_persist_credentials` 失败时原先被
+  `|| true` 吞掉，摘要仍打印本次密码，而重启后口令会回退为 config.xml 旧值；现在明确告警。
+- `install.sh` 摘要如实反映 acme.sh：安装失败（网络 / sha256 校验）时原先仍输出
+  「acme.sh 已集成」，现在显示「未安装（需手动补装）」。
+- 容器入口按可执行文件判定 acme.sh 是否已装：安装中途失败会留下 `/root/.acme.sh`
+  目录但无二进制，旧写法只看目录存在便永不重装，续期脚本每天只能打印 not found。
 - 入口脚本按实际结果报告口令注入：`inject_secret` 失败（配置无 admin/passwd 字段、
   写入失败）时原实现仍打印「admin password injected」，用户按新口令登录失败却无告警；
   现在明确提示「NOT injected，将继续用旧口令启动」。

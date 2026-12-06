@@ -1384,6 +1384,10 @@ grep -Fq 'kill_comm()' "$ROOT/kangle/entrypoint.sh" \
   && ok "入口脚本停止/清理不再依赖 pkill" \
   || bad "入口脚本仍依赖 pkill（精简镜像可能缺失）"
 
+grep -Fq '[ ! -x /root/.acme.sh/acme.sh ]' "$ROOT/kangle/entrypoint.sh" \
+  && ok "入口脚本按可执行文件判定 acme 未装（可自愈半装状态）" \
+  || bad "acme 半装（有目录无二进制）后永不重装，续期持续失败"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1
