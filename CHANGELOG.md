@@ -12,6 +12,15 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
+- `admin/control/migrate.ctl.php` `migrateWebRestore()` / `migrateSqlRestore()` 校验
+  远端 shell 返回码：原实现只判对象是否存在，远端返回非 200/201 时仍回 200 并带
+  无效 session，前端误以为站点文件 / 数据库已开始恢复；现如实返回失败。
+- `admin/control/migrate.ctl.php` `migrateWeb()` / `migrateSql()` 先判空再 `getCode()`：
+  `callWhm` 连接失败返回 false、XML 解析失败返回 null，原实现直接调用成员方法在
+  网络异常时抛致命错误；现返回可读的 500 失败码。
+- `admin/control/product.ctl.php` `syncProductAllVhost()` 更新失败后不再输出
+  「同步成功」：原实现先打印失败再无条件打印成功，管理员会误以为该站点已按新
+  产品重建；现失败即跳过该站点并 `continue`。
 - `admin/control/manynode.ctl.php` `autoSync()` 检查 `cdn_auto_sync` 开关写入结果：
   原实现忽略写库结果照常装/卸 cron 并提示成功，容器重建后 `cronresync` 会按旧
   setting 恢复，自动同步开关静默回退；现写入失败如实提示。

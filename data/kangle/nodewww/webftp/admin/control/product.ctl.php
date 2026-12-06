@@ -199,7 +199,10 @@ class ProductControl extends Control
 			echo '请等待，正在同步中...';
 
 			if (!daocall('vhost', 'updateVhost', array($vh['name'], $product_info))) {
-				echo $vh['name'] . '更新数据失败';
+				// 原实现失败后仍继续打印「同步成功」，同一行前后矛盾，管理员会
+				// 误以为该站点已按新产品重建。失败时单独输出并跳过成功提示。
+				echo $vh['name'] . '更新数据失败<br>';
+				continue;
 			}
 
 			echo $vh['name'] . '同步成功<br>';

@@ -1920,6 +1920,22 @@ grep -Fq '未自增 $i' "$ROOT/data/kangle/nodewww/webftp/framework/api/restore.
   && ok "restoreMysql 遇到 tmp 目录不再死循环" \
   || bad "restoreMysql 仍可能因 tmp 目录死循环"
 
+grep -Fq '前端会当作恢复已开始' "$ROOT/data/kangle/nodewww/webftp/admin/control/migrate.ctl.php" \
+  && ok "迁移 Web 恢复校验远端 shell 返回码" \
+  || bad "migrateWebRestore 仍忽略非 200 返回码"
+
+grep -Fq 'SQL 恢复已开始' "$ROOT/data/kangle/nodewww/webftp/admin/control/migrate.ctl.php" \
+  && ok "迁移 SQL 恢复校验远端 shell 返回码" \
+  || bad "migrateSqlRestore 仍忽略非 200 返回码"
+
+grep -Fq '网络异常时抛致命错误' "$ROOT/data/kangle/nodewww/webftp/admin/control/migrate.ctl.php" \
+  && ok "迁移打包步骤先判空再取返回码" \
+  || bad "migrateWeb 仍对 false/null 调用 getCode"
+
+grep -Fq '更新数据失败<br>' "$ROOT/data/kangle/nodewww/webftp/admin/control/product.ctl.php" \
+  && ok "产品批量同步失败不再谎报成功" \
+  || bad "syncProductAllVhost 仍无条件输出同步成功"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

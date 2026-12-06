@@ -212,6 +212,14 @@ class MigrateControl extends Control
 			$this->migrate_result(500, 'shell返回错误');
 		}
 
+		// 原实现只判对象是否存在：远端 shell 返回非 200/201 时仍回 200 并带一个
+		// 无效 session，前端会当作恢复已开始，实际站点文件并未恢复。
+		$code = $result->getCode();
+
+		if ($code != 200 && $code != 201) {
+			$this->migrate_result(500, 'shell返回错误');
+		}
+
 		$this->migrate_result(200, (string) $result->get('session'));
 	}
 
@@ -248,6 +256,14 @@ class MigrateControl extends Control
 		$result = apicall('shell', 'whmshell', array($call, $this->setting['migrate_prefix'] . $vh, $arr));
 
 		if (!$result) {
+			$this->migrate_result(500, 'shell返回错误');
+		}
+
+		// 同 migrateWebRestore：远端返回非 200/201 时不能回 200，否则数据导入失败
+		// 却让前端以为 SQL 恢复已开始。
+		$code = $result->getCode();
+
+		if ($code != 200 && $code != 201) {
 			$this->migrate_result(500, 'shell返回错误');
 		}
 
@@ -317,7 +333,7 @@ class MigrateControl extends Control
 		$arr['nolog'] = $this->migrate_nolog;
 		$result = $this->callWhm('migrate_domain', $arr);
 
-		if ($result === false) {
+		if (!$result) {
 			$this->migrate_result(500, 'shell返回错误');
 		}
 
@@ -391,6 +407,11 @@ class MigrateControl extends Control
 		unset($result);
 		unset($code);
 		$result = $this->callWhm('migrate_hello_vh_web', $arr);
+		// callWhm 连接失败返回 false、XML 解析失败返回 null；原实现不判空直接
+		// getCode()，网络异常时抛致命错误，前端只得到 500 而非可读的失败码。
+		if (!$result) {
+			$this->migrate_result(500, 'shell返回错误');
+		}
 		$code = $result->getCode();
 		if ($code != 200 && $code != 201) {
 			$this->migrate_result(500, 'shell返回错误');
@@ -420,6 +441,10 @@ class MigrateControl extends Control
 		}
 
 		$result = $this->callWhm('migrate_hello_vh_sql', $arr);
+		// 同 migrateWeb：连接失败 / XML 解析失败时 callWhm 返回 false/null，需先判空。
+		if (!$result) {
+			$this->migrate_result(500, 'shell返回错误');
+		}
 		$code = $result->getCode();
 		if ($code != 200 && $code != 201) {
 			$this->migrate_result(500, 'shell返回错误');
