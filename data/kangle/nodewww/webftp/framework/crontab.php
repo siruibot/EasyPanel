@@ -25,11 +25,14 @@ if ($_SERVER['argc'] != 2) {
 $action = $_SERVER['argv'][1];
 
 if ($action == 'day') {
-	return apicall('crontab', 'runDay');
+	// 退出码必须反映调度结果：原实现直接 return，cron / 监控永远看到 0。
+	$ret = apicall('crontab', 'runDay');
+	exit($ret === false ? 1 : 0);
 }
 
 if ($action == 'hour') {
-	return apicall('crontab', 'runHour');
+	$ret = apicall('crontab', 'runHour');
+	exit($ret === false ? 1 : 0);
 }
 
 usage();

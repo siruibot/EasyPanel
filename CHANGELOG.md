@@ -12,6 +12,12 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
+- `framework/crontab.php` 与 `crontab.api.php` 让每日调度失败可见：原实现顶层
+  `return apicall(...)` 恒以 0 退出，`runDay()` 也逐个节点丢弃 `reload_all_vh`
+  结果；现聚合节点失败并转为非 0 退出码。
+- `site-sync.sh` 回滚时清空目标失败不再宣称「已回滚」：原 `find ... -exec rm`
+  的错误被 `|| true` 吞掉，随后复制备份并与残留文件混杂；现检测到清空失败即
+  明确提示需手动恢复。
 - `cron.api.php` 站点计划任务同步不再虚报成功：写 `cron_<vhost>.xml` 时 `fopen`
   失败（只读/权限）与 `fwrite` 短写原先都被忽略并返回 true，面板显示保存成功但
   任务永不生效；现校验写入字节数与 `fclose`，失败 setLastError 并返回 false。

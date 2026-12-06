@@ -257,7 +257,13 @@ restore_backup() {
     warn "备份解压失败，目标目录保持原状；请手动从 $BK_FILE 恢复"
     return 1
   fi
-  find "$TARGET_DIR" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} + 2>/dev/null || true
+  # 清空失败时不能继续复制并宣称「已回滚」：残留文件会与新备份混合，
+  # 站点处于新旧混杂状态，比明确失败更难排查。
+  if ! find "$TARGET_DIR" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} + 2>/dev/null; then
+    rm -rf "$restore_tmp"
+    warn "清空目标目录失败，目标可能处于部分删除状态；请手动从 $BK_FILE 恢复"
+    return 1
+  fi
   if ! cp -a "$restore_tmp/." "$TARGET_DIR/" 2>/dev/null; then
     warn "回滚复制不完整，请手动从 $BK_FILE 恢复"
   else

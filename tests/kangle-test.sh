@@ -956,6 +956,9 @@ if [[ -n "$_ss" && "$(id -u)" -eq 0 ]] && command -v stat >/dev/null 2>&1; then
 fi
 
 # ── make backup 失败必须报错 / 面板登录页不落固定临时文件 ──
+grep -Fq '清空目标目录失败，目标可能处于部分删除状态' "$ROOT/site-sync.sh" \
+  && ok "site-sync 回滚清空失败不再宣称已回滚" \
+  || bad "回滚清空失败后继续复制，站点呈新旧混杂却报成功"
 grep -Fq 'rc=0; \' "$ROOT/Makefile" \
   && ok "make backup 初始化失败标记" || bad "make backup 未跟踪备份结果"
 grep -Fq 'make backup 失败：备份未完成' "$ROOT/Makefile" \
