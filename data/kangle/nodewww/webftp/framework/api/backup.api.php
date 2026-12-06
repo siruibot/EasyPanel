@@ -221,7 +221,14 @@ class BackupAPI extends API
 					continue;
 				}
 
-				$this->remotePush($savefilename);
+				/* 远程上传失败时，save_place=r 的部署没有第二份副本，
+				 * 原实现忽略返回值仍按成功收尾。 */
+				if ($this->remotePush($savefilename) === false) {
+					$this->showMsg($vh['name'] . " remote push failed\n");
+					++$failed;
+					continue;
+				}
+
 				$this->showMsg("done\n");
 			}
 		}

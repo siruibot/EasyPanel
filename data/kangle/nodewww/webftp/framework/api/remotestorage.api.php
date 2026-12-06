@@ -183,8 +183,15 @@ class RemotestorageAPI extends API
 			return false;
 		}
 
-		fwrite($fp, $msg);
-		fclose($fp);
+		/* 短写（磁盘满）时 fwrite 返回字节数而非 false；原实现只写不校验，
+		 * 残缺的 cron 行会让远程备份永不执行却报告安装成功。 */
+		$written = @fwrite($fp, $msg);
+		$closed = @fclose($fp);
+
+		if ($written !== strlen($msg) || !$closed) {
+			return false;
+		}
+
 		@chmod(EP_BACKUP_REMOTE_CRON_FILE, 0644);
 		return true;
 	}

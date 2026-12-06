@@ -1135,6 +1135,12 @@ grep -Fq '仅接受一个 PHP 版本号' "$ROOT/add_php.sh" \
 grep -Fq 'backup finished, {$failed} vh failed' "$ROOT/data/kangle/nodewww/webftp/framework/api/backup.api.php" \
   && ok "站点备份失败时不再输出 success" \
   || bad "站点备份失败仍打印 success，cron 误判备份完成"
+grep -Fq 'remote push failed' "$ROOT/data/kangle/nodewww/webftp/framework/api/backup.api.php" \
+  && ok "远程上传失败计入备份失败" \
+  || bad "远程上传失败仍按成功收尾（远程是唯一副本时会丢备份）"
+grep -Fq '$written !== strlen($msg)' "$ROOT/data/kangle/nodewww/webftp/framework/api/remotestorage.api.php" \
+  && ok "远程备份 cron 校验写入字节数" \
+  || bad "cron 短写仍报告安装成功"
 grep -Fq 'still failed, skip this site' "$ROOT/data/kangle/nodewww/webftp/framework/api/restore.api.php" \
   && ok "恢复时 resync 重试失败会跳过该站点并计数" \
   || bad "resync 直接失败仍继续恢复并打印 done"

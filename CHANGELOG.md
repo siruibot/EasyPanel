@@ -12,6 +12,10 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
+- `backup.api.php` 远程上传失败不再被当作成功：`remotePush()` 返回值原先被丢弃，
+  `backup_save_place=r` 时远程是唯一副本，推送失败仍打印 `success`；现计入失败数。
+- `remotestorage.api.php` 远程备份 cron 校验 `fwrite` 写入字节数与 `fclose`：
+  磁盘满导致短写时原实现仍报告安装成功，残缺 cron 行使远程备份永不执行。
 - `backup.api.php` 站点备份失败不再被 `success` 掩盖：`backupWeb()` 返回 false
   时原来只跳过该站点，随后照常清理并打印 `success`，cron 日志看不出有站点没备份；
   现累计失败数并在收尾输出 `backup finished, N vh failed`。
