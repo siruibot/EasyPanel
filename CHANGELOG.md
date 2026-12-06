@@ -176,6 +176,19 @@
 - 固定基础镜像小版本：`centos:7.9.2009`、`mysql:8.0`。
 
 ### Fixed
+- `crontab/platform_ctl.php` 的 cron 失败统计语义写反：`admincron` 的 `last_status` 为
+  1=成功、2=失败、0=未执行，旧判断用 `!== 0`，把每天正常执行成功的任务全部计入
+  `cron_failed`，导致 `./ep.sh status` 与 `platform_ctl.php health` 长期误报计划任务故障。
+  现仅在 `last_status === 2` 时计数。
+- `crontab/sync_cdn.php` 的用法写作 `host [filename]`，但 `cdn.api::sync()` 只接受主机名
+  （目标文件名由主机自身推导），旧循环会把 `filename` 也当成主机去同步，且从未使用
+  `$filename`。现改为 `host [host...]`，并在任一主机同步失败时返回非零退出码，
+  cron 日志能反映真实结果。
+- `crontab/cdn_ctl.php purge` 在 `apicall` 返回 `false` 时仍以 0 退出（只对数组结果判
+  `success`），宿主 `cdn.sh purge` 因此把失败当成功。现与 `sync` 一致做结果归一化。
+- 证书续期部署 `data/kangle/bin/apply_all_acme_certs.php` 每日重写站点目录下的
+  `ssl.key` 时未设置权限，默认 0644（受 umask 影响），与面板侧 `setSystemFile` 的 0600
+  不一致：续期一次就把私钥重新变成同机其它站点用户可读。现显式 `chmod 0600`（证书 0644）。
 - `kangle/entrypoint.sh` 安装 acme.sh 时仍使用固定临时路径（`/tmp/acme-<版本>.tar.gz`）。
   站点用户可预置同名符号链接，使容器内 root 的 `curl -o` 覆盖任意文件。现改用 `mktemp`。
 - 证书续期脚本 `data/kangle/bin/renew_ssl.sh` 写死 `/usr/bin/php74`：自定义镜像只有

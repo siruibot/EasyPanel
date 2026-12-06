@@ -118,7 +118,10 @@ function platform_status()
 
 		$cron_enabled++;
 
-		if (!empty($c['last_run']) && intval($c['last_status']) !== 0) {
+		// last_status 语义由 admincron.api::run 写入：1=成功、2=失败、0=从未执行。
+		// 历史实现写成 "!== 0"，会把每天正常运行成功的任务全部计为失败，
+		// 导致 ep.sh status / platform health 长期误报 cron 故障。
+		if (!empty($c['last_run']) && intval($c['last_status']) === 2) {
 			$cron_failed++;
 		}
 	}

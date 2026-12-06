@@ -191,8 +191,16 @@ case 'purge':
 	}
 
 	$result = apicall('cdnPrimary', 'sync', array($names));
-	cdn_ctl_emit(is_array($result) ? $result : array('success' => (bool) $result), $json);
-	exit((is_array($result) && empty($result['success'])) ? 1 : 0);
+
+	// 与 sync 子命令保持一致的归一化：apicall 失败时可能返回 false，
+	// 历史实现只对数组结果判失败，false 会被当成成功（退出码 0），
+	// 让宿主 cdn.sh purge 在清理失败时误报成功。
+	if (!is_array($result)) {
+		$result = array('success' => (bool) $result);
+	}
+
+	cdn_ctl_emit($result, $json);
+	exit(empty($result['success']) ? 1 : 0);
 
 case 'health':
 	$name = isset($rest[1]) ? $rest[1] : '';

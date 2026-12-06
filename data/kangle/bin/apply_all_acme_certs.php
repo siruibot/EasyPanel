@@ -127,6 +127,11 @@ while (($entry = readdir($dh)) !== false) {
     @chgrp($crt_target, intval($user['gid']));
     @chown($key_target, intval($user['uid']));
     @chgrp($key_target, intval($user['gid']));
+    /* 证书私钥落在站点根目录下，必须与面板侧部署（vhost.api::setSystemFile 的 0600）
+     * 保持一致。此处若沿用 file_put_contents 的默认 0644（受 umask 影响），
+     * 每日续期都会把私钥重新变成同机其它站点用户可读，属于权限回退。 */
+    @chmod($crt_target, 0644);
+    @chmod($key_target, 0600);
 
     $arr = array('certificate' => 'ssl.crt', 'certificate_key' => 'ssl.key');
     $port = isset($user['port']) ? trim($user['port']) : '';

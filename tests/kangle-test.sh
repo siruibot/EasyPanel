@@ -889,6 +889,66 @@ fi
 grep -Fq 'if write_if_changed "$RESOLV"' "$ROOT/dns.sh" \
   && ok "dns.sh 原子替换 resolv.conf" || bad "dns.sh 未原子写入 resolv.conf"
 
+# ── 自动同步 / CDN CLI / 证书部署 ──
+# platform_ctl 的 cron 统计：last_status 1=成功、2=失败、0=未执行，旧实现按 "!== 0" 统计
+# 会把成功任务全部算成失败。
+if grep -Fq "last_status']) === 2" "$ROOT/data/kangle/nodewww/webftp/crontab/platform_ctl.php"; then
+  ok "platform_ctl 仅把 last_status=2 计为 cron 失败"
+else
+  bad "platform_ctl cron 失败统计语义不正确"
+fi
+if grep -Fq "last_status']) !== 0" "$ROOT/data/kangle/nodewww/webftp/crontab/platform_ctl.php"; then
+  bad "platform_ctl 仍把成功任务计为 cron 失败"
+else
+  ok "platform_ctl 不再误报成功的 cron 任务"
+fi
+
+# sync_cdn.php：历史的 host [filename] 会把 filename 当主机同步，且失败不反映到退出码。
+grep -Fq 'host [host...]' "$ROOT/data/kangle/nodewww/webftp/crontab/sync_cdn.php" \
+  && ok "sync_cdn 用法不再包含无效的 filename 参数" \
+  || bad "sync_cdn 用法仍包含 filename"
+if grep -Fq "filename = 'cdn.xml'" "$ROOT/data/kangle/nodewww/webftp/crontab/sync_cdn.php"; then
+  bad "sync_cdn 仍保留未使用的 filename 解析"
+else
+  ok "sync_cdn 已移除未使用的 filename 解析"
+fi
+grep -Fq 'exit($ok ? 0 : 1)' "$ROOT/data/kangle/nodewww/webftp/crontab/sync_cdn.php" \
+  && ok "sync_cdn 同步失败返回非零退出码" \
+  || bad "sync_cdn 未按同步结果返回退出码"
+
+# cdn_ctl purge：apicall 返回 false 时不能以 0 退出。
+grep -Fq 'if (!is_array($result))' "$ROOT/data/kangle/nodewww/webftp/crontab/cdn_ctl.php" \
+  && ok "cdn_ctl purge 归一化非数组结果" \
+  || bad "cdn_ctl purge 未归一化 apicall 失败结果"
+if grep -Fq "exit((is_array(\$result) && empty(\$result['success'])) ? 1 : 0);" \
+     "$ROOT/data/kangle/nodewww/webftp/crontab/cdn_ctl.php"; then
+  bad "cdn_ctl purge 仍把 false 结果当成成功"
+else
+  ok "cdn_ctl purge 失败会返回非零"
+fi
+
+# 证书续期部署：私钥必须与面板侧一致保持 0600
+grep -Fq 'chmod($key_target, 0600)' "$ROOT/data/kangle/bin/apply_all_acme_certs.php" \
+  && ok "acme 续期部署私钥权限 0600" \
+  || bad "acme 续期部署未限制私钥权限"
+grep -Fq 'chmod($crt_target, 0644)' "$ROOT/data/kangle/bin/apply_all_acme_certs.php" \
+  && ok "acme 续期部署证书权限 0644" \
+  || bad "acme 续期部署未规范证书权限"
+
+# 语法校验（宿主有 php 时）
+if command -v php >/dev/null 2>&1; then
+  _php_bad=0
+  for f in data/kangle/nodewww/webftp/crontab/platform_ctl.php \
+           data/kangle/nodewww/webftp/crontab/cdn_ctl.php \
+           data/kangle/nodewww/webftp/crontab/sync_cdn.php \
+           data/kangle/bin/apply_all_acme_certs.php; do
+    php -l "$ROOT/$f" >/dev/null 2>&1 || { _php_bad=1; echo "  php -l 失败: $f"; }
+  done
+  [[ "$_php_bad" -eq 0 ]] && ok "CLI / 证书部署 PHP 语法通过" || bad "CLI / 证书部署 PHP 存在语法错误"
+else
+  ok "php 未安装，跳过 PHP 语法校验"
+fi
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1
