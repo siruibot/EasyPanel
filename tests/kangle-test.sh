@@ -1132,6 +1132,15 @@ grep -Fq 'vhs.db restore from' "$ROOT/kangle/entrypoint.sh" \
 grep -Fq '仅接受一个 PHP 版本号' "$ROOT/add_php.sh" \
   && ok "add_php 拒绝多余参数" \
   || bad "add_php 静默忽略多余参数并退出 0"
+grep -Fq 'backup finished, {$failed} vh failed' "$ROOT/data/kangle/nodewww/webftp/framework/api/backup.api.php" \
+  && ok "站点备份失败时不再输出 success" \
+  || bad "站点备份失败仍打印 success，cron 误判备份完成"
+grep -Fq 'still failed, skip this site' "$ROOT/data/kangle/nodewww/webftp/framework/api/restore.api.php" \
+  && ok "恢复时 resync 重试失败会跳过该站点并计数" \
+  || bad "resync 直接失败仍继续恢复并打印 done"
+grep -Fq 'restore finished, {$restore_failed} site(s) failed' "$ROOT/data/kangle/nodewww/webftp/framework/api/restore.api.php" \
+  && ok "恢复失败在收尾时明确报告数量" \
+  || bad "恢复失败被静默收尾"
 
 # 证书续期部署：私钥必须与面板侧一致保持 0600；且必须先写临时文件再 rename，
 # 避免旧实现「先 unlink 再写」在写入失败时把站点证书/私钥直接删掉导致 HTTPS 中断。

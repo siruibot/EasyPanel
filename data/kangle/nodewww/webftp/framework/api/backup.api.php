@@ -196,6 +196,8 @@ class BackupAPI extends API
 			mkdir($this->filesavedir, 448);
 		}
 
+		$failed = 0;
+
 		if ($this->isbackup_web) {
 			$this->showMsg($count . " vh need backup\n");
 			$i = 0;
@@ -213,6 +215,9 @@ class BackupAPI extends API
 
 				if ($savefilename === false) {
 					$this->showMsg($vh['name'] . " backupweb savefilename is return false\n");
+					/* 单个站点失败不能被随后的 success 掩盖：cron 只看日志，
+					 * 原实现继续清理并打印 success，等于宣称「全部备份完成」。 */
+					++$failed;
 					continue;
 				}
 
@@ -237,6 +242,12 @@ class BackupAPI extends API
 		}
 
 		$this->delLocalExDir();
+
+		if ($failed > 0) {
+			$this->showMsg("backup finished, {$failed} vh failed");
+			return false;
+		}
+
 		$this->showMsg('success');
 		//echo 'backup out please view ' . $this->kangle_dir . '/tmp/' . $this->time . ".backup.out.txt\n";
 	}

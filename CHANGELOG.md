@@ -12,6 +12,13 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
+- `backup.api.php` 站点备份失败不再被 `success` 掩盖：`backupWeb()` 返回 false
+  时原来只跳过该站点，随后照常清理并打印 `success`，cron 日志看不出有站点没备份；
+  现累计失败数并在收尾输出 `backup finished, N vh failed`。
+- `restore.api.php` 恢复失败如实上报：`vhost resync` 重试结果原先被忽略、
+  `restoreWeb()` 无返回值且失败仅 `continue`，调用方仍打印 `done`；现 resync
+  重试仍失败、doc_root 缺失或解压失败都会计数，收尾输出
+  `restore finished, N site(s) failed`。
 - `kangle/entrypoint.sh` 重建 `vhs.db` 前检查备份结果：原 `cp` 未校验，磁盘满时
   `set -e` 直接把容器打成重启循环；备份失败时改为告警并跳过重建，优先保住站点/
   用户/证书数据。还原数据库失败也会明确告警，不再默认「已恢复」。

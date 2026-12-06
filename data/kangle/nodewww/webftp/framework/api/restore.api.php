@@ -166,6 +166,7 @@ class RestoreAPI extends API
 		}
 
 		$i = 0;
+		$restore_failed = 0;
 		$createdatabase = false;
 		$this->changeCompetence();
 
@@ -175,22 +176,36 @@ class RestoreAPI extends API
 				$this->showMsg('restoreing vh ' . $vh['name'] . ' (' . $i . '/' . $count . ").........\n");
 
 				if (!apicall('vhost', 'resync', array($vh['name']))) {
-					$this->showMsg('resync vhost ' . $vh['name'] . ' failed error=' . $GLOBALS['last_error']);
-					apicall('vhost', 'resync', array($vh['name']));
+					$this->showMsg('resync vhost ' . $vh['name'] . ' failed error=' . $GLOBALS['last_error'] . ", retry\n");
+					/* 重试结果必须检查：vhost 未重建时站点不会被 kangle 加载，
+					 * 原实现忽略重试结果仍打印 done，等于宣称恢复成功。 */
+					if (!apicall('vhost', 'resync', array($vh['name']))) {
+						$this->showMsg('resync vhost ' . $vh['name'] . " still failed, skip this site\n");
+						++$restore_failed;
+						continue;
+					}
 				}
 
 				if (!file_exists($vh['doc_root'])) {
 					$this->showMsg($vh['doc_root'] . " not found\n");
+					++$restore_failed;
 					continue;
 				}
 
-				$this->restoreWeb($vh);
+				if ($this->restoreWeb($vh) === false) {
+					$this->showMsg('restore vh ' . $vh['name'] . " FAILED\n");
+					++$restore_failed;
+					continue;
+				}
 				$this->showMsg('restoreing vh ' . $vh['name'] . " .........done\n");
 			}
 		}
 		else {
 			apicall('vhost', 'resync', array($this->vh, $createdatabase));
-			$this->restoreWeb($this->vh);
+			if ($this->restoreWeb($this->vh) === false) {
+				$this->showMsg('restore vh ' . $this->vh['name'] . " FAILED\n");
+				++$restore_failed;
+			}
 		}
 
 		$this->restoreCompetence();
@@ -199,6 +214,14 @@ class RestoreAPI extends API
 			$this->restoreMysql();
 			$this->showMsg("restore mysql .........done\n");
 		}
+
+		/* 有站点失败时不能静默收尾：cron/面板日志必须能看到失败数量。 */
+		if ($restore_failed > 0) {
+			$this->showMsg("restore finished, {$restore_failed} site(s) failed\n");
+			return false;
+		}
+
+		return true;
 	}
 
 	private function restoreMysql()
@@ -856,6 +879,7 @@ class RestoreAPI extends API
 	private function restoreWeb($vh)
 	{
 		$is_first = true;
+		$failed = 0;
 		$list_file = $vh['doc_root'] . '/' . $vh['name'] . '.txt';
 
 		foreach ($this->restore_dir as $d) {
@@ -916,11 +940,14 @@ class RestoreAPI extends API
 			}
 			else {
 				$this->showMsg('shell call ' . $call . ' result ' . $code . "\n");
+				++$failed;
 				continue;
 			}
 
 			$this->showMsg('restore dir ' . $d . "...done\n");
 		}
+
+		return $failed === 0;
 	}
 
 	private function shellResult($session, $vh)
