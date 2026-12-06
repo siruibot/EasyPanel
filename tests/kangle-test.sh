@@ -1812,6 +1812,22 @@ grep -Fq '开关变成「点两次等于关闭」' "$ROOT/data/kangle/nodewww/we
   && ok "防上传开关补齐 break，重复开启不会反转" \
   || bad "antiupload switch 仍缺 break 导致状态反转"
 
+grep -Fq '取消IP封禁失败：不能删除链' "$ROOT/data/kangle/nodewww/webftp/vhost/control/banip.ctl.php" \
+  && ok "IP 封禁关闭失败不再谎报成功" \
+  || bad "banip switchIp 关闭时仍忽略 delChainByName 结果"
+
+grep -Fq '取消URL封禁失败：不能删除链' "$ROOT/data/kangle/nodewww/webftp/vhost/control/banip.ctl.php" \
+  && ok "URL 封禁关闭失败不再谎报成功" \
+  || bad "banip switchUrl 关闭时仍忽略 delChainByName 结果"
+
+grep -Fq '未导入任何规则' "$ROOT/data/kangle/nodewww/webftp/vhost/control/banip.ctl.php" \
+  && ok "批量导入前校验黑名单链挂载结果" \
+  || bad "addBanipBatch 挂载 BEGIN 失败仍导入并报成功"
+
+grep -Fq '取消IP白名单失败：不能删除链' "$ROOT/data/kangle/nodewww/webftp/vhost/control/whitelist.ctl.php" \
+  && ok "IP 白名单关闭失败不再记成功" \
+  || bad "whitelist switchIp 关闭时仍忽略 delChainByName 结果"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

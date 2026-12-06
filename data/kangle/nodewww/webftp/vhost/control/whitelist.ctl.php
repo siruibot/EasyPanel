@@ -161,7 +161,13 @@ class WhitelistControl extends Control
 			break;
 
 		case 2:
-			$this->access->delChainByName(BEGIN, ALLOW_BANIP_TABLE);
+			// 删除挂载链失败仍记「已关闭」会让白名单继续放行，必须如实报错。
+			if ($this->access->findChain(BEGIN, ALLOW_BANIP_TABLE)
+				&& !$this->access->delChainByName(BEGIN, ALLOW_BANIP_TABLE)) {
+				audit('whitelist', 'switchIp', ALLOW_BANIP_TABLE, 'error', array('reason' => '不能删除链'));
+				return $this->show_msg('取消IP白名单失败：不能删除链');
+			}
+
 			audit('whitelist', 'switchIp', getRole('vhost'), 'success', array('status' => 'off'));
 			break;
 

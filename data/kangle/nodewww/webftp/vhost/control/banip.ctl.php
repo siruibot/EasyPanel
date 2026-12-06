@@ -109,7 +109,12 @@ class BanipControl extends Control
 			break;
 
 		case 2:
-			$this->access->delChainByName(BEGIN, DENY_BANIP_TABLE);
+			// 链仍挂着却删除失败时，原实现直接报「成功」，用户以为已关闭封禁但规则继续生效。
+			if ($this->access->findChain(BEGIN, DENY_BANIP_TABLE)
+				&& !$this->access->delChainByName(BEGIN, DENY_BANIP_TABLE)) {
+				return $this->show_msg('取消IP封禁失败：不能删除链');
+			}
+
 			break;
 
 		default:
@@ -176,7 +181,11 @@ class BanipControl extends Control
 		$this->addTable(BEGIN);
 
 		if ($this->access->findChain(BEGIN, DENY_BANIP_TABLE) == false) {
-			$this->access->addChain(BEGIN, array('action' => ACTION, 'name' => DENY_BANIP_TABLE));
+			// BEGIN 挂载失败时规则只写进表、永不生效，原实现继续导入并谎报「成功导入 N 条」。
+			if (!$this->access->addChain(BEGIN, array('action' => ACTION, 'name' => DENY_BANIP_TABLE))) {
+				audit('banip', 'addBanipBatch', getRole('vhost'), 'error', array('reason' => '不能增加链'));
+				exit('启用IP黑名单失败：不能增加链，未导入任何规则');
+			}
 		}
 
 		$ok = 0;
@@ -267,7 +276,12 @@ class BanipControl extends Control
 			break;
 
 		case 2:
-			$this->access->delChainByName(BEGIN, DENY_BANURL_TABLE);
+			// 同 IP 封禁：删除挂载链失败却提示成功，URL 封禁规则实际仍在拦截。
+			if ($this->access->findChain(BEGIN, DENY_BANURL_TABLE)
+				&& !$this->access->delChainByName(BEGIN, DENY_BANURL_TABLE)) {
+				return $this->show_msg('取消URL封禁失败：不能删除链');
+			}
+
 			break;
 
 		default:

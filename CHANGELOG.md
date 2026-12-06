@@ -12,6 +12,13 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
+- `vhost/control/banip.ctl.php` 批量导入前校验 IP 黑名单挂载链：BEGIN 挂载失败时
+  规则只写进表但永不生效，原实现仍继续导入并提示「成功导入 N 条」；现直接报错并
+  记录审计，不再产生假成功。
+- `vhost/control/banip.ctl.php` IP / URL 封禁关闭时检查 `delChainByName` 结果：
+  删除失败仍提示「成功」会让用户误以为封禁已关闭；现如实报错。
+- `vhost/control/whitelist.ctl.php` `switchIp()` 关闭白名单时检查删链结果并记录
+  审计：删除失败仍记「已关闭」会让白名单继续放行；现如实报错。
 - 安全功能开关检查链操作结果：`speed.ctl.php`（限速）、`antisql.ctl.php`（防注入）、
   `anticc.ctl.php`（防 CC）、`antiupload.ctl.php`（防恶意上传）的开关原先忽略
   `addChain` / `delChainByName` 返回值，链写入失败仍提示「成功」，防护实际未生效；
