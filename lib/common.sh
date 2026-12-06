@@ -38,6 +38,14 @@ if ! declare -F log >/dev/null 2>&1; then
   die()  { echo -e "\033[1;31m[error]\033[0m $*" >&2; exit 1; }
 fi
 
+# info 必须单独判断，不能塞进上面的整块：install.sh 等入口脚本会先自行定义
+# log/ok/warn/die 再 source 本文件，使整块被跳过，info 随之缺失；lib/panel.sh
+# 在「管理员口令含特殊字符」分支调用 info 时会报 "info: command not found"。
+# 已有自定义 info 时不覆盖。
+if ! declare -F info >/dev/null 2>&1; then
+  info() { echo -e "       $*" >&2; }
+fi
+
 # ───────────────────────── 状态目录 ─────────────────────────
 STATE_DIR="${STATE_DIR:-/var/lib/kangle-net}"
 RESTART_FLAG="$STATE_DIR/.need-docker-restart"

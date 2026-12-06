@@ -607,6 +607,20 @@ grep -Fq 'systemd timer 存在却未运行' "$ROOT/auto-update.sh" \
   && ok "auto-update 状态对未运行的 timer 明确告警" \
   || bad "timer 存在但未运行不告警，自动更新静默失效"
 
+# ── 日志函数 / 守护迁移 / 口令持久化 ─────────────────────────
+if bash -c 'log(){ :; }; . "'"$ROOT"'/lib/common.sh"; declare -F info >/dev/null' >/dev/null 2>&1; then
+  ok "预定义 log 后 source common.sh 仍得到 info"
+else
+  bad "入口预定义 log 后 info 缺失，调用报 command not found"
+fi
+grep -Fq '旧 cron 守护 $GUARD_CRON 未能删除' "$ROOT/dns.sh" \
+  && ok "dns 守护迁移 systemd 后回读旧 cron 删除结果" \
+  || bad "旧 cron 未删除仍报守护已启用，可能与 timer 重复执行"
+grep -Fq 'PANEL_CRED_OK=1' "$ROOT/install.sh" \
+  && grep -Fq '未能写入磁盘，重启后可能失效' "$ROOT/install.sh" \
+  && ok "口令持久化失败时摘要不再把密码当有效凭证" \
+  || bad "持久化失败仍把打印密码当有效凭证"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

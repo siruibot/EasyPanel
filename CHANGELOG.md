@@ -12,6 +12,16 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
+- `lib/common.sh` 独立补齐 `info()`：`install.sh` 等入口脚本会先自行定义
+  `log/ok/warn/die` 再 source 本文件，使原日志块被整体跳过，`info` 未定义；
+  `lib/panel.sh` 在「管理员口令含特殊字符」分支调用 `info` 时会报
+  `info: command not found`。现将 `info` 拆出单独按需定义。
+- `install.sh` 摘要不再把未落盘的密码当作有效凭证：`panel_persist_credentials`
+  失败（config.xml 只读等）时，打印的密码只在当前容器进程内有效，重启后会回退为
+  旧口令；现于摘要行明确标注「未能写入磁盘，重启后可能失效」。
+- `dns.sh` 守护从 cron 迁移到 systemd timer 后回读旧 cron 删除结果：`/etc/cron.d`
+  只读或文件带 `+i` 时 `rm` 会静默失败，残留 cron 会与 timer 同时执行（重复还原 /
+  重复日志），原先仍打印「守护已启用」，现明确告警。
 - `install.sh` 摘要在自动更新调度安装失败时不再虚报「已启用」：原先只要
   `AUTO_UPDATE=1` 就打印「已启用（每日 …）」，即使 systemd / cron 任务根本没装上，
   用户会以为每天自动更新，实际永远不会执行；现在按真实安装结果标注「未完成」。

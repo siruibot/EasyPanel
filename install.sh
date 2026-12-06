@@ -120,6 +120,7 @@ cd "$PROJECT_DIR"
 log()  { echo -e "\033[1;36m[install]\033[0m $*" >&2; }
 ok()   { echo -e "\033[1;32m[ ok ]\033[0m $*" >&2; }
 warn() { echo -e "\033[1;33m[warn]\033[0m $*" >&2; }
+info() { echo -e "       $*" >&2; }
 die()  { echo -e "\033[1;31m[error]\033[0m $*" >&2; exit 1; }
 
 # ───────────────────────── 共享函数库 ─────────────────────────
@@ -863,9 +864,11 @@ fi
 # ───────────────────────── 强制持久化强口令 ─────────────────────────
 # 口令持久化失败不能静默：安装摘要会打印本次密码，若磁盘 config.xml 仍是旧口令，
 # 重启后密码回退，用户会以为打印的密码就是当前口令。返回非 0 时明确告警。
+PANEL_CRED_OK=1
 if panel_persist_credentials "$KANGLE_PASS" "$MYSQL_PASS" kangle; then
   :
 else
+  PANEL_CRED_OK=0
   warn "管理员口令未能完全持久化：容器重启后可能回退为 config.xml 中的旧口令，请检查上方告警并用 ./tools/doctor.sh 复核"
 fi
 
@@ -967,7 +970,13 @@ else
   echo "  官网发布: 未启用（加 --site-sync-target=/path 开启）"
 fi
 [[ -n "$ENV_BACKUP" ]] && echo "  .env 备份: $(basename "$ENV_BACKUP")（原文件，含自定义变量；需要时手动合并）"
-echo -e "  面板管理员 (kangle 3311 / easypanel 3312): \033[1;33m$KANGLE_PASS\033[0m"
+if [[ "$PANEL_CRED_OK" -eq 1 ]]; then
+  echo -e "  面板管理员 (kangle 3311 / easypanel 3312): \033[1;33m$KANGLE_PASS\033[0m"
+else
+  # 口令未写入磁盘时，打印的密码只在当前容器进程内有效，重启后会回退为旧值；
+  # 不加标注会让用户把它当成可长期使用的凭证，重启后再也登不进后台。
+  echo -e "  面板管理员 (kangle 3311 / easypanel 3312): \033[1;33m$KANGLE_PASS\033[0m \033[1;31m(未能写入磁盘，重启后可能失效，请按上方告警处理)\033[0m"
+fi
 if [[ "$INSTALL_MODE" != "cdn" ]]; then
   echo -e "  MySQL root 密码:                          \033[1;33m$MYSQL_PASS\033[0m"
 fi

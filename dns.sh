@@ -456,8 +456,15 @@ WantedBy=timers.target
 EOF
     systemctl daemon-reload >/dev/null 2>&1 || true
     if systemctl enable --now kangle-dns-guard.timer >/dev/null 2>&1; then
-      # 从 cron 迁移到 systemd 后清理旧 cron，避免同一守卫被执行两次
+      # 从 cron 迁移到 systemd 后清理旧 cron，避免同一守卫被执行两次。
+      # 回读删除结果：/etc/cron.d 只读或文件带 +i 时 rm 会静默失败，残留的 cron
+      # 会与 timer 同时触发（重复还原 / 重复日志），必须明确告警而非当作已清理。
       rm -f "$GUARD_CRON" 2>/dev/null || true
+      local _cron_left=0
+      [[ -e "$GUARD_CRON" ]] && _cron_left=1
+      if [[ "$_cron_left" -eq 1 ]]; then
+        warn "旧 cron 守护 $GUARD_CRON 未能删除（只读/权限），systemd timer 与 cron 会重复执行"
+      fi
       ok "守护已启用（systemd timer，模式=$mode）"
       return 0
     fi
