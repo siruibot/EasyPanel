@@ -234,8 +234,13 @@ fi
 
 # ───────────────────────── 阶段二：停机与备份 ─────────────────────────
 log "停止容器（bind 数据卷不受影响）..."
-$DC "${COMPOSE_FILES[@]}" down --remove-orphans >/dev/null 2>&1 || true
-ok "容器已停止"
+if $DC "${COMPOSE_FILES[@]}" down --remove-orphans >/dev/null 2>&1; then
+  ok "容器已停止"
+else
+  # 停止失败仍继续，但必须让用户知道随后是热备份：MySQL 数据文件可能正在写入，
+  # 备份仅能作为尽力而为的兜底，不能当作一致性快照。
+  warn "容器停止失败，继续升级；本次备份可能为热拷贝，完整性无法完全保证"
+fi
 
 # 停机后备份：MySQL 数据文件离线拷贝，保证一致性（热拷贝可能得到损坏的备份）。
 BK_FILE=""
@@ -278,6 +283,9 @@ if [[ "$DO_BACKUP" -eq 1 ]]; then
     else
       rm -f "$BK_FILE" "$BK_FILE.sha256"
       restore_service
+      if [[ -n "$STASH_NAME" ]]; then
+        warn "升级前的本地改动仍保留在 stash 中（$STASH_NAME，git stash list 查看后 git stash pop 恢复）。"
+      fi
       die "备份失败或校验不通过，已中止升级并恢复到 $BASE_SHORT（数据未做任何改动）。请检查磁盘空间后重试。"
     fi
   fi
@@ -335,7 +343,9 @@ if [[ "$DO_HEALTH" -eq 1 ]]; then
   # 兼容旧版本部署：.env 缺 MYSQL_ROOT_PASSWORD 时降级为跳过，不判失败、不触发回滚
   elif [[ -z "$(read_env_var MYSQL_ROOT_PASSWORD || true)" ]]; then
     warn "未在 .env 中找到 MYSQL_ROOT_PASSWORD（旧版本部署），跳过 MySQL 连通检查"
-  elif docker exec -e MYSQL_PWD="$(read_env_var MYSQL_ROOT_PASSWORD)" mysql8 mysql -uroot -e "SELECT 1" >/dev/null 2>&1; then
+  # 口令通过「客户端环境变量 + docker exec -e VAR」（不带 = 值）转发，
+  # 不出现在 docker 命令行 argv / ps 中；只在进程 environ 内可见。
+  elif MYSQL_PWD="$(read_env_var MYSQL_ROOT_PASSWORD)" docker exec -e MYSQL_PWD mysql8 mysql -uroot -e "SELECT 1" >/dev/null 2>&1; then
     ok "MySQL 连接正常"
   else
     warn "MySQL 连接失败（mysql8 容器状态或 .env 密码异常）"
@@ -372,7 +382,9 @@ fi
 
 # ───────────────────── 自动更新调度（老部署首次升级补装）─────────────────────
 if [[ -x ./auto-update.sh && "$EUID" -eq 0 ]]; then
-  AU_OFF="$(sed -n 's/^[[:space:]]*AUTO_UPDATE[[:space:]]*=[[:space:]]*//p' .env 2>/dev/null | tail -1 | tr -d '"')"
+  # 用 dotenv_get 解析，统一处理引号与 CRLF；旧实现手写 sed，Windows 编辑过的
+  # .env（AUTO_UPDATE=0\r）会被判为「未关闭」而重新装上定时任务。
+  AU_OFF="$(dotenv_get AUTO_UPDATE 1 2>/dev/null || echo 1)"
   if [[ "$AU_OFF" != "0" ]]; then
     if ! systemctl is-enabled --quiet easypanel-auto-update.timer 2>/dev/null \
        && [[ ! -f /etc/cron.d/easypanel-auto-update ]]; then

@@ -52,7 +52,11 @@ if grep -q -- '-p"\$pass"' "$ROOT/lib/mysql.sh"; then
 else
   ok "MySQL 口令不经 argv"
 fi
-has upgrade.sh 'MYSQL_PWD' && ok "upgrade MySQL 检查不经 argv" || bad "upgrade MySQL 口令仍进 argv"
+if grep -Fq 'docker exec -e MYSQL_PWD=' "$ROOT/upgrade.sh"; then
+  bad "upgrade MySQL 口令仍进入 docker argv"
+else
+  has upgrade.sh 'docker exec -e MYSQL_PWD mysql8' && ok "upgrade MySQL 检查不经 argv" || bad "upgrade MySQL 检查口令传递异常"
+fi
 has mysql/init/01-init.sh 'MYSQL_PWD' && ok "MySQL 初始化不经 argv" || bad "MySQL 初始化口令仍进 argv"
 has mysql/init/01-init.sh 'PASS_SQL' && ok "MySQL 初始化口令做 SQL 转义" || bad "MySQL 初始化口令未转义"
 
@@ -635,6 +639,22 @@ grep -Fq "\$ro = isset(\$_REQUEST['ro'])" "$WEBFTP_CTL" \
   && ok "只读操作参数已判空" || bad "只读操作仍直接读 \$_REQUEST"
 grep -Fq "\$name = filterParam(isset(\$_REQUEST['dir'])" "$WEBFTP_CTL" \
   && ok "新建目录校验空名/非法字符" || bad "新建目录参数未校验"
+
+# ── 升级 / 自动更新 / 自动同步 ──────────────────────────
+has upgrade.sh 'dotenv_get AUTO_UPDATE 1' \
+  && ok "升级按统一解析读取 AUTO_UPDATE（兼容引号/CRLF）" || bad "升级仍手写解析 AUTO_UPDATE"
+has upgrade.sh '容器停止失败，继续升级' \
+  && ok "停机失败时明确提示备份为热拷贝" || bad "停机失败被静默忽略"
+has auto-update.sh 'MAX_FAILED_RETRIES' \
+  && ok "自动更新有失败重试上限" || bad "自动更新缺少失败重试上限"
+grep -Fq 'attempts=$((FAILED_ATTEMPTS + 1))' "$ROOT/auto-update.sh" \
+  && ok "自动更新记录同一提交失败次数" || bad "自动更新未记录失败次数"
+grep -Fq '"${PROJECT_DIR}/auto-update.sh" >/dev/null' "$ROOT/auto-update.sh" \
+  && ok "cron 路径带引号（支持含空格项目路径）" || bad "cron 路径未加引号"
+grep -Fq 'GIT_TERMINAL_PROMPT=0' "$ROOT/auto-update.sh" \
+  && ok "定时拉取禁用交互式凭据提示" || bad "定时拉取可能卡在凭据输入"
+grep -Fq 'chmod 600 "$BK_FILE"' "$ROOT/site-sync.sh" \
+  && ok "站点备份仅属主可读" || bad "站点备份权限过宽"
 
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"

@@ -54,6 +54,11 @@ FAILED_FILE="$STATE_DIR/auto-update.failed"
 UNIT_NAME="easypanel-auto-update"
 CRON_FILE="/etc/cron.d/easypanel-auto-update"
 
+# 同一提交的自动升级最多尝试次数。首次失败多半是网络/临时资源问题，次日允许再试一次；
+# 连续失败后再暂停，避免一个无法运行的提交每天都把服务停掉重建。
+MAX_FAILED_RETRIES="${MAX_FAILED_RETRIES:-2}"
+[[ "$MAX_FAILED_RETRIES" =~ ^[0-9]+$ ]] && (( MAX_FAILED_RETRIES > 0 )) || MAX_FAILED_RETRIES=2
+
 ACTION="update"
 FORCE=0
 SCHED_TIME=""
@@ -182,7 +187,7 @@ EOF
 # EasyPanel 自动更新（由 auto-update.sh --install-schedule 生成）
 SHELL=/bin/sh
 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-${mm} ${hh} * * * root ${PROJECT_DIR}/auto-update.sh >/dev/null 2>&1
+${mm} ${hh} * * * root "${PROJECT_DIR}/auto-update.sh" >/dev/null 2>&1
 EOF
     chmod 644 "$CRON_FILE"
     ok "已安装 cron 定时任务：每日 ${SCHED_TIME}"
@@ -285,10 +290,20 @@ run_update() {
       return 0 ;;
   esac
 
-  # 同一版本上次升级失败则不再反复尝试，直到远端出现新提交
-  if [[ -f "$FAILED_FILE" ]] && [[ "$(cat "$FAILED_FILE" 2>/dev/null)" == "$REMOTE_HEAD" ]]; then
-    warn "版本 ${REMOTE_HEAD:0:7} 上次自动升级失败，等待远端新提交后再试。"
-    write_status "failed-skip" "${REMOTE_HEAD:0:7}" "same failed commit"
+  # 同一版本连续失败达到上限后暂停；未达上限允许次日重试，网络等临时失败可自愈。
+  FAILED_ATTEMPTS=0
+
+  if [[ -f "$FAILED_FILE" ]]; then
+    read -r _failed_head _failed_count < "$FAILED_FILE" || true
+
+    if [[ "${_failed_head:-}" == "$REMOTE_HEAD" && "${_failed_count:-0}" =~ ^[0-9]+$ ]]; then
+      FAILED_ATTEMPTS="${_failed_count}"
+    fi
+  fi
+
+  if [[ "$FAILED_ATTEMPTS" -ge "$MAX_FAILED_RETRIES" ]]; then
+    warn "版本 ${REMOTE_HEAD:0:7} 已连续失败 ${FAILED_ATTEMPTS} 次，等待远端新提交后再试。"
+    write_status "failed-skip" "${REMOTE_HEAD:0:7}" "same failed commit after ${FAILED_ATTEMPTS} attempts"
     return 0
   fi
 
@@ -321,9 +336,10 @@ run_update() {
     return 0
   else
     local code=$?
-    printf '%s\n' "$REMOTE_HEAD" > "$FAILED_FILE" 2>/dev/null || true
-    warn "自动更新失败（exit=$code），upgrade.sh 已按自身流程回滚；同一版本不会重复尝试。"
-    write_status "failed" "$(git rev-parse --short "$REMOTE_HEAD")" "upgrade failed, rolled back"
+    local attempts=$((FAILED_ATTEMPTS + 1))
+    printf '%s %s\n' "$REMOTE_HEAD" "$attempts" > "$FAILED_FILE" 2>/dev/null || true
+    warn "自动更新失败（exit=$code，第 ${attempts}/${MAX_FAILED_RETRIES} 次），upgrade.sh 已按自身流程回滚。"
+    write_status "failed" "$(git rev-parse --short "$REMOTE_HEAD")" "upgrade failed (attempt ${attempts}/${MAX_FAILED_RETRIES}), rolled back"
     return 3
   fi
 }

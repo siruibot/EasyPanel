@@ -176,6 +176,19 @@
 - 固定基础镜像小版本：`centos:7.9.2009`、`mysql:8.0`。
 
 ### Fixed
+- 升级体检的 MySQL 连通检查仍把口令写进 `docker exec -e MYSQL_PWD=<值>` 的 argv，
+  `ps` 可见；现改为客户端环境变量 + `docker exec -e MYSQL_PWD`（不带值）转发，口令只存在于
+  进程 environ。
+- `upgrade.sh` 收尾判断是否补装自动更新时，手写 `sed` 读取 `AUTO_UPDATE` 不处理引号与
+  CRLF：在 Windows 编辑过的 `.env`（`AUTO_UPDATE=0\r`）里会被误判为「未关闭」而重新装上
+  定时任务。现统一走 `dotenv_get`。
+- 升级停机失败（`docker compose down` 非 0）此前被 `|| true` 静默吞掉，随后进行的其实是
+  热备份，MySQL 文件可能正被写入；现明确警告「备份可能为热拷贝」。备份失败中止时也会提示
+  本地改动仍保留在 stash 中。
+- 自动更新把「同一提交失败一次」永久拉黑：若是 `upgrade.sh` 内部的临时网络/资源失败，
+  在远端出现下一个提交前都不会再尝试。现记录失败次数，同一提交默认最多重试 2 次
+  （`MAX_FAILED_RETRIES` 可覆盖），既能让临时故障自愈，也避免坏提交每天反复停机重建。
+- 自动更新安装 cron 时项目路径未加引号，项目位于含空格的目录时任务无法执行；现加引号。
 - 站点网页 FTP 直接访问 `?c=webftp&a=index`（未先经过 `enter`）时会话里还没有当前目录，
   `getcwd()` 读取未定义键并传给 `splitdir()`/`preg_split()`，触发 PHP 8 告警与弃用提示；
   `setcwd()`/`getusrfile()` 对空串取 `[0]` 也会产生未初始化字符串偏移。现懒初始化当前目录、
