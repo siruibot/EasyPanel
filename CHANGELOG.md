@@ -12,6 +12,11 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
+- `framework/api/domain.api.php` `domainAdd()` 检查域名入库结果，并在 zone 文件
+  写入失败时回滚数据库记录：原实现忽略入库结果、zone 失败也返回成功，面板会
+  出现无法管理或永不解析的域名。
+- `framework/api/domain.api.php` `domainUpdate()` 检查数据库更新结果：写库失败
+  仍按旧数据重写 zone 并返回成功，界面显示已保存但配置未变；现如实失败。
 - `admin/control/security.ctl.php` `add()` 逐项检查 6 个安全设置写入结果：原实现
   全部忽略，数据库异常时仍提示「更新设置成功」，登录 IP 白名单 / 验证码设置实际
   未生效；现失败返回具体设置名并提示。

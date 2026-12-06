@@ -1891,6 +1891,14 @@ grep -Fq '清空失败：过滤关键字删除异常' "$ROOT/data/kangle/nodewww
   && ok "响应过滤清空失败不再静默跳转" \
   || bad "emptyFilter 仍忽略 filter clear 结果"
 
+grep -Fq '避免面板出现一个永远不解析的域名' "$ROOT/data/kangle/nodewww/webftp/framework/api/domain.api.php" \
+  && ok "新增域名失败会回滚数据库记录" \
+  || bad "domainAdd 仍忽略写库结果且不回收 zone 失败"
+
+grep -Fq '界面显示已保存但配置实际未变' "$ROOT/data/kangle/nodewww/webftp/framework/api/domain.api.php" \
+  && ok "域名更新校验数据库写入结果" \
+  || bad "domainUpdate 仍忽略写库结果并返回成功"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1
