@@ -1739,6 +1739,10 @@ grep -Fq '保存远程备份配置失败' "$ROOT/data/kangle/nodewww/webftp/admi
   && ok "远程备份配置逐项检查保存结果" \
   || bad "远程备份设置写入失败仍提示已保存"
 
+grep -Fq '设置保存失败：' "$ROOT/data/kangle/nodewww/webftp/admin/control/setting.ctl.php" \
+  && ok "系统设置逐项检查数据库写入结果" \
+  || bad "设置写入失败仍按旧配置提示成功"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

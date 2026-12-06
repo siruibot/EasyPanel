@@ -122,6 +122,8 @@ class SettingControl extends Control
 			return $this->index();
 		}
 
+		$save_failed = '';
+
 		foreach ($names as $name) {
 			if (!is_string($name) || !isset($GLOBALS['settingrule'][$sub][$name]) || !is_array($GLOBALS['settingrule'][$sub][$name])) {
 				continue;
@@ -148,10 +150,20 @@ class SettingControl extends Control
 				return $this->index();
 			}
 
-			daocall('setting', 'add', array($name, $value));
+			// 数据库写入失败时原实现继续循环并最终提示成功，设置实际仍是旧值。
+			if (!daocall('setting', 'add', array($name, $value))) {
+				$save_failed = $name;
+				break;
+			}
 		}
 
 		$list = daocall('setting', 'getAll');
+
+		if ($save_failed !== '') {
+			apicall('utils', 'writeConfig', array($list, 'name', 'setting'));
+			$this->_tpl->assign('msg', '设置保存失败：' . $save_failed . '（数据库写入异常）');
+			return $this->index();
+		}
 
 		// writeConfig 失败（只读 / 磁盘满）时数据库已更新但 setting.cfg.php 仍旧，
 		// 面板实际读的还是旧配置；原实现忽略返回值，用户以为设置已生效。
