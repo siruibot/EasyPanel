@@ -12,6 +12,12 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
+- `dns.sh --unlock` 在缺少 `chattr`/`lsattr`（e2fsprogs）时拒绝执行：`is_locked` 缺
+  `lsattr` 恒返回「未锁定」，历史实现会打印「已解锁」而文件实际仍带 `+i`，之后
+  网络管理器重写 resolv.conf 全部失败且无从排查；现在明确告警并以非 0 退出。
+- `dns.sh` 验证失败自动回滚时回读 `restore_manifest`：复制失败（磁盘满 / 只读）仍
+  打印「已回滚到修改前状态」，用户以为配置已还原；现在区分「回滚未完成」，给出备份
+  目录与手动还原命令。
 - `dns.sh` 托管记录写入失败即中止：`dns.state` 写不进去（磁盘满 / 只读）时仍继续改写并
   锁定 resolv.conf，随后 `--ensure-guard` 报「未找到托管记录」跳过自愈、`--restore`
   也没有还原依据，DNS 被改却无从恢复。
@@ -20,6 +26,8 @@
   打印尾部输出，正常时保持安静。
 - `add_php.sh` 重载 kangle 改为扫 `/proc` 取 pid：镜像不保证有 pgrep 或
   `/var/run/kangle.pid`，取不到就整体 `docker restart`，接入一个 PHP 版本即中断所有站点。
+- `make backup` 在无 `sha256sum` 时回退 `shasum -a 256`：macOS 等未装 coreutils 的
+  宿主不会生成 `.sha256`，备份校验静默缺失；现在两种工具任一可用即生成校验文件。
 - `upgrade.sh` 回滚回读 `git reset --hard` 结果：reset 失败（index.lock 残留 / .git 只读）
   时仍宣称「已回滚到旧版本」，实际代码停在新版本而容器已按新代码重建；现在明确
   报告「自动回滚未完成」并给出可复制的手动命令。

@@ -330,22 +330,36 @@ write_if_changed() {   # $1=path $2=content $3=mode
 abort_rollback() {
   warn "验证失败，开始回滚 ..."
   need_cmd chattr && chattr -i "$RESOLV" 2>/dev/null || true
-  restore_manifest
+  # restore_manifest 失败（磁盘满 / 只读 / 备份缺失）时不能再打印「已回滚」：
+  # 此时配置可能停在被改写后的状态，必须明确提示备份位置与手动还原方式。
+  local restore_rc=0
+  restore_manifest || restore_rc=$?
   daemon_json_del "dns" >/dev/null 2>&1 || true
   daemon_json_del "dns-opts" >/dev/null 2>&1 || true
-  warn "已回滚到修改前状态"
+  if [[ "$restore_rc" -eq 0 ]]; then
+    warn "已回滚到修改前状态（备份保留在 $BK_DIR）"
+  else
+    warn "自动回滚未完成：部分文件未能还原，修改前备份保留在 $BK_DIR"
+    warn "请按 $BK_DIR/manifest.tsv 手动还原，或修复后执行: $0 --restore"
+  fi
   exit 1
 }
 
 do_unlock() {
   log "解锁 $RESOLV ..."
-  need_cmd chattr && chattr -i "$RESOLV" 2>/dev/null || true
+  # chattr 与 lsattr 缺一不可：缺 chattr 无法解锁；缺 lsattr 时 is_locked 恒返回
+  # 「未锁定」，会虚报「已解锁」而文件实际仍带 +i（重启 / 重写配置均会失败）。
+  if ! need_cmd chattr || ! need_cmd lsattr; then
+    warn "缺少 chattr/lsattr（e2fsprogs），无法解锁或校验 $RESOLV 的不可变属性"
+    return 1
+  fi
+  chattr -i "$RESOLV" 2>/dev/null || true
   if is_locked; then
-    warn "解锁失败（仍带 i 属性）"
-    exit 1
+    warn "解锁失败（仍带 i 属性），请确认文件系统支持 chattr 且当前用户为 root"
+    return 1
   fi
   ok "已解锁（内容未改动）"
-  exit 0
+  return 0
 }
 
 do_restore() {

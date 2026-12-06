@@ -59,7 +59,8 @@ backup: ## 离线一致性备份（短暂停机 + 完整性校验）
 	if [ -z "$$targets" ]; then echo "未发现可备份内容"; else \
 		if ( umask 077; tar -czf "$$f" $$targets ) && tar -tzf "$$f" >/dev/null 2>&1; then \
 			chmod 600 "$$f" 2>/dev/null || true; \
-			if command -v sha256sum >/dev/null 2>&1; then ( umask 077; sha256sum "$$f" > "$$f.sha256" ); fi; \
+			if command -v sha256sum >/dev/null 2>&1; then ( umask 077; sha256sum "$$f" > "$$f.sha256" ); \
+				elif command -v shasum >/dev/null 2>&1; then ( umask 077; shasum -a 256 "$$f" > "$$f.sha256" ); fi; \
 			echo "备份完成并已校验: $$f"; \
 		else rm -f "$$f" "$$f.sha256"; echo "备份失败（未生成可用备份）"; rc=1; fi; \
 	fi; \

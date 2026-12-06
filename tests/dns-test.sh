@@ -210,6 +210,12 @@ grep -Fq '未安装 cron/crond 守护进程' "$ROOT/dns.sh" \
 grep -Fq 'DNS 配置还原失败，已保留修改记录' "$ROOT/dns.sh" \
   && ok "dns --restore 逐文件还原失败时 fail-closed" \
   || bad "dns --restore 复制失败仍报还原完成并删除修改记录"
+grep -Fq '自动回滚未完成：部分文件未能还原' "$ROOT/dns.sh" \
+  && ok "dns 验证失败自动回滚不完整时如实告警（不再谎报已回滚）" \
+  || bad "restore_manifest 失败仍打印「已回滚到修改前状态」"
+grep -Fq '缺少 chattr/lsattr（e2fsprogs）' "$ROOT/dns.sh" \
+  && ok "dns --unlock 缺 e2fsprogs 时拒绝虚报已解锁" \
+  || bad "缺 lsattr 时 is_locked 恒为否，--unlock 会谎报「已解锁」"
 
 # ── 监控契约：--status --json 必须是合法 JSON（ep.sh / 外部监控直接消费）──
 if command -v python3 >/dev/null 2>&1; then
