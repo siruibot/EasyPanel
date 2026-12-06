@@ -132,9 +132,11 @@ install_acme_verified() {
         return 1
     fi
     local tmp work got
-    tmp="/tmp/acme-${ACME_VERSION}.tar.gz"
-    work="/tmp/acme-src-$$"
-    curl -fsSL -o "$tmp" "$ACME_URL" || { echo "[entrypoint] WARN: acme.sh download failed"; rm -f "$tmp"; return 1; }
+    # 容器内以 root 执行：临时路径必须随机。固定名可被站点用户预置符号链接，
+    # curl 会跟随链接把文件写到容器内任意位置（如 config.xml），造成配置被覆盖。
+    tmp="$(mktemp /tmp/acme.XXXXXX.tar.gz)" || return 1
+    work="$(mktemp -d /tmp/acme-src.XXXXXX)" || { rm -f "$tmp"; return 1; }
+    curl -fsSL -o "$tmp" "$ACME_URL" || { echo "[entrypoint] WARN: acme.sh download failed"; rm -rf "$tmp" "$work"; return 1; }
     got="$(sha256sum "$tmp" | cut -d' ' -f1)"
     if [ "$got" != "$ACME_SHA256" ]; then
         echo "[entrypoint] WARN: acme.sh sha256 mismatch (got=$got), abort install"

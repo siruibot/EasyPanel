@@ -176,6 +176,13 @@
 - 固定基础镜像小版本：`centos:7.9.2009`、`mysql:8.0`。
 
 ### Fixed
+- `kangle/entrypoint.sh` 安装 acme.sh 时仍使用固定临时路径（`/tmp/acme-<版本>.tar.gz`）。
+  站点用户可预置同名符号链接，使容器内 root 的 `curl -o` 覆盖任意文件。现改用 `mktemp`。
+- 证书续期脚本 `data/kangle/bin/renew_ssl.sh` 写死 `/usr/bin/php74`：自定义镜像只有
+  `/usr/bin/php` 时，证书虽已续签但不会同步到站点。现按 php74 → php 顺序解析。
+- `dns.sh` 在写入静态 `/etc/resolv.conf` 前先 `rm -f`：随后若临时文件创建或写入失败
+  （磁盘满、`/etc` 只读），整机立即失去 DNS 且脚本退出。现直接同目录临时文件原子替换，
+  内容未变化时也不再假装「已写入」。
 - `ep.sh` 与 `cdn.sh` 默认用 `php` 执行容器内脚本，但 kangle 镜像只提供 `/usr/bin/php74`
   （未建立 `php` 命令）。结果是 `./ep.sh status` / `reconcile` 的平台状态、cron 重建、
   健康检查全部报 "executable file not found"，`./cdn.sh status|sync|purge` 完全不可用。

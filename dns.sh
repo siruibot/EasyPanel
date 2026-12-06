@@ -501,9 +501,14 @@ fi
 log "Step 3/7 写入静态 $RESOLV ..."
 backup_file "$RESOLV"
 need_cmd chattr && chattr -i "$RESOLV" 2>/dev/null || true
-rm -f "$RESOLV" 2>/dev/null || true
-write_if_changed "$RESOLV" "$(dns_render_resolv "$VALID" "$SEARCH_DOMAINS")" 644 || true
-ok "resolv.conf 已写入（$VALID）"
+# 直接原子替换（write_if_changed: 同目录临时文件 + mv），不要先删原文件：
+# 历史实现先 rm -f，随后若 mktemp/写入失败（磁盘满、/etc 只读），整机将失去
+# /etc/resolv.conf 且脚本直接退出，表现为全机 DNS 立即不可用。
+if write_if_changed "$RESOLV" "$(dns_render_resolv "$VALID" "$SEARCH_DOMAINS")" 644; then
+  ok "resolv.conf 已写入（$VALID）"
+else
+  info "resolv.conf 内容未变化"
+fi
 
 # ───────────────────────── 锁定 / 守护 ─────────────────────────
 log "Step 4/7 锁定 ..."

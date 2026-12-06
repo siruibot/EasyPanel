@@ -864,6 +864,31 @@ FAKE
   rm -rf "$_ph"
 fi
 
+# ── 容器内临时路径 / 证书续期 PHP / resolv.conf 安全写入 ──
+if grep -Fq 'tmp="/tmp/acme-${ACME_VERSION}.tar.gz"' "$ROOT/kangle/entrypoint.sh"; then
+  bad "entrypoint 仍使用固定 acme 临时路径"
+else
+  ok "entrypoint acme 临时路径随机化"
+fi
+grep -Fq 'mktemp /tmp/acme.XXXXXX.tar.gz' "$ROOT/kangle/entrypoint.sh" \
+  && ok "entrypoint 用 mktemp 下载 acme" || bad "entrypoint 未使用 mktemp"
+
+grep -Fq '[ -x "$PHP_BIN" ] || PHP_BIN=/usr/bin/php' "$ROOT/data/kangle/bin/renew_ssl.sh" \
+  && ok "证书续期兼容 php74/php" || bad "证书续期写死 php74"
+if grep -Fq '/usr/bin/php74 "$APPLY_SCRIPT"' "$ROOT/data/kangle/bin/renew_ssl.sh"; then
+  bad "证书续期仍直接调用 php74"
+else
+  ok "证书续期使用解析后的 PHP"
+fi
+
+if grep -Fq 'rm -f "$RESOLV" 2>/dev/null || true' "$ROOT/dns.sh"; then
+  bad "dns.sh 写入前删除 resolv.conf（失败将使全机断 DNS）"
+else
+  ok "dns.sh 不再预先删除 resolv.conf"
+fi
+grep -Fq 'if write_if_changed "$RESOLV"' "$ROOT/dns.sh" \
+  && ok "dns.sh 原子替换 resolv.conf" || bad "dns.sh 未原子写入 resolv.conf"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1
