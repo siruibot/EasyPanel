@@ -322,6 +322,13 @@ security_apply() {
     bbr_rc=0
   else
     bbr_rc=$?
+    # bbr_optimize 在「内核不支持 / OpenVZ / 只读 sysctl」时返回 1，属于预期跳过；
+    # 但内核支持却写入失败（sysctl / 持久化 / 模块配置）是一键加固的真实失败。
+    # 历史实现只 warn 后仍以 0 退出，install.sh 会误判「安全加固全部成功」。
+    if [[ "${BBR_SUPPORTED:-0}" -eq 1 ]]; then
+      failed=$((failed + 1))
+      warn "BBR 优化失败（内核支持但写入未生效），已计入失败项"
+    fi
     warn "BBR 未启用；其余安全项继续。"
   fi
 
@@ -346,7 +353,7 @@ security_apply() {
     printf 'BBR=%s\n' "$([[ "$bbr_rc" -eq 0 ]] && echo active || echo skipped)"
     printf 'FAIL2BAN=%s\n' "$f2b_state"
     printf 'FIREWALL=%s\n' "$fw_state"
-  } | atomic_write "$SECURITY_STATUS_FILE" 0644
+  } | atomic_write "$SECURITY_STATUS_FILE" 0644 || warn "写入安全状态 $SECURITY_STATUS_FILE 失败（磁盘/权限）"
 
   if [[ "$failed" -gt 0 ]]; then
     warn "安全配置完成，$failed 项未完全成功；详见上方告警。"

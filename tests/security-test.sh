@@ -163,6 +163,12 @@ has install.sh 'security_apply' && ok "install.sh 支持安全基线" || bad "in
 has ep.sh 'security)' && ok "ep.sh 提供 security 子命令" || bad "ep.sh 缺少 security 子命令"
 has ep.sh 'security.json' && ok "ep.sh status 聚合安全状态" || bad "ep.sh 未聚合安全状态"
 has Makefile 'security-apply' && ok "Makefile 提供安全目标" || bad "Makefile 缺少安全目标"
+grep -Fq 'BBR 优化失败（内核支持但写入未生效）' "$ROOT/lib/security.sh" \
+  && ok "security --apply 内核支持但 BBR 写入失败计入失败项" \
+  || bad "BBR 写入失败仍报一键加固成功（退出 0）"
+grep -Fq '写入安全状态' "$ROOT/lib/security.sh" \
+  && ok "security --apply 状态文件写入失败有告警" \
+  || bad "安全状态写失败被静默忽略，后续巡检读到陈旧状态"
 has README.md 'security.sh' && ok "README 已记录安全入口" || bad "README 未记录安全入口"
 
 if "$ROOT/security.sh" --nope >/dev/null 2>&1; then

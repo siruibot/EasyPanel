@@ -127,6 +127,10 @@ grep -Fq 'kangle-disabled' "$ROOT/mirror.sh" \
   && ok "mirror 处理 deb822 源并可回滚" || bad "Debian 12 换源只写 sources.list，旧源仍生效"
 grep -Fq 'CODENAME-security' "$ROOT/mirror.sh" \
   && ok "mirror 支持 Debian bullseye 起的安全源命名" || bad "Debian 11+ EOL 后丢安全源"
+grep -Fq 'MIRROR_RC=1' "$ROOT/mirror.sh" \
+  && ok "mirror 换源失败时以非 0 退出（不再虚报完成）" || bad "换源失败仍打印完成并返回 0"
+grep -Fq '部分条目未能还原' "$ROOT/mirror.sh" \
+  && ok "mirror --restore 部分失败时以非 0 退出" || bad "部分还原失败仍返回 0，残留镜像源被当成已恢复"
 grep -Fq '脚本缺失、仓库被改坏或' "$ROOT/uninstall.sh" \
   && ok "卸载无条件清理自动更新调度" || bad "auto-update.sh 异常时调度会残留"
 grep -Fq '[[ "$SITE_SYNC_SOURCE" == /* ]] && _site_src="$SITE_SYNC_SOURCE"' "$ROOT/install.sh" \

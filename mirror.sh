@@ -707,21 +707,21 @@ restore_original() {
 
 do_restore() {
   log "还原系统源到修改前..."
-  local ok_any=0
+  local ok_any=0 restore_failed=0
   # 只有确实存在备份时才尝试还原：restore_original 找不到备份会返回 1，
   # 不能把它当作成功，否则 --restore 会给出「已还原」的假象。
   if compgen -G "$STATE_DIR/sources.list.bak.*" >/dev/null 2>&1; then
     if restore_original /etc/apt/sources.list >/dev/null 2>&1; then
       ok "已还原 /etc/apt/sources.list"; ok_any=1
     else
-      warn "还原 /etc/apt/sources.list 失败（权限 / 磁盘？）"
+      warn "还原 /etc/apt/sources.list 失败（权限 / 磁盘？）"; restore_failed=1
     fi
   fi
   if compgen -G "$STATE_DIR/yum.repos.d.bak.*" >/dev/null 2>&1; then
     if restore_original /etc/yum.repos.d >/dev/null 2>&1; then
       ok "已还原 /etc/yum.repos.d"; ok_any=1
     else
-      warn "还原 /etc/yum.repos.d 失败（权限 / 磁盘？）"
+      warn "还原 /etc/yum.repos.d 失败（权限 / 磁盘？）"; restore_failed=1
     fi
   fi
   # 换源时停用的 deb822 源（*.sources.kangle-disabled）在还原时一并恢复，
@@ -732,7 +732,7 @@ do_restore() {
     if mv -f "$_d" "${_d%.kangle-disabled}" 2>/dev/null; then
       ok "已恢复 $(basename "${_d%.kangle-disabled}")"; ok_any=1
     else
-      warn "恢复 ${_d%.kangle-disabled} 失败，请手动改名"
+      warn "恢复 ${_d%.kangle-disabled} 失败，请手动改名"; restore_failed=1
     fi
   done
   # daemon_json_del 对「键不存在」也返回 0，必须先确认确实配置过，避免虚报已移除。
@@ -740,7 +740,7 @@ do_restore() {
     if daemon_json_del "registry-mirrors" >/dev/null 2>&1; then
       ok "已移除 registry-mirrors"; ok_any=1
     else
-      warn "移除 registry-mirrors 失败（缺少 jq/python3 或权限不足）"
+      warn "移除 registry-mirrors 失败（缺少 jq/python3 或权限不足）"; restore_failed=1
     fi
   fi
   if [[ "$ok_any" -eq 0 ]]; then
@@ -750,6 +750,13 @@ do_restore() {
       exit 1
     fi
     warn "未找到任何备份，无需还原"
+  fi
+  # 部分条目还原失败也必须以非 0 退出：历史实现只要成功一项就报退出 0，
+  # install.sh / 一键脚本会据此认为系统源已完整恢复，实际仍有源停留在镜像站。
+  if [[ "$restore_failed" -ne 0 ]]; then
+    warn "部分条目未能还原，系统源可能未完全恢复；备份保留在 $STATE_DIR"
+    [[ "$NO_RESTART" -eq 0 ]] && consume_restart_docker
+    exit 1
   fi
   if [[ "$NO_RESTART" -eq 0 ]]; then consume_restart_docker; fi
   exit 0
@@ -801,14 +808,17 @@ export MIRROR_BASE
   echo "MIRROR_BASE=$MIRROR_BASE"
 } > "$STATE_ENV" 2>/dev/null || true
 
+# 换源结果决定退出码：apply_deb / apply_rhel 失败时只 warn 会以「完成」收尾并返回 0，
+# install.sh 与一键脚本据此认为源已修好，实际系统源仍是旧的（或已回滚）。
+MIRROR_RC=0
 if [[ "$MIRROR" == "keep" ]]; then
   info "--mirror=keep，跳过换源"
 elif [[ "$MIRROR" == "auto" ]]; then
   if is_eol; then
     log "检测到系统已 EOL，自动切换到可用的归档源..."
     case "$FAMILY" in
-      deb)  apply_deb  || warn "换源未完全成功，请检查上方输出" ;;
-      rhel) apply_rhel || { _rhel_rc=$?; [[ "$_rhel_rc" -eq 2 ]] || warn "换源未完全成功，请检查上方输出"; } ;;
+      deb)  apply_deb  || { MIRROR_RC=1; warn "换源未完全成功，请检查上方输出"; } ;;
+      rhel) apply_rhel || { _rhel_rc=$?; if [[ "$_rhel_rc" -ne 2 ]]; then MIRROR_RC=1; warn "换源未完全成功，请检查上方输出"; fi; } ;;
     esac
   else
     ok "系统未 EOL，官方源可用，未做改动"
@@ -816,8 +826,8 @@ elif [[ "$MIRROR" == "auto" ]]; then
 else
   log "切换到镜像站: $MIRROR"
   case "$FAMILY" in
-    deb)  apply_deb  || warn "换源未完全成功，请检查上方输出" ;;
-    rhel) apply_rhel || { _rhel_rc=$?; [[ "$_rhel_rc" -eq 2 ]] || warn "换源未完全成功，请检查上方输出"; } ;;
+    deb)  apply_deb  || { MIRROR_RC=1; warn "换源未完全成功，请检查上方输出"; } ;;
+    rhel) apply_rhel || { _rhel_rc=$?; if [[ "$_rhel_rc" -ne 2 ]]; then MIRROR_RC=1; warn "换源未完全成功，请检查上方输出"; fi; } ;;
   esac
 fi
 
@@ -832,4 +842,8 @@ else
 fi
 
 echo
+if [[ "$MIRROR_RC" -ne 0 ]]; then
+  warn "mirror.sh 未完成：换源失败（系统源可能已回滚或保持原状），请检查上方输出"
+  exit 1
+fi
 ok "mirror.sh 完成。状态文件: $STATE_ENV"
