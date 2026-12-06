@@ -624,7 +624,9 @@ class NotifyApi extends API
 		// 点填充（dot-stuffing）+ CRLF 统一
 		$message = $this->smtpDotStuff($message);
 
-		if (@fwrite($fp, $message . "\r\n.\r\n") === false) {
+		// 网络流上的 fwrite 可能只写一部分（大邮件正文尤其常见），只判 false
+		// 会漏掉服务器实际只收到半封邮件的情况；循环写满再刷新。
+		if (!$this->smtpWriteAll($fp, $message . "\r\n.\r\n")) {
 			fclose($fp);
 			return $this->fail('SMTP 写入邮件正文失败');
 		}
@@ -825,11 +827,35 @@ class NotifyApi extends API
 
 	private function smtpCommand($fp, $cmd, $expect = array())
 	{
-		if (@fwrite($fp, $cmd . "\r\n") === false) {
+		if (!$this->smtpWriteAll($fp, $cmd . "\r\n")) {
 			return false;
 		}
 
 		return $this->smtpRead($fp, $expect);
+	}
+
+	/**
+	 * 把数据完整写入 SMTP 流。fwrite 在网络流上可能短写且返回已写字节数，
+	 * 单次调用不判长度会让命令/正文被截断。
+	 *
+	 * @return bool
+	 */
+	private function smtpWriteAll($fp, $data)
+	{
+		$len = strlen($data);
+		$written = 0;
+
+		while ($written < $len) {
+			$n = @fwrite($fp, substr($data, $written));
+
+			if ($n === false || $n === 0) {
+				return false;
+			}
+
+			$written += $n;
+		}
+
+		return true;
 	}
 
 	private function smtpExpect($resp, $code)

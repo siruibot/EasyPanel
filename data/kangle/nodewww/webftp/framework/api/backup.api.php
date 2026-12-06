@@ -1111,15 +1111,35 @@ class BackupAPI extends API
 
 		$ftp_backup_dir = '/' . $this->setting['ftp_dir'] . '/';
 		$ftpdir = $ftp_backup_dir . $this->savedir;
-		$this->ftpconnect = $this->getFtpCon();
-		$i = 1;
 
-		while ($i < 1000) {
-			$new_file = $file . sprintf('.%03d', $i);
+		/* 待推送清单与 remotePush 对齐：主包（不分卷时 7z 只产出它）+
+		 * 全部分卷 .001/.002/…。原实现只探测分卷，单卷场景下主包被静默漏传，
+		 * 函数却返回 true，远程端实际没有任何备份。 */
+		$pending = array();
 
-			if (!file_exists($new_file)) {
+		if (is_file($file)) {
+			$pending[] = $file;
+		}
+
+		for ($i = 1; $i < 1000; $i++) {
+			$volume = $file . sprintf('.%03d', $i);
+
+			if (!file_exists($volume)) {
 				break;
 			}
+
+			$pending[] = $volume;
+		}
+
+		if (count($pending) <= 0) {
+			$this->showMsg('FTP 推送跳过：本地备份文件不存在 ' . $file . "\n");
+			return false;
+		}
+
+		$first = true;
+
+		foreach ($pending as $new_file) {
+			$this->ftpconnect = $this->getFtpCon();
 
 			if ($this->ftpconnect === false) {
 				return false;
@@ -1127,17 +1147,20 @@ class BackupAPI extends API
 
 			$ret = ftp_pasv($this->ftpconnect, true);
 
-			if ($i == 1) {
+			if ($first) {
 				@ftp_mkdir($this->ftpconnect, $ftp_backup_dir);
 				@ftp_mkdir($this->ftpconnect, $ftpdir);
+				$first = false;
 			}
 
 			if (!ftp_chdir($this->ftpconnect, $ftpdir)) {
+				ftp_close($this->ftpconnect);
 				return false;
 			}
 
-			$len = strrpos($new_file, '/') ? strrpos($new_file, '/') : strrpos($new_file, '\\');
-			$filename = substr($new_file, $len + 1);
+			$len = strrpos($new_file, '/');
+			$len = ($len === false) ? strrpos($new_file, '\\') : $len;
+			$filename = ($len === false) ? $new_file : substr($new_file, $len + 1);
 
 			if (!ftp_put($this->ftpconnect, $filename, $new_file, FTP_BINARY)) {
 				$msg = $new_file . " ftpput failed\n";
@@ -1148,7 +1171,6 @@ class BackupAPI extends API
 
 			ftp_close($this->ftpconnect);
 			$this->delLocalfile($new_file);
-			++$i;
 		}
 
 		return true;

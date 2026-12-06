@@ -82,6 +82,11 @@
   cron 行会被 cron 静默忽略，面板却显示已安装。
 - `framework/api/admincron.api.php` 写系统计划任务文件校验写入长度：短写残片仍会
   被 `rename` 发布，cron 静默忽略后任务永不执行。
+- `framework/api/backup.api.php` 的 `ftpPush()` 补传单卷主包：原实现只探测
+  `.001/.002/…` 分卷，单卷场景下 7z 产出的主包被静默漏传，函数却返回 `true`，
+  远程端实际没有任何备份；现与 `remotePush()` 同样先收主包再收分卷。
+- `framework/api/notify.api.php` 的 SMTP 写入改为循环写满：网络流上的 `fwrite`
+  可能返回部分写入字节数，原实现只判 `false`，大邮件正文或命令会被截断。
 - `kangle/entrypoint.sh` 的 sed 兜底注入不再虚报「已注入」：PHP 不可用或无匹配时
   调用 sed，`sed` 在字段缺失 / 双引号属性下不替换仍返回 0，原实现无条件 `return 0`；
   现回读确认新口令确实出现在文件中，否则告警并返回失败。

@@ -1590,6 +1590,14 @@ grep -Fq '!== strlen($content)' "$ROOT/data/kangle/nodewww/webftp/framework/api/
   && ok "系统计划任务 cron 校验写入长度" \
   || bad "系统 cron 短写残片仍被 rename 发布"
 
+grep -Fq 'FTP 推送跳过：本地备份文件不存在' "$ROOT/data/kangle/nodewww/webftp/framework/api/backup.api.php" \
+  && ok "FTP 推送包含单卷主包，不再只探测分卷" \
+  || bad "单卷备份被 FTP 静默漏传，函数仍返回成功"
+
+grep -Fq 'private function smtpWriteAll' "$ROOT/data/kangle/nodewww/webftp/framework/api/notify.api.php" \
+  && ok "SMTP 写入循环处理部分写" \
+  || bad "SMTP 单次 fwrite 短写会截断邮件/命令"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1
