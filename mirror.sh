@@ -746,8 +746,21 @@ do_restore() {
     fi
   done
   # daemon_json_del 对「键不存在」也返回 0，必须先确认确实配置过，避免虚报已移除。
+  # 首次修改前的 daemon.json 备份里若本来就有用户自己的私有加速站，应恢复原值而不是
+  # 直接删键：否则 --restore 会把用户的配置一并抹掉（备份仍在，但用户通常不会去翻）。
   if [[ -s "$DAEMON_JSON" ]] && [[ -n "$(daemon_json_get "registry-mirrors" 2>/dev/null || true)" ]]; then
-    if daemon_json_del "registry-mirrors" >/dev/null 2>&1; then
+    local _dj_bak="" _orig_reg=""
+    _dj_bak="$(ls -1tr "${DAEMON_JSON}".bak.* 2>/dev/null | head -1 || true)"
+    if [[ -n "$_dj_bak" ]]; then
+      _orig_reg="$(DAEMON_JSON="$_dj_bak" daemon_json_get "registry-mirrors" 2>/dev/null || true)"
+    fi
+    if [[ -n "$_orig_reg" ]]; then
+      if daemon_json_set "registry-mirrors" "$_orig_reg" >/dev/null 2>&1; then
+        ok "已恢复原有 registry-mirrors（来自 $(basename "$_dj_bak")）"; ok_any=1
+      else
+        warn "恢复原有 registry-mirrors 失败（缺少 jq/python3 或权限不足）"; restore_failed=1
+      fi
+    elif daemon_json_del "registry-mirrors" >/dev/null 2>&1; then
       ok "已移除 registry-mirrors"; ok_any=1
     else
       warn "移除 registry-mirrors 失败（缺少 jq/python3 或权限不足）"; restore_failed=1

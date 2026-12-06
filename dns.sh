@@ -685,23 +685,39 @@ if [[ "$DNS_MGR_IFCFG" -eq 1 ]]; then
       warn "清理 $f 旧 DNS 失败（只读/权限），已跳过该文件以避免重复条目"
     fi
   done
-  ok "ifcfg 已更新 $if_count 个（PEERDNS=no）"
+  # if_count=0 说明所有文件都清理/追加失败（只读、权限），此时旧 DNS 仍在生效，
+  # 无条件打印「已更新 0 个」会让用户以为 ifcfg 已被接管。
+  if [[ "$if_count" -eq 0 ]]; then
+    warn "ifcfg 未更新任何文件（清理/追加失败或无可写配置），resolv.conf 可能被旧配置覆盖"
+  else
+    ok "ifcfg 已更新 $if_count 个（PEERDNS=no）"
+  fi
 fi
 
 if [[ "$DNS_MGR_IFUPDOWN" -eq 1 ]]; then
   backup_file "$IFUPDOWN_CONF"
-  write_if_changed "$IFUPDOWN_CONF" "dns-nameservers $VALID" 644 || true
-  ok "已写入 $IFUPDOWN_CONF"
+  if write_if_changed "$IFUPDOWN_CONF" "dns-nameservers $VALID" 644; then
+    ok "已写入 $IFUPDOWN_CONF"
+  else
+    info "$IFUPDOWN_CONF 内容未变化"
+  fi
 fi
 
 if [[ "$DNS_MGR_SUSE" -eq 1 ]]; then
   backup_file /etc/sysconfig/network/config
+  # 写入结果必须回读：/etc 只读或权限异常时 sed/重定向失败，直接 ok 会让
+  # 用户以为 SUSE 静态 DNS 已接管，重启后仍解析到旧服务器。
   if grep -q '^NETCONFIG_DNS_STATIC_SERVERS=' /etc/sysconfig/network/config 2>/dev/null; then
-    sed -i "s|^NETCONFIG_DNS_STATIC_SERVERS=.*|NETCONFIG_DNS_STATIC_SERVERS=\"$VALID\"|" /etc/sysconfig/network/config
+    if sed -i "s|^NETCONFIG_DNS_STATIC_SERVERS=.*|NETCONFIG_DNS_STATIC_SERVERS=\"$VALID\"|" /etc/sysconfig/network/config 2>/dev/null; then
+      ok "SUSE wicked 静态 DNS 已更新"
+    else
+      warn "更新 /etc/sysconfig/network/config 失败（只读/权限）"
+    fi
+  elif echo "NETCONFIG_DNS_STATIC_SERVERS=\"$VALID\"" >> /etc/sysconfig/network/config 2>/dev/null; then
+    ok "SUSE wicked 静态 DNS 已写入"
   else
-    echo "NETCONFIG_DNS_STATIC_SERVERS=\"$VALID\"" >> /etc/sysconfig/network/config
+    warn "写入 /etc/sysconfig/network/config 失败（只读/权限）"
   fi
-  ok "SUSE wicked 静态 DNS 已写入"
 fi
 
 if [[ "$DNS_MGR_CLOUDINIT" -eq 1 ]]; then

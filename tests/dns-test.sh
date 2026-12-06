@@ -253,6 +253,13 @@ grep -Fq '还原失败：/etc 不可写，无法创建临时文件' "$ROOT/lib/d
   && ok "守护脚本在 /etc 不可写时记录还原失败" \
   || bad "守护脚本 mktemp 失败静默退出，日志无法判断自愈是否生效"
 
+grep -Fq 'ifcfg 未更新任何文件' "$ROOT/dns.sh" \
+  && ok "ifcfg 全部失败时不再虚报已更新" \
+  || bad "ifcfg 零更新仍打印已更新，旧 DNS 仍生效却无人知"
+grep -Fq '更新 /etc/sysconfig/network/config 失败' "$ROOT/dns.sh" \
+  && ok "SUSE 静态 DNS 写入失败会告警" \
+  || bad "SUSE 写入失败仍报成功，重启后解析回退"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

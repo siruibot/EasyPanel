@@ -12,6 +12,12 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
+- `dns.sh` ifcfg 全部失败时不再虚报：所有 ifcfg 清理/追加失败（只读、权限）时原先仍
+  打印「已更新 0 个」，实际旧 DNS 仍生效；现在明确告警。
+- `dns.sh` ifupdown / SUSE wicked 写入结果回读：内容未变化不再冒充「已写入」，
+  `/etc/sysconfig/network/config` 写入失败会告警（此前无条件打印成功）。
+- `mirror.sh --restore` 恢复用户原有 `registry-mirrors`：此前直接删键，把用户自己的
+  私有加速站配置一并抹掉；现在优先用首次修改前的 daemon.json 备份恢复原值。
 - `install.sh` 口令持久化失败不再静默：`panel_persist_credentials` 失败时原先被
   `|| true` 吞掉，摘要仍打印本次密码，而重启后口令会回退为 config.xml 旧值；现在明确告警。
 - `install.sh` 摘要如实反映 acme.sh：安装失败（网络 / sha256 校验）时原先仍输出

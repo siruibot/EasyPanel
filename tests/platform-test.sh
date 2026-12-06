@@ -528,6 +528,10 @@ grep -Fq 'acme.sh 未安装（证书功能需手动补装' "$ROOT/install.sh" \
   && ok "安装摘要如实反映 acme.sh 安装结果" \
   || bad "acme.sh 安装失败仍宣称已集成"
 
+grep -Fq '已恢复原有 registry-mirrors' "$ROOT/mirror.sh" \
+  && ok "mirror --restore 恢复用户原有 registry-mirrors" \
+  || bad "--restore 直接删键，用户私有加速站配置被抹掉"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1
