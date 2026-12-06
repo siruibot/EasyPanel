@@ -1662,6 +1662,16 @@ grep -Fq '$written === strlen($content) && $closed' "$ROOT/data/kangle/nodewww/w
   && ok "在线编辑校验写入长度与 fclose" \
   || bad "在线编辑短写仍提示编辑成功"
 
+grep -Fq '!== strlen($ini_data)' "$ROOT/data/kangle/nodewww/webftp/vhost/control/phpset.ctl.php" \
+  && grep -Fq '无法删除旧的' "$ROOT/data/kangle/nodewww/webftp/vhost/control/phpset.ctl.php" \
+  && grep -Fq '重置失败：无法删除' "$ROOT/data/kangle/nodewww/webftp/vhost/control/phpset.ctl.php" \
+  && ok "PHP 设置/扩展开关写入、删除失败均如实报错" \
+  || bad "php ini 短写或删除失败仍提示成功"
+
+grep -Fq "assign('msg', '重命名成功')" "$ROOT/data/kangle/nodewww/webftp/vhost/control/webftp.ctl.php" \
+  && ok "在线文件重命名结果写入 msg 变量" \
+  || bad "rename 文案被当作变量名，页面无提示"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

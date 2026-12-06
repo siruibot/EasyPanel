@@ -95,6 +95,11 @@
   原实现吞掉每个 `unlink` 失败并返回 `true`，残留的旧 `.002/.003` 会与新下载的
   `.001` 混在一起被 7z 解压，恢复出损坏数据；现返回真实清理结果，`restoreMysqlInc`
   与 `wgetFtpfile()` 在清理失败时明确中止。
+- `vhost/control/phpset.ctl.php` 的 PHP 设置与扩展开关不再虚报成功：临时 ini
+  短写不再 rename 发布；无自定义项但旧 `php-<vhost>.ini` 删不掉、`reset()` 删除
+  失败、部分 `enable-*.ini` 删不掉时均明确报错（原先沿用旧参数/扩展仍提示成功）。
+- `vhost/control/webftp.ctl.php` 重命名提示写入 `msg` 变量：原实现
+  `assign('重命名成功')` 把文案当变量名，成功/失败都没有任何页面提示。
 - `vhost/control/ssl.ctl.php` 站点证书 / 私钥写入失败如实上报：`fopen` 失败、
   `fwrite` 短写、`fclose` 落盘失败原先都被跳过，页面仍提示「保存成功」，
   而 443 端口拿到的是旧证书或被截断的证书；现失败即清理残片并提示重试。

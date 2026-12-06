@@ -547,10 +547,11 @@ class WebftpControl extends Control
 		$this->denyLogWrite($newname);
 
 		if (rename($oldname, $newname)) {
-			$this->assign('重命名成功');
+			// 原实现 assign('重命名成功') 把文案当变量名，页面拿不到 msg 而静默。
+			$this->assign('msg', '重命名成功');
 		}
 		else {
-			$this->assign('重命名失败');
+			$this->assign('msg', '重命名失败');
 		}
 
 		return $this->index();

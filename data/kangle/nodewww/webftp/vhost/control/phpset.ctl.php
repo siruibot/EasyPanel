@@ -415,8 +415,11 @@ class PhpsetControl extends Control
 			$file = $this->fpmExtIniFile($name);
 			if(!$file) continue;
 			if(!file_exists($file)){
-				if(@file_put_contents($file, "extension=".$name.".so\n") === false){
-					exit('修改失败：无法写入 '.$file);
+				// 短写会留下残缺 ini，FPM 加载时该扩展直接失效，原实现只判 false。
+				$line = "extension=".$name.".so\n";
+				if(@file_put_contents($file, $line) !== strlen($line)){
+					@unlink($file);
+					exit('修改失败：无法完整写入 '.$file);
 				}
 				$changed = true;
 			}
@@ -599,12 +602,16 @@ class PhpsetControl extends Control
 			// 临时文件 + rename 原子替换：避免写入中断留下半截 ini 导致该站点 PHP 启动失败。
 			$tmp = $ini_file.'.tmp.'.getmypid();
 
-			if(@file_put_contents($tmp, $ini_data, LOCK_EX) === false || !@rename($tmp, $ini_file)){
+			if(@file_put_contents($tmp, $ini_data, LOCK_EX) !== strlen($ini_data) || !@rename($tmp, $ini_file)){
 				@unlink($tmp);
 				exit('保存失败，请重试');
 			}
 		}else{
-			@unlink($ini_file);
+			// 没有需要保存的项时必须确保旧 ini 被移除，否则用户以为恢复默认，
+			// 实际仍沿用上一次的自定义参数。
+			if(file_exists($ini_file) && !@unlink($ini_file)){
+				exit('保存失败：无法删除旧的 '.$ini_file);
+			}
 		}
 
 		// fpm 扩展开关落盘 + 容器重启（挂载文件删除在容器重启后即不再被扫描加载）
@@ -641,7 +648,11 @@ class PhpsetControl extends Control
 	{
 		$vhost = $this->currentVhost();
 		$ini_file = $this->ini_dir.'/php-'.$vhost.'.ini';
-		@unlink($ini_file);
+
+		// 删除失败会让站点继续沿用旧的自定义参数，不能仍提示「重置成功」。
+		if(file_exists($ini_file) && !@unlink($ini_file)){
+			exit('重置失败：无法删除 '.$ini_file);
+		}
 
 		// fpm 运行时同步重置：删除当前 PHP 版本开关目录内的全部 enable-*.ini。
 		// 目录本身按版本划分（与 add_php.sh 挂载的 <phpXX>/ 子目录一致），
@@ -649,10 +660,16 @@ class PhpsetControl extends Control
 		if($this->isFpmRuntime()){
 			$files = glob($this->fpmIniDir().'/enable-*.ini');
 			$deleted = false;
+			$failed = array();
 			if(is_array($files)){
 				foreach($files as $f){
 					if(@unlink($f)) $deleted = true;
+					else $failed[] = basename($f);
 				}
+			}
+			// 部分开关文件删不掉时，对应扩展仍会加载，与界面显示不一致。
+			if(!empty($failed)){
+				exit('重置失败：无法删除 '.implode(', ', $failed));
 			}
 			if($deleted){
 				$container = $this->containerNameFor($this->php_name);
