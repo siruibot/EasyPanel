@@ -121,6 +121,9 @@ echo "    已写入 $EXT_DIR/tpl_$PHP_KEY/config.xml"
 services:
 EOF
   found=0
+  # 收集本次 override 覆盖的全部 fpm 服务：历史版本也必须一并 up -d，
+  # 否则仅重写文件不会给已存在的旧容器补上 zz-panel 挂载 / 新容器名。
+  FPM_KEYS=()
   for d in "$EXT_DIR"/tpl_php[0-9]*; do
     [[ -d "$d" ]] || continue
     key="$(basename "$d")"; key="${key#tpl_}"
@@ -128,6 +131,7 @@ EOF
     # php74 内置于主容器无独立服务；异常目录跳过
     [[ "$key" =~ ^php[0-9]{2}$ ]] || continue
     [[ "$key" == "php74" ]] && continue
+    FPM_KEYS+=("$key")
     v="$(key_to_version "$key")"
     # 自愈：为存量版本补建开关子目录（老部署由旧脚本生成时不存在该目录）
     mkdir -p "$FPM_INI_ROOT/$key"
@@ -192,15 +196,34 @@ else
   COMPOSE_CMD=(docker-compose)
 fi
 COMPOSE_CMD+=(-f "$PROJECT_DIR/docker-compose.yml" -f "$OVERRIDE")
-if docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "${CONTAINER_PREFIX}${PHP_KEY}" 2>/dev/null \
-   | grep -q '^PHP_INI_SCAN_DIR='; then
-  : # 镜像已具备面板扩展开关所需的 ini 扫描目录，无需重建
-else
-  echo "    检测到 ${CONTAINER_PREFIX}${PHP_KEY} 缺失或为旧镜像（无 PHP_INI_SCAN_DIR），重建镜像..."
-  "${COMPOSE_CMD[@]}" build "$PHP_KEY"
+# 逐个检查镜像是否具备面板扩展开关所需的 ini 扫描目录；缺失（包含历史版本）
+# 必须显式 build，否则仅重写 override 不会让旧容器换镜像 / 补挂载。
+for k in "${FPM_KEYS[@]}"; do
+  if ! docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "${CONTAINER_PREFIX}${k}" 2>/dev/null \
+     | grep -q '^PHP_INI_SCAN_DIR='; then
+    echo "    检测到 ${CONTAINER_PREFIX}${k} 缺失或为旧镜像（无 PHP_INI_SCAN_DIR），重建镜像..."
+    "${COMPOSE_CMD[@]}" build "$k"
+  fi
+done
+# 必须带上全部历史版本：只 up -d 新版本时，旧容器仍沿用旧挂载 / 旧容器名，
+# 面板扩展开关对旧版本静默失效（文件已改、容器未重建）。
+"${COMPOSE_CMD[@]}" up -d "${FPM_KEYS[@]}"
+echo "    容器已启动：${FPM_KEYS[*]}"
+# 就绪回读：up -d 返回 0 只代表容器已创建，fpm 崩溃重启 / 版本无法构建时同样返回 0。
+# 不确认 9000 可连就打印「已接入」，用户切到该版本后只会得到 502。
+_fpm_ok=0
+for _i in $(seq 1 20); do
+  if docker exec "${CONTAINER_PREFIX}${PHP_KEY}" php -r 'exit(@fsockopen("127.0.0.1",9000)?0:1);' >/dev/null 2>&1; then
+    _fpm_ok=1
+    break
+  fi
+  sleep 2
+done
+if [[ "$_fpm_ok" -ne 1 ]]; then
+  echo "错误: ${CONTAINER_PREFIX}${PHP_KEY} 启动后 9000 端口不可达（PHP-FPM 未就绪）" >&2
+  docker logs --tail 30 "${CONTAINER_PREFIX}${PHP_KEY}" >&2 2>/dev/null || true
+  exit 1
 fi
-"${COMPOSE_CMD[@]}" up -d "$PHP_KEY"
-echo "    容器 ${CONTAINER_PREFIX}${PHP_KEY} 已启动（服务名 ${PHP_KEY}）"
 
 # 4. 重载 kangle 使其加载新 ext 配置
 # 镜像不保证有 pgrep，也不保证写入 /var/run/kangle.pid；取不到 pid 就退化为
@@ -213,7 +236,12 @@ if [[ -n "$KANGLE_PID" ]] && docker exec kangle kill -HUP "$KANGLE_PID" 2>/dev/n
   echo "    已发送 HUP 重载 kangle（pid=$KANGLE_PID）"
 else
   echo "    HUP 失败，尝试重启 kangle 容器..."
-  docker restart kangle >/dev/null
+  # 重启也失败时不能继续打印「已接入」：新 ext 配置从未被 kangle 加载，
+  # 后台下拉里能看到 phpXX，切过去却仍是旧版本 / 502。
+  if ! docker restart kangle >/dev/null; then
+    echo "错误: 重启 kangle 容器失败，PHP ${VERSION} 配置未生效（请手动重启后重试）" >&2
+    exit 1
+  fi
 fi
 
 echo "完成: PHP ${VERSION} 已接入。easypanel 后台「默认PHP版本」下拉现已可选 ${PHP_KEY}。"

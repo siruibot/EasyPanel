@@ -187,6 +187,15 @@ has add_php.sh '无法被 compose 解析' \
   && ok "add_php 覆盖 override 前先校验" || bad "add_php 可能写坏 override"
 grep -Fq 'atomic_write "$EXT_DIR/tpl_$PHP_KEY/config.xml"' "$ROOT/add_php.sh" \
   && ok "add_php 原子写 ext 配置（中断不留半截 XML）" || bad "add_php 直接覆盖 ext 配置，中断会让 kangle 解析失败"
+grep -Fq 'up -d "${FPM_KEYS[@]}"' "$ROOT/add_php.sh" \
+  && ok "add_php 一并重建历史 fpm 版本（补挂载/容器名）" \
+  || bad "只 up -d 新版本，旧 fpm 容器缺 zz-panel 挂载，扩展开关静默失效"
+has add_php.sh '启动后 9000 端口不可达' \
+  && ok "add_php 回读 fpm 9000 就绪后再报「已接入」" \
+  || bad "up -d 成功即报已接入，容器崩溃重启时用户切版本只会得到 502"
+has add_php.sh '重启 kangle 容器失败，PHP' \
+  && ok "add_php 重启 kangle 失败时不再报「已接入」" \
+  || bad "kangle 重启失败仍打印已接入，新 ext 配置实际未加载"
 has mirror.sh '无需推导 centos 路径' \
   && ok "mirror --check 区分 deb 系源推导" || bad "deb 系会显示 centos 推导假故障"
 grep -Fq 'EP_SESSION_IDLE=7200' "$ROOT/install.sh" \
