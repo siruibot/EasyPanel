@@ -786,6 +786,27 @@ if [[ -n "$_ss" && "$(id -u)" -eq 0 ]] && command -v stat >/dev/null 2>&1; then
   rm -rf "$_ss"
 fi
 
+# ── make backup 失败必须报错 / 面板登录页不落固定临时文件 ──
+grep -Fq 'rc=0; \' "$ROOT/Makefile" \
+  && ok "make backup 初始化失败标记" || bad "make backup 未跟踪备份结果"
+grep -Fq 'make backup 失败：备份未完成' "$ROOT/Makefile" \
+  && ok "make backup 失败时返回非零" || bad "make backup 备份失败仍返回成功"
+grep -Fq '服务恢复失败，请手动执行' "$ROOT/Makefile" \
+  && ok "make backup 恢复服务失败有明确提示" || bad "make backup 恢复失败静默"
+
+if grep -Fq '/tmp/ep_install.html' "$ROOT/lib/panel.sh"; then
+  bad "面板登录响应仍写固定 /tmp 路径（可被他人读取/预置符号链接）"
+else
+  ok "面板登录响应不再使用固定临时路径"
+fi
+grep -Fq 'ep_login_body.XXXXXX' "$ROOT/lib/panel.sh" \
+  && ok "面板登录响应使用 mktemp（0600）" || bad "面板登录响应未使用 mktemp"
+
+grep -Fq '.ep-restore.' "$ROOT/mirror.sh" \
+  && ok "换源还原先复制到临时名" || bad "换源还原先删除原目录"
+grep -Fq 'mv "$tmp" "$src"' "$ROOT/mirror.sh" \
+  && ok "换源还原成功后原子替换" || bad "换源还原未原子替换"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

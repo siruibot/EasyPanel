@@ -611,12 +611,21 @@ apply_registry_mirror() {
 restore_original() {
   # $1=原路径；从 $STATE_DIR 取**最早**一份备份还原（首次修改前的原始内容）。
   # 不能取最新：重复运行 mirror.sh 会留下多份备份，最新那份可能已经是镜像源。
-  local src="$1" base bak
+  #
+  # 先复制到同目录临时名，成功后再替换原路径：历史实现先 rm -rf 原目录再 cp，
+  # 一旦 cp 失败（磁盘满 / 权限），系统源目录已被删除，apt/yum 直接不可用。
+  local src="$1" base bak tmp
   base="$(basename "$src")"
   bak="$(ls -1tr "$STATE_DIR"/"$base".bak.* 2>/dev/null | head -1 || true)"
   [[ -n "$bak" ]] || return 1
-  if [[ -d "$src" ]]; then rm -rf "$src" 2>/dev/null || true; fi
-  cp -a "$bak" "$src" 2>/dev/null || return 1
+  tmp="${src}.ep-restore.$$"
+  rm -rf "$tmp" 2>/dev/null || true
+  cp -a "$bak" "$tmp" 2>/dev/null || { rm -rf "$tmp" 2>/dev/null || true; return 1; }
+  if [[ -e "$src" ]]; then rm -rf "$src" 2>/dev/null || true; fi
+  if ! mv "$tmp" "$src" 2>/dev/null; then
+    rm -rf "$tmp" 2>/dev/null || true
+    return 1
+  fi
   echo "$bak"
 }
 

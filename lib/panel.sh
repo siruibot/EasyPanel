@@ -72,7 +72,10 @@ panel_vendor_check() {
 #   PANEL_LOGIN_HTTP   最终 HTTP 状态码
 #   PANEL_LOGIN_REASON 失败文案（如有）
 #   PANEL_LOGIN_BODY   响应体路径（便于失败后人工排查）
-PANEL_LOGIN_BODY="${PANEL_LOGIN_BODY:-/tmp/ep_install.html}"
+# 不能使用固定路径（如 /tmp 下写死的文件名）：文件含后台页面与 CSRF token，
+# 固定名 + 默认 0644 会让同机其它用户读取；预置同名符号链接还会把内容写到别处。
+# 由 panel_login_check 首次调用时用 mktemp 生成（0600）。
+PANEL_LOGIN_BODY="${PANEL_LOGIN_BODY:-}"
 panel_login_check() {
   local pass="$1" port="${2:-3312}" container="${3:-kangle}"
   local jar http
@@ -81,6 +84,9 @@ panel_login_check() {
   PANEL_LOGIN_REASON=""
 
   jar="$(mktemp /tmp/ep_login_cookie.XXXXXX 2>/dev/null || echo /tmp/ep_install_cookie.txt)"
+  if [[ -z "$PANEL_LOGIN_BODY" ]]; then
+    PANEL_LOGIN_BODY="$(mktemp "${TMPDIR:-/tmp}/ep_login_body.XXXXXX" 2>/dev/null || echo /dev/null)"
+  fi
   : >"$PANEL_LOGIN_BODY" 2>/dev/null || true
 
   http="$(curl -s -L -c "$jar" -b "$jar" \

@@ -42,6 +42,7 @@ backup: ## 离线一致性备份（短暂停机 + 完整性校验）
 	if [ "$$co" = "docker-compose.yml" ] && [ -f docker-compose.override.yml ]; then files="$$files -f docker-compose.override.yml"; fi; \
 	echo "短暂停机以获取一致性备份..."; \
 	$$dc $$files down --remove-orphans >/dev/null 2>&1 || true; \
+	rc=0; \
 	targets=""; \
 	for d in data/kangle data/mysql data/homeftp data/acme; do \
 		if [ -d "$$d" ]; then targets="$$targets $$d"; fi; \
@@ -53,9 +54,10 @@ backup: ## 离线一致性备份（短暂停机 + 完整性校验）
 			chmod 600 "$$f" 2>/dev/null || true; \
 			if command -v sha256sum >/dev/null 2>&1; then ( umask 077; sha256sum "$$f" > "$$f.sha256" ); fi; \
 			echo "备份完成并已校验: $$f"; \
-		else rm -f "$$f"; echo "备份失败"; fi; \
+		else rm -f "$$f" "$$f.sha256"; echo "备份失败（未生成可用备份）"; rc=1; fi; \
 	fi; \
-	echo "恢复服务..."; $$dc $$files up -d
+	echo "恢复服务..."; $$dc $$files up -d || { echo "服务恢复失败，请手动执行: $$dc $$files up -d"; exit 1; }; \
+	if [ "$$rc" -ne 0 ]; then echo "make backup 失败：备份未完成，请检查磁盘空间与权限"; exit 1; fi
 
 lint: shellcheck php-lint php8-audit sql-audit exec-audit compose-config ## 全量静态校验
 
