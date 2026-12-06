@@ -636,6 +636,12 @@ grep -Fq '不支持额外参数' "$ROOT/ep.sh" \
 grep -Fq '写入 BBR 状态文件失败' "$ROOT/lib/bbr.sh" \
   && ok "BBR 状态文件写入失败有告警" \
   || bad "BBR 状态写失败被静默忽略，监控读到陈旧状态"
+grep -Fq 'systemctl is-active --quiet easypanel-auto-update.timer' "$ROOT/uninstall.sh" \
+  && ok "卸载回读自动更新 timer 是否仍在运行" \
+  || bad "timer 未停但文件已删时仍报已移除自动更新"
+grep -Fq '未发现可备份内容（未生成备份）' "$ROOT/Makefile" \
+  && ok "make backup 无可备份内容时返回失败" \
+  || bad "未生成备份却返回成功，自动化误判备份完成"
 
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"

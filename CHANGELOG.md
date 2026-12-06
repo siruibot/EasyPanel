@@ -12,6 +12,13 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
+- `uninstall.sh` 回读自动更新 timer 是否仍在运行：`disable --now` 失败且
+  `daemon-reload` 未生效时，内存中的 timer 仍会触发升级；原实现只检查单元文件
+  是否残留，文件已删便认定「已移除定时任务」。
+- `Makefile` `backup` 在没有任何可备份内容时以非 0 退出：原实现打印「未发现可
+  备份内容」后仍返回 0，自动化会把「没生成备份」当成备份成功。
+- `cdn_ctl.php` 拒绝未知选项：`status --jsn` 之类拼写错误原先被静默略过、输出
+  文本并退出 0，监控按 JSON 解析时才失败却看不到原因。
 - `dns.sh --restore` 回读 DNS 守护 timer 是否仍在运行：`disable --now` 未生效或
   `daemon-reload` 失败时，内存中的 timer 仍会每 5 分钟 `enforce`，把刚还原的
   `resolv.conf` 改回托管值；原实现只检查守护文件是否存在，仍打印「还原完成」。

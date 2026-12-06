@@ -115,8 +115,13 @@ for _uf in /etc/systemd/system/easypanel-auto-update.timer \
            /etc/cron.d/easypanel-auto-update; do
   [[ -e "$_uf" ]] && UPDATE_SCHED_LEFT=1
 done
+# 回读 timer 是否仍在运行：disable --now 失败且 daemon-reload 未生效时，内存中的
+# timer 仍会按旧计划触发升级，即使文件已删除也挡不住本机在重启前继续自动更新。
+if command -v systemctl >/dev/null 2>&1 && systemctl is-active --quiet easypanel-auto-update.timer 2>/dev/null; then
+  UPDATE_SCHED_LEFT=1
+fi
 if [[ "$UPDATE_SCHED_LEFT" -eq 1 ]]; then
-  warn "自动更新调度文件未能完全删除（只读/权限），卸载后仍可能触发升级；请手动删除 easypanel-auto-update.* 与 /etc/cron.d/easypanel-auto-update"
+  warn "自动更新调度文件未能完全删除（或 timer 仍在运行），卸载后仍可能触发升级；请手动执行 systemctl disable --now easypanel-auto-update.timer 并删除 easypanel-auto-update.* 与 /etc/cron.d/easypanel-auto-update"
 else
   ok "已移除自动更新定时任务"
 fi

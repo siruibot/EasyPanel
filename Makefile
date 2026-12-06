@@ -58,7 +58,7 @@ backup: ## 离线一致性备份（短暂停机 + 完整性校验）
 	if [ -f .env ]; then targets="$$targets .env"; fi; \
 	if [ -f docker-compose.override.yml ]; then targets="$$targets docker-compose.override.yml"; fi; \
 	if [ -f .install_mode ]; then targets="$$targets .install_mode"; fi; \
-	if [ -z "$$targets" ]; then echo "未发现可备份内容"; else \
+	if [ -z "$$targets" ]; then echo "未发现可备份内容（未生成备份）"; rc=1; else \
 		if ( umask 077; tar -czf "$$f" $$targets ) && tar -tzf "$$f" >/dev/null 2>&1; then \
 			chmod 600 "$$f" 2>/dev/null || true; \
 			if command -v sha256sum >/dev/null 2>&1; then ( umask 077; sha256sum "$$f" > "$$f.sha256" ); \

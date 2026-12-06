@@ -1111,6 +1111,9 @@ if grep -Fq "exit((is_array(\$result) && empty(\$result['success'])) ? 1 : 0);" 
 else
   ok "cdn_ctl purge 失败会返回非零"
 fi
+grep -Fq '未知参数: ' "$ROOT/data/kangle/nodewww/webftp/crontab/cdn_ctl.php" \
+  && ok "cdn_ctl 拒绝未知选项，不再静默输出文本" \
+  || bad "cdn_ctl 静默忽略未知选项，监控按 JSON 解析才报错"
 
 # 证书续期部署：私钥必须与面板侧一致保持 0600；且必须先写临时文件再 rename，
 # 避免旧实现「先 unlink 再写」在写入失败时把站点证书/私钥直接删掉导致 HTTPS 中断。

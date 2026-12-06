@@ -36,6 +36,13 @@ foreach ($args as $a) {
 		// 仅 cron 使用：开关已关或没有辅节点时静默跳过，防止残留任务继续推送。
 		$only_if_enabled = true;
 	}
+	else if ($a !== '' && $a[0] === '-' && $a !== '-h' && $a !== '--help') {
+		// 未知选项必须报错：`status --jsn` 这类拼写错误若被静默略过，会打印文本
+		// 并退出 0，监控按 JSON 解析时才失败，却看不到真正原因。
+		fwrite(STDERR, "未知参数: " . $a . "\n");
+		cdn_ctl_usage();
+		exit(2);
+	}
 	else if ($a === '-h' || $a === '--help') {
 		$rest[] = 'help';
 	}
