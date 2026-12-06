@@ -11,7 +11,8 @@
  *   容器启动链里的 framework/cronresync.php 不经过 web 升级流程，它先于任何
  *   「登录后触发 upgrade.sql」的时刻运行，必须有办法让表立即可用。
  *   CREATE TABLE IF NOT EXISTS / PRAGMA 检查都不会破坏 upgrade.sql 的重放
- *   （重放时语句报错由 install.api.php executeSql 的 @$pdo->exec 静默吸收）。
+ *   （重放时的 duplicate/already exists 噪声由 install.api.php executeSql 忽略，
+ *   其它真实失败会返回 false，安装流程据此中止）。
  *
  * 风格对齐：cron.dao.php / filter.dao.php（DAO 基类 MAP_ARR/MAP_TYPE 约定，
  * sqlite 驱动，vhs.db）。

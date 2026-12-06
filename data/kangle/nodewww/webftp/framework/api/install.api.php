@@ -26,6 +26,7 @@ class InstallAPI extends API
 	public function executeSql($pdo, $sqlfile)
 	{
 		$files = file($sqlfile);
+
 		if (!$files || count($files) <= 0) {
 			trigger_error('无法打开' . $sqlfile . '文件');
 			return false;
@@ -33,19 +34,32 @@ class InstallAPI extends API
 
 		$sql = '';
 		$i = 0;
+		$failed = 0;
 
 		while ($i < count($files)) {
 			if (strncmp($files[$i], '-- ', 3) == 0) {
+				// 原实现 continue 前未自增，SQL 文件一旦出现注释行会死循环卡住安装。
+				++$i;
 				continue;
 			}
 
 			$sql .= $files[$i];
+
 			if (substr($files[$i], 0 - 2) == ";\n" || substr($files[$i], 0 - 3) == ";\r\n") {
 				// schema-version-bump：失败落 error_log 便于排查（重放的裸 ALTER duplicate column 属预期噪声，不作验收判据）
 				$r = @$pdo->exec($sql);
+
 				if ($r === false) {
-					error_log('[upgrade.sql] ' . $pdo->errorInfo()[2]);
+					$msg = strval($pdo->errorInfo()[2]);
+					error_log('[upgrade.sql] ' . $msg);
+
+					// 原实现无论成败都返回 true，建表失败也会被当作初始化成功；
+					// 重复列/键/已存在属重放噪声，其余失败必须上报。
+					if (!preg_match('/Duplicate (column|key|entry)|already exists/i', $msg)) {
+						++$failed;
+					}
 				}
+
 				$sql = '';
 			}
 
@@ -54,12 +68,19 @@ class InstallAPI extends API
 
 		if ($sql != '') {
 			$r = @$pdo->exec($sql);
+
 			if ($r === false) {
-				error_log('[upgrade.sql] ' . $pdo->errorInfo()[2]);
+				$msg = strval($pdo->errorInfo()[2]);
+				error_log('[upgrade.sql] ' . $msg);
+
+				if (!preg_match('/Duplicate (column|key|entry)|already exists/i', $msg)) {
+					++$failed;
+				}
 			}
 		}
 
-		return true;
+		// 逐条统计真实失败数，让安装/升级流程能感知并中止，而不是静默继续。
+		return $failed === 0;
 	}
 
 	public function getInstallVersion()

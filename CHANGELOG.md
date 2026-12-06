@@ -12,6 +12,16 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
+- `api/control/da.ctl.php` `CMD_API_ACCOUNT_USER()` 检查 `addVhost` 结果：原实现
+  无条件返回 `error=0 created successfully`，建站失败（重名/库异常/磁盘满）时
+  外部计费或迁移系统会误以为账号已创建；现返回 `error=1`。
+- `framework/api/install.api.php` `executeSql()` 返回真实执行结果：原实现无条件
+  `return true`，建表 SQL 全部失败也会被当作初始化成功；现逐条统计失败（重复
+  列/键/已存在视为重放噪声），真实失败返回 false。同时修正注释行 `continue` 前
+  未自增导致的死循环隐患。
+- `admin/control/session.ctl.php` 首次安装检查 `install_sql()` 结果：SQL 导入失败
+  时原实现仍写入版本号并放行登录，面板随后因缺表不可用且不会再次初始化；现中止
+  并提示检查数据库连接与权限。
 - `framework/api/shell.api.php` 定时配额任务校验 `changeStatus` 结果：
   `check_db_used()` 与 `check_flow()` 原先在关停/恢复失败时仍打印「Pause / successfuly」，
   运维日志掩盖站点实际未按配额关停；现失败会明确记录。

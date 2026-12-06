@@ -270,7 +270,11 @@ class SessionControl extends Control
 		}
 
 		if (!$easypanel) {
-			$this->install_sql($default_db);
+			// 原实现忽略 install_sql 结果：建表 SQL 失败仍写版本并登录，面板会因
+			// 缺表无法使用，且版本已写入导致不会再次初始化。
+			if (!$this->install_sql($default_db)) {
+				exit('初始化失败：导入数据库结构失败，请检查数据库连接与权限');
+			}
 
 			if (!apicall('install', 'writeVersion')) {
 				exit('未能写入版本信息');

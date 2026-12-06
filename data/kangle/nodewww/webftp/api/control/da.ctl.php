@@ -126,7 +126,12 @@ class DaControl extends Control
 		$arr['product_name'] = $package;
 		$arr['name'] = $_REQUEST['username'];
 		$arr['vhost_domains'] = $_REQUEST['domain'];
-		apicall('vhost', 'addVhost', array($arr));
+
+		// 原实现忽略建站结果，外部计费/迁移系统会收到「创建成功」但站点实际不存在。
+		if (!apicall('vhost', 'addVhost', array($arr))) {
+			exit('error=1&text=' . rawurlencode('创建站点失败'));
+		}
+
 		exit('error=0 created successfully');
 	}
 
