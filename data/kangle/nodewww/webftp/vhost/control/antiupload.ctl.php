@@ -40,15 +40,20 @@ class AntiuploadControl extends Control
 
 		$result = $this->access->listChain(UPLOAD_TABLE_NAME);
 		$id = 0;
+		// 列表查询失败返回 false，原实现直接 ->children() 在 PHP 8 抛
+		// 「Call to a member function children() on bool」，上传防护页整页 500。
+		$filenames = array();
 
-		foreach ($result->children() as $chain) {
-			foreach ($chain->children() as $ch) {
-				if ($ch['filename'] == '') {
-					continue;
+		if ($result) {
+			foreach ($result->children() as $chain) {
+				foreach ($chain->children() as $ch) {
+					if ($ch['filename'] == '') {
+						continue;
+					}
+
+					$filenames[] = array('filename' => $ch['filename'], 'id' => $id);
+					++$id;
 				}
-
-				$filenames[] = array('filename' => $ch['filename'], 'id' => $id);
-				++$id;
 			}
 		}
 

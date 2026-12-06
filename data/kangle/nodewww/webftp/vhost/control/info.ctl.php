@@ -5,6 +5,8 @@ class InfoControl extends Control
 	public function showErrorPage()
 	{
 		$list = daocall('vhostinfo', 'getInfo', array(getRole('vhost'), 1));
+		// DAO 失败返回 false，count(false) 在 PHP 8 抛 TypeError，错误页列表 500。
+		$list = is_array($list) ? $list : array();
 		$sum = count($list);
 		$this->_tpl->assign('sum', $sum);
 		$this->_tpl->assign('list', $list);

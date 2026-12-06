@@ -31,7 +31,9 @@ class VhostinfoDAO extends DAO
 	public function delNodeCdn($prefix)
 	{
 		$len = strlen($prefix)+1;
-		$sql = 'delete from ' . $this->_TABLE . ' where substr(`vhost`,0,' . $len . ')=\'' . $prefix . '\'';
+		// 节点名前缀拼进 SQL 字符串，转义单引号防注入/误删。
+		$sql = 'delete from ' . $this->_TABLE . ' where substr(`vhost`,0,' . $len . ')=\''
+			. $this->daddslashes((string) $prefix) . '\'';
 		return $this->executex($sql);
 	}
 

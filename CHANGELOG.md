@@ -12,6 +12,31 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
+- `framework/lib/access.lib.php`：`listTable()` 失败统一返回空数组（原返回 `false`，
+  所有调用方以 `foreach/count` 消费，PHP 8 下产生告警并误走建表失败分支）。
+- 站点/服务器/节点/备份/DNS 列表页加固：`admin/vhost.ctl.php`、`admin/servers.ctl.php`、
+  `admin/views.ctl.php`、`admin/manynode.ctl.php`、`admin/backup.ctl.php`、
+  `admin/bind.ctl.php`、`admin/vhostproduct.ctl.php`、`vhost/info.ctl.php`、
+  `vhost/webapp.ctl.php` 在 DAO 失败时不再 `count(false)` / 遍历 `false` 造成 500；
+  产品引用查询失败时中止删除而非误判「无引用」。
+- 防护列表页加固：`vhost/antiupload.ctl.php`、`vhost/banip.ctl.php`、`vhost/cdn.ctl.php`、
+  `admin/access.ctl.php` 校验 `listChain` 返回，失败降级为空列表。
+- `api/control/cdn.ctl.php` `sync_cdn_access()`：校验 nodename/vhost 白名单（防目录
+  穿越）、`mkdir(0700)` 使用八进制常量并检查结果、access.xml 改为临时文件+rename
+  原子写入并校验短写。
+- `framework/dao/records.dao.php`、`vhost.dao.php`、`vhostinfo.dao.php`、
+  `setting.dao.php`：域名、账号口令、节点前缀等拼接值统一 `daddslashes`/取整；
+  `setPasswd` 明确按已哈希值写入，避免二次哈希。
+- `vhost/control/domain.ctl.php`：`domain_root.txt` 读取失败不再 `explode(false)`
+  TypeError；两段域名不再访问 `$data[-1]`。
+- `vhost/control/anticc.ctl.php`、`vhost/control/phpset.ctl.php`：`access.xml`/
+  php.ini 读取失败时降级空串，避免未定义下标与类型告警。
+- `admin/control/bind.ctl.php` `bindInstall()`：等待脚本结束并校验退出码与 named
+  二进制，失败输出末尾日志而非静默空白。
+- `vhost/control/webapp.ctl.php`：应用跳转 URL 过滤 CR/LF，节点返回的扩展名
+  rawurlencode，阻断响应头注入。
+- `framework/api/restore.api.php`：binlog 清单读取失败/为空直接判失败，避免
+  「未回放任何增量」仍报恢复成功。
 - `vhost/control/ssl.ctl.php` 证书保存链路补齐结果校验：`updateVhost` 失败时不再
   先删站点证书文件（否则配置仍指向已删除的 .crt/.key，443 直接握手失败）；
   `noticeChange` 失败不再提示「保存成功」；`http2()` 同步校验重载结果。

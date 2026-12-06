@@ -19,6 +19,8 @@ class BindControl extends Control
 		}
 
 		$views = daocall('views', 'viewsList', array());
+		// DAO 失败返回 false，count(false) 在 PHP 8 抛 TypeError，初始化入口 500。
+		$views = is_array($views) ? $views : array();
 
 		if (count($views) <= 0) {
 			exit('请先同步线路');
@@ -34,7 +36,17 @@ class BindControl extends Control
 
 	public function bindInstall()
 	{
-		exec('/vhs/kangle/bind_install.sh');
+		// 原实现执行后不检查退出码、也不输出结果，安装失败时前端只能看到空白，
+		// 用户误以为已开始安装；这里等脚本结束并明确返回成败。
+		$out = array();
+		$code = 1;
+		@exec('/vhs/kangle/bind_install.sh 2>&1', $out, $code);
+
+		if ($code !== 0 || !file_exists($this->bind_dir . 'sbin/named')) {
+			exit('bind 安装失败（退出码 ' . $code . '）：' . trim(implode("\n", array_slice($out, -10))));
+		}
+
+		exit('bind 安装完成');
 	}
 
 	public function bindInstallSelect()
@@ -64,6 +76,8 @@ class BindControl extends Control
 		}
 
 		$server = daocall('servers', 'serverGet', array());
+		// DAO 失败返回 false，count(false) 在 PHP 8 抛 TypeError。
+		$server = is_array($server) ? $server : array();
 
 		if (count($server) <= 0) {
 			exit('未添加DNS服务器');

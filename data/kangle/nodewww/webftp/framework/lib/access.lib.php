@@ -16,10 +16,13 @@ class Access
 	{
 		$result = $this->call('list_table', null);
 		if (!$result || $result->getCode() != 200) {
-			return false;
+			// 统一返回空数组：所有调用方都以 foreach/count 消费，返回 false 会在
+			// PHP 8 下触发 foreach() on bool 告警，进而在建表判断里误走失败分支。
+			return array();
 		}
 
-		return $result->getAll('table');
+		$tables = $result->getAll('table');
+		return is_array($tables) ? $tables : array();
 	}
 
 	public function addTable($table)

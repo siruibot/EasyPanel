@@ -5,6 +5,8 @@ class WebappControl extends Control
 	public function index()
 	{
 		$list = daocall('vhostwebapp', 'getAll', array(getRole('vhost')));
+		// DAO 失败返回 false：count(false) 在 PHP 8 抛 TypeError，应用列表页 500。
+		$list = is_array($list) ? $list : array();
 		$sum = count($list);
 		$this->_tpl->assign('sum', $sum);
 		$this->_tpl->assign('list', $list);
@@ -34,10 +36,13 @@ class WebappControl extends Control
 		$gourl .= '&url=' . urlencode($url);
 		$file_exts = $result->getAll('file_ext');
 
-		foreach ($file_exts as $file_ext) {
-			$gourl .= '&file_ext[]=' . $file_ext;
+		foreach ((array) $file_exts as $file_ext) {
+			// file_ext 来自节点响应，含 CR/LF 会截断 Location 头（响应头注入）。
+			$gourl .= '&file_ext[]=' . rawurlencode(str_replace(array("\r", "\n"), '', strval($file_ext)));
 		}
 
+		// 配置中的主机名同样不允许控制字符进入响应头。
+		$gourl = str_replace(array("\r", "\n"), '', $gourl);
 		header('Location: ' . $gourl);
 		exit();
 	}

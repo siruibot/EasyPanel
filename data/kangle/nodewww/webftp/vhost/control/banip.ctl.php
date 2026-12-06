@@ -38,28 +38,35 @@ class BanipControl extends Control
 		}
 
 		$id = 0;
+		// 查询失败返回 false：原实现直接 ->children() 会整页 500，且 $ips 未初始化。
+		$ips = array();
 
-		foreach ($result->children() as $chain) {
-			$ips[] = array('expire' => $chain['expire'], 'ip' => (string) $chain->children(), 'id' => $id++);
+		if ($result) {
+			foreach ($result->children() as $chain) {
+				$ips[] = array('expire' => $chain['expire'], 'ip' => (string) $chain->children(), 'id' => $id++);
+			}
 		}
 
 		$this->assign('ips', $ips);
 
 		$id = 0;
+		$urls = array();
 
-		foreach ($result2->children() as $chain) {
-			$meth = '全部';
-			$url = null;
-			foreach ($chain->children() as $name=>$ch) {
-				if($name == 'acl_url'){
-					$url = $ch;
-				}elseif($name == 'acl_meth'){
-					$meth = $ch[0];
-					if((string)$ch['revers'] == '1')$meth = '!'.$meth;
+		if ($result2) {
+			foreach ($result2->children() as $chain) {
+				$meth = '全部';
+				$url = null;
+				foreach ($chain->children() as $name=>$ch) {
+					if($name == 'acl_url'){
+						$url = $ch;
+					}elseif($name == 'acl_meth'){
+						$meth = $ch[0];
+						if((string)$ch['revers'] == '1')$meth = '!'.$meth;
+					}
 				}
-			}
-			if($url){
-				$urls[] = array('url' => $url, 'meth' => $meth, 'id' => $id++);
+				if($url){
+					$urls[] = array('url' => $url, 'meth' => $meth, 'id' => $id++);
+				}
 			}
 		}
 

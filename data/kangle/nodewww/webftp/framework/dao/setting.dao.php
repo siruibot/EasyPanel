@@ -35,15 +35,19 @@ class SettingDAO extends DAO
 	 */
 	public function _setStackValue($name, $value)
 	{
-		$sql = 'select name as name ,value as value from ' . $this->_TABLE . ' where name=\'' . $name . '\'';
+		// value 语义是整数增量；name 拼入字符串条件，统一转义/取整，避免调用方
+		// 传入未过滤数据形成注入或把非数字写入计数列。
+		$value = intval($value);
+		$name_sql = '\'' . $this->daddslashes((string) $name) . '\'';
+		$sql = 'select name as name ,value as value from ' . $this->_TABLE . ' where name=' . $name_sql;
 		$result = $this->executex($sql, 'row');
 
 		if (!$result) {
-			$sql = 'insert into setting (`name`,`value`) values (\'' . $name . '\',\'' . $value . '\')';
+			$sql = 'insert into ' . $this->_TABLE . ' (`name`,`value`) values (' . $name_sql . ',' . $value . ')';
 			return $this->executex($sql);
 		}
 
-		$sql = 'update ' . $this->_TABLE . ' set `value`=`value`+' . $value . ' where name=\'' . $name . '\'';
+		$sql = 'update ' . $this->_TABLE . ' set `value`=`value`+' . $value . ' where name=' . $name_sql;
 		return $this->executex($sql);
 	}
 

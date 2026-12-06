@@ -121,12 +121,22 @@ class DomainControl extends Control
 	private function get_main_domain($domain){
 		if(!strpos($domain,'.')) return null;
 		if(filter_var($domain, FILTER_VALIDATE_IP))return $domain;
-		$top_domain_list = file_get_contents(dirname(__FILE__) . '/domain_root.txt');
+		$top_domain_list = @file_get_contents(dirname(__FILE__) . '/domain_root.txt');
+
+		// 文件缺失/不可读时原实现 explode(false) 在 PHP 8 触发 TypeError，
+		// 整个「添加域名」流程直接 500；降级为空列表仍按普通域名解析。
+		if ($top_domain_list === false) {
+			$top_domain_list = '';
+		}
+
 		$top_domain_list = explode("\n", $top_domain_list);
 		$data = explode('.', $domain);
 		$co_ta = count($data);
 		$domain_name = $data[$co_ta-2].'.'.$data[$co_ta-1];
 		if(in_array('.'.$domain_name, $top_domain_list)){
+			// 形如 a.cn（仅两段）时不存在 $data[-1]；原实现读取未定义下标并
+			// 与 null 比较，PHP 8 下告警且返回错误的主域。
+			if ($co_ta < 3) return null;
 			if($data[$co_ta-3] === '' || $data[$co_ta-3] === null) return null;
 			$domain_name = $data[$co_ta-3].'.'.$domain_name;
 		}

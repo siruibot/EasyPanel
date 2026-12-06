@@ -31,9 +31,12 @@ class AnticcControl extends Control
 			foreach ($result->children() as $chain) {
 				foreach ($chain->children() as $name=>$ch) {
 					if($name == 'mark_anti_cc'){
-						$msg = file_get_contents($user['doc_root'] . '/access.xml');
-						preg_match("/<html id=\'anticc_(.*?)\'>/", $msg, $match);
-						$mode = $match[1];
+						$raw = @file_get_contents($user['doc_root'] . '/access.xml');
+						$raw = $raw === false ? '' : $raw;
+						preg_match("/<html id=\'anticc_(.*?)\'>/", $raw, $match);
+						// access.xml 缺失/不可读时 $match[1] 未定义，原实现会告警并
+						// 把 null 当成模式写回，保存后 CC 模式变成空。
+						$mode = isset($match[1]) ? $match[1] : '';
 						$cc = array('request' => (string) $ch['request'], 'second' => (string) $ch['second'], 'wl' => (string) $ch['wl'], 'flush' => (string) $ch['flush'], 'fix_url' => (string) $ch['fix_url'], 'skip_cache' => (string) $ch['skip_cache'], 'mode' => $mode);
 
 						$this->_tpl->assign('cc', $cc);

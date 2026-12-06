@@ -2057,6 +2057,37 @@ grep -Fq '一次性令牌' "$ROOT/data/kangle/nodewww/webftp/admin/control/sso.c
   && ok "SSO sess_key 验签成功即作废" \
   || bad "SSO 令牌仍可重放"
 
+grep -Fq '统一返回空数组' "$ROOT/data/kangle/nodewww/webftp/framework/lib/access.lib.php" \
+  && ok "listTable 失败统一降级为空数组" \
+  || bad "Access::listTable 仍返回 false"
+
+grep -Fq '目录穿越' "$ROOT/data/kangle/nodewww/webftp/api/control/cdn.ctl.php" \
+  && grep -Fq '原子替换' "$ROOT/data/kangle/nodewww/webftp/api/control/cdn.ctl.php" \
+  && ok "CDN access.xml 名校验与原子写入" \
+  || bad "sync_cdn_access 仍存在穿越/短写"
+
+grep -Fq 'count(false)' "$ROOT/data/kangle/nodewww/webftp/admin/control/vhost.ctl.php" \
+  && grep -Fq 'count(false)' "$ROOT/data/kangle/nodewww/webftp/admin/control/servers.ctl.php" \
+  && ok "站点/服务器列表 DAO 失败降级" \
+  || bad "列表页仍直接 count(DAO 结果)"
+
+grep -Fq 'explode(false)' "$ROOT/data/kangle/nodewww/webftp/vhost/control/domain.ctl.php" \
+  && ok "域名后缀文件读取失败不再 TypeError" \
+  || bad "get_main_domain 仍直接 explode(file_get_contents)"
+
+grep -Fq 'daddslashes((string) $domain)' "$ROOT/data/kangle/nodewww/webftp/framework/dao/records.dao.php" \
+  && grep -Fq '二次哈希' "$ROOT/data/kangle/nodewww/webftp/framework/dao/vhost.dao.php" \
+  && ok "DAO 拼接域名/账号口令统一转义" \
+  || bad "DAO 仍存在裸拼接"
+
+grep -Fq 'bind 安装失败' "$ROOT/data/kangle/nodewww/webftp/admin/control/bind.ctl.php" \
+  && ok "BIND 一键安装校验退出码" \
+  || bad "bindInstall 仍忽略安装结果"
+
+grep -Fq '响应头注入' "$ROOT/data/kangle/nodewww/webftp/vhost/control/webapp.ctl.php" \
+  && ok "应用跳转过滤 CRLF 头注入" \
+  || bad "webapp browse 仍可注入响应头"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

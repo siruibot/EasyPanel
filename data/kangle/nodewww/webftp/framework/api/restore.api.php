@@ -400,7 +400,15 @@ class RestoreAPI extends API
 			return false;
 		}
 
-		$files = file_get_contents($this->backup_dir . MYSQL_LIST_FILE);
+		$files = @file_get_contents($this->backup_dir . MYSQL_LIST_FILE);
+
+		// 清单缺失/不可读时原实现 explode(false) 产生空串数组并通过 count 检查，
+		// 最终仍报成功；这里直接判失败，避免「没有回放任何 binlog 也算恢复完成」。
+		if ($files === false || trim($files) === '') {
+			$this->showMsg('restore error: binlog list empty or unreadable' . "\n");
+			return false;
+		}
+
 		$files = explode("\n", $files);
 
 		if (count($files) <= 0) {

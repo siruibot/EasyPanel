@@ -472,7 +472,10 @@ class PhpsetControl extends Control
 		$ini_data = '';
 		$ini_file = $this->ini_dir.'/php-'.$vhost.'.ini';
 		if(file_exists($ini_file)){
-			$ini_data = file_get_contents($ini_file);
+			$data = @file_get_contents($ini_file);
+			// 读失败（权限/IO）时原实现把 false 传给 getCurrentExtensions，
+			// PHP 8 下会因类型不匹配告警，PHP 扩展列表整页异常。
+			$ini_data = $data === false ? '' : $data;
 		}
 		$extlist = $this->getCurrentExtensions($ini_data);
 		// fpm 运行时追加容器级动态扩展开关（本地 php74 场景 $extlist 仍为 Zend 加载器列表）

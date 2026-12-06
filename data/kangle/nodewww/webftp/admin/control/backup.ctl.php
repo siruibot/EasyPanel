@@ -80,6 +80,13 @@ class BackupControl extends control
 	'rows',
 	array('name')
 	));
+
+		// apicall 失败返回 false，原实现 count(false) 在 PHP 8 抛 TypeError，
+		// 恢复页站点下拉框请求直接 500。
+		if (!is_array($vhs)) {
+			$vhs = array();
+		}
+
 		$json['vhs'] = $vhs;
 		$json['count'] = count($vhs);
 		exit(json_encode($json));

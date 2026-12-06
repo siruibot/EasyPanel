@@ -219,9 +219,13 @@ class AccessControl extends Control
 		else {
 			$result = $access->listChain(DENY_IP_TABLE, 1);
 			$id = 0;
+			// 列表读取失败返回 false，直接 ->children() 会在 PHP 8 整页 500。
+			$ips = array();
 
-			foreach ($result->children() as $chain) {
-				$ips[] = array('expire' => $chain['expire'], 'ip' => (string) $chain->children(), 'id' => $id++);
+			if ($result) {
+				foreach ($result->children() as $chain) {
+					$ips[] = array('expire' => $chain['expire'], 'ip' => (string) $chain->children(), 'id' => $id++);
+				}
 			}
 
 			$this->assign('ips', $ips);

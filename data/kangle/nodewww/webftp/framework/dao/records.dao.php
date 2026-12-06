@@ -12,7 +12,10 @@ class RecordsDAO extends DAO
 
 	public function recordGetCount($domain)
 	{
-		$sql = 'select count(domain) as count from ' . $this->_TABLE . ' where domain=\'' . $domain . '\'';
+		// domain 来自 DNS API 请求，原实现直接拼进 SQL；改用统一转义函数，
+		// 即使上游漏检引号也不会形成注入。
+		$sql = 'select count(domain) as count from ' . $this->_TABLE
+			. ' where domain=\'' . $this->daddslashes((string) $domain) . '\'';
 		return $this->executex($sql, 'row');
 	}
 

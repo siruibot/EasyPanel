@@ -61,6 +61,8 @@ class ViewsControl extends Control
 		}
 
 		$server = daocall('servers', 'serverGet', array());
+		// DAO 失败返回 false，count(false) 在 PHP 8 抛 TypeError，同步入口直接 500。
+		$server = is_array($server) ? $server : array();
 
 		if (count($server) <= 0) {
 			exit('未添加DNS服务器');

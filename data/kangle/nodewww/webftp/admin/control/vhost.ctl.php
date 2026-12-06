@@ -56,11 +56,15 @@ class VhostControl extends Control
 		$page_count = $page_count ? $page_count : 15;
 		$count = 0;
 		$list = daocall('vhost', 'pageVhost', array($search_key, $page, $page_count, &$count));
+		// 数据库异常时 pageVhost 返回 false，原实现 count(false) 在 PHP 8 抛 TypeError，
+		// 站点列表整页 500；降级为空列表仍能渲染框架与分页信息。
+		$list = is_array($list) ? $list : array();
 		@load_conf('pub:vhostproduct');
 		$i = 0;
 
 		while ($i < count($list)) {
-			$list[$i]['product_name'] = $GLOBALS['vhostproduct_cfg'][$list[$i]['product_id']]['name'];
+			$list[$i]['product_name'] = isset($GLOBALS['vhostproduct_cfg'][$list[$i]['product_id']]['name'])
+				? $GLOBALS['vhostproduct_cfg'][$list[$i]['product_id']]['name'] : '';
 			++$i;
 		}
 
@@ -71,7 +75,7 @@ class VhostControl extends Control
 		}
 
 		$products = daocall('product', 'getProducts');
-		$counts = count($products);
+		$counts = is_array($products) ? count($products) : 0;
 		$this->_tpl->assign('count', $count);
 
 		if (is_array($products)) {

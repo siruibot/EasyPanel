@@ -30,6 +30,8 @@ class ManynodeControl extends control
 	public function getNode()
 	{
 		$nodes = daocall('manynode', 'get', array());
+		// DAO 失败返回 false，count(false) 在 PHP 8 抛 TypeError，节点列表接口 500。
+		$nodes = is_array($nodes) ? $nodes : array();
 		$count = count($nodes);
 		$status = '200';
 

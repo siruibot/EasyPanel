@@ -38,6 +38,8 @@ class ServersControl extends Control
 	array('server' => $_REQUEST['server'])
 	));
 		$nodes = array('localhost');
+		// DAO 失败返回 false，foreach(false) 在 PHP 8 触发告警且节点下拉缺失。
+		$slaves = is_array($slaves) ? $slaves : array();
 
 		foreach ($slaves as $slave) {
 			$nodes[] = $slave['slave'];
@@ -53,6 +55,8 @@ class ServersControl extends Control
 	public function getServers()
 	{
 		$servers = daocall('servers', 'serverGet', array());
+		// DAO 失败返回 false：count(false) 在 PHP 8 抛 TypeError，DNS 工具页 JS 拿不到数据。
+		$servers = is_array($servers) ? $servers : array();
 		$count = count($servers);
 		$info['count'] = $count;
 		$info['servers'] = $servers;

@@ -30,7 +30,9 @@ class VhostDAO extends DAO
 	public function delNodeCdn($prefix)
 	{
 		$len = strlen($prefix)+1;
-		$sql = 'delete from ' . $this->_TABLE . ' where substr(`name`,0,' . $len . ')=\'' . $prefix . '\'';
+		// 前缀来自节点名，参与 SQL 字符串，统一转义防止引号截断。
+		$sql = 'delete from ' . $this->_TABLE . ' where substr(`name`,0,' . $len . ')=\''
+			. $this->daddslashes((string) $prefix) . '\'';
 		return $this->executex($sql);
 	}
 
@@ -59,7 +61,10 @@ class VhostDAO extends DAO
 
 	public function setPasswd($name, $passwd)
 	{
-		$sql = 'UPDATE vhost SET `passwd`=\'' . $passwd . '\' where `name`=\'' . $name . '\'';
+		// 迁移数据里的账号/口令含单引号会截断 SQL；此处按字符串转义，
+		// 注意 passwd 已是 MD5 存储值，不能再走 FIELD_TYPE_MD5 的二次哈希。
+		$sql = 'UPDATE ' . $this->_TABLE . ' SET `passwd`=\'' . $this->daddslashes((string) $passwd)
+			. '\' where `name`=\'' . $this->daddslashes((string) $name) . '\'';
 		return $this->executex($sql);
 	}
 

@@ -399,9 +399,18 @@ class CdnControl extends Control
 	public function sync_cdn_access()
 	{
 		$access = base64_decode($_REQUEST['access']);
-		$prefix = trim($_REQUEST['nodename']) . '_';
-		$vhost = $_REQUEST['vhost'];
-		if (!$access || !$vhost || !$_REQUEST['nodename']) {
+		$nodename = trim(strval($_REQUEST['nodename']));
+		$vhost = strval($_REQUEST['vhost']);
+
+		// 账号/节点名会直接拼进 access.d 文件名，含 / 或 .. 即目录穿越。
+		if (!preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/', $vhost)
+			|| !preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/', $nodename)) {
+			exit("error: invalid vhost or nodename\r\n");
+		}
+
+		$prefix = $nodename . '_';
+
+		if (!$access || !$vhost || !$nodename) {
 			exit("error: access or nodename or vhost is empty\r\n");
 		}
 
@@ -411,19 +420,24 @@ class CdnControl extends Control
 
 		$acess_dir = $GLOBALS['safe_dir'] . 'access.d/';
 
-		if (!file_exists($acess_dir)) {
-			@mkdir($acess_dir, '0700');
+		// 原实现把字符串 '0700' 传给 mkdir（按十进制 700 解析，落成 01274），
+		// 且失败不检查；此处用八进制常量并校验目录创建结果。
+		if (!is_dir($acess_dir) && !@mkdir($acess_dir, 0700, true) && !is_dir($acess_dir)) {
+			exit("error: create access.d failed\r\n");
 		}
 
 		$xmlfilename = $acess_dir . $prefix . $vhost . '.xml';
-		$fp = fopen($xmlfilename, 'wt');
 
-		if (!$fp) {
-			exit("open xmlfile failed\r\n");
+		// 先写临时文件再原子替换：原实现直接截断目标文件，短写会留下半截 XML，
+		// kangle 加载失败而面板仍返回成功。
+		$tmp = $xmlfilename . '.tmp' . getmypid();
+		$written = @file_put_contents($tmp, $access);
+
+		if ($written === false || $written !== strlen($access) || !@rename($tmp, $xmlfilename)) {
+			@unlink($tmp);
+			exit("error: write access xml failed\r\n");
 		}
 
-		fwrite($fp, $access);
-		fclose($fp);
 		exit();
 	}
 

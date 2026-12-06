@@ -25,9 +25,13 @@ class CdnControl extends Control
 		}
 
 		$id = 0;
+		// 内核列表读取失败时返回 false，原实现直接 ->children() 整页 500。
+		$ips = array();
 
-		foreach ($result->children() as $chain) {
-			$ips[] = array('expire' => $chain['expire'], 'ip' => (string) $chain->children(), 'id' => $id++);
+		if ($result) {
+			foreach ($result->children() as $chain) {
+				$ips[] = array('expire' => $chain['expire'], 'ip' => (string) $chain->children(), 'id' => $id++);
+			}
 		}
 
 		$this->assign('at', $at);
