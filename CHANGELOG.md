@@ -12,6 +12,13 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
+- `kangle/entrypoint.sh` 凭据注入校验写入长度：`inject_secret_php()` 原先只判
+  `file_put_contents === false`，磁盘满短写后仍 `rename` 上位，config.xml /
+  node.cfg.php 被截断且入口脚本记为「已注入」；现写入长度不足即删除临时文件并
+  走失败路径，不再覆盖原配置。
+- `install.sh` 生成 `node.cfg.php` 校验复制结果：模板复制失败（磁盘满 / 权限）时
+  原先仍打印「已由模板生成」，环境变量不可用时面板缺少兜底配置无法初始化；现
+  复制成功且文件非空才算生成，否则清理残片并告警。
 - `modules/php/php.php` `php_call()` 切换 PHP 版本调整顺序并检查结果：原先先删除
   per-site ini、再调用 `updateInfo` / `set2` 且完全忽略返回值，数据库更新失败时旧
   ini 已丢失、handler 未变，界面却无任何失败提示；现先更新两处配置均成功后再清理

@@ -237,7 +237,9 @@ inject_secret_php()
         }
         if ($new === null || $count < 1) { exit(2); }
         $tmp = $file . ".tmp." . getmypid();
-        if (@file_put_contents($tmp, $new, LOCK_EX) === false) { exit(3); }
+        // 磁盘满时 file_put_contents 返回已写字节数而非 false；短写后 rename 上位
+        // 会留下截断的 config.xml / node.cfg.php，而入口脚本仍记为「已注入」。
+        if (@file_put_contents($tmp, $new, LOCK_EX) !== strlen($new)) { @unlink($tmp); exit(3); }
         @chmod($tmp, fileperms($file) & 0777);
         if (!@rename($tmp, $file)) { @unlink($tmp); exit(4); }
         exit(0);

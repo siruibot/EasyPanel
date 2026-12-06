@@ -1785,6 +1785,14 @@ grep -Fq 'if (!$this->cacheAddChain())' "$ROOT/data/kangle/nodewww/webftp/vhost/
   && ok "开启缓存时检查链写入结果" \
   || bad "cacheCheckOn 仍忽略 addChain 失败并提示成功"
 
+grep -Fq '短写后 rename 上位' "$ROOT/kangle/entrypoint.sh" \
+  && ok "入口脚本注入凭据时校验写入长度" \
+  || bad "entrypoint 凭据注入仍忽略短写"
+
+grep -Fq 'node.cfg.php 生成失败（磁盘或权限）' "$ROOT/install.sh" \
+  && ok "安装时 node.cfg.php 生成失败会如实告警" \
+  || bad "install.sh 复制兜底配置失败仍提示已生成"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

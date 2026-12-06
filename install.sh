@@ -798,9 +798,16 @@ ENV_REWRITTEN=1
 # 仓库里只保留不含口令的 .example 模板。
 if [[ -f data/kangle/etc/node.cfg.php.example ]]; then
   if [[ ! -f data/kangle/etc/node.cfg.php ]]; then
-    cp data/kangle/etc/node.cfg.php.example data/kangle/etc/node.cfg.php
-    chmod 600 data/kangle/etc/node.cfg.php
-    ok "node.cfg.php 已由模板生成（权限 600）"
+    # cp 失败（磁盘满/权限）时原实现仍打印「已生成」；环境变量不可用时面板会因
+    # 缺少兜底配置无法初始化。以复制成功且文件非空作为成功判据。
+    if cp data/kangle/etc/node.cfg.php.example data/kangle/etc/node.cfg.php 2>/dev/null \
+       && [[ -s data/kangle/etc/node.cfg.php ]]; then
+      chmod 600 data/kangle/etc/node.cfg.php 2>/dev/null || true
+      ok "node.cfg.php 已由模板生成（权限 600）"
+    else
+      rm -f data/kangle/etc/node.cfg.php 2>/dev/null || true
+      warn "node.cfg.php 生成失败（磁盘或权限），面板将依赖 EP_* 环境变量"
+    fi
   else
     # 已存在则保留内容（可能已被初始化向导写入），只校正权限
     chmod 600 data/kangle/etc/node.cfg.php 2>/dev/null || true
