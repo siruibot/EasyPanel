@@ -80,14 +80,30 @@ class AccessControl extends Control
 
 		switch ($status) {
 		case 0:
-			$access->delChainByName(BEGIN, DENY_FILTER_TABLE);
+			// 原实现忽略删链结果：删除失败仍跳回列表，用户以为已关闭，
+			// 过滤链实际仍在生效、继续拦截响应。
+			if (!$access->delChainByName(BEGIN, DENY_FILTER_TABLE)) {
+				$this->assign('msg', '关闭过滤失败：访问链删除异常');
+				return $this->fetch('msg.html');
+			}
+
 			header('Location: ?c=access&a=filterFrom');
 			exit();
 		case 1:
 			if ($chain == false) {
-				$access->addTable(DENY_FILTER_TABLE);
+				if (!$access->addTable(DENY_FILTER_TABLE)) {
+					$this->assign('msg', '开启过滤失败：过滤表创建异常');
+					return $this->fetch('msg.html');
+				}
+
 				$models['acl_self_ports'] = array('v' => PROT, 'split'=>'|');
-				$access->addChain(BEGIN, array('action' => ACTION, 'name' => DENY_FILTER_TABLE), $models);
+
+				// 原实现忽略 addChain 结果，链未写入仍跳回列表，过滤实际未开启。
+				if (!$access->addChain(BEGIN, array('action' => ACTION, 'name' => DENY_FILTER_TABLE), $models)) {
+					$this->assign('msg', '开启过滤失败：访问链写入异常');
+					return $this->fetch('msg.html');
+				}
+
 				header('Location: ?c=access&a=filterFrom');
 				exit();
 			}
@@ -99,7 +115,12 @@ class AccessControl extends Control
 
 	private function insertResponse($filter)
 	{
-		daocall('filter', 'add', array($filter));
+		// 原实现忽略关键字入库与访问链写入结果，addfilter 仍跳回列表：用户以为
+		// 关键字已添加，实际库/链未变，过滤规则不生效。
+		if (!daocall('filter', 'add', array($filter))) {
+			return false;
+		}
+
 		$keyword = daocall('filter', 'listFilter', array());
 		$content = apicall('utils', 'mergeKeyword', array($keyword));
 		$arr['action'] = 'deny';
@@ -107,7 +128,8 @@ class AccessControl extends Control
 		$models['mark_content'] = array('content' => $content, 'charset' => 'utf-8');
 		$access = new Access(null, 'response');
 		$access->delChain(DENY_FILTER_TABLE, 0);
-		$access->addChain(DENY_FILTER_TABLE, $arr, $models);
+
+		return (bool) $access->addChain(DENY_FILTER_TABLE, $arr, $models);
 	}
 
 	public function addfilter()
@@ -116,7 +138,12 @@ class AccessControl extends Control
 		$filter = $_REQUEST['filter'];
 		$filter = trim($filter, '(');
 		$filter = trim($filter, ')');
-		$this->insertResponse($filter);
+
+		if (!$this->insertResponse($filter)) {
+			$this->assign('msg', '添加过滤关键字失败：数据库或访问链写入异常');
+			return $this->fetch('msg.html');
+		}
+
 		header('Location: ?c=access&a=filterFrom');
 		exit();
 	}
@@ -225,7 +252,14 @@ class AccessControl extends Control
 
 		$arr['action'] = 'deny';
 		$access = new Access();
-		$access->addChain(DENY_IP_TABLE, $arr);
+
+		// 原实现忽略 addChain 结果直接跳回列表：链写入失败时该 IP 并未被封禁，
+		// 用户却以为已生效。
+		if (!$access->addChain(DENY_IP_TABLE, $arr)) {
+			$this->_tpl->assign('msg', '添加 IP 封禁失败：访问链写入异常');
+			return $this->fetch('msg.html');
+		}
+
 		header('Location: ?c=access&a=ip');
 		exit();
 	}

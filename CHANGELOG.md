@@ -12,6 +12,19 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
+- `admin/control/access.ctl.php` `startFilter()` 检查过滤链增删结果：原实现开启 /
+  关闭时忽略 `addChain` / `delChainByName`，链写入失败仍跳回列表并显示成功，
+  响应过滤实际未开启或仍在生效；现失败提示。
+- `admin/control/access.ctl.php` `insertResponse()` / `addfilter()` 检查关键字入库
+  与访问链写入结果：原实现两者都忽略，`addfilter` 仍跳回列表，用户以为关键字已
+  添加但过滤规则未变；现失败提示。
+- `admin/control/access.ctl.php` `addip()` 检查 IP 封禁链写入结果：原实现忽略
+  `addChain` 直接跳回列表，写入失败时该 IP 并未被封禁；现失败提示。
+- `vhost/control/protection.ctl.php` `startHotlinking()` / `emptyAllSettin()` 检查
+  删链结果：原实现删除失败仍提示「成功」，关闭防盗链或清空规则后站点仍继续拦截
+  外链；现如实报错。
+- `vhost/control/cache.ctl.php` `cacheCheckOn()` 关闭缓存时检查删链结果：原实现
+  删除失败仍提示「成功」，缓存链仍挂在 BEGIN 上继续按旧规则缓存；现如实报错。
 - `admin/control/migrate.ctl.php` `migrateWebRestore()` / `migrateSqlRestore()` 校验
   远端 shell 返回码：原实现只判对象是否存在，远端返回非 200/201 时仍回 200 并带
   无效 session，前端误以为站点文件 / 数据库已开始恢复；现如实返回失败。

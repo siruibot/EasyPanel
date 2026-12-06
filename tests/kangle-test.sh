@@ -1936,6 +1936,27 @@ grep -Fq '更新数据失败<br>' "$ROOT/data/kangle/nodewww/webftp/admin/contro
   && ok "产品批量同步失败不再谎报成功" \
   || bad "syncProductAllVhost 仍无条件输出同步成功"
 
+grep -Fq '关闭过滤失败' "$ROOT/data/kangle/nodewww/webftp/admin/control/access.ctl.php" \
+  && grep -Fq '开启过滤失败' "$ROOT/data/kangle/nodewww/webftp/admin/control/access.ctl.php" \
+  && ok "响应过滤开关校验访问链增删结果" \
+  || bad "access startFilter 仍忽略链操作结果"
+
+grep -Fq '添加过滤关键字失败' "$ROOT/data/kangle/nodewww/webftp/admin/control/access.ctl.php" \
+  && ok "新增过滤关键字失败不再静默跳转" \
+  || bad "insertResponse 仍忽略入库与链写入结果"
+
+grep -Fq '添加 IP 封禁失败' "$ROOT/data/kangle/nodewww/webftp/admin/control/access.ctl.php" \
+  && ok "IP 封禁写入失败会如实提示" \
+  || bad "addip 仍忽略 addChain 结果"
+
+grep -Fq '关闭防盗链失败' "$ROOT/data/kangle/nodewww/webftp/vhost/control/protection.ctl.php" \
+  && ok "关闭防盗链失败不再报成功" \
+  || bad "startHotlinking 仍忽略删链结果"
+
+grep -Fq '关闭失败：访问链删除异常' "$ROOT/data/kangle/nodewww/webftp/vhost/control/cache.ctl.php" \
+  && ok "关闭缓存失败不再报成功" \
+  || bad "cacheCheckOn 仍忽略删链结果"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

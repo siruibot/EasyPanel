@@ -120,7 +120,13 @@ class ProtectionControl extends Control
 	{
 		$access = new Access(getRole('vhost'));
 		$access->emptyTable(DENY_PATH_TABLE);
-		$access->delChainByName(BEGIN, DENY_PATH_TABLE);
+
+		// 原实现忽略删链结果直接提示成功：删除失败时防盗链规则仍挂在 BEGIN 上，
+		// 「清空」后站点继续拦截外链，用户无从察觉。
+		if (!$access->delChainByName(BEGIN, DENY_PATH_TABLE)) {
+			exit('清空失败：访问链删除异常');
+		}
+
 		apicall('vhost', 'updateVhostSyncseq', array(getRole('vhost')));
 		exit('成功');
 	}
@@ -133,7 +139,11 @@ class ProtectionControl extends Control
 
 		switch ($status) {
 		case 0:
-			$access->delChainByName(BEGIN, DENY_PATH_TABLE);
+			// 同 emptyAllSettin：关闭防盗链时删链失败不能报成功，否则规则继续生效。
+			if (!$access->delChainByName(BEGIN, DENY_PATH_TABLE)) {
+				exit('关闭防盗链失败：访问链删除异常');
+			}
+
 			break;
 
 		case 1:

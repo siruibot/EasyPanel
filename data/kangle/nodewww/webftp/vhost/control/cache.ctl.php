@@ -113,7 +113,12 @@ class CacheControl extends Control
 		$status = intval($_REQUEST['status']);
 
 		if ($status == 2) {
-			$this->access->delChainByName(BEGIN, CACHE_TABLE);
+			// 原实现忽略删链结果直接提示成功：删除失败时缓存链仍挂在 BEGIN 上，
+			// 用户以为已关闭，实际仍在按旧规则缓存响应。
+			if (!$this->access->delChainByName(BEGIN, CACHE_TABLE)) {
+				exit('关闭失败：访问链删除异常');
+			}
+
 			exit('成功');
 		}
 
