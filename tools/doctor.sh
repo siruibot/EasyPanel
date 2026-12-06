@@ -91,7 +91,14 @@ fi
 # ───────────────────────── 容器健康 ─────────────────────────
 sec "容器状态"
 if [[ -n "$DC" ]] && command -v docker >/dev/null 2>&1; then
-  for c in kangle mysql8; do
+  CONTAINERS="kangle mysql8"
+  [[ "$MODE" == "cdn" ]] && CONTAINERS="kangle"
+  # add_php.sh 生成的额外 PHP 容器（phpfpm-phpXX）不体检时，
+  # 会出现「kangle/mysql 全绿，但部分站点 PHP 502」的漏报。
+  EXTRA_PHP="$(docker ps -a --format '{{.Names}}' 2>/dev/null \
+    | grep -E '^phpfpm-php[0-9]+$' || true)"
+  [[ -n "$EXTRA_PHP" ]] && CONTAINERS="$CONTAINERS $EXTRA_PHP"
+  for c in $CONTAINERS; do
     [[ "$c" == "mysql8" && "$MODE" == "cdn" ]] && continue
     if ! docker inspect "$c" >/dev/null 2>&1; then
       bad "$c 容器不存在"

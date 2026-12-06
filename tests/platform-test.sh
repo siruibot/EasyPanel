@@ -148,6 +148,8 @@ grep -Fq 'if [ -f .install_mode ]; then targets=' "$ROOT/Makefile" \
   && ok "make backup 备份安装模式标记" || bad "make backup 丢失 .install_mode"
 grep -Fq 'NONINTERACTIVE" -eq 1 || ! -t 0' "$ROOT/install.sh" \
   && ok "非 TTY 安装不再静默跳过 DNS" || bad "dns 确认会在无 TTY 时静默取消"
+has tools/doctor.sh 'phpfpm-php' \
+  && ok "doctor 巡检额外 PHP 容器" || bad "doctor 漏检额外 PHP 容器"
 
 # ── prune_backups：仅保留最近 N 份并清理 .sha256 ──
 bt="$(mktemp -d 2>/dev/null || echo /tmp/ep-prune-test)"

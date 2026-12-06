@@ -7,6 +7,8 @@
 ## [Unreleased]
 
 ### Fixed
+- `tools/doctor.sh` 把 `add_php.sh` 生成的额外 PHP 容器（`phpfpm-phpXX`）纳入容器
+  巡检：此前只查 kangle / mysql8，额外 PHP 版本挂掉时体检仍然全绿，实际部分站点 502。
 - `make backup` 识别安装模式时去掉换行：`.install_mode` 带末尾换行，原判断
   `cat` 结果等于 `cdn` 永远不成立，CDN 部署会误用全量编排 `down`/`up`；
   同时把 `.install_mode` 纳入备份目标，恢复后模式不再丢失。
