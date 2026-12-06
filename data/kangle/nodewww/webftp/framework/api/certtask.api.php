@@ -722,8 +722,13 @@ class CerttaskAPI extends API
 			. "echo apicall('certtask', 'runOnce', array());\n"
 			. "?>\n";
 
-		if (@file_put_contents($runner, $code) === false) {
-			$ret['msg'] = '无法写入引导脚本 ' . $runner;
+		// 磁盘满时 file_put_contents 返回已写入字节数而非 false，原实现只判 false，
+		// 截断的引导脚本仍被当作安装成功，cron 每分钟执行一个语法残缺的 PHP 文件。
+		$written = @file_put_contents($runner, $code);
+
+		if ($written !== strlen($code)) {
+			@unlink($runner);
+			$ret['msg'] = '引导脚本写入不完整 ' . $runner . '（' . intval($written) . '/' . strlen($code) . ' 字节）';
 			return $ret;
 		}
 
@@ -740,8 +745,13 @@ class CerttaskAPI extends API
 		$line = "* * * * * root " . $php . " " . $runner . " > /dev/null 2>&1\n";
 		$msg = "SHELL=/bin/bash\nPATH=/sbin:/bin:/usr/sbin:/usr/bin\nHOME=/\n" . $line;
 
-		if (@file_put_contents($cronFile, $msg) === false) {
-			$ret['msg'] = '无法写入 ' . $cronFile;
+		// 同上：短写会让 cron 行残缺（如缺少结尾换行/命令被截断），
+		// cron 静默忽略后证书分发任务永不执行，而面板显示已安装。
+		$written = @file_put_contents($cronFile, $msg);
+
+		if ($written !== strlen($msg)) {
+			@unlink($cronFile);
+			$ret['msg'] = '写入 ' . $cronFile . ' 不完整（' . intval($written) . '/' . strlen($msg) . ' 字节）';
 			return $ret;
 		}
 
@@ -757,8 +767,28 @@ class CerttaskAPI extends API
 	 */
 	public function uninstall_cron()
 	{
-		@unlink('/etc/cron.d/ep_certtask');
-		@unlink($this->runnerFile());
+		$cronFile = '/etc/cron.d/ep_certtask';
+		$runner = $this->runnerFile();
+		@unlink($cronFile);
+		@unlink($runner);
+
+		// /etc/cron.d 只读或文件带 +i 时 unlink 会静默失败，残留 cron 仍会每分钟
+		// 执行证书分发；原实现无条件 return true，调用方误以为调度已停止。
+		$left = array();
+
+		if (file_exists($cronFile) || is_link($cronFile)) {
+			$left[] = $cronFile;
+		}
+
+		if (file_exists($runner) || is_link($runner)) {
+			$left[] = $runner;
+		}
+
+		if ($left) {
+			$GLOBALS['last_error'] = '无法删除证书分发调度文件：' . implode(', ', $left);
+			return false;
+		}
+
 		return true;
 	}
 

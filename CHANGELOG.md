@@ -12,6 +12,18 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
+- `filemanager.api.php` 编辑器保存校验写入字节数：磁盘满 / 配额超限时
+  `file_put_contents` 返回实际写入字节数而不是 `false`，原实现只判 `false`，
+  截断文件仍提示「已保存」，随后面板读到残缺内容；现不完整即报错并回报字节数。
+- `certtask.api.php` 安装证书分发 cron 校验引导脚本与 cron 行的写入长度：磁盘满
+  短写时 `file_put_contents` 不返回 `false`，原实现把截断的 `certtask_run.php`
+  或残缺 cron 行当作安装成功，任务每分钟执行失败却无人知晓；现清除残片并返回失败。
+- `certtask.api.php` 卸载 cron 回读残留文件：`/etc/cron.d` 只读或文件带 `+i` 时
+  `unlink` 静默失败，原实现无条件返回 `true`，调用方误以为调度已停止，残留 cron
+  继续每分钟推送证书。
+- `dnsapi.api.php` 安装 acme.sh DNS bridge 插件校验写入长度：短写留下的残缺
+  `dns_*.sh` 会在证书续期做 DNS-01 验证时才失败，安装阶段却报告成功；现检测到
+  不完整即删除残片并返回失败。
 - `kangle/entrypoint.sh` 的 sed 兜底注入不再虚报「已注入」：PHP 不可用或无匹配时
   调用 sed，`sed` 在字段缺失 / 双引号属性下不替换仍返回 0，原实现无条件 `return 0`；
   现回读确认新口令确实出现在文件中，否则告警并返回失败。

@@ -565,14 +565,23 @@ class FilemanagerApi extends API
 		}
 
 		$ret = @file_put_contents($target, $content);
+		$expect = strlen(strval($content));
 
 		if ($ret === false) {
 			return $this->fail('写入失败：' . $this->lastError());
 		}
 
-		$this->auditFile('writeFile', $target, 'success', array('bytes' => strlen(strval($content))));
+		// 磁盘满 / 配额超限时 file_put_contents 会返回实际写入的字节数而不是 false，
+		// 原实现只判 false，截断的文件仍报「已保存」，面板编辑器随后读到残缺内容。
+		// 现校验写入长度，不完整即视为失败并回报实际字节数。
+		if ($ret !== $expect) {
+			$this->auditFile('writeFile', $target, 'error', array('bytes' => $ret, 'expected' => $expect));
+			return $this->fail('写入不完整（' . intval($ret) . '/' . $expect . ' 字节），请检查磁盘空间');
+		}
 
-		return array('success' => true, 'msg' => '已保存', 'bytes' => strlen(strval($content)));
+		$this->auditFile('writeFile', $target, 'success', array('bytes' => $expect));
+
+		return array('success' => true, 'msg' => '已保存', 'bytes' => $expect);
 	}
 
 	/**

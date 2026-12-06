@@ -730,10 +730,17 @@ class DnsapiApi extends API
 		foreach (array('dns_xinnet', 'dns_dnsla') as $name) {
 			$func = $name; // dns_xinnet_add / dns_xinnet_rm
 			$script = $this->bridgeScriptBody($func);
-			if (@file_put_contents($dir . '/' . $name . '.sh', $script) === false) {
+			// 磁盘满时 file_put_contents 返回实际字节数而非 false；短写留下的
+			// 残缺 bridge 脚本会让 acme.sh 的 DNS-01 验证在续期时才失败，
+			// 原实现只判 false 并继续 chmod，安装阶段却报告成功。
+			$written = @file_put_contents($dir . '/' . $name . '.sh', $script);
+
+			if ($written !== strlen($script)) {
+				@unlink($dir . '/' . $name . '.sh');
 				$ok = false;
 				continue;
 			}
+
 			@chmod($dir . '/' . $name . '.sh', 0755);
 		}
 		return $ok;

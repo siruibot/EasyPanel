@@ -1473,6 +1473,26 @@ grep -Fq 'PHP 缺少 simplexml 扩展，跳过 config.xml 校验' "$ROOT/kangle/
   && ok "入口脚本缺 simplexml 时放行启动而非拒绝启动" \
   || bad "缺 simplexml 被当成 config.xml 损坏，容器无限重启"
 
+grep -Fq '$ret !== $expect' "$ROOT/data/kangle/nodewww/webftp/framework/api/filemanager.api.php" \
+  && ok "文件编辑器校验写入字节数，磁盘满短写不再报已保存" \
+  || bad "writeFile 仍只判 false，截断文件会被当作保存成功"
+
+grep -Fq '引导脚本写入不完整' "$ROOT/data/kangle/nodewww/webftp/framework/api/certtask.api.php" \
+  && ok "证书分发引导脚本短写被识别为失败" \
+  || bad "certtask_run.php 短写仍报安装成功"
+
+grep -Fq "写入 ' . \$cronFile . ' 不完整" "$ROOT/data/kangle/nodewww/webftp/framework/api/certtask.api.php" \
+  && ok "证书分发 cron 行校验写入长度" \
+  || bad "ep_certtask cron 短写被忽略，任务永不执行"
+
+grep -Fq '无法删除证书分发调度文件' "$ROOT/data/kangle/nodewww/webftp/framework/api/certtask.api.php" \
+  && ok "证书分发卸载回读残留调度文件并报错" \
+  || bad "uninstall_cron 无条件成功，残留 cron 继续执行"
+
+grep -Fq '!== strlen($script)' "$ROOT/data/kangle/nodewww/webftp/framework/api/dnsapi.api.php" \
+  && ok "acme DNS bridge 脚本校验写入字节数" \
+  || bad "bridge 脚本短写仍报告安装成功，续期时才失败"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1
