@@ -251,10 +251,16 @@ security_firewall_apply() {
   [[ "$mode" != "cdn" ]] && ports="$ports 3313"
 
   if command -v firewall-cmd >/dev/null 2>&1 && firewall-cmd --state >/dev/null 2>&1; then
+    local fw_ok=1
     for port in $ports; do
-      firewall-cmd --permanent --add-port="${port}/tcp" >/dev/null 2>&1 || true
+      firewall-cmd --permanent --add-port="${port}/tcp" >/dev/null 2>&1 || fw_ok=0
     done
-    firewall-cmd --reload >/dev/null 2>&1 || true
+    firewall-cmd --reload >/dev/null 2>&1 || fw_ok=0
+    if [[ "$fw_ok" -ne 1 ]]; then
+      # 逐条忽略错误再报「已放行」会造成面板/SSH 被挡却以为已放行的假成功。
+      warn "firewalld 放行部分端口失败，请手动执行: firewall-cmd --permanent --add-port=<端口>/tcp && firewall-cmd --reload"
+      return 1
+    fi
     ok "firewalld 已放行: ${ports// /, }/tcp"
     info "提示：Docker 发布端口走 DOCKER-USER 链，防火墙规则不替代容器端口管理"
     return 0
@@ -264,10 +270,14 @@ security_firewall_apply() {
     for port in $ports; do
       ufw allow "${port}/tcp" >/dev/null 2>&1 || true
     done
-    ufw --force enable >/dev/null 2>&1 || true
-    ok "ufw 已启用并放行: ${ports// /, }/tcp"
-    info "提示：Docker 发布端口走 DOCKER-USER 链，防火墙规则不替代容器端口管理"
-    return 0
+    # ufw 可能因内核模块/容器环境启用失败；必须回读真实状态再报成功。
+    if ufw --force enable >/dev/null 2>&1 && ufw status 2>/dev/null | grep -q 'Status: active'; then
+      ok "ufw 已启用并放行: ${ports// /, }/tcp"
+      info "提示：Docker 发布端口走 DOCKER-USER 链，防火墙规则不替代容器端口管理"
+      return 0
+    fi
+    warn "ufw 启用失败（可能缺少内核模块 / 容器环境限制），请手动检查 ufw status"
+    return 1
   fi
 
   warn "未检测到 ufw / firewalld；为避免与现有规则冲突，不自动安装防火墙。"

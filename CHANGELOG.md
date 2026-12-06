@@ -7,6 +7,9 @@
 ## [Unreleased]
 
 ### Fixed
+- `lib/security.sh` 防火墙放行不再虚报成功：`firewalld` / `ufw` 命令失败原先被
+  `|| true` 吞掉并照样打印「已放行 / 已启用」，一旦 SSH 或面板端口没放行就会被锁在
+  外面；现在逐项校验，失败明确告警并计为失败项。
 - `uninstall.sh` 兜底清理残留网络时匹配任意项目前缀：原正则只认 `kangle` /
   `easypanel` 前缀，仓库目录改名（compose 项目名随之变化）后 `*_kangle_net`
   会残留，重装时可能复用旧网络导致容器互通异常。

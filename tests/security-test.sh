@@ -193,6 +193,11 @@ else
   bad "--strict 不被识别"
 fi
 
+grep -Fq 'ufw 启用失败' "$ROOT/lib/security.sh" \
+  && ok "ufw 启用失败不再虚报成功" || bad "ufw 启用失败仍会报已启用"
+grep -Fq 'firewalld 放行部分端口失败' "$ROOT/lib/security.sh" \
+  && ok "firewalld 放行失败不再虚报成功" || bad "firewalld 失败仍会报已放行"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1
