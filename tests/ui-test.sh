@@ -78,6 +78,25 @@ for f in admin/view/default/login.html vhost/view/default/login.html; do
 done
 has vhost/view/default/flow/index.html 'ep-chart.js' && ok "流量页使用轻量图表" || bad "流量页未切换"
 has vhost/view/default/capability/capabilityfrom.html 'ep-chart.js' && ok "性能页使用轻量图表" || bad "性能页未切换"
+# 图表健壮性 / 统计摘要
+has style/js/ep-chart.js 'ep-chart-empty' && ok "图表提供空数据提示" || bad "图表空数据为空白坐标系"
+has style/js/ep-chart.js 'pts.length === 1' && ok "单点数据可见" || bad "单点折线不可见"
+has vhost/control/capability.ctl.php 'is_object($result)' && ok "性能采样对 Kangle 结果做对象兜底" || bad "性能采样可能致命 500"
+has vhost/control/capability.ctl.php "'error' => 1" && ok "性能采样失败返回 JSON 标记" || bad "性能采样失败返回非 JSON"
+has vhost/view/default/capability/capabilityfrom.html 'data.error' && ok "性能页跳过失败采样" || bad "性能页未处理失败采样"
+has vhost/control/flow.ctl.php 'flow_total' && ok "流量控制器汇总合计" || bad "流量控制器未汇总"
+has vhost/control/flow.ctl.php 'cache_rate' && ok "流量计算缓存命中率" || bad "流量未计算命中率"
+has vhost/view/default/flow/index.html 'ep-chart-summary' && ok "流量页展示统计摘要" || bad "流量页缺统计摘要"
+has vhost/view/default/flow/index.html 'flow-rate' && ok "流量页展示命中率" || bad "流量页缺命中率"
+grep -q '^\.ep-chart-summary' "$WEB/style/ep-theme.css" && ok "主题定义统计摘要" || bad "主题缺统计摘要样式"
+grep -q '^\.ep-chart-empty' "$WEB/style/ep-theme.css" && ok "主题定义图表空态" || bad "主题缺图表空态样式"
+has vhost/view/default/capability/capabilityfrom.html 'ep-chart-grid' && ok "性能双图宽屏并排" || bad "性能双图未适配宽屏"
+grep -q '^\.ep-chart-grid' "$WEB/style/ep-theme.css" && ok "主题定义双图栅格" || bad "主题缺双图栅格"
+if grep -q -- '--color-bg-subtle' "$WEB/style/ep-theme.css"; then
+  bad "引用未定义的主题变量 --color-bg-subtle"
+else
+  ok "图表摘要未引用未定义变量"
+fi
 
 if command -v node >/dev/null 2>&1; then
   if node --check "$WEB/style/js/ep-chart.js" >/dev/null 2>&1; then

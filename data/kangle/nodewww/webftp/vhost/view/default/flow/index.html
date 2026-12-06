@@ -10,8 +10,11 @@ function size_format(size){
   return size.toFixed(2)+units;
 }
 $(document).ready(function () {
+  $('#flow-total').text(size_format({{$flow_total}}));
+  $('#flow-cache').text(size_format({{$flow_cache_total}}));
+  $('#flow-rate').text('{{$cache_rate}}%');
   new EpChart('#flow', {
-    title: '当{{$datename}}流量示意图（单位：Bytes）',
+    title: '当{{$datename}}流量示意图（按量级自动换算单位）',
     categories: [{{$cate}}],
     series: [{ {{$flow}} },{ {{$flow_cache}} }],
     valueFormatter: function (v) { return size_format(v); }
@@ -29,6 +32,20 @@ $(document).ready(function () {
       </div>
     </div>
     <div class="ep-card-body">
+      <div class="ep-chart-summary">
+        <div class="ep-sum-item">
+          <span class="ep-sum-label">总流量</span>
+          <span class="ep-sum-value" id="flow-total">-</span>
+        </div>
+        <div class="ep-sum-item">
+          <span class="ep-sum-label">缓存流量</span>
+          <span class="ep-sum-value" id="flow-cache">-</span>
+        </div>
+        <div class="ep-sum-item">
+          <span class="ep-sum-label">缓存命中率</span>
+          <span class="ep-sum-value" id="flow-rate">-</span>
+        </div>
+      </div>
       <div id="flow" class="ep-chart"></div>
     </div>
   </div>

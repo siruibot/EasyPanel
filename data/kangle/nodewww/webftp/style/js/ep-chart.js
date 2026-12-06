@@ -160,6 +160,11 @@
     var count = this.live
       ? rows.reduce(function (m, r) { return Math.max(m, r.length); }, 0)
       : (this.opts.categories || []).length || rows.reduce(function (m, r) { return Math.max(m, r.length); }, 0);
+    // 无任何数据时不画空白坐标系（容易被误认为加载失败），给出明确空态
+    if (count === 0) {
+      stage.appendChild(el('div', 'ep-chart-empty', '暂无数据'));
+      return;
+    }
     var maxY = 1;
     rows.forEach(function (r) {
       r.forEach(function (p) { if (p.y > maxY) maxY = p.y; });
@@ -239,6 +244,13 @@
         'stroke-linecap': 'round', 'stroke-linejoin': 'round',
         'vector-effect': 'non-scaling-stroke'
       }));
+
+      // 仅一个数据点时折线只有 moveto，看不到任何内容；补一个圆点表示该值
+      if (pts.length === 1) {
+        svg.appendChild(svgEl('circle', {
+          cx: pts[0][0], cy: pts[0][1], r: 3, fill: color
+        }));
+      }
     });
 
     // 悬停：最近点 + 十字线

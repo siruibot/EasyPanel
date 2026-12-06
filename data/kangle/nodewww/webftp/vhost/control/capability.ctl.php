@@ -24,12 +24,15 @@ class CapabilityControl extends Control
 
 	public function capabilityGet()
 	{
+		header('Content-Type: application/json; charset=utf-8');
 		$whmCall = new WhmCall('core.whm', 'get_load');
 		$whmCall->addParam('vh', getRole('vhost'));
 		$result = $this->whm->call($whmCall);
 
-		if ($result->getCode() != '200') {
-			exit('error');
+		// Kangle 短暂不可达时 call() 返回 false；直接 ->getCode() 会致命 500，
+		// 前端 AJAX 拿到 HTML 错误页导致图表静默停更。这里统一返回 JSON。
+		if (!is_object($result) || $result->getCode() != '200') {
+			exit(json_encode(array('error' => 1)));
 		}
 
 		$speed = (string) $result->get('speed');

@@ -1835,6 +1835,30 @@ input:focus, select:focus, textarea:focus {
 }
 .ep-chart-tip .tip-title { font-family: var(--font-display); color: var(--color-font-primary); margin-bottom: 2px; }
 .ep-chart-tip .tip-row { white-space: nowrap; }
+/* 图表空态：数据为空时给出明确提示，而不是一张空白坐标系 */
+.ep-chart-empty {
+  display: flex; align-items: center; justify-content: center;
+  height: 100%; min-height: 120px;
+  font-size: 0.8rem; color: var(--color-font-muted); letter-spacing: 0.04em;
+}
+/* 双图并排：宽屏两列，窄屏自动回落单列 */
+.ep-chart-grid { display: grid; grid-template-columns: 1fr; gap: 6px 20px; }
+@media (min-width: 1024px) { .ep-chart-grid { grid-template-columns: 1fr 1fr; } }
+.ep-chart-grid .ep-chart-sm { margin: 8px 0; }
+/* 流量统计摘要：三枚指标并排，移动端自动换行 */
+.ep-chart-summary {
+  display: flex; flex-wrap: wrap; gap: 10px;
+  margin: 4px 0 2px;
+}
+.ep-sum-item {
+  flex: 1 1 120px; min-width: 110px;
+  padding: 10px 14px; border-radius: 12px;
+  background: var(--color-bg-muted);
+  border: 1px solid var(--color-border);
+  display: flex; flex-direction: column; gap: 2px;
+}
+.ep-sum-label { font-size: 0.7rem; color: var(--color-font-muted); letter-spacing: 0.04em; }
+.ep-sum-value { font-family: var(--font-display); font-size: 1.02rem; color: var(--color-font-primary); }
 
 /* ── artDialog：与 Atelier 纸面一致的弹层 ───────────────────────── */
 .aui_inner { background: oklch(20% 0.02 58 / 55%) !important; }
