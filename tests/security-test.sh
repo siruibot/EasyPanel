@@ -199,6 +199,8 @@ grep -Fq 'firewalld 放行部分端口失败' "$ROOT/lib/security.sh" \
   && ok "firewalld 放行失败不再虚报成功" || bad "firewalld 失败仍会报已放行"
 grep -Fq 'ufw 放行部分端口失败' "$ROOT/lib/security.sh" \
   && ok "ufw 逐端口放行失败不再虚报成功" || bad "ufw 部分端口失败仍报已放行"
+grep -Fq '未找到优化前参数记录' "$ROOT/lib/bbr.sh" \
+  && ok "BBR 无记录回滚不再虚报「已回滚」" || bad "从未优化也报 BBR 已回滚"
 
 # 监控契约：--check --json 必须是合法 JSON
 if command -v python3 >/dev/null 2>&1; then

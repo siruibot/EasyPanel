@@ -183,7 +183,7 @@ grep -Fq '未安装 dig / nslookup' "$ROOT/dns.sh" \
   && ok "dns --doctor 缺探测工具时不误报失败" || bad "dns --doctor 会因缺 dig/nslookup 误报失败"
 grep -Fq '备份清单缺失' "$ROOT/dns.sh" \
   && ok "dns --restore 无备份时 fail-closed" || bad "dns --restore 无备份仍会解锁并谎报成功"
-grep -Fq '未检测到 cron 守护进程' "$ROOT/dns.sh" \
+grep -Fq '未安装 cron/crond 守护进程' "$ROOT/dns.sh" \
   && ok "dns 守护识别 cron 守护进程缺失" || bad "dns 守护在无 cron 时仍报已就绪"
 grep -Fq '"$(guard_active && echo true || echo false)"' "$ROOT/dns.sh" \
   && ok "dns 状态按调度真实性上报守护" || bad "dns 状态仅凭脚本存在上报守护"
@@ -199,6 +199,12 @@ grep -Fq 'daemon.json 的 DNS 配置未能移除' "$ROOT/dns.sh" \
 grep -Fq 'cloud-init 配置未变化' "$ROOT/dns.sh" \
   && ok "cloud-init 固化只在真正写入时提示" \
   || bad "cloud-init 未变化仍虚报「已固化」"
+grep -Fq '还原失败：/etc/resolv.conf 不可写' "$ROOT/lib/dns.sh" \
+  && ok "守护还原失败会如实记录" \
+  || bad "resolv.conf 被锁定时守护仍记「已还原」"
+grep -Fq '未安装 cron/crond 守护进程' "$ROOT/dns.sh" \
+  && ok "无 cron 守护时不写入永不执行的配置" \
+  || bad "无 cron 仍写 cron.d 文件并留下假配置"
 grep -Fq 'DNS 配置还原失败，已保留修改记录' "$ROOT/dns.sh" \
   && ok "dns --restore 逐文件还原失败时 fail-closed" \
   || bad "dns --restore 复制失败仍报还原完成并删除修改记录"

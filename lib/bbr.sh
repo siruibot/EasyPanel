@@ -235,8 +235,9 @@ enable_bbr() { bbr_optimize; }
 
 bbr_revert() {
   local prev_cc="" prev_qdisc="" prev_rmem="" prev_wmem="" prev_trmem="" prev_twmem="" line k v
-  local prev_mtu="" prev_ss="" prev_ns=""
+  local prev_mtu="" prev_ss="" prev_ns="" had_prev=0
   if [[ -f "$BBR_PREV_FILE" ]]; then
+    had_prev=1
     while IFS='=' read -r k v; do
       case "$k" in
         CC) prev_cc="$v" ;;
@@ -265,6 +266,12 @@ bbr_revert() {
   [[ "$prev_ns" =~ ^[0-9]+$ ]] && sysctl -w "net.ipv4.tcp_notsent_lowat=$prev_ns" >/dev/null 2>&1 || true
 
   [[ -f "$BBR_PREV_FILE" ]] && mv -f "$BBR_PREV_FILE" "$BBR_PREV_FILE.restored" 2>/dev/null || true
+  if [[ "$had_prev" -eq 0 ]]; then
+    # 从未优化过也会走到这里（例如 --bbr --revert 重复执行）；此时没有原始参数可恢复，
+    # 报「已回滚」会让人误以为网络参数被改动过。
+    warn "未找到优化前参数记录（$BBR_PREV_FILE），已移除持久化配置，当前内核参数保持不变"
+    return 0
+  fi
   ok "BBR 配置已回滚（congestion=$(sysctl -n net.ipv4.tcp_congestion_control 2>/dev/null || echo -) qdisc=$(sysctl -n net.core.default_qdisc 2>/dev/null || echo -)）"
 }
 

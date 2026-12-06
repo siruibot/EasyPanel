@@ -230,9 +230,15 @@ if [ "\$MODE" = "enforce" ]; then
     echo 'options timeout:2 attempts:2 rotate'
   } > "\$tmp" 2>/dev/null || { rm -f "\$tmp"; exit 0; }
   chmod 644 "\$tmp" 2>/dev/null
-  mv -f "\$tmp" /etc/resolv.conf 2>/dev/null
-  command -v chattr >/dev/null 2>&1 && chattr +i /etc/resolv.conf 2>/dev/null
-  echo "[\$(date '+%F %T')] 已还原 DNS" >> "\$LOG" 2>/dev/null
+  # 还原必须回读结果：chattr 缺失但文件已被 +i 锁定时 mv 会失败，
+  # 历史实现无论成败都记「已还原」，自动化会以为自愈成功而实际仍在漂移。
+  if mv -f "\$tmp" /etc/resolv.conf 2>/dev/null; then
+    command -v chattr >/dev/null 2>&1 && chattr +i /etc/resolv.conf 2>/dev/null
+    echo "[\$(date '+%F %T')] 已还原 DNS" >> "\$LOG" 2>/dev/null
+  else
+    rm -f "\$tmp" 2>/dev/null
+    echo "[\$(date '+%F %T')] 还原失败：/etc/resolv.conf 不可写（只读/被锁定）" >> "\$LOG" 2>/dev/null
+  fi
 fi
 exit 0
 EOF

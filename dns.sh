@@ -431,14 +431,17 @@ EOF
     systemctl daemon-reload >/dev/null 2>&1 || true
   fi
   if [[ -d /etc/cron.d ]]; then
-    printf '*/5 * * * * root %s >/dev/null 2>&1\n' "$GUARD_BIN" > "$GUARD_CRON"
-    chmod 644 "$GUARD_CRON" 2>/dev/null || true
-    # /etc/cron.d 目录可能随基础系统存在，但 cron 守护进程未必安装 /
-    # 未运行；此时配置写进去了却永远不会执行，不能让调用方误以为守护已就绪。
+    # 先确认 cron 守护存在再落盘：否则会留下一个永不执行的配置文件，
+    # 让人误以为守护已配置好（重启后依然无人还原 resolv.conf）。
     if ! need_cmd crond && ! need_cmd cron; then
-      warn "已写入 cron 守护配置，但未检测到 cron 守护进程（cron/crond），任务可能不会执行"
+      warn "检测到 /etc/cron.d，但未安装 cron/crond 守护进程，无法安装 DNS 守护"
       return 1
     fi
+    if ! printf '*/5 * * * * root %s >/dev/null 2>&1\n' "$GUARD_BIN" > "$GUARD_CRON"; then
+      warn "写入 cron 守护配置 $GUARD_CRON 失败"
+      return 1
+    fi
+    chmod 644 "$GUARD_CRON" 2>/dev/null || true
     ok "守护已安装（cron，每 5 分钟，模式=$mode）"
     return 0
   fi
