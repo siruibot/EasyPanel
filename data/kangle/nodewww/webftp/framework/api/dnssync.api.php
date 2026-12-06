@@ -75,7 +75,12 @@ class DnssyncAPI extends API
 		}
 
 		if (isset($json['number']) && is_numeric($json['number'])) {
-			daocall('setting', 'add', array('dns_sync_number', intval($json['number'])));
+			// 原实现忽略写入结果仍返回成功：同步序号未落库，下次仍带旧序号
+			// 重复拉取同一批记录，外部同步状态与本地记录脱节。
+			if (!daocall('setting', 'add', array('dns_sync_number', intval($json['number'])))) {
+				trigger_error('无法保存 DNS 同步序号');
+				return false;
+			}
 		}
 
 		return true;

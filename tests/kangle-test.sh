@@ -1970,6 +1970,18 @@ grep -Fq '重置备份计时失败' "$ROOT/data/kangle/nodewww/webftp/admin/cont
   && ok "重置备份计时写入失败会如实提示" \
   || bad "backup resetTime 仍忽略 setting 写入结果"
 
+grep -Fq '证书目录仍存在' "$ROOT/data/kangle/nodewww/webftp/admin/control/acmessl.ctl.php" \
+  && ok "证书删除失败不再谎报成功" \
+  || bad "acmessl remove 仍忽略目录残留"
+
+grep -Fq '无法保存 DNS 同步序号' "$ROOT/data/kangle/nodewww/webftp/framework/api/dnssync.api.php" \
+  && ok "DNS 同步序号写入失败会返回错误" \
+  || bad "syncViewAndIp 仍忽略 setting 写入结果"
+
+grep -Fq '同步节点失败' "$ROOT/data/kangle/nodewww/webftp/admin/control/manynode.ctl.php" \
+  && ok "辅节点同步失败会如实提示" \
+  || bad "manynode sync 仍忽略 sync_node 结果"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

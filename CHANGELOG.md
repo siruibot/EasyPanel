@@ -12,6 +12,12 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
+- `admin/control/acmessl.ctl.php` `remove()` 校验证书目录是否真的消失：原实现不
+  检查 acme.sh 删除结果，失败仍记「删除成功」；现目录残留即如实报错。
+- `framework/api/dnssync.api.php` `syncViewAndIp()` 检查 DNS 同步序号写入结果：
+  原实现忽略写库结果仍返回成功，序号未落库会重复拉取同一批记录；现失败返回。
+- `admin/control/manynode.ctl.php` `sync()` 检查 `sync_node` 结果：原实现忽略同步
+  失败直接刷新列表，管理员以为配置已推送到辅节点；现失败提示。
 - `vhost/control/cdn.ctl.php` `switchIp()` 关闭 IP 封禁时检查删链结果：原实现忽略
   `delChainByName` 直接跳回列表，删除失败时 CDN 节点仍挂着封禁链，用户以为已关闭；
   现如实报错。

@@ -931,6 +931,13 @@ class AcmesslControl extends control
 		if ($result['code'] !== 0) {
 			$this->execAcme('--remove -d ' . escapeshellarg($domain) . '_ecc --home ' . escapeshellarg($this->acmeHome));
 		}
+
+		// 原实现不看删除结果，acme 失败也记「删除成功」：以证书目录是否真的消失
+		// 作为可验证判据，目录仍在说明 --remove 未生效，必须如实报错。
+		if (is_dir($this->acmeHome . '/' . $domain) || is_dir($this->acmeHome . '/' . $domain . '_ecc')) {
+			$this->failOut('删除失败：证书目录仍存在（' . $domain . '），请检查 acme.sh 权限');
+		}
+
 		$guard_domain = preg_replace('/^\*\./', '', strtolower($domain));
 		apicall('acmethrottle', 'clear', array($guard_domain));
 		audit('acmessl', 'remove', $domain, 'success', array());
