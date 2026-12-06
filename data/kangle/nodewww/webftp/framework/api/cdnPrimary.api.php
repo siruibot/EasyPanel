@@ -28,6 +28,14 @@ class CdnPrimaryAPI extends API
 	const MAX_ITEMS = 5000;
 	/** 虚拟主机名允许的最大长度 */
 	const MAX_NAME_LEN = 64;
+	/** 自动同步定时任务（容器重建后由 cronresync 重建） */
+	const CRON_FILE = '/etc/cron.d/ep_cdn_sync';
+	/** 定时任务调用的 CLI 入口（仓库固定挂载路径） */
+	const CTL_SCRIPT = '/vhs/kangle/nodewww/webftp/crontab/cdn_ctl.php';
+	/** 自动同步开关（setting 表；缺省视为开启，仅在有辅节点时生效） */
+	const AUTO_SYNC_KEY = 'cdn_auto_sync';
+	/** 自动同步周期（分钟） */
+	const AUTO_SYNC_INTERVAL = 10;
 	static private $sync_vhost_fields = array('name', 'doc_root', 'uid', 'status', 'subdir', 'web_quota', 'log_file', 'access', 'speed_limit', 'max_connect', 'cdn', 'sync_seq', 'ip', 'port', 'certificate', 'certificate_key', 'http2');
 
 	public function __construct()
@@ -805,6 +813,126 @@ class CdnPrimaryAPI extends API
 		}
 
 		return $name;
+	}
+
+	/* ───────────── CDN 自动调度（主节点 → 辅节点定期推送）─────────────
+	 * 历史实现只在「新增 / 修改站点」「手动 cdn.sh sync」时推送，辅节点长时间
+	 * 不收新配置会在主节点故障时提供过期缓存；容器重建又会清空 /etc/cron.d。
+	 * 这里把同步任务持久化为 setting 开关 + cron 文件，并由 cronresync 在每次
+	 * 容器启动时重建，实现「配置一次、长期自愈」。
+	 * 默认开启；未配置任何辅节点时自动不写 cron（不产生空转）。
+	 */
+
+	/**
+	 * 自动同步开关（缺省开启）
+	 * @return bool
+	 */
+	public function autoSyncEnabled()
+	{
+		$v = daocall('setting', 'get', array(self::AUTO_SYNC_KEY));
+		return !($v === '0' || $v === 0 || $v === false);
+	}
+
+	/**
+	 * 可用辅节点数量（仅统计 host 非空的行）
+	 * @return int
+	 */
+	private function autoSyncNodeCount()
+	{
+		$nodes = daocall('manynode', 'get');
+
+		if (!is_array($nodes)) {
+			return 0;
+		}
+
+		$n = 0;
+
+		foreach ($nodes as $node) {
+			if (is_array($node) && !empty($node['host'])) {
+				$n++;
+			}
+		}
+
+		return $n;
+	}
+
+	/**
+	 * 当前是否应写 cron：开关开启且至少一个辅节点
+	 * @return bool
+	 */
+	private function autoSyncEligible()
+	{
+		return $this->autoSyncEnabled() && $this->autoSyncNodeCount() > 0;
+	}
+
+	/**
+	 * 写 /etc/cron.d/ep_cdn_sync（幂等；条件不满足时删除）
+	 * @return bool
+	 */
+	public function install_cron()
+	{
+		if (!$this->autoSyncEligible()) {
+			return $this->uninstall_cron();
+		}
+
+		// 镜像内 PHP 为 /usr/bin/php74；PHP_BINARY 在 Web SAPI 下可能是
+		// php-cgi / php-fpm，直接写进 cron 会执行失败，因此优先固定候选。
+		$php = PHP_BINDIR . '/php74';
+
+		if (!is_file($php)) {
+			$php = PHP_BINARY;
+		}
+
+		$content = "# 由 EasyPanel CdnPrimaryAPI::install_cron() 生成（请勿手改）\n"
+			. "# 每 " . self::AUTO_SYNC_INTERVAL . " 分钟把主节点站点 / 证书 / 缓存策略推送到辅节点\n"
+			. "SHELL=/bin/sh\n"
+			. "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin\n"
+			. '*/' . self::AUTO_SYNC_INTERVAL . ' * * * * root '
+			. escapeshellarg($php) . ' ' . escapeshellarg(self::CTL_SCRIPT)
+			. " sync >/dev/null 2>&1\n";
+
+		$tmp = self::CRON_FILE . '.tmp.' . getmypid();
+
+		if (@file_put_contents($tmp, $content, LOCK_EX) === false) {
+			return false;
+		}
+
+		@chmod($tmp, 0644);
+
+		if (!@rename($tmp, self::CRON_FILE)) {
+			@unlink($tmp);
+			return false;
+		}
+
+		return true;
+	}
+
+	/**
+	 * 删除 cron 文件（不存在视为成功）
+	 * @return bool
+	 */
+	public function uninstall_cron()
+	{
+		if (is_file(self::CRON_FILE) && !@unlink(self::CRON_FILE)) {
+			return false;
+		}
+
+		return true;
+	}
+
+	/**
+	 * 自动同步状态（供 cdn_ctl.php autosync status / 宿主 cdn.sh 展示）
+	 * @return array
+	 */
+	public function autoSyncStatus()
+	{
+		return array(
+			'enabled' => $this->autoSyncEnabled(),
+			'nodes' => $this->autoSyncNodeCount(),
+			'interval_minutes' => self::AUTO_SYNC_INTERVAL,
+			'cron_file' => self::CRON_FILE,
+			'cron_installed' => is_file(self::CRON_FILE),
+		);
 	}
 }
 

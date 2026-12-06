@@ -32,7 +32,10 @@
   <div class="ep-card">
     <div class="ep-card-header">
       <h3>按地区封禁</h3>
-      <button type="button" class="btn btn-sm btn-danger" onclick="geo_del_all('deny')"><i data-lucide="trash"></i> 清空全部</button>
+      <div class="actions">
+        <button type="button" class="btn btn-sm btn-warning" onclick="geo_preset('overseas')"><i data-lucide="globe-2"></i> 一键屏蔽境外（亚洲除外）</button>
+        <button type="button" class="btn btn-sm btn-danger" onclick="geo_del_all('deny')"><i data-lucide="trash"></i> 清空全部</button>
+      </div>
     </div>
     <div class="ep-card-body">
       <div class="form-group">
@@ -211,6 +214,10 @@
   function geo_del_all(mode) {
     if (!confirm('确定要清空该地区列表?')) return;
     geo_post('?c=geoip&a=delRegionAll', 'mode=' + mode);
+  }
+  function geo_preset(name) {
+    if (!confirm('将一键封禁亚洲以外的全部大洲（欧洲/非洲/北美洲/南美洲/大洋洲/南极洲），确定继续？')) return;
+    geo_post('?c=geoip&a=addPreset', 'preset=' + encodeURIComponent(name));
   }
   function geo_recheck() {
     show_sync();

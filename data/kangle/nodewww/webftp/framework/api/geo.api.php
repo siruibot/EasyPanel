@@ -17,7 +17,7 @@
  *     IP范围行；内核按标签各段写入伪头 _geo（逐行），匹配开启 PCRE 多行，
  *     所以面板规则用「每段一个 ^段$ acl_header（AND）」表达层级精确匹配。
  *     仓库随带种子库 etc/geo-ipdata.txt（示例网段），全量库用
- *     bin/geo_qqwry2ipdata.php 由 qqwry.dat 转换生成。
+ *     bin/geo_csv2ipdata.php 由 MaxMind Country CSV 转换生成。
  *   - 内核自更新数据走 geo_mark_download（url 属性 + flush_time 定时），
  *     仓库内零 IP 地区库（find 无 qqwry/ipdb/geo 数据文件）——默认态必然是
  *     available:false, hint:'geo_mark_download'。
@@ -167,7 +167,7 @@ class GeoAPI extends API
 		case 'geo_mark_download':
 			return '全局请求控制链尚未挂载 mark_geo 数据源：需在 config.xml 全局 request BEGIN 链增加 <mark_geo file=... flush_time=... name=\'_geo\'/> 并放置文本格式地区库（见 etc/geo-ipdata.txt 注释），reload 后面板自动开放。';
 		case 'data_missing':
-			return 'mark_geo 已挂载但其指向的数据文件缺失或不是内核可解析的文本格式（*标签行 + IP范围行；二进制 qqwry.dat 需先用 bin/geo_qqwry2ipdata.php 转换）：请检查 ' . (isset($status['geo_file']) ? $status['geo_file'] : '') . '。';
+			return 'mark_geo 已挂载但其指向的数据文件缺失或不是内核可解析的文本格式（*标签行 + IP范围行；二进制 qqwry.dat 需先用 bin/geo_csv2ipdata.php 从 MaxMind CSV 转换）：请检查 ' . (isset($status['geo_file']) ? $status['geo_file'] : '') . '。';
 		default:
 			return '地区数据库未就绪。';
 		}

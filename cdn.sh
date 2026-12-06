@@ -8,6 +8,7 @@
 #   ./cdn.sh sync [节点名]
 #   ./cdn.sh purge https://example.com/a.js
 #   ./cdn.sh health [节点名]
+#   ./cdn.sh autosync [on|off|status]   每 10 分钟自动把主节点配置推送到辅节点
 #   ./cdn.sh version
 #
 # 容器名 / PHP 路径可用环境变量覆盖：KANGLE_CONTAINER、KANGLE_PHP_BIN。
@@ -28,13 +29,14 @@ CTL_SCRIPT="/vhs/kangle/nodewww/webftp/crontab/cdn_ctl.php"
 
 usage() {
   cat <<'EOF'
-用法: ./cdn.sh <status|nodes|sync|purge|health|version> [--json] [参数]
+用法: ./cdn.sh <status|nodes|sync|purge|health|autosync|version> [--json] [参数]
 
   status [--json]     主/辅节点状态、最近同步时间
   nodes  [--json]     列出辅节点
   sync [节点名]        全量同步；指定节点名则只同步该节点
   purge <url> [...]   清理各节点缓存
   health [节点名]      节点连通性探测
+  autosync [on|off]   查看 / 开关自动同步（默认开启，每 10 分钟）
   version            面板版本与 CDN 节点标识
 
 环境变量:

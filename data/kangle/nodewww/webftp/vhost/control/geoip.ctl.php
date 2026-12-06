@@ -192,20 +192,7 @@ class GeoipControl extends Control
 		//   国家级 [欧洲,德国]：须同含两行 → 精确到国；
 		//   省级 [亚洲,中国大陆,北京]：同含三行 → 精确到市，且不会误伤
 		//   他国同名段（如 '美国*加利福尼亚' 不含 '北京' 行）。
-		// 参数形态对齐 response.ctl.php addGzip 的 header/val/regex。
-		$models = array('acl_header' => array());
-
-		foreach ($path as $seg) {
-			$models['acl_header'][] = array(
-				'header' => '_geo',
-				'val' => '^' . preg_quote($seg, '/') . '$',
-				'regex' => 1,
-			);
-		}
-
-		$arr = array('action' => $mode === 'allow' ? 'allow' : 'deny', 'name' => $name);
-
-		if (!$this->ensureTable($table) || !$this->access->addChain($table, $arr, $models)) {
+		if (!$this->addRegionRule($table, $mode, $path, $name)) {
 			audit('geoip', 'addRegion', $name, 'error', array('mode' => $mode));
 			$this->json_exit(array('code' => 500, 'msg' => '增加地区' . $this->labelOf($mode) . '失败'));
 		}
@@ -213,6 +200,92 @@ class GeoipControl extends Control
 		apicall('vhost', 'updateVhostSyncseq', array($vhost));
 		audit('geoip', 'addRegion', $name, 'success', array('mode' => $mode));
 		$this->json_exit(array('code' => 200, 'msg' => '成功'));
+	}
+
+	/**
+	 * 一键添加「屏蔽全部境外」预设：除亚洲外每个大洲各加一条封禁规则。
+	 *
+	 * 对应「一键屏蔽洲域 IP」：用户无需逐个大洲下拉选择，点一次即可封禁
+	 * 欧洲 / 非洲 / 北美洲 / 南美洲 / 大洋洲 / 南极洲；亚洲保持放行，
+	 * 后续可逐条删除或再单独封禁某个国家。幂等：已存在的规则自动跳过。
+	 */
+	public function addPreset()
+	{
+		$this->requireGeo();
+		$preset = isset($_REQUEST['preset']) ? strtolower(filterParam($_REQUEST['preset'])) : '';
+
+		if ($preset !== 'overseas') {
+			$this->json_exit(array('code' => 400, 'msg' => '未知的一键预设'));
+		}
+
+		$tree = apicall('geo', 'regions', array());
+
+		if (!is_array($tree) || count($tree) === 0) {
+			$this->json_exit(array('code' => 500, 'msg' => '无法读取地区树'));
+		}
+
+		$existing = array();
+
+		foreach ($this->regionRules(self::DENY_TABLE) as $rule) {
+			$existing[$rule['region']] = true;
+		}
+
+		$added = 0;
+		$skipped = 0;
+		$failed = 0;
+
+		foreach ($tree as $continent => $countries) {
+			// 亚洲不封禁：一键预设面向「屏蔽境外访问」的常见场景
+			if ($continent === '亚洲') {
+				continue;
+			}
+
+			if (isset($existing[$continent])) {
+				$skipped++;
+				continue;
+			}
+
+			if ($this->addRegionRule(self::DENY_TABLE, 'deny', array($continent), $continent)) {
+				$added++;
+			}
+			else {
+				$failed++;
+			}
+		}
+
+		// 有规则就必须把封禁表挂到 BEGIN，否则规则不生效
+		if ($added > 0) {
+			$begin = $this->ensureTable(self::BEGIN);
+
+			if ($begin && $this->access->findChain(self::BEGIN, self::DENY_TABLE) == false) {
+				$begin = $this->access->addChain(self::BEGIN, array(
+					'action' => 'table:' . self::DENY_TABLE,
+					'name' => self::DENY_TABLE,
+				));
+			}
+
+			if (!$begin) {
+				audit('geoip', 'addPreset', 'overseas', 'error', array('added' => $added, 'failed' => $failed));
+				$this->json_exit(array('code' => 500, 'msg' => '规则已写入但启用封禁表失败'));
+			}
+
+			apicall('vhost', 'updateVhostSyncseq', array(getRole('vhost')));
+		}
+
+		audit('geoip', 'addPreset', 'overseas', $failed === 0 ? 'success' : 'error', array(
+			'added' => $added,
+			'skipped' => $skipped,
+			'failed' => $failed,
+		));
+
+		if ($failed > 0) {
+			$this->json_exit(array('code' => 500, 'msg' => '部分大洲封禁失败（成功 ' . $added . ' / 失败 ' . $failed . '）'));
+		}
+
+		$this->json_exit(array(
+			'code' => 200,
+			'msg' => '已封禁境外 ' . $added . ' 个大洲' . ($skipped > 0 ? '，已存在 ' . $skipped . ' 个' : ''),
+		));
 	}
 
 	/**
@@ -259,6 +332,36 @@ class GeoipControl extends Control
 	}
 
 	/* ---------------- 私有辅助 ---------------- */
+
+	/**
+	 * 写入一条地区规则（addRegion / addPreset 共用）。
+	 *
+	 * 每段生成一个 acl_header('_geo') + ^段$ 模型，同链多模型为 AND 语义，
+	 * 实现层级精确匹配；详见 addRegion 内的内核实测注释。
+	 *
+	 * @param string $table 目标表
+	 * @param string $mode  deny|allow
+	 * @param array  $path   地区路径段
+	 * @param string $name   规则显示名
+	 * @return bool
+	 */
+	private function addRegionRule($table, $mode, $path, $name)
+	{
+		// 参数形态对齐 response.ctl.php addGzip 的 header/val/regex。
+		$models = array('acl_header' => array());
+
+		foreach ($path as $seg) {
+			$models['acl_header'][] = array(
+				'header' => '_geo',
+				'val' => '^' . preg_quote($seg, '/') . '$',
+				'regex' => 1,
+			);
+		}
+
+		$arr = array('action' => $mode === 'allow' ? 'allow' : 'deny', 'name' => $name);
+
+		return $this->ensureTable($table) && $this->access->addChain($table, $arr, $models);
+	}
 
 	/**
 	 * 探测状态（本请求内 memo；refresh=true 穿透 API 层缓存）

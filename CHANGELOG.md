@@ -27,6 +27,22 @@
 - 新增 `tests/ui-test.sh`（39 项）覆盖资源存在性、主题单一来源、登录页结构、版本号与图表语法。
 
 ### Added
+- 一键自动化开关 / 配置按钮：多节点页新增「自动同步：开 / 关」按钮（显示周期与
+  待重建状态，点击即写入 setting 并收敛 cron）；地区封禁页新增「一键屏蔽境外
+  （亚洲除外）」按钮，一次写入欧洲 / 非洲 / 北美洲 / 南美洲 / 大洋洲 / 南极洲
+  六条封禁规则并自动启用封禁表，已存在的规则幂等跳过。
+- `bin/geo_csv2ipdata.php`：把 MaxMind GeoLite2 Country CSV 转换为 kangle
+  `<mark_geo>` 文本库（`*洲*国家` + IPv4 范围），替换此前提示指向但仓库并不存在的
+  qqwry 转换器；支持 CN/HK/TW/MO 中文名归一化、IPv6 行安全忽略、原子写出。
+- `ep.sh cdn` / `ep.sh dns` 一键入口：可直接执行 `./ep.sh cdn autosync on`、
+  `./ep.sh dns --ensure-guard`，无需在多个脚本间切换。
+- CDN 自动调度：`CdnPrimaryAPI::install_cron()` 生成 `/etc/cron.d/ep_cdn_sync`，
+  每 10 分钟把主节点站点 / 证书 / 缓存策略推送到辅节点；默认开启，无辅节点时自动
+  不建任务。`cronresync` 在容器重建后自动重建该任务，节点增删时即时收敛；
+  新增 `./cdn.sh autosync [on|off|status]` 一键开关与状态查看。
+- DNS 守护自愈：`dns.sh --ensure-guard` 按 `dns.state` 保存的服务器与 search 域
+  重建守护脚本 / systemd timer / cron，并立即执行一次修复漂移；`ep.sh reconcile`
+  第 3 步改为调用自愈（未托管过 DNS 时安全跳过），无需人工重跑 `--set`。
 - 生产环境自动识别与严格安全基线：`lib/security.sh` 新增 `security_env_detect`，
   自动判断宿主机 / 虚拟机 / 容器（含 OpenVZ）与常见云厂商（阿里云、腾讯云、AWS、
   Azure、GCP、华为云），并以 `.install_mode` 或「编排文件 + `.env`」判定为已部署生产环境。

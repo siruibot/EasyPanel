@@ -68,7 +68,7 @@ if ($r === false) {
 }
 
 // 2) 其它单元的定时任务：api 文件存在才调 install_cron（合入前静默跳过）。
-foreach (array('healthprobe', 'certtask', 'remotestorage') as $mod) {
+foreach (array('healthprobe', 'certtask', 'remotestorage', 'cdnPrimary') as $mod) {
 	$api_file = SYS_ROOT . '/api/' . $mod . '.api.php';
 
 	if (!is_file($api_file)) {

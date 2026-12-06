@@ -23,6 +23,7 @@
 #   ./dns.sh --list                           列出预设
 #   ./dns.sh --unlock                         解锁（不改内容）
 #   ./dns.sh --restore                        完整还原到修改前
+#   ./dns.sh --ensure-guard                   自愈：按历史配置重建守护并由 ep.sh reconcile 定期调用
 #   ./dns.sh --no-restart                     不重启 docker（供 install.sh 调用）
 #   ./dns.sh --yes                            非交互
 #
@@ -59,6 +60,7 @@ DO_RESTORE=0
 DO_TEST=0
 DO_DOCTOR=0
 DO_LIST=0
+DO_ENSURE_GUARD=0
 NO_RESTART=0
 JSON=0
 FAMILY="auto"      # auto|4|6|both
@@ -77,6 +79,7 @@ for a in "$@"; do
     --test=*)      DO_TEST=1; TEST_DOMAIN="${a#*=}" ;;
     --doctor)      DO_DOCTOR=1 ;;
     --list)        DO_LIST=1 ;;
+    --ensure-guard) DO_ENSURE_GUARD=1 ;;
     --json)        JSON=1 ;;
     --no-restart)  NO_RESTART=1 ;;
     --yes|-y)      ASSUME_YES=1 ;;
@@ -326,6 +329,83 @@ do_restore() {
   exit 0
 }
 
+# ───────────────────────── 守护脚本 / 定时器（--set 与自愈共用）─────────────────────────
+# 安装 / 更新 systemd timer 或 cron；返回 0 表示至少一种调度方式已就绪。
+guard_timer_install() {
+  local mode="$1"
+  if need_cmd systemctl && [[ -d /etc/systemd/system ]]; then
+    cat > "$GUARD_SERVICE" <<EOF
+[Unit]
+Description=kangle DNS guard ($mode)
+[Service]
+Type=oneshot
+ExecStart=$GUARD_BIN
+EOF
+    cat > "$GUARD_TIMER" <<EOF
+[Unit]
+Description=kangle DNS guard timer
+[Timer]
+OnBootSec=30s
+OnUnitActiveSec=5min
+[Install]
+WantedBy=timers.target
+EOF
+    systemctl daemon-reload >/dev/null 2>&1 || true
+    if systemctl enable --now kangle-dns-guard.timer >/dev/null 2>&1; then
+      # 从 cron 迁移到 systemd 后清理旧 cron，避免同一守卫被执行两次
+      rm -f "$GUARD_CRON" 2>/dev/null || true
+      ok "守护已启用（systemd timer，模式=$mode）"
+      return 0
+    fi
+    warn "systemd timer 启用失败，回退 cron"
+  fi
+  if [[ -d /etc/cron.d ]]; then
+    printf '*/5 * * * * root %s >/dev/null 2>&1\n' "$GUARD_BIN" > "$GUARD_CRON"
+    chmod 644 "$GUARD_CRON" 2>/dev/null || true
+    ok "守护已安装（cron，每 5 分钟，模式=$mode）"
+    return 0
+  fi
+  warn "无 systemd 且无 cron.d，无法安装守护"
+  return 1
+}
+
+# 自愈：按 dns.state 里保存的目标服务器重建守护脚本与定时器。
+# 用于 ep.sh reconcile / 运维巡检，修复「resolv.conf 被 DHCP 改写后无人还原」。
+# 返回：0=已就绪；3=从未用 dns.sh 托管过（跳过）；其他=失败。
+do_ensure_guard() {
+  if [[ ! -f "$STATE_FILE" ]]; then
+    info "未找到 DNS 托管记录，跳过守护自愈"
+    return 3
+  fi
+  local servers="" search="" mode="alert" r
+  # shellcheck disable=SC1090
+  . "$STATE_FILE" 2>/dev/null || true
+  servers="${SERVERS:-}"
+  search="${SEARCH:-}"
+  if [[ -z "$servers" ]]; then
+    warn "DNS 状态文件缺少 SERVERS，无法恢复守护"
+    return 1
+  fi
+  [[ -n "$search" ]] || search="$(dns_current_search "$RESOLV")"
+  # 仍被 chattr +i 锁定时文件无法漂移，用 alert 只告警；否则用 enforce 自动还原。
+  is_locked || mode="enforce"
+  if ! dns_render_guard "$servers" "$mode" "$GUARD_LOG" "$search" | atomic_write "$GUARD_BIN" 0755; then
+    warn "写入守护脚本 $GUARD_BIN 失败"
+    return 1
+  fi
+  guard_timer_install "$mode" || return 1
+  # 立即执行一次：resolv.conf 已漂移时 enforce 会当场还原
+  "$GUARD_BIN" >/dev/null 2>&1 || true
+  # 顺序无关比较：守护按集合判断，state 中的顺序可能与 resolv.conf 不同
+  if [[ "$(printf '%s\n' $servers | sort | tr '\n' ' ')" != \
+        "$(current_servers | tr ' ' '\n' | sort | tr '\n' ' ')" ]]; then
+    warn "守护已安装但 resolv.conf 仍未恢复（当前: $(current_servers)）"
+    return 1
+  fi
+  ok "DNS 守护已就绪（模式=$mode）"
+  return 0
+}
+
 ensure_state_dir
 [[ "$DO_STATUS" -eq 1 ]] && do_status
 [[ "$DO_DOCTOR" -eq 1 ]] && { do_doctor; exit $?; }
@@ -333,6 +413,7 @@ ensure_state_dir
 [[ "$DO_LIST" -eq 1 ]] && do_list
 [[ "$DO_UNLOCK" -eq 1 ]] && do_unlock
 [[ "$DO_RESTORE" -eq 1 ]] && do_restore
+[[ "$DO_ENSURE_GUARD" -eq 1 ]] && { do_ensure_guard; exit $?; }
 
 # ───────────────────────── 选择服务器 ─────────────────────────
 if [[ -n "$SET_NAME" ]]; then
@@ -415,6 +496,8 @@ daemon_json_backup >/dev/null 2>&1 || true
 {
   printf 'TIME="%s"\n' "$(date '+%Y-%m-%d %H:%M:%S')"
   printf 'SERVERS="%s"\n' "$VALID"
+  # 保存 search 域：--ensure-guard 重建守护时需要一并写回，否则自愈会丢内网短域名
+  printf 'SEARCH="%s"\n' "$SEARCH_DOMAINS"
   printf 'PREV_SERVERS="%s"\n' "$PREV_SERVERS"
   printf 'RESOLV_LINK="%s"\n' "$RESOLV_LINK"
   printf 'BACKUP_DIR="%s"\n' "$BK_DIR"
@@ -532,37 +615,7 @@ install_guard() {
     warn "写入守护脚本 $GUARD_BIN 失败（磁盘/权限），跳过守护安装"
     return 1
   fi
-  if need_cmd systemctl && [[ -d /etc/systemd/system ]]; then
-    cat > "$GUARD_SERVICE" <<EOF
-[Unit]
-Description=kangle DNS guard ($mode)
-[Service]
-Type=oneshot
-ExecStart=$GUARD_BIN
-EOF
-    cat > "$GUARD_TIMER" <<EOF
-[Unit]
-Description=kangle DNS guard timer
-[Timer]
-OnBootSec=30s
-OnUnitActiveSec=5min
-[Install]
-WantedBy=timers.target
-EOF
-    systemctl daemon-reload >/dev/null 2>&1 || true
-    if systemctl enable --now kangle-dns-guard.timer >/dev/null 2>&1; then
-      ok "守护已启用（systemd timer，模式=$mode）"
-      return 0
-    fi
-    warn "systemd timer 启用失败，回退 cron"
-  fi
-  if [[ -d /etc/cron.d ]]; then
-    printf '*/5 * * * * root %s >/dev/null 2>&1\n' "$GUARD_BIN" > "$GUARD_CRON"
-    chmod 644 "$GUARD_CRON" 2>/dev/null || true
-    ok "守护已安装（cron，每 5 分钟，模式=$mode）"
-  else
-    warn "无 systemd 且无 cron.d，无法安装守护"
-  fi
+  guard_timer_install "$mode"
 }
 install_guard "$GUARD_MODE"
 

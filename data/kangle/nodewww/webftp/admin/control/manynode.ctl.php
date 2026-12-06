@@ -130,6 +130,8 @@ class ManynodeControl extends control
 		}
 
 		apicall('cdnPrimary', 'sync_node', array($name));
+		/* 新增辅节点后立即落地自动同步 cron（首次即可持续推送，不必等容器重启） */
+		apicall('cdnPrimary', 'install_cron', array());
 		/* 审计入口：辅节点新增/替换（detail 不含 skey 原文） */
 		audit('manynode', 'add', $name, 'success', array('host' => $host, 'port' => $port));
 		return $this->pageList();
@@ -173,6 +175,11 @@ class ManynodeControl extends control
 			echo '<script language=\'javascript\' src=\'?c=manynode&a=syncDelNodeCdn&name=' . rawurlencode($node['name']) . '&skey=' . rawurlencode($node['skey']) . '&host=' . rawurlencode($node['host']) . '&port=' . rawurlencode($node['port']) . '\'></script>';
 		}
 
+		/* 删除最后一个辅节点后回收 cron，避免每 10 分钟空转失败 */
+		if ($return) {
+			apicall('cdnPrimary', 'install_cron', array());
+		}
+
 		/* 审计入口：辅节点删除。host 以 rawurlencode 后的形态入日志
 		 * （与回显 script URL 一致，验收可 grep '%20' 等转义段），不记录 skey 原文 */
 		audit('manynode', 'del', rawurlencode($name), $return ? 'success' : 'error', array('host' => is_array($node) ? rawurlencode($node['host']) : ''));
@@ -185,8 +192,8 @@ class ManynodeControl extends control
 	 */
 	public function pageList()
 	{
-		if ($_REQUEST['local_cdn_name']) {
-			daocall('setting', 'add', array('local_cdn_name', $_REQUEST['local_cdn_name']));
+		if (isset($_REQUEST['local_cdn_name']) && is_scalar($_REQUEST['local_cdn_name']) && trim($_REQUEST['local_cdn_name']) !== '') {
+			daocall('setting', 'add', array('local_cdn_name', trim($_REQUEST['local_cdn_name'])));
 		}
 
 		$local_cdn_name = daocall('setting', 'get', array('local_cdn_name'));
@@ -211,7 +218,46 @@ class ManynodeControl extends control
 		$this->_tpl->assign('page', $page);
 		$this->_tpl->assign('page_count', $page_count);
 		$this->_tpl->assign('list', $list);
+
+		/* 自动同步状态：模板据此渲染「一键开启 / 关闭」按钮 */
+		$sync = apicall('cdnPrimary', 'autoSyncStatus', array());
+
+		if (!is_array($sync)) {
+			$sync = array();
+		}
+
+		$this->_tpl->assign('auto_sync', !empty($sync['enabled']) ? 1 : 0);
+		$this->_tpl->assign('auto_sync_cron', !empty($sync['cron_installed']) ? 1 : 0);
+		$this->_tpl->assign('auto_sync_interval', isset($sync['interval_minutes']) ? intval($sync['interval_minutes']) : 10);
 		return $this->_tpl->display('manynode/pagelist.html');
+	}
+
+	/**
+	 * 一键开关 CDN 自动同步（POST status=1|0）
+	 *
+	 * 开关写入 setting，并立即调用 install_cron / uninstall_cron 收敛
+	 * /etc/cron.d/ep_cdn_sync；容器重建后由 cronresync 自动恢复。
+	 */
+	public function autoSync()
+	{
+		$status = isset($_REQUEST['status']) ? intval($_REQUEST['status']) : -1;
+
+		if ($status !== 0 && $status !== 1) {
+			exit('参数错误');
+		}
+
+		daocall('setting', 'add', array('cdn_auto_sync', $status === 1 ? '1' : '0'));
+		$ok = $status === 1
+			? apicall('cdnPrimary', 'install_cron', array())
+			: apicall('cdnPrimary', 'uninstall_cron', array());
+
+		audit('manynode', 'autoSync', $status === 1 ? 'on' : 'off', $ok ? 'success' : 'error');
+
+		if (!$ok) {
+			$this->_tpl->assign('msg', '自动同步设置失败，请检查容器内 /etc/cron.d 是否可写。');
+		}
+
+		return $this->pageList();
 	}
 
 	/**
@@ -229,6 +275,8 @@ class ManynodeControl extends control
 			foreach ($nodes as $node) {
 				daocall($this->daoname, 'del', array($node['name']));
 			}
+			/* 节点清零后回收自动同步 cron，避免每 10 分钟空转 */
+			apicall('cdnPrimary', 'install_cron', array());
 			$this->_tpl->assign('msg', '已停用多节点：' . count($nodes) . ' 个辅节点已移除。');
 		}
 		else {

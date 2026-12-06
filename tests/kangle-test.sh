@@ -1047,6 +1047,94 @@ grep -Fq 'port = ${port:-22}' "$ROOT/lib/security.sh" \
 # 生产环境自动检测 + 严格安全基线
 has lib/security.sh 'security_env_detect' \
   && ok "security 提供运行环境自动识别" || bad "security 缺少运行环境识别"
+# CDN 自动调度：cron 持久化 + 容器重建自愈 + 节点变更即时收敛
+for pat in 'function install_cron' 'function uninstall_cron' 'ep_cdn_sync'; do
+  has data/kangle/nodewww/webftp/framework/api/cdnPrimary.api.php "$pat" \
+    && ok "CDN 自动同步提供: $pat" || bad "CDN 自动同步缺少: $pat"
+done
+has data/kangle/nodewww/webftp/framework/cronresync.php "'cdnPrimary'" \
+  && ok "cronresync 重建 CDN 自动同步任务" || bad "容器重建后 CDN 同步任务丢失"
+has data/kangle/nodewww/webftp/crontab/cdn_ctl.php "case 'autosync'" \
+  && ok "cdn_ctl 提供 autosync 开关" || bad "cdn_ctl 缺少 autosync"
+has cdn.sh 'autosync' \
+  && ok "宿主 cdn.sh 暴露 autosync" || bad "宿主 cdn.sh 未接线 autosync"
+has data/kangle/nodewww/webftp/admin/control/manynode.ctl.php "apicall('cdnPrimary', 'install_cron'" \
+  && ok "节点增删后立即校准同步任务" || bad "节点增删后同步任务不收敛"
+
+# 一键开关 / 配置按钮（面板侧）
+has data/kangle/nodewww/webftp/admin/control/manynode.ctl.php 'function autoSync' \
+  && ok "CDN 页提供一键自动同步开关" || bad "CDN 页缺少自动同步开关"
+has data/kangle/nodewww/webftp/admin/view/default/manynode/pagelist.html 'a=autoSync' \
+  && ok "CDN 自动同步按钮已接线" || bad "CDN 自动同步按钮未接线"
+has data/kangle/nodewww/webftp/vhost/control/geoip.ctl.php 'function addPreset' \
+  && ok "地区页提供一键屏蔽境外预设" || bad "地区页缺少一键屏蔽境外"
+has data/kangle/nodewww/webftp/vhost/view/default/geoip/form.html 'geo_preset' \
+  && ok "一键屏蔽境外按钮已接线" || bad "一键屏蔽境外按钮未接线"
+
+# Geo CSV → kangle 地区库转换器（真实功能测试）
+if command -v php >/dev/null 2>&1; then
+  _gtmp="$(mktemp -d 2>/dev/null)"
+  if [[ -n "$_gtmp" ]]; then
+    printf '%s\n' \
+      'geoname_id,locale_code,continent_code,continent_name,country_iso_code,country_name,is_in_european_union' \
+      '1814991,zh-CN,AS,亚洲,CN,中国,0' \
+      '2921044,zh-CN,EU,欧洲,DE,德国,0' > "$_gtmp/loc.csv"
+    printf '%s\n' \
+      'network,geoname_id,registered_country_geoname_id,represented_country_geoname_id,is_anonymous_proxy,is_satellite_provider' \
+      '1.2.4.0/24,1814991,1814991,,0,0' \
+      '5.6.7.0/24,2921044,2921044,,0,0' \
+      '2001:db8::/32,2921044,2921044,,0,0' > "$_gtmp/blk.csv"
+    if php "$ROOT/bin/geo_csv2ipdata.php" --blocks="$_gtmp/blk.csv" \
+         --locations="$_gtmp/loc.csv" --output="$_gtmp/out.txt" >/dev/null 2>&1 \
+       && grep -Fq '*亚洲*中国大陆' "$_gtmp/out.txt" \
+       && grep -Fq '1.2.4.0-1.2.4.255' "$_gtmp/out.txt" \
+       && grep -Fq '*欧洲*德国' "$_gtmp/out.txt"; then
+      ok "地区 CSV 转换器生成 mark_geo 文本库"
+    else
+      bad "地区 CSV 转换器输出异常"
+    fi
+    rm -rf "$_gtmp"
+  else
+    bad "无法创建地区转换临时目录"
+  fi
+fi
+
+# DNS 守护自愈：状态保存 search，reconcile 按历史配置重建
+has dns.sh '--ensure-guard' \
+  && ok "dns.sh 提供守护自愈入口" || bad "dns.sh 缺少 --ensure-guard"
+grep -Fq "printf 'SEARCH=\"%s\"\\n'" "$ROOT/dns.sh" \
+  && ok "DNS 状态保存 search 域" || bad "DNS 状态未保存 search，自愈会丢失"
+has ep.sh 'dns.sh --ensure-guard' \
+  && ok "reconcile 自动执行 DNS 守护自愈" || bad "reconcile 未接入 DNS 守护自愈"
+has ep.sh 'exec "$ROOT/cdn.sh"' \
+  && ok "ep.sh 提供 cdn 一键入口" || bad "ep.sh 缺少 cdn 入口"
+has ep.sh 'exec "$ROOT/dns.sh"' \
+  && ok "ep.sh 提供 dns 一键入口" || bad "ep.sh 缺少 dns 入口"
+
+# geo 全量库转换器：MaxMind Country CSV → kangle mark_geo 文本库（真实执行）
+if command -v php >/dev/null 2>&1; then
+  _gt="$(mktemp -d)"
+  printf '%s\n' \
+    'geoname_id,locale_code,continent_code,continent_name,country_iso_code,country_name,is_in_european_union' \
+    '1814991,en,AS,Asia,CN,China,0' \
+    '1814991,zh-CN,AS,亚洲,CN,中国,0' >"$_gt/loc.csv"
+  printf '%s\n' \
+    'network,geoname_id,registered_country_geoname_id,represented_country_geoname_id,is_anonymous_proxy,is_satellite_provider' \
+    '1.2.4.0/24,1814991,1814991,,0,0' \
+    '2001:db8::/32,1814991,1814991,,0,0' >"$_gt/blk.csv"
+  if php "$ROOT/bin/geo_csv2ipdata.php" --blocks="$_gt/blk.csv" \
+       --locations="$_gt/loc.csv" --output="$_gt/out.txt" >/dev/null 2>&1 \
+     && grep -Fq '*亚洲*中国大陆' "$_gt/out.txt" \
+     && grep -Fq '1.2.4.0-1.2.4.255' "$_gt/out.txt"; then
+    ok "geo CSV 转换器生成洲/国标签与 IPv4 范围"
+  else
+    bad "geo CSV 转换器输出异常"
+  fi
+  rm -rf "$_gt"
+else
+  ok "php 未安装，跳过 geo 转换器测试"
+fi
+
 has lib/security.sh 'net.ipv4.tcp_rfc1337 = 1' \
   && ok "严格基线包含 TIME_WAIT 刺杀防护" || bad "严格基线缺少 tcp_rfc1337"
 has lib/security.sh 'kernel.randomize_va_space = 2' \
@@ -1071,6 +1159,10 @@ if command -v php >/dev/null 2>&1; then
            data/kangle/nodewww/webftp/crontab/cdn_ctl.php \
            data/kangle/nodewww/webftp/crontab/sync_cdn.php \
            data/kangle/nodewww/webftp/framework/cronresync.php \
+           data/kangle/nodewww/webftp/framework/api/cdnPrimary.api.php \
+           data/kangle/nodewww/webftp/admin/control/manynode.ctl.php \
+           data/kangle/nodewww/webftp/vhost/control/geoip.ctl.php \
+           bin/geo_csv2ipdata.php \
            data/kangle/bin/apply_all_acme_certs.php; do
     php -l "$ROOT/$f" >/dev/null 2>&1 || { _php_bad=1; echo "  php -l 失败: $f"; }
   done

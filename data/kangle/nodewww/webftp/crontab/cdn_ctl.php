@@ -8,6 +8,7 @@
  *   php cdn_ctl.php sync [节点名]        全量同步；带节点名则只同步该节点
  *   php cdn_ctl.php purge <url> [...]   清理各节点缓存
  *   php cdn_ctl.php health [节点名]      探测节点连通性
+ *   php cdn_ctl.php autosync [on|off]   查看 / 开关每 10 分钟自动同步
  *   php cdn_ctl.php version            面板与 CDN 节点标识
  *
  * 宿主侧请用 ./cdn.sh 包装，避免直接记忆容器路径。
@@ -114,6 +115,7 @@ function cdn_ctl_usage()
 	echo "  sync [节点名]        全量同步（或仅指定节点）\n";
 	echo "  purge <url> [...]   各节点清理缓存\n";
 	echo "  health [节点名]      节点连通性探测\n";
+	echo "  autosync [on|off]   查看 / 开关自动同步（默认每 10 分钟）\n";
 	echo "  version            版本与节点标识\n";
 }
 
@@ -245,6 +247,32 @@ case 'health':
 
 	cdn_ctl_emit(array('success' => $failed === 0, 'failed' => $failed, 'nodes' => $results), $json);
 	exit($failed === 0 ? 0 : 1);
+
+case 'autosync':
+	$action = isset($rest[1]) ? strtolower($rest[1]) : 'status';
+
+	if ($action === 'on' || $action === 'off') {
+		daocall('setting', 'add', array('cdn_auto_sync', $action === 'on' ? '1' : '0'));
+		$ok = $action === 'on'
+			? apicall('cdnPrimary', 'install_cron', array())
+			: apicall('cdnPrimary', 'uninstall_cron', array());
+		$status = apicall('cdnPrimary', 'autoSyncStatus', array());
+		cdn_ctl_emit(array(
+			'success' => (bool) $ok,
+			'action' => $action,
+			'status' => is_array($status) ? $status : array(),
+		), $json);
+		exit($ok ? 0 : 1);
+	}
+
+	if ($action !== 'status') {
+		cdn_ctl_emit(array('success' => false, 'error' => '用法: autosync [on|off|status]'), $json);
+		exit(2);
+	}
+
+	$status = apicall('cdnPrimary', 'autoSyncStatus', array());
+	cdn_ctl_emit(is_array($status) ? $status : array('success' => false), $json);
+	exit(0);
 
 case 'version':
 	cdn_ctl_emit(array(

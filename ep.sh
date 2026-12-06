@@ -10,6 +10,8 @@
 #   ./ep.sh reconcile           幂等收敛：重建系统 cron、恢复自动更新调度、（可选）CDN 全量同步
 #   ./ep.sh reconcile --cdn     同上，并执行一次 CDN 全量同步
 #   ./ep.sh doctor [参数]       转调 tools/doctor.sh
+#   ./ep.sh cdn [参数]          转调 cdn.sh（status / sync / autosync on|off ...）
+#   ./ep.sh dns [参数]          转调 dns.sh（--status / --ensure-guard / --set=...）
 #   ./ep.sh security [参数]     转调 security.sh（安全体检 / BBR / 一键加固）
 #   ./ep.sh site-sync [参数]    转调 site-sync.sh（发布官网 / 差异检查 / 查看结果）
 #   ./ep.sh version             项目 / 面板 / 模式版本
@@ -315,15 +317,25 @@ reconcile_cmd() {
     ok "AUTO_UPDATE=0，跳过"
   fi
 
-  log "3/4 DNS 守护状态（只读）"
-  if ./dns.sh --status --json >"$tmp/dns.json" 2>/dev/null; then
-    if grep -q '"guard":true' "$tmp/dns.json"; then
-      ok "DNS 守护已安装"
+  log "3/4 DNS 守护自愈（按历史配置重建）"
+  if [[ "${EUID:-$(id -u)}" -ne 0 ]]; then
+    # 非 root 无法写 /usr/local/sbin 与系统定时器，退回只读检查
+    if ./dns.sh --status --json 2>/dev/null | grep -q '"guard":true'; then
+      ok "DNS 守护已安装（非 root：仅检查）"
     else
-      warn "DNS 守护未安装；如需锁定请运行 ./dns.sh --set=<preset>"
+      warn "DNS 守护未安装；需 root 运行 ./ep.sh reconcile 或 ./dns.sh --set=<preset>"
     fi
   else
-    warn "无法读取 DNS 状态"
+    local dns_rc=0
+    ./dns.sh --ensure-guard >"$tmp/dns.log" 2>&1 || dns_rc=$?
+    if [[ "$dns_rc" -eq 0 ]]; then
+      ok "DNS 守护已就绪"
+    elif [[ "$dns_rc" -eq 3 ]]; then
+      ok "未启用 DNS 托管，跳过守护自愈"
+    else
+      warn "DNS 守护自愈失败，详见 $tmp/dns.log"
+      failed=$((failed + 1))
+    fi
   fi
 
   log "4/4 平台健康"
@@ -380,6 +392,8 @@ case "$cmd" in
   status)     status_cmd "$@" ;;
   reconcile)  reconcile_cmd "$@" ;;
   doctor)     exec "$ROOT/tools/doctor.sh" "$@" ;;
+  cdn)        exec "$ROOT/cdn.sh" "$@" ;;
+  dns)        exec "$ROOT/dns.sh" "$@" ;;
   security)   exec "$ROOT/security.sh" "$@" ;;
   site-sync|sitesync) exec "$ROOT/site-sync.sh" "$@" ;;
   version)    version_cmd ;;
