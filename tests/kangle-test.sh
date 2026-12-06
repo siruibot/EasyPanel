@@ -444,6 +444,25 @@ grep -Fq 'FILTER_FLAG_IPV6' "$BANIP_CTL" \
 grep -Fq '0 < $expire ? $expire : 0' "$BANIP_CTL" \
   && ok "banip 永久封禁过期时间归一为 0" || bad "banip 过期时间仍可能为负"
 
+# ── 一键批量黑名单 / 白名单 ──────────────────────────────
+grep -Fq 'function addBanipBatch' "$BANIP_CTL" \
+  && ok "黑名单支持一键批量导入" || bad "黑名单缺少批量导入"
+grep -Fq '单次最多导入 500 条' "$BANIP_CTL" \
+  && ok "批量导入有条数上限" || bad "批量导入无上限保护"
+grep -Fq '新增规则后必须让 kangle 重新加载 access 链' "$BANIP_CTL" \
+  && ok "新增黑名单后立即重载 kangle" || bad "新增黑名单不重载，规则可能不生效"
+grep -Fq 'banip_batch' "$ROOT/data/kangle/nodewww/webftp/vhost/view/default/js/banip.js" \
+  && grep -Fq 'ip_batch' "$ROOT/data/kangle/nodewww/webftp/vhost/view/default/banip/addFrom.html" \
+  && ok "黑名单批量导入按钮已接线" || bad "黑名单批量导入按钮未接线"
+WL_CTL="$ROOT/data/kangle/nodewww/webftp/vhost/control/whitelist.ctl.php"
+grep -Fq 'function addBanipBatch' "$WL_CTL" \
+  && ok "白名单支持一键批量导入" || bad "白名单缺少批量导入"
+grep -Fq '0 < $expire ? $expire : 0' "$WL_CTL" \
+  && ok "白名单过期时间归一为 0" || bad "白名单负 life_time 仍会写入"
+grep -Fq 'wl_ip_batch' "$ROOT/data/kangle/nodewww/webftp/vhost/view/default/js/whitelist.js" \
+  && grep -Fq 'wl_ip_batch' "$ROOT/data/kangle/nodewww/webftp/vhost/view/default/whitelist/addFrom.html" \
+  && ok "白名单批量导入按钮已接线" || bad "白名单批量导入按钮未接线"
+
 # ── PHP 8：count(false) 致命错误 ──────────────────────────
 if grep -rEq 'count\(\$[A-Za-z_]+\) < 0' "$ROOT/data/kangle/nodewww/webftp"; then
   bad "仍存在 count(...) < 0（返回 false 时 PHP 8 抛 TypeError）"
@@ -1162,6 +1181,8 @@ if command -v php >/dev/null 2>&1; then
            data/kangle/nodewww/webftp/framework/api/cdnPrimary.api.php \
            data/kangle/nodewww/webftp/admin/control/manynode.ctl.php \
            data/kangle/nodewww/webftp/vhost/control/geoip.ctl.php \
+           data/kangle/nodewww/webftp/vhost/control/banip.ctl.php \
+           data/kangle/nodewww/webftp/vhost/control/whitelist.ctl.php \
            bin/geo_csv2ipdata.php \
            data/kangle/bin/apply_all_acme_certs.php; do
     php -l "$ROOT/$f" >/dev/null 2>&1 || { _php_bad=1; echo "  php -l 失败: $f"; }

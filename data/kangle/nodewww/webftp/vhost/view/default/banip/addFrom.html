@@ -32,6 +32,15 @@
   </div>
       </form>
 
+      <div class="form-group">
+        <label>批量导入</label>
+        <div class="controls">
+          <textarea id="ip_batch" rows="3" placeholder="每行一个 IP 或网段，最多 500 条；支持换行 / 逗号 / 分号 / 空格分隔"></textarea>
+          <span class="help-text">自动去重、跳过非法项；点「一键导入」后立即启用黑名单，无需再点开关</span>
+          <input type='button' onclick='banip_batch();' value='一键导入并启用' class="btn btn-danger" />
+        </div>
+      </div>
+
       <div class="ep-table-responsive"><table class="table ep-mt-4">
         <thead>
           <tr>

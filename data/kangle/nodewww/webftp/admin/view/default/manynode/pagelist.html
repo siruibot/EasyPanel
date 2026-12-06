@@ -11,7 +11,7 @@
           <input type="hidden" name="status" value="{{if $auto_sync}}0{{else}}1{{/if}}">
           <button type="submit" class="btn btn-sm {{if $auto_sync}}btn-secondary{{else}}btn-success{{/if}}">
             <i data-lucide="{{if $auto_sync}}pause{{else}}play{{/if}}"></i>
-            自动同步：{{if $auto_sync}}已开启（{{$auto_sync_interval}} 分钟）{{if !$auto_sync_cron}} · 待重建{{/if}}{{else}}已关闭{{/if}}
+            自动同步：{{if $auto_sync}}已开启（{{$auto_sync_interval}} 分钟）{{if $auto_sync_cron==0}} · 待重建{{/if}}{{else}}已关闭{{/if}}
           </button>
         </form>
         <form action="?c=manynode&a=toggle" method="post" style="display:inline;margin-left:8px;" onsubmit="return confirm('确认停用多节点？将移除全部辅节点，此操作不可撤销。');">

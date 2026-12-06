@@ -147,7 +147,81 @@ class BanipControl extends Control
 			exit('增加失败');
 		}
 
+		/* 新增规则后必须让 kangle 重新加载 access 链，否则面板显示已拉黑但实际不生效 */
+		apicall('vhost', 'updateVhostSyncseq', array(getRole('vhost')));
 		exit('成功');
+	}
+
+	/**
+	 * 一键批量导入 IP / 网段到黑名单。
+	 *
+	 * 支持换行、逗号、分号、空格分隔；自动去重并跳过非法项，单次上限 500 条，
+	 * 避免粘贴大段日志/情报列表时产生过多链导致 kangle 重载超时。
+	 * 导入即自动启用黑名单表（BEGIN 挂载），无需再点开关。
+	 */
+	public function addBanipBatch()
+	{
+		$raw = (isset($_REQUEST['ips']) && is_scalar($_REQUEST['ips'])) ? strval($_REQUEST['ips']) : '';
+		$items = preg_split('/[\s,;]+/', trim($raw), -1, PREG_SPLIT_NO_EMPTY);
+
+		if (empty($items)) {
+			exit('请粘贴至少一个 IP 或网段');
+		}
+
+		if (count($items) > 500) {
+			exit('单次最多导入 500 条，请分批操作');
+		}
+
+		$this->addTable(DENY_BANIP_TABLE);
+		$this->addTable(BEGIN);
+
+		if ($this->access->findChain(BEGIN, DENY_BANIP_TABLE) == false) {
+			$this->access->addChain(BEGIN, array('action' => ACTION, 'name' => DENY_BANIP_TABLE));
+		}
+
+		$ok = 0;
+		$bad = array();
+		$seen = array();
+
+		foreach ($items as $ip) {
+			if (isset($seen[$ip])) {
+				continue;
+			}
+			$seen[$ip] = true;
+
+			if (!$this->checkIp($ip)) {
+				$bad[] = $ip;
+				continue;
+			}
+
+			$models = array('acl_src' => array('ip' => $ip));
+			$arr = array('action' => 'deny', 'expire' => 0);
+
+			if ($this->access->addChain(DENY_BANIP_TABLE, $arr, $models)) {
+				$ok++;
+			}
+			else {
+				$bad[] = $ip;
+			}
+		}
+
+		apicall('vhost', 'updateVhostSyncseq', array(getRole('vhost')));
+		audit('banip', 'addBanipBatch', getRole('vhost'), $ok > 0 ? 'success' : 'error', array(
+			'ok' => $ok,
+			'bad' => count($bad),
+		));
+
+		$msg = '成功导入 ' . $ok . ' 条';
+
+		if (!empty($bad)) {
+			$msg .= '，失败 ' . count($bad) . ' 条：' . implode(' ', array_slice($bad, 0, 10));
+
+			if (count($bad) > 10) {
+				$msg .= ' ...';
+			}
+		}
+
+		exit($msg);
 	}
 
 	public function delBanip()
@@ -228,6 +302,8 @@ class BanipControl extends Control
 			exit('增加失败');
 		}
 
+		/* 同 IP 黑名单：新增 URL 规则后立即让 kangle 重载 */
+		apicall('vhost', 'updateVhostSyncseq', array(getRole('vhost')));
 		exit('成功');
 	}
 

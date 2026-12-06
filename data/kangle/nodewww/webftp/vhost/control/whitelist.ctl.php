@@ -175,7 +175,7 @@ class WhitelistControl extends Control
 
 	public function addBanip()
 	{
-		$ip = trim($_REQUEST['ip']);
+		$ip = (isset($_REQUEST['ip']) && is_scalar($_REQUEST['ip'])) ? trim(strval($_REQUEST['ip'])) : '';
 
 		if (!$ip) {
 			exit('IP地址不能为空');
@@ -202,7 +202,8 @@ class WhitelistControl extends Control
 		$models['acl_src'] = array('ip' => $ip);
 		$arr = array();
 		$arr['action'] = ALLOW_ACTION;
-		$arr['expire'] = $expire ? $expire : $lifetime;
+		/* 负的 life_time 不能原样写入 expire：内核会把负值当异常过期时间 */
+		$arr['expire'] = 0 < $expire ? $expire : 0;
 
 		if (!$this->access->addChain(ALLOW_BANIP_TABLE, $arr, $models)) {
 			audit('whitelist', 'addBanip', $ip, 'error', array('reason' => $this->lastError()));
@@ -212,6 +213,75 @@ class WhitelistControl extends Control
 		audit('whitelist', 'addBanip', $ip, 'success', array('lifetime' => $lifetime));
 		apicall('vhost', 'updateVhostSyncseq', array(getRole('vhost')));
 		exit('成功');
+	}
+
+	/**
+	 * 一键批量导入 IP / 网段到白名单（放行）。
+	 *
+	 * 与黑名单批量导入一致：换行/逗号/分号/空格分隔、去重、跳过非法项、
+	 * 单次上限 500 条；导入即自动启用白名单链（allow 先于 deny 命中）。
+	 */
+	public function addBanipBatch()
+	{
+		$raw = (isset($_REQUEST['ips']) && is_scalar($_REQUEST['ips'])) ? strval($_REQUEST['ips']) : '';
+		$items = preg_split('/[\s,;]+/', trim($raw), -1, PREG_SPLIT_NO_EMPTY);
+
+		if (empty($items)) {
+			exit('请粘贴至少一个 IP 或网段');
+		}
+
+		if (count($items) > 500) {
+			exit('单次最多导入 500 条，请分批操作');
+		}
+
+		if (!$this->ensureEnabled(ALLOW_BANIP_TABLE)) {
+			audit('whitelist', 'addBanipBatch', getRole('vhost'), 'error', array('reason' => '启用白名单失败'));
+			exit('启用IP白名单失败：不能增加链');
+		}
+
+		$ok = 0;
+		$bad = array();
+		$seen = array();
+
+		foreach ($items as $ip) {
+			if (isset($seen[$ip])) {
+				continue;
+			}
+			$seen[$ip] = true;
+
+			if (!apicall('whitelist', 'validateIp', array($ip))) {
+				$bad[] = $ip;
+				continue;
+			}
+
+			$models = array('acl_src' => array('ip' => $ip));
+			$arr = array('action' => ALLOW_ACTION, 'expire' => 0);
+
+			if ($this->access->addChain(ALLOW_BANIP_TABLE, $arr, $models)) {
+				$ok++;
+			}
+			else {
+				$bad[] = $ip;
+			}
+		}
+
+		apicall('vhost', 'updateVhostSyncseq', array(getRole('vhost')));
+		audit('whitelist', 'addBanipBatch', getRole('vhost'), $ok > 0 ? 'success' : 'error', array(
+			'ok' => $ok,
+			'bad' => count($bad),
+		));
+
+		$msg = '成功导入 ' . $ok . ' 条';
+
+		if (!empty($bad)) {
+			$msg .= '，失败 ' . count($bad) . ' 条：' . implode(' ', array_slice($bad, 0, 10));
+
+			if (count($bad) > 10) {
+				$msg .= ' ...';
+			}
+		}
+
+		exit($msg);
 	}
 
 	public function delBanip()

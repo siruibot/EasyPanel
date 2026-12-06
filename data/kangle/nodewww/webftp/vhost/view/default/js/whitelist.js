@@ -23,6 +23,25 @@ function wl_ip_add()
 		}
 	});
 }
+function wl_ip_batch()
+{
+	var ips = $("#wl_ip_batch").val();
+	if ($.trim(ips) == ""){
+		return alert("请粘贴至少一个 IP 或网段");
+	}
+	$.ajax({
+		type:'post',
+		url:'?c=whitelist&a=addBanipBatch',
+		data:{ips:ips},
+		success:function(msg) {
+			alert(msg);
+			window.location.reload();
+		},
+		complete: function(msg){
+			show_sync();
+		}
+	});
+}
 function wl_url_add()
 {
 	var url = $("#url").val();

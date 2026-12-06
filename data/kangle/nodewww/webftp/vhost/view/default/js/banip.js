@@ -20,6 +20,25 @@ function banip_add()
 		}
 	});
 }
+function banip_batch()
+{
+	var ips = $("#ip_batch").val();
+	if ($.trim(ips) == ""){
+		return alert("请粘贴至少一个 IP 或网段");
+	}
+	$.ajax({
+		type:'post',
+		url:'?c=banip&a=addBanipBatch',
+		data:{ips:ips},
+		success:function(msg) {
+			alert(msg);
+			window.location.reload();
+		},
+		complete: function(msg){
+			show_sync();
+		}
+	});
+}
 function banurl_add()
 {
 	var url = $("#url").val();
