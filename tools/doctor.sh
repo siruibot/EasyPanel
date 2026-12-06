@@ -47,6 +47,18 @@ else
   bad "未找到 docker"
 fi
 
+DAEMON_OK=0
+if command -v docker >/dev/null 2>&1; then
+  if docker info >/dev/null 2>&1; then
+    DAEMON_OK=1
+    ok "docker daemon 运行中"
+  else
+    # daemon 未启动时后续 docker inspect 全部失败，若不先区分，
+    # 会把「Docker 停机」误报成「kangle/mysql 容器不存在」，误导排查方向。
+    bad "docker daemon 未运行（容器检查将跳过，请先 systemctl start docker）"
+  fi
+fi
+
 DC=""
 if docker compose version >/dev/null 2>&1; then
   DC="docker compose"
@@ -90,7 +102,7 @@ fi
 
 # ───────────────────────── 容器健康 ─────────────────────────
 sec "容器状态"
-if [[ -n "$DC" ]] && command -v docker >/dev/null 2>&1; then
+if [[ -n "$DC" ]] && command -v docker >/dev/null 2>&1 && [[ "$DAEMON_OK" -eq 1 ]]; then
   CONTAINERS="kangle mysql8"
   [[ "$MODE" == "cdn" ]] && CONTAINERS="kangle"
   # add_php.sh 生成的额外 PHP 容器（phpfpm-phpXX）不体检时，
@@ -113,12 +125,12 @@ if [[ -n "$DC" ]] && command -v docker >/dev/null 2>&1; then
     esac
   done
 else
-  warn "跳过：docker 不可用"
+  warn "跳过：docker daemon 不可用"
 fi
 
 # ───────────────────────── 面板运行时 ─────────────────────────
 sec "面板运行时"
-if docker inspect kangle >/dev/null 2>&1 \
+if [[ "$DAEMON_OK" -eq 1 ]] && docker inspect kangle >/dev/null 2>&1 \
    && [[ "$(docker inspect --format '{{.State.Running}}' kangle 2>/dev/null)" == "true" ]]; then
   # 镜像内置 PHP 可能是 /usr/bin/php74 或 /usr/bin/php（历史镜像 / 自定义构建），
   # 与 entrypoint、healthcheck 的探测口径保持一致，避免误报。
