@@ -183,6 +183,8 @@ grep -Fq '备份清单缺失' "$ROOT/dns.sh" \
   && ok "dns --restore 无备份时 fail-closed" || bad "dns --restore 无备份仍会解锁并谎报成功"
 grep -Fq '未检测到 cron 守护进程' "$ROOT/dns.sh" \
   && ok "dns 守护识别 cron 守护进程缺失" || bad "dns 守护在无 cron 时仍报已就绪"
+grep -Fq '"$(guard_active && echo true || echo false)"' "$ROOT/dns.sh" \
+  && ok "dns 状态按调度真实性上报守护" || bad "dns 状态仅凭脚本存在上报守护"
 
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"

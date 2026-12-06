@@ -128,6 +128,18 @@ chattr_supported() {
   [[ "$ok" -eq 1 ]]
 }
 
+# 守护是否「真实生效」：脚本存在 + 至少一种调度真正会执行
+# （systemd timer 运行中，或 cron 配置存在且系统装有 cron/crond）。
+# 仅凭脚本文件存在就报「已安装」会让巡检误以为 DNS 漂移一定被还原。
+guard_active() {
+  [[ -f "$GUARD_BIN" ]] || return 1
+  if need_cmd systemctl && systemctl is-active --quiet kangle-dns-guard.timer 2>/dev/null; then
+    return 0
+  fi
+  [[ -f "$GUARD_CRON" ]] || return 1
+  need_cmd crond || need_cmd cron
+}
+
 do_list() {
   local n d v4 v6
   echo "可用预设："
@@ -178,7 +190,8 @@ do_doctor() {
   local ipv6="否"; dns_has_ipv6 && ipv6="是"
   local dot="否"; dns_supports_dot && dot="可用"
   local guard_state="未安装"
-  [[ -f "$GUARD_BIN" ]] && guard_state="已安装"
+  if guard_active; then guard_state="已安装（调度正常）"
+  elif [[ -f "$GUARD_BIN" ]]; then guard_state="已安装（调度未生效）"; fi
   echo "DNS 体检"
   echo "  当前服务器: ${cur:-（无）}"
   echo "  IPv6 可用: $ipv6    DoT 能力: $dot"
@@ -216,7 +229,7 @@ do_status() {
   if [[ "$JSON" -eq 1 ]]; then
     printf '{"resolv":"%s","link":"%s","servers":"%s","search":"%s","locked":%s,"guard":%s,"managers":{"resolved":%s,"networkmanager":%s,"netplan":%s,"ifcfg":%s,"ifupdown":%s,"suse":%s,"cloudinit":%s},"ipv6":%s,"docker_dns":"%s"}\n' \
       "$(dns_json_escape "$RESOLV")" "$(dns_json_escape "$link")" "$(dns_json_escape "$cur")" "$(dns_json_escape "$search")" \
-      "$(is_locked && echo true || echo false)" "$([[ -f "$GUARD_BIN" ]] && echo true || echo false)" \
+      "$(is_locked && echo true || echo false)" "$(guard_active && echo true || echo false)" \
       "$DNS_MGR_RESOLVED" "$DNS_MGR_NM" "$DNS_MGR_NETPLAN" "$DNS_MGR_IFCFG" "$DNS_MGR_IFUPDOWN" "$DNS_MGR_SUSE" "$DNS_MGR_CLOUDINIT" \
       "$(dns_has_ipv6 && echo true || echo false)" "$(dns_json_escape "$(daemon_json_get dns 2>/dev/null || true)")"
     exit 0
@@ -227,7 +240,13 @@ do_status() {
   for s in $cur; do echo "    nameserver $s"; done
   [[ -n "$search" ]] && echo "    search $search"
   echo "  锁定: $(is_locked && echo '是（chattr +i）' || echo 否)"
-  echo "  守护: $( [[ -f "$GUARD_BIN" ]] && echo "已安装" || echo 未安装 )"
+  if guard_active; then
+    echo "  守护: 已安装"
+  elif [[ -f "$GUARD_BIN" ]]; then
+    echo "  守护: 已安装（调度未生效，守护不会运行）"
+  else
+    echo "  守护: 未安装"
+  fi
   if need_cmd systemctl && systemctl is-active --quiet kangle-dns-guard.timer 2>/dev/null; then
     echo "    定时器: systemd 运行中"
   elif [[ -f "$GUARD_CRON" ]]; then

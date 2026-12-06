@@ -46,7 +46,12 @@ else
   }
 fi
 STATE_DIR="${STATE_DIR:-/var/lib/kangle-net}"
-mkdir -p "$STATE_DIR" 2>/dev/null || STATE_DIR="$PROJECT_DIR/.state"
+# 递归创建失败（非 root / 只读 /var/lib）时回落到项目内 .state，并确保目录存在；
+# 否则下面的锁文件重定向会因父目录缺失而失败，非 root 调用会得到无解释的退出。
+if ! { mkdir -p "$STATE_DIR" 2>/dev/null && [[ -w "$STATE_DIR" ]]; }; then
+  STATE_DIR="$PROJECT_DIR/.state"
+  mkdir -p "$STATE_DIR" 2>/dev/null || true
+fi
 
 LOCK_FILE="$STATE_DIR/auto-update.lock"
 STATUS_FILE="$STATE_DIR/auto-update.status"

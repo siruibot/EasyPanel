@@ -79,8 +79,11 @@ done
 
 confirm() {
   [[ "$YES" -eq 1 ]] && return 0
-  local ans
-  read -r -p "$1 [y/N]: " ans
+  local ans=""
+  # 非交互（stdin 关闭 / CI）时 read 返回非 0；必须兜底为「否」。
+  # 否则 set -u 会在下一行读取未赋值的 ans 时报 unbound variable，
+  # 表现为带本地改动跑升级时直接异常退出，而不是给出「已取消升级」。
+  read -r -p "$1 [y/N]: " ans || true
   [[ "$ans" =~ ^[Yy]$ ]]
 }
 

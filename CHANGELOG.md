@@ -7,6 +7,15 @@
 ## [Unreleased]
 
 ### Fixed
+- `upgrade.sh` 的 `confirm()` 在非交互 stdin（CI / `</dev/null`）下不再崩溃：原实现
+  `local ans` 未初始化且 `read` 失败未兜底，`set -u` 会直接报 `ans: unbound variable`，
+  现在按「否」处理并正常给出取消提示。
+- `site-sync.sh` / `auto-update.sh` 的 `STATE_DIR` 回落到项目内 `.state` 时会真正创建目录：
+  原先只改变量名不建目录，后续 `exec 9>` 打不开锁文件，`set -e` 让脚本静默退出
+  （非 root 发布 / 状态查询表现为「执行了却没有任何输出与结果」）。
+- `dns.sh --status` / `--doctor` 按调度真实性上报守护状态：原先只要守护脚本存在就报
+  「已安装」，即使 systemd timer 未运行、cron 未安装也给出虚假安全感；现在区分
+  「调度正常」与「调度未生效」，`ep.sh reconcile` 的非 root 巡检也随之准确。
 - `lib/dns.sh` 的 IPv6 校验改为结构校验：原先只做字符集与 `::` 数量检查，
   `:::`、`12345::1`、9 组地址、`1::2:` 等非法写法都会被放行并写入
   `resolv.conf`，直接导致解析失败；现在逐组校验位数与组数，非法输入在落盘前被拒绝。

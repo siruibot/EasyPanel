@@ -73,6 +73,12 @@ has auto-update.sh '自动更新已开启但未安装调度' \
   && ok "自动更新状态校验调度真实性" || bad "状态只读 .env 会误报已启用"
 has ep.sh 'reconcile_failed' \
   && ok "status 读取 reconcile 最近结果" || bad "reconcile 结果只写不读"
+grep -Fq 'read -r -p "$1 [y/N]: " ans || true' "$ROOT/upgrade.sh" \
+  && ok "非交互取消升级不会因 unbound variable 崩溃" || bad "upgrade confirm 未兜底 read 失败"
+grep -Fq 'STATE_DIR="$PROJECT_DIR/.state"' "$ROOT/site-sync.sh" \
+  && ok "site-sync 状态目录回落并创建" || bad "site-sync 回落目录未创建"
+grep -Fq 'STATE_DIR="$PROJECT_DIR/.state"' "$ROOT/auto-update.sh" \
+  && ok "auto-update 状态目录回落并创建" || bad "auto-update 回落目录未创建"
 has ep.sh '"reconcile": {' \
   && ok "status --json 暴露 reconcile 状态" || bad "status JSON 缺 reconcile"
 grep -Fq 'STATE_DIR="$ROOT/.state"' "$ROOT/ep.sh" \

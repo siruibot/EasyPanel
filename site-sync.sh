@@ -42,7 +42,12 @@ else
 fi
 
 STATE_DIR="${STATE_DIR:-/var/lib/kangle-net}"
-mkdir -p "$STATE_DIR" 2>/dev/null || STATE_DIR="$PROJECT_DIR/.state"
+# 回落到项目内 .state 时必须真正创建：否则后面 exec 9> 打不开锁文件，
+# set -e 会让脚本静默退出，表现为「执行了却什么都没发布」。
+if ! { mkdir -p "$STATE_DIR" 2>/dev/null && [[ -w "$STATE_DIR" ]]; }; then
+  STATE_DIR="$PROJECT_DIR/.state"
+  mkdir -p "$STATE_DIR" 2>/dev/null || true
+fi
 LOCK_FILE="$STATE_DIR/site-sync.lock"
 STATUS_FILE="$STATE_DIR/site-sync.status"
 BACKUP_DIR="$STATE_DIR/site-sync-backups"
