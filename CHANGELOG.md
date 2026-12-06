@@ -12,6 +12,12 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
+- `install.sh` 写 `.env` 失败即中止：原先 `atomic_write` 失败仍打印「.env 已生成」，
+  随后 compose 因缺少 env_file 启动失败，用户却在摘要里看到安装完成与密码。
+- `install.sh` 对显式 `--dns-set` 的结果如实上报：原先 dns.sh 失败只留一条 warn，
+  摘要完全不提，用户以为 DNS 已按预设设置并锁定；现在摘要标注「未完成」。
+- `make backup` 在容器停不下来时明确告知是热备份：此前静默继续，用户误以为
+  拿到了 MySQL 一致性快照（与 upgrade.sh 的告警口径对齐）。
 - `lib/panel.sh` 的 `genpass` 补尝试上限与 `openssl` 兜底：`/dev/urandom` 不可读时
   原先会无限循环，一键安装直接卡死且无输出；两者都不可用时 fail-closed。
 - `uninstall.sh` 删除 systemd / cron 调度文件改为 `|| true` 兜底：`/etc` 只读时

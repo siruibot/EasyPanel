@@ -557,6 +557,16 @@ grep -Fq 'openssl rand -hex 16' "$ROOT/lib/panel.sh" \
 grep -Fq 'Docker 守护进程未运行，跳过容器 / 网络 / 镜像清理' "$ROOT/uninstall.sh" \
   && ok "卸载在 Docker 未运行时不再虚报容器/网络已移除" \
   || bad "docker-down 时仍报告容器与网络已移除"
+grep -Fq '写入 .env 失败（磁盘空间不足或权限异常）' "$ROOT/install.sh" \
+  && ok ".env 写入失败会中止安装（不再假报已生成）" \
+  || bad ".env 写失败仍打印「已生成」并继续"
+grep -Fq 'DNS 可能未按 --dns-set=' "$ROOT/install.sh" \
+  && grep -Fq 'DNS 设置: ' "$ROOT/install.sh" \
+  && ok "--dns-set 失败在摘要中如实反映" \
+  || bad "显式指定的 DNS 设置失败仅留 warn，摘要不提"
+grep -Fq '本次为热备份，MySQL 数据一致性无法完全保证' "$ROOT/Makefile" \
+  && ok "make backup 热备份会明确告警" \
+  || bad "容器停不下来仍静默生成热备份"
 
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"

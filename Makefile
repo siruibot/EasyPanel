@@ -46,6 +46,8 @@ backup: ## 离线一致性备份（短暂停机 + 完整性校验）
 			echo "无法停止容器，已放弃备份（避免生成不一致快照）"; \
 			$$dc $$files up -d >/dev/null 2>&1 || true; \
 			exit 1; \
+		else \
+			echo "警告：容器停止失败（可能 Docker 守护进程异常），本次为热备份，MySQL 数据一致性无法完全保证"; \
 		fi; \
 	fi; \
 	rc=0; \

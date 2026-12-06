@@ -444,6 +444,9 @@ os_preflight
 DOCKER_REPO=""
 DOCKER_RELEASEVER=""
 MIRROR_BASE=""
+# 显式指定 --dns-set 时记录真实结果：换源可以「尽力而为」，但用户明确要求
+# 设置的 DNS 若失败，必须在安装摘要里如实反映，不能只留一条容易被刷掉的 warn。
+DNS_STEP_DONE=0
 
 run_mirror_step() {
   if [[ "$HAVE_COMMON" -ne 1 ]]; then
@@ -485,7 +488,11 @@ run_dns_step() {
   # 二次确认会读不到输入而按默认「否」取消，表现为静默跳过 DNS 设置却报安装成功。
   [[ "$NONINTERACTIVE" -eq 1 || ! -t 0 ]] && args+=(--yes)
   log "设置并锁定 DNS（预设: $DNS_SET）..."
-  "$PROJECT_DIR/dns.sh" "${args[@]}" || warn "dns.sh 未完全成功，已忽略并继续安装"
+  if "$PROJECT_DIR/dns.sh" "${args[@]}"; then
+    DNS_STEP_DONE=1
+  else
+    warn "dns.sh 未完全成功，DNS 可能未按 --dns-set=$DNS_SET 生效；可手动重跑 ./dns.sh --set=$DNS_SET"
+  fi
 }
 
 run_mirror_step
@@ -711,7 +718,8 @@ if [[ -f "$PROJECT_DIR/.env" ]]; then
     warn "无法备份原 .env（继续生成新配置；如有自定义变量请提前另存）"
   fi
 fi
-write_env_file <<EOF
+write_env_file_status=0
+write_env_file <<EOF || write_env_file_status=1
 # 由 install.sh 生成 — $(date '+%Y-%m-%d %H:%M:%S')
 # kangle 管理员 / easypanel 后台管理员（同一凭证）
 KANGLE_ADMIN_PASSWORD="$KANGLE_PASS"
@@ -756,6 +764,10 @@ SITE_SYNC_KEEP="$SITE_SYNC_KEEP"
 # 「.env 缺少模板变量」检查不再对全新安装产生永久性误报。
 EP_SESSION_IDLE=7200
 EOF
+# .env 是 compose 的 env_file 来源：写失败（磁盘满 / 权限）时若仍打印「已生成」，
+# 随后的 compose up 会因缺少 .env 直接失败，用户拿到的摘要却显示安装完成。
+[[ "$write_env_file_status" -eq 0 && -s "$PROJECT_DIR/.env" ]] \
+  || die "写入 .env 失败（磁盘空间不足或权限异常），已中止安装"
 ok ".env 已生成（权限 600）"
 
 # ───────────────────────── 生成 node.cfg.php（C3 / SEC-13/15）────────────────────────
@@ -920,6 +932,9 @@ echo -e "  \033[1;32m安装完成\033[0m"
 echo "=================================================================="
 echo -e "  安装模式: \033[1;32m$INSTALL_MODE\033[0m $( [[ "$INSTALL_MODE" == "cdn" ]] && echo "（仅 CDN，不装网站环境）" || echo "（全量：面板 + 网站环境）" )"
 echo "  编排文件: $MAIN_COMPOSE"
+if [[ -n "$DNS_SET" ]]; then
+  echo "  DNS 设置: $( [[ "$DNS_STEP_DONE" -eq 1 ]] && echo "已应用（$DNS_SET）" || echo "未完成（可运行 ./dns.sh --set=$DNS_SET 重试）" )"
+fi
 echo "  自动更新: $( [[ "$AUTO_UPDATE_ON" -eq 1 ]] && echo "已启用（每日 $AUTO_UPDATE_TIME）" || echo "未启用" )"
 if [[ -n "$SITE_SYNC_TARGET" ]]; then
   echo "  官网发布: $([[ "$SITE_SYNC_DONE" -eq 1 ]] && echo "已发布到 $SITE_SYNC_TARGET" || echo "未完成（可运行 ./site-sync.sh 重试）")"
