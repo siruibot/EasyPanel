@@ -1633,6 +1633,17 @@ grep -Fq '写入 zone 文件不完整' "$ROOT/data/kangle/nodewww/webftp/framewo
   && ok "bind zone / named 配置短写会明确失败" \
   || bad "bind 配置短写仍提示保存成功，DNS 无法加载"
 
+grep -Fq '从节点同步失败' "$ROOT/data/kangle/nodewww/webftp/framework/api/bind.api.php" \
+  && grep -Fq 'if (!$this->rndcReload()) {' "$ROOT/data/kangle/nodewww/webftp/framework/api/bind.api.php" \
+  && grep -Fq 'if (!$this->writeZoneFile($domain, false)) {' "$ROOT/data/kangle/nodewww/webftp/framework/api/bind.api.php" \
+  && ok "bind 写入/重载/从节点同步失败均不再虚报成功" \
+  || bad "bind 的 reload 或主从同步失败仍返回成功"
+
+grep -Fq '合并文件落盘失败' "$ROOT/data/kangle/nodewww/webftp/framework/api/filemanager.api.php" \
+  && grep -Fq '$n !== strlen($buf)' "$ROOT/data/kangle/nodewww/webftp/framework/api/filemanager.api.php" \
+  && ok "分片合并短写/落盘失败会中止上传" \
+  || bad "分片合并短写仍提示上传完成"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

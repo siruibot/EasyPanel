@@ -701,21 +701,38 @@ class FilemanagerApi extends API
 			while (!feof($in)) {
 				$buf = fread($in, 8192);
 
-				if ($buf === false || fwrite($out, $buf) === false) {
+				if ($buf === false) {
 					fclose($in);
 					fclose($out);
 					@unlink($tmpOut);
 					$this->cleanupDir($tmpDir);
-					return $this->fail('分片合并写入失败');
+					return $this->fail('分片读取失败');
 				}
 
-				$bytes += strlen($buf);
+				// 磁盘满时 fwrite 返回已写字节数而非 false，原实现只判 false，
+				// 合并出的文件被静默截断，rename 后仍提示「上传完成」。
+				$n = @fwrite($out, $buf);
+
+				if ($n === false || $n !== strlen($buf)) {
+					fclose($in);
+					fclose($out);
+					@unlink($tmpOut);
+					$this->cleanupDir($tmpDir);
+					return $this->fail('分片合并写入失败（磁盘空间不足？）');
+				}
+
+				$bytes += $n;
 			}
 
 			fclose($in);
 		}
 
-		fclose($out);
+		// fclose 失败通常意味着缓冲区落盘失败（磁盘满），此时合并结果不可信。
+		if (!fclose($out)) {
+			@unlink($tmpOut);
+			$this->cleanupDir($tmpDir);
+			return $this->fail('合并文件落盘失败（磁盘空间不足？）');
+		}
 
 		if (!@rename($tmpOut, $target)) {
 			@unlink($tmpOut);

@@ -394,10 +394,20 @@ class BindAPI extends API
 			return false;
 		}
 		fclose($fp);
-		$this->rndcReload();
-		if ($master == null) {
-			apicall("dnssync", "syncAllNOdeDns", array());
+
+		// 配置已改写但 reload 失败时，named 仍按旧配置运行，界面却提示成功。
+		if (!$this->rndcReload()) {
+			return false;
 		}
+
+		if ($master == null) {
+			// 主节点配置成功但下发从节点失败时，从节点解析长期停留在旧记录。
+			if (!apicall("dnssync", "syncAllNOdeDns", array())) {
+				$this->setErrorMsg("主节点配置已更新，但从节点同步失败");
+				return false;
+			}
+		}
+
 		return true;
 	}
 	public function getBindDir()
@@ -473,7 +483,10 @@ class BindAPI extends API
 		if (!file_exists($domain_dir)) {
 			mkdir($domain_dir, 448, true);
 		}
-		$this->writeZoneFile($domain, false);
+		// zone 文件写入失败时仍继续写配置会返回成功，域名已入库但解析记录缺失。
+		if (!$this->writeZoneFile($domain, false)) {
+			return false;
+		}
 		return $this->writeDomainConfig();
 	}
 	/**

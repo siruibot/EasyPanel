@@ -95,6 +95,13 @@
   原实现吞掉每个 `unlink` 失败并返回 `true`，残留的旧 `.002/.003` 会与新下载的
   `.001` 混在一起被 7z 解压，恢复出损坏数据；现返回真实清理结果，`restoreMysqlInc`
   与 `wgetFtpfile()` 在清理失败时明确中止。
+- `framework/api/bind.api.php` 不再忽略解析生效结果：`writeDomainConfig()` 在
+  `rndc reload` 失败、向从节点 `syncAllNOdeDns` 失败时返回失败（原先界面提示保存
+  成功但 named 仍跑旧配置 / 从节点停留在旧记录）；`domainAdd()` 也检查 zone 文件
+  是否写入成功，避免域名入库而解析记录缺失。
+- `framework/api/filemanager.api.php` 分片合并校验每段 `fwrite` 长度与 `fclose`
+  结果：磁盘满时原实现只判 `false`，合并出的文件被截断却照常 rename 并提示
+  「上传完成」。
 - `framework/api/webapp.api.php` 修复 XML 解析死循环：遍历 `childNodes` 时遇到
   空白文本节点 `continue` 却不递增下标，远端返回带格式化缩进的 XML 会让接口在
   `while (true)` 中挂死直到超时；同时缺 `<result>` 节点时明确失败而非致命错误。
