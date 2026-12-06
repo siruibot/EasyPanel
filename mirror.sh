@@ -86,9 +86,11 @@ OS_MAJOR="${OS_VERSION%%.*}"; OS_MAJOR="${OS_MAJOR:-0}"
 
 CODENAME=""
 command -v lsb_release >/dev/null 2>&1 && CODENAME="$(lsb_release -cs 2>/dev/null || true)"
-# lsb_release 缺失时（最小化安装常见）从 /etc/os-release 的 UBUNTU_CODENAME / DEBIAN_* 兜底
+# lsb_release 缺失时（最小化安装常见）从 /etc/os-release 兜底。
+# Debian 的 os-release 只有 VERSION_CODENAME（没有 DEBIAN_CODENAME），
+# 漏读会让代号为空，apply_deb 写出没有 suite 的坏源。
 if [[ -z "$CODENAME" ]]; then
-  CODENAME="${UBUNTU_CODENAME:-${DEBIAN_CODENAME:-}}"
+  CODENAME="${UBUNTU_CODENAME:-${DEBIAN_CODENAME:-${VERSION_CODENAME:-}}}"
 fi
 
 # 复用 lib/os.sh 的家族识别，避免与安装脚本出现两份逻辑漂移
@@ -191,12 +193,35 @@ apply_deb() {
     warn "未找到可用的 apt 源（已尝试: ${cands[*]}）"
     return 1
   fi
+  # 没有代号就无法拼出合法 suite；继续写只会得到「deb ... / main」坏源并让 apt 彻底不可用。
+  if [[ -z "$CODENAME" ]]; then
+    warn "无法确定发行版代号（lsb_release / os-release 均未提供），已中止换源"
+    return 1
+  fi
   ok "选定 apt 源: $chosen"
 
   sec_base="$(deb_security_base "$chosen")"
 
   local sl=/etc/apt/sources.list
   backup_path "$sl" >/dev/null 2>&1 || true
+
+  # deb822 系统（Debian 12 / Ubuntu 24.04）默认没有 sources.list，源在
+  # /etc/apt/sources.list.d/*.sources。只追加 sources.list 会让旧（已失效的）官方源
+  # 继续生效：apt-get update 仍 404 → 回滚删新文件 → EOL 系统始终修不好。
+  # 因此把 *.sources 备份后临时停用，成功后保持停用，回滚时再恢复。
+  local deb822_disabled=() f
+  if [[ ! -f "$sl" ]]; then
+    for f in /etc/apt/sources.list.d/*.sources; do
+      [[ -f "$f" ]] || continue
+      backup_path "$f" >/dev/null 2>&1 || true
+      if mv "$f" "$f.kangle-disabled" 2>/dev/null; then
+        deb822_disabled+=("$f")
+      fi
+    done
+    if [[ ${#deb822_disabled[@]} -gt 0 ]]; then
+      log "已停用 deb822 源 ${#deb822_disabled[@]} 个（备份见 ${STATE_DIR}），改用 sources.list"
+    fi
+  fi
 
   # 清理旧的标记块，保证幂等
   if [[ -f "$sl" ]] && grep -q '### BEGIN kangle-mirror ###' "$sl" 2>/dev/null; then
@@ -223,10 +248,14 @@ apply_deb() {
   else
     lines+=("deb $opt $chosen/ $CODENAME main contrib non-free")
     lines+=("deb $opt $chosen/ $CODENAME-updates main contrib non-free")
-    if probe_deb "$sec_base" "$CODENAME/updates"; then
+    # Debian 10 及更早用 <codename>/updates，11 起改为 <codename>-security；
+    # 只认旧写法会让 bullseye 及之后的 EOL 系统丢掉安全源。
+    if probe_deb "$sec_base" "$CODENAME-security"; then
+      lines+=("deb $opt $sec_base/ $CODENAME-security main")
+    elif probe_deb "$sec_base" "$CODENAME/updates"; then
       lines+=("deb $opt $sec_base/ $CODENAME/updates main")
     else
-      lines+=("# 安全源不可用（$CODENAME/updates），已省略")
+      lines+=("# 安全源不可用（$CODENAME-security / $CODENAME/updates），已省略")
     fi
   fi
   lines+=("### END kangle-mirror ###")
@@ -249,6 +278,10 @@ apply_deb() {
       rm -f /etc/apt/sources.list 2>/dev/null || true
     fi
   fi
+  # 恢复本次停用的 deb822 源，保证「回滚 = 系统源与执行前完全一致」。
+  for f in ${deb822_disabled[@]+"${deb822_disabled[@]}"}; do
+    mv -f "$f.kangle-disabled" "$f" 2>/dev/null || true
+  done
   return 1
 }
 
@@ -691,6 +724,17 @@ do_restore() {
       warn "还原 /etc/yum.repos.d 失败（权限 / 磁盘？）"
     fi
   fi
+  # 换源时停用的 deb822 源（*.sources.kangle-disabled）在还原时一并恢复，
+  # 保证 --restore 后系统源与执行前完全一致。
+  local _d
+  for _d in /etc/apt/sources.list.d/*.sources.kangle-disabled; do
+    [[ -f "$_d" ]] || continue
+    if mv -f "$_d" "${_d%.kangle-disabled}" 2>/dev/null; then
+      ok "已恢复 $(basename "${_d%.kangle-disabled}")"; ok_any=1
+    else
+      warn "恢复 ${_d%.kangle-disabled} 失败，请手动改名"
+    fi
+  done
   # daemon_json_del 对「键不存在」也返回 0，必须先确认确实配置过，避免虚报已移除。
   if [[ -s "$DAEMON_JSON" ]] && [[ -n "$(daemon_json_get "registry-mirrors" 2>/dev/null || true)" ]]; then
     if daemon_json_del "registry-mirrors" >/dev/null 2>&1; then

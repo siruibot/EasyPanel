@@ -12,6 +12,14 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
+- `mirror.sh` 支持 deb822 源并保证可回滚：Debian 12 / Ubuntu 24.04 默认没有
+  `/etc/apt/sources.list`，只追加新文件会让旧（EOL）官方源继续生效，`apt-get update`
+  仍失败并回滚，系统永远修不好；现在备份后临时停用 `*.sources`，成功保持停用、
+  失败与 `--restore` 时恢复。
+- `mirror.sh` Debian 代号回退 `VERSION_CODENAME` 并在为空时中止换源：最小化 Debian
+  没有 `lsb_release`，原实现会写出没有 suite 的 `deb ... / main` 坏源。
+- `mirror.sh` 安全源套件名兼容 Debian 11+：`<codename>-security` 优先、旧版
+  `<codename>/updates` 兜底，避免 EOL 后安全更新源被整体省略。
 - `lib/common.sh` `daemon_json_get` 改用 `io.open`：python2 的内置 `open` 不支持
   `encoding` 关键字，异常被 `except` 吞掉 → CentOS 7（仅 python2）上读取 daemon.json
   永远返回空，调用方会误判键不存在。

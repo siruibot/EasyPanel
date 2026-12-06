@@ -121,6 +121,12 @@ grep -Fq 'restore_latest "$src"' "$ROOT/mirror.sh" \
   && ok "mirror 还原复用安全原语（目录失败可回退）" || bad "mirror 还原仍先删后建，mv 失败会丢系统源"
 grep -Fq '确认找到可用归档源后才禁用 mirrorlist' "$ROOT/mirror.sh" \
   && ok "mirror 先确认归档源再禁用 mirrorlist" || bad "mirror 可能注释掉 mirrorlist 却未写入新源（yum 无源可用）"
+grep -Fq 'DEBIAN_CODENAME:-${VERSION_CODENAME:-}' "$ROOT/mirror.sh" \
+  && ok "mirror 读取 Debian VERSION_CODENAME" || bad "最小化 Debian 换源写出无 suite 的坏源"
+grep -Fq 'kangle-disabled' "$ROOT/mirror.sh" \
+  && ok "mirror 处理 deb822 源并可回滚" || bad "Debian 12 换源只写 sources.list，旧源仍生效"
+grep -Fq 'CODENAME-security' "$ROOT/mirror.sh" \
+  && ok "mirror 支持 Debian bullseye 起的安全源命名" || bad "Debian 11+ EOL 后丢安全源"
 grep -Fq '脚本缺失、仓库被改坏或' "$ROOT/uninstall.sh" \
   && ok "卸载无条件清理自动更新调度" || bad "auto-update.sh 异常时调度会残留"
 grep -Fq '[[ "$SITE_SYNC_SOURCE" == /* ]] && _site_src="$SITE_SYNC_SOURCE"' "$ROOT/install.sh" \
