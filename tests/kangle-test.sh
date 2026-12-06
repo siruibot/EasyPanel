@@ -1653,6 +1653,15 @@ grep -Fq '写入证书文件不完整' "$ROOT/data/kangle/nodewww/webftp/admin/c
   && ok "面板证书下发校验完整长度并清理残片" \
   || bad "acmessl 证书短写仍按成功下发"
 
+grep -Fq '证书写入失败（目录权限或磁盘空间不足）' "$ROOT/data/kangle/nodewww/webftp/vhost/control/ssl.ctl.php" \
+  && grep -Fq '!== strlen($certificate_key)' "$ROOT/data/kangle/nodewww/webftp/vhost/control/ssl.ctl.php" \
+  && ok "站点证书/私钥 fopen 或短写失败会清理残片" \
+  || bad "站点证书 fopen 失败/短写仍提示保存成功"
+
+grep -Fq '$written === strlen($content) && $closed' "$ROOT/data/kangle/nodewww/webftp/vhost/control/webftp.ctl.php" \
+  && ok "在线编辑校验写入长度与 fclose" \
+  || bad "在线编辑短写仍提示编辑成功"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

@@ -124,11 +124,15 @@ class WebftpControl extends Control
 			exit('不能打开文件:' . $file);
 		}
 
-		if (fwrite($fp, $content)) {
+		// 磁盘满时 fwrite 返回已写字节数而非 false，原实现 `if (fwrite())`
+		// 会把截断的文件当作「编辑成功」；同时补上 fclose 落盘结果。
+		$written = fwrite($fp, $content);
+		$closed = fclose($fp);
+
+		if ($written === strlen($content) && $closed) {
 			exit('编辑成功');
 		}
 
-		fclose($fp);
 		exit('编辑失败');
 	}
 

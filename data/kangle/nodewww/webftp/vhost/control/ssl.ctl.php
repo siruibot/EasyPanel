@@ -120,20 +120,39 @@ class SslControl extends Control
 			@unlink($key_file);
 		}else{
 
+			// fopen 失败 / 磁盘满短写原先被静默跳过，旧证书残留或新证书被截断，
+			// 页面仍提示「保存成功」，443 端口实际握手失败。
+			$write_ok = true;
 			$fp = @fopen($crt_file, 'wb');
-			$fp2 = @fopen($key_file, 'wb');
 
-			if ($fp) {
-				fwrite($fp, $certificate);
-				fclose($fp);
+			if (!$fp) {
+				$write_ok = false;
+			}
+			else if (fwrite($fp, $certificate) !== strlen($certificate) || !fclose($fp)) {
+				$write_ok = false;
+			}
+			else {
 				@chmod($crt_file, 0644);
 			}
 
-			if ($fp2) {
-				fwrite($fp2, $certificate_key);
-				fclose($fp2);
+			$fp2 = @fopen($key_file, 'wb');
+
+			if (!$fp2) {
+				$write_ok = false;
+			}
+			else if (fwrite($fp2, $certificate_key) !== strlen($certificate_key) || !fclose($fp2)) {
+				$write_ok = false;
+			}
+			else {
 				// 私钥位于站点根目录且可能被 Web 直接访问，必须仅属主可读。
 				@chmod($key_file, 0600);
+			}
+
+			if (!$write_ok) {
+				@unlink($crt_file);
+				@unlink($key_file);
+				change_to_super();
+				exit("<script language='javascript'>alert('证书写入失败（目录权限或磁盘空间不足），已清理残片，请重试');history.go(-1);</script>");
 			}
 
 			apicall('vhost', 'setSystemFile', array(
@@ -317,20 +336,39 @@ class SslControl extends Control
 			@unlink($key_file);
 		}else{
 
+			// fopen 失败 / 磁盘满短写原先被静默跳过，旧证书残留或新证书被截断，
+			// 页面仍提示「保存成功」，443 端口实际握手失败。
+			$write_ok = true;
 			$fp = @fopen($crt_file, 'wb');
-			$fp2 = @fopen($key_file, 'wb');
 
-			if ($fp) {
-				fwrite($fp, $certificate);
-				fclose($fp);
+			if (!$fp) {
+				$write_ok = false;
+			}
+			else if (fwrite($fp, $certificate) !== strlen($certificate) || !fclose($fp)) {
+				$write_ok = false;
+			}
+			else {
 				@chmod($crt_file, 0644);
 			}
 
-			if ($fp2) {
-				fwrite($fp2, $certificate_key);
-				fclose($fp2);
+			$fp2 = @fopen($key_file, 'wb');
+
+			if (!$fp2) {
+				$write_ok = false;
+			}
+			else if (fwrite($fp2, $certificate_key) !== strlen($certificate_key) || !fclose($fp2)) {
+				$write_ok = false;
+			}
+			else {
 				// 私钥位于站点根目录且可能被 Web 直接访问，必须仅属主可读。
 				@chmod($key_file, 0600);
+			}
+
+			if (!$write_ok) {
+				@unlink($crt_file);
+				@unlink($key_file);
+				change_to_super();
+				exit("<script language='javascript'>alert('证书写入失败（目录权限或磁盘空间不足），已清理残片，请重试');history.go(-1);</script>");
 			}
 
 			apicall('vhost', 'setSystemFile', array(
