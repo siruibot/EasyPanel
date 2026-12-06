@@ -1442,6 +1442,18 @@ grep -Fq '常驻 MySQL 容器未能启动，数据库当前不可用' "$ROOT/lib
   && ok "常驻 MySQL 启动失败不再误报口令问题" \
   || bad "容器未启动仍报「口令仍无法连接」，误导排查方向"
 
+grep -Fq '无法写入计划任务文件 ' "$ROOT/data/kangle/nodewww/webftp/framework/api/cron.api.php" \
+  && ok "站点 cron XML 写失败不再返回成功" \
+  || bad "cron XML 写不进去仍报保存成功，任务永不生效"
+
+grep -Fq '计划任务文件写入不完整' "$ROOT/data/kangle/nodewww/webftp/framework/api/cron.api.php" \
+  && ok "站点 cron XML 校验写入字节数" \
+  || bad "cron XML 短写被忽略"
+
+grep -Fq '无法删除系统计划任务 ' "$ROOT/data/kangle/nodewww/webftp/framework/api/cron.api.php" \
+  && ok "系统 cron 删除失败回读并报错" \
+  || bad "ep_sync_flow 删除失败仍报成功"
+
 grep -Fq 'php simplexml extension unavailable' "$ROOT/kangle/healthcheck.sh" \
   && ok "健康检查区分 simplexml 缺失与 XML 损坏" \
   || bad "缺 simplexml 时误报 config.xml 损坏，触发无意义重启"

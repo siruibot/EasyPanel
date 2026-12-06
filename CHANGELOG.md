@@ -12,6 +12,12 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
+- `cron.api.php` 站点计划任务同步不再虚报成功：写 `cron_<vhost>.xml` 时 `fopen`
+  失败（只读/权限）与 `fwrite` 短写原先都被忽略并返回 true，面板显示保存成功但
+  任务永不生效；现校验写入字节数与 `fclose`，失败 setLastError 并返回 false。
+- `cron.api.php` 删除计划任务失败会回读并报错：`delAll()` / `sync()` 不再忽略
+  `unlink` 结果，`unixdel()` 也改为返回布尔值——残留 cron 文件会让已删除的任务
+  继续执行，而面板此前甚至因返回 null 误报失败。
 - `lib/mysql.sh` 重置 SQL 写失败不再让数据库持续停机：写入临时 `reset.sql` 失败时
   脚本处于 `set -e` 会直接退出，而常驻 `mysql8` 已被 stop；现捕获失败、清理临时目录
   并调用 `mysql_resume_resident` 拉回常驻容器。

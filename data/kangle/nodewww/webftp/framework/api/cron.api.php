@@ -112,8 +112,26 @@ class CronAPI extends API
 	public function delAll($vhost)
 	{
 		daocall('cron', 'delAll', array($vhost));
-		$filename = $GLOBALS['safe_dir'] . 'cron.d/cron_' . $vhost . '.xml';
-		@unlink($filename);
+		return $this->unlinkCronFile($vhost);
+	}
+
+	/**
+	 * 删除站点 cron XML 并回读：只读挂载 / 权限异常时 unlink 会静默失败，
+	 * 残留文件会让「已删除」的计划任务继续被 kangle 执行。
+	 */
+	private function unlinkCronFile($vhost)
+	{
+		$file = $this->getFilename($vhost);
+
+		if (is_file($file)) {
+			@unlink($file);
+
+			if (is_file($file)) {
+				setLastError('无法删除计划任务文件 ' . $file);
+				return false;
+			}
+		}
+
 		return true;
 	}
 
@@ -132,16 +150,14 @@ class CronAPI extends API
 			$user = daocall('vhost', 'getVhost', array($vhost));
 
 			if (!$user) {
-				@unlink($this->getFilename($vhost));
-				return true;
+				return $this->unlinkCronFile($vhost);
 			}
 		}
 
 		$crons = daocall('cron', 'get', array($vhost));
 
 		if (!$crons) {
-			@unlink($this->getFilename($vhost));
-			return true;
+			return $this->unlinkCronFile($vhost);
 		}
 
 		$str = "<config>\r\n";
@@ -191,16 +207,27 @@ class CronAPI extends API
 		}
 
 		$str .= "</config>\r\n<!--cron_file_is_ok-->";
-		$fp = @fopen($this->getFilename($vhost), 'wb');
+		$file = $this->getFilename($vhost);
+		$fp = @fopen($file, 'wb');
 
 		if ($fp === false) {
-			mkdir($GLOBALS['safe_dir'] . 'cron.d');
-			$fp = @fopen($this->getFilename($vhost), 'wb');
+			@mkdir($GLOBALS['safe_dir'] . 'cron.d');
+			$fp = @fopen($file, 'wb');
 		}
 
-		if ($fp) {
-			fwrite($fp, $str);
-			fclose($fp);
+		if ($fp === false) {
+			// 写不进去时任务不会生效；原实现仍返回 true，面板显示保存成功。
+			setLastError('无法写入计划任务文件 ' . $file);
+			return false;
+		}
+
+		$written = @fwrite($fp, $str);
+		$closed = @fclose($fp);
+
+		// 短写（磁盘满）时 fwrite 返回字节数而非 false，必须比对长度。
+		if ($written !== strlen($str) || !$closed) {
+			setLastError('计划任务文件写入不完整 ' . $file);
+			return false;
 		}
 
 		return true;
@@ -293,10 +320,10 @@ class CronAPI extends API
 		}
 
 		$cronfile = $cron_dir . $name;
-		$fp = fopen($cronfile, 'wt');
+		$fp = @fopen($cronfile, 'wt');
 
 		if ($fp === false) {
-			echo 'cann\'t open file : ' . $cronfile . "\n";
+			setLastError('无法写入系统计划任务 ' . $cronfile);
 			return false;
 		}
 
@@ -305,8 +332,15 @@ class CronAPI extends API
 		$msg .= "HOME=/\n";
 		$msg .= '*/' . $cron['step'] . ' * * * * root /usr/bin/php74 -c /vhs/kangle/ext/tpl_php74/php-templete.ini ' . $cron['cmd'];
 		$msg .= "\n";
-		fwrite($fp, $msg);
-		fclose($fp);
+		// 短写同样要让调用方知道：残缺的 cron 行不会执行任务。
+		$written = @fwrite($fp, $msg);
+		$closed = @fclose($fp);
+
+		if ($written !== strlen($msg) || !$closed) {
+			setLastError('系统计划任务写入不完整 ' . $cronfile);
+			return false;
+		}
+
 		return true;
 	}
 
@@ -320,7 +354,19 @@ class CronAPI extends API
 
 	private function unixdel($name)
 	{
-		unlink('/etc/cron.d/ep_sync_flow');
+		$file = '/etc/cron.d/ep_sync_flow';
+
+		if (is_file($file)) {
+			@unlink($file);
+
+			// 回读：残留的 ep_sync_flow 会继续按 5 分钟周期执行流量同步。
+			if (is_file($file)) {
+				setLastError('无法删除系统计划任务 ' . $file);
+				return false;
+			}
+		}
+
+		return true;
 	}
 }
 
