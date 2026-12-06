@@ -350,7 +350,7 @@ security_apply() {
   {
     printf 'TIME=%s\n' "$(date '+%Y-%m-%d %H:%M:%S')"
     printf 'SYSCTL=%s\n' "$(security_sysctl_applied && echo applied || echo failed)"
-    printf 'BBR=%s\n' "$([[ "$bbr_rc" -eq 0 ]] && echo active || echo skipped)"
+    printf 'BBR=%s\n' "$([[ "$bbr_rc" -eq 0 ]] && echo active || { [[ "${BBR_SUPPORTED:-0}" -eq 1 ]] && echo failed || echo skipped; })"
     printf 'FAIL2BAN=%s\n' "$f2b_state"
     printf 'FIREWALL=%s\n' "$fw_state"
   } | atomic_write "$SECURITY_STATUS_FILE" 0644 || warn "写入安全状态 $SECURITY_STATUS_FILE 失败（磁盘/权限）"

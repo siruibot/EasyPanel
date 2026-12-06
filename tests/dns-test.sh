@@ -242,6 +242,13 @@ if command -v python3 >/dev/null 2>&1; then
   fi
 fi
 
+grep -Fq '未安装 dig / nslookup，跳过逐服务器探测' "$ROOT/dns.sh" \
+  && ok "dns --test 缺探测工具时不误报失败" \
+  || bad "无 dig/nslookup 时 --test 返回失败，监控会误报 DNS 故障"
+grep -Fq '备份 $DAEMON_JSON 失败（磁盘/权限），已中止' "$ROOT/dns.sh" \
+  && ok "dns --set 在 daemon.json 备份失败时 fail-closed" \
+  || bad "daemon.json 备份失败仍继续改 DNS，原自定义配置无法还原"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

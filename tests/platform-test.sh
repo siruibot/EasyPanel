@@ -510,6 +510,10 @@ grep -q 'Content-Security-Policy' "$ROOT/official-web/.htaccess" \
 grep -q 'Strict-Transport-Security' "$ROOT/official-web/.htaccess" \
   && ok "官网配置 HSTS" || bad "官网缺少 HSTS"
 
+grep -Fq '已跳过写入以避免无法还原原配置' "$ROOT/lib/common.sh" \
+  && ok "daemon.json 备份失败时跳过写入（可还原性优先）" \
+  || bad "备份失败仍写 daemon.json，用户自定义配置可能丢失"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

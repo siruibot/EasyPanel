@@ -168,7 +168,7 @@ probe_server() {   # $1=server $2=domain
 }
 
 do_test() {
-  local d="${TEST_DOMAIN:-$HTTP_PROBE_DOMAIN}" servers ok=0 fail=0 rc
+  local d="${TEST_DOMAIN:-$HTTP_PROBE_DOMAIN}" servers ok=0 fail=0 skip=0 rc
   servers="$(current_servers)"
   [[ -n "$servers" ]] || servers="$(dns_preset_servers alidns auto)"
   echo "DNS 探测（域名: $d）"
@@ -176,11 +176,17 @@ do_test() {
     probe_server "$s" "$d"; rc=$?
     case "$rc" in
       0) echo "  ✓ $s"; ok=$((ok + 1)) ;;
-      2) echo "  ? $s（无 dig/nslookup，无法逐服务器探测）" ;;
+      # 2=缺少 dig/nslookup：工具缺失不等于 DNS 故障，不能据此返回失败，
+      # 否则最小化系统上的监控轮询会一直误报「DNS 不可用」（与 --doctor 口径一致）。
+      2) echo "  ? $s（无 dig/nslookup，无法逐服务器探测）"; skip=$((skip + 1)) ;;
       *) echo "  ✗ $s"; fail=$((fail + 1)) ;;
     esac
   done
   echo "  可解析: $ok    失败: $fail"
+  if [[ "$ok" -eq 0 && "$fail" -eq 0 && "$skip" -gt 0 ]]; then
+    echo "  未安装 dig / nslookup，跳过逐服务器探测"
+    return 0
+  fi
   [[ "$ok" -gt 0 ]]
 }
 
@@ -607,7 +613,12 @@ PREV_SERVERS="$(current_servers)"
 SEARCH_DOMAINS="$(dns_current_search "$RESOLV")"
 RESOLV_LINK=""
 [[ -L "$RESOLV" ]] && RESOLV_LINK="$(readlink "$RESOLV" 2>/dev/null || true)"
-daemon_json_backup >/dev/null 2>&1 || true
+# daemon.json 备份失败时中止：--restore 只会删除 dns 键，若原文件本就有用户
+# 自定义 dns（如内网解析），改完就再也拿不回来；备份都写不下说明磁盘/权限异常，
+# 此时更不该继续改系统 DNS。
+if ! daemon_json_backup >/dev/null 2>&1; then
+  die "备份 $DAEMON_JSON 失败（磁盘/权限），已中止，未修改任何 DNS 配置"
+fi
 {
   printf 'TIME="%s"\n' "$(date '+%Y-%m-%d %H:%M:%S')"
   printf 'SERVERS="%s"\n' "$VALID"

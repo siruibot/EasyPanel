@@ -217,7 +217,11 @@ daemon_json_init() {
 daemon_json_backup() {
   [[ -s "$DAEMON_JSON" ]] || return 0
   local ts; ts="$(date '+%Y%m%d-%H%M%S')"
-  cp -a "$DAEMON_JSON" "${DAEMON_JSON}.bak.$ts" 2>/dev/null || true
+  # cp 失败必须回传：调用方需要据此决定是继续写 daemon.json（之后无法还原原配置）
+  # 还是中止；历史实现无论成败都返回 0。
+  if ! cp -a "$DAEMON_JSON" "${DAEMON_JSON}.bak.$ts" 2>/dev/null; then
+    return 1
+  fi
   echo "${DAEMON_JSON}.bak.$ts"
 }
 
@@ -228,7 +232,11 @@ daemon_json_set() {
   local key="$1" val="$2" tool tmp
 
   daemon_json_init || return 1
-  daemon_json_backup >/dev/null 2>&1 || true
+  # 备份失败则不写：daemon.json 可能已有用户自定义配置，写入后无法还原。
+  if ! daemon_json_backup >/dev/null 2>&1; then
+    warn "备份 $DAEMON_JSON 失败（磁盘/权限），已跳过写入以避免无法还原原配置"
+    return 1
+  fi
 
   tool="$(ensure_json_tool)" || return 1
 

@@ -12,6 +12,14 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
+- `dns.sh --test` 在缺少 dig / nslookup 时不再返回失败：原先 `ok=0` 直接判定失败，
+  最小化系统上的监控轮询会一直误报「DNS 不可用」；现在与 `--doctor` 同口径，工具缺失
+  视为跳过并返回 0。
+- `dns.sh --set` 与 `daemon_json_set` 在 `/etc/docker/daemon.json` 备份失败时 fail-closed：
+  原实现忽略 `cp` 失败继续改写，而 `--restore` 只删除 `dns` 键，用户原有的自定义 DNS
+  配置再也拿不回来；现在备份失败即中止写入。
+- `security.sh --apply` 状态文件区分 BBR「失败」与「内核不支持」：支持 BBR 但
+  sysctl / 持久化写入失败的场景原先记为 `BBR=skipped`，巡检/监控看不到真实失败。
 - `uninstall.sh` 回读项目网络删除结果：原实现只 `inspect` 字面量 `kangle_net`，
   克隆目录改名后实际网络是 `<前缀>_kangle_net`，删除失败也会报「容器与项目网络已移除」；
   现在列出全部匹配网络并回读，残留时给出具体名称与手动命令。

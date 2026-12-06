@@ -222,6 +222,10 @@ if command -v python3 >/dev/null 2>&1; then
   fi
 fi
 
+grep -Fq 'echo failed || echo skipped' "$ROOT/lib/security.sh" \
+  && ok "安全状态文件区分 BBR 失败与内核不支持" \
+  || bad "BBR 写入失败仍记 skipped，监控看不到真实失败"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1
