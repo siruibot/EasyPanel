@@ -80,12 +80,13 @@ class SessionControl extends Control
 		$img_width = $number * 25;
 		$display_str = '123456789abcdefghijkmnpqrstuvwxyz';
 
-		if ($_REQUEST['action'] == 'init') {
+		if (isset($_REQUEST['action']) && $_REQUEST['action'] == 'init') {
 			$i = 0;
 			$str = '';
 
 			while ($i < $number) {
-				$str .= $display_str[rand() % strlen($display_str)];
+				// 验证码字符同样使用 CSPRNG，避免可预测随机序列
+				$str .= $display_str[function_exists('random_int') ? random_int(0, strlen($display_str) - 1) : rand() % strlen($display_str)];
 				++$i;
 			}
 

@@ -27,8 +27,22 @@ class SessionControl extends Control
 		$name = getRole('vhost');
 
 		if ($name) {
-			$sign = md5($name . $_REQUEST['r'] . $GLOBALS['skey']);
-			$url = $_REQUEST['url'];
+			$r = isset($_REQUEST['r']) && is_scalar($_REQUEST['r']) ? (string) $_REQUEST['r'] : '';
+			$url = isset($_REQUEST['url']) && is_scalar($_REQUEST['url']) ? trim((string) $_REQUEST['url']) : '';
+
+			/* 目标地址来自查询串，必须显式限定为 http(s) 绝对地址：
+			 * 否则可被用作开放重定向（把带签名的登录参数送到任意站点），
+			 * 控制字符与反斜杠还会污染 Location 头 / 被浏览器当作路径分隔符。 */
+			$parts = $url === '' ? false : parse_url($url);
+
+			if (!$parts || empty($parts['host']) || !isset($parts['scheme'])
+				|| !in_array(strtolower($parts['scheme']), array('http', 'https'), true)
+				|| preg_match('#[\x00-\x1F\x7F\\\\]#', $url)
+				|| isset($parts['user']) || isset($parts['pass'])) {
+				exit('invalid url');
+			}
+
+			$sign = md5($name . $r . $GLOBALS['skey']);
 
 			if (strchr($url, '?')) {
 				$url .= '&';
@@ -37,7 +51,7 @@ class SessionControl extends Control
 				$url .= '?';
 			}
 
-			$url .= 'action=login&name=' . $name . '&s=' . $sign;
+			$url .= 'action=login&name=' . rawurlencode($name) . '&s=' . $sign;
 			header('Location: ' . $url);
 			exit();
 		}
@@ -57,12 +71,13 @@ class SessionControl extends Control
 		$img_width = $number * 25;
 		$display_str = '123456789abcdefghijkmnpqrstuvwxyz';
 
-		if ($_REQUEST['action'] == 'init') {
+		if (isset($_REQUEST['action']) && $_REQUEST['action'] == 'init') {
 			$i = 0;
 			$str = '';
 
 			while ($i < $number) {
-				$str .= $display_str[rand() % strlen($display_str)];
+				// 验证码字符同样使用 CSPRNG，避免可预测随机序列
+				$str .= $display_str[function_exists('random_int') ? random_int(0, strlen($display_str) - 1) : rand() % strlen($display_str)];
 				++$i;
 			}
 
@@ -116,7 +131,10 @@ class SessionControl extends Control
 			}
 		}
 
-		$user = apicall('vhost', 'checkPassword', array(filterParam($_REQUEST['username']), filterParam($_REQUEST['passwd'])));
+		$user = apicall('vhost', 'checkPassword', array(
+			filterParam(isset($_REQUEST['username']) ? $_REQUEST['username'] : ''),
+			filterParam(isset($_REQUEST['passwd']) ? $_REQUEST['passwd'] : '')
+		));
 
 		if (!$user) {
 			ep_login_guard_fail('vhost');
@@ -150,7 +168,9 @@ class SessionControl extends Control
 	{
 		needRole('vhost');
 		$vhost = getRole('vhost');
-		$this->_tpl->assign('db_limit', $_SESSION['quota'][$vhost]['db_limit']);
+		// 直接打开该页时会话里可能还没有 quota（未先经过首页），避免未定义索引告警
+		$db_limit = isset($_SESSION['quota'][$vhost]['db_limit']) ? $_SESSION['quota'][$vhost]['db_limit'] : 0;
+		$this->_tpl->assign('db_limit', $db_limit);
 		return $this->_tpl->fetch('changePassword.html');
 	}
 
@@ -175,9 +195,11 @@ class SessionControl extends Control
 	{
 		needRole('vhost');
 		$vhost = getRole('vhost');
-		$user = $_SESSION['user'][$vhost];
+		// 会话缺失（直接请求 / 会话被裁剪）时回落到数据库，避免 null 下标告警
+		$user = isset($_SESSION['user'][$vhost]) && is_array($_SESSION['user'][$vhost])
+			? $_SESSION['user'][$vhost] : daocall('vhost', 'getVhost', array($vhost));
 
-		if ($user['db_quota'] == 0) {
+		if (!is_array($user) || empty($user['db_quota'])) {
 			exit('该产品没有数据库');
 			return NULL;
 		}

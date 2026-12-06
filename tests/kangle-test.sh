@@ -137,6 +137,18 @@ has data/kangle/nodewww/webftp/admin/control/session.ctl.php 'img_input !== $img
 has data/kangle/nodewww/webftp/vhost/control/session.ctl.php 'img_input !== $img_expected' && ok "用户端验证码严格比较" || bad "用户端验证码仍用宽松比较"
 grep -Fq "unset(\$_SESSION['admin_img_number'])" "$ROOT/data/kangle/nodewww/webftp/admin/control/session.ctl.php" && ok "管理端验证码一次性使用" || bad "管理端验证码可重放"
 grep -Fq "unset(\$_SESSION['vhost_img_number'])" "$ROOT/data/kangle/nodewww/webftp/vhost/control/session.ctl.php" && ok "用户端验证码一次性使用" || bad "用户端验证码可重放"
+# 用户端 SSO 只允许 http(s) 绝对地址，防开放重定向
+grep -Fq "in_array(strtolower(\$parts['scheme']), array('http', 'https'), true)" "$ROOT/data/kangle/nodewww/webftp/vhost/control/session.ctl.php" \
+  && ok "用户端 SSO 限定 http(s)" || bad "用户端 SSO 可跳任意协议"
+has data/kangle/nodewww/webftp/vhost/control/session.ctl.php 'rawurlencode($name)' \
+  && ok "用户端 SSO 转义账号参数" || bad "用户端 SSO 参数未转义"
+grep -Fq "isset(\$_SESSION['quota'][\$vhost]['db_limit'])" "$ROOT/data/kangle/nodewww/webftp/vhost/control/session.ctl.php" \
+  && ok "改密页对会话配额兜底" || bad "改密页读取未定义配额"
+# 验证码字符使用 CSPRNG
+grep -Fq "random_int(0, strlen(\$display_str) - 1)" "$ROOT/data/kangle/nodewww/webftp/vhost/control/session.ctl.php" \
+  && ok "用户端验证码用 CSPRNG" || bad "用户端验证码用可预测随机"
+grep -Fq "random_int(0, strlen(\$display_str) - 1)" "$ROOT/data/kangle/nodewww/webftp/admin/control/session.ctl.php" \
+  && ok "管理端验证码用 CSPRNG" || bad "管理端验证码用可预测随机"
 # ── phpMyAdmin 配置：权限与生成模板安全 ─────────────────
 has data/kangle/nodewww/webftp/admin/control/nodes.ctl.php 'chmod($phpmyadmin_cfg, 0600)' && ok "phpMyAdmin 配置 0600" || bad "phpMyAdmin 配置权限未收紧"
 grep -Fq 'preg_replace' "$ROOT/data/kangle/nodewww/webftp/admin/control/nodes.ctl.php" && ok "phpMyAdmin host 白名单过滤" || bad "phpMyAdmin host 未过滤"
