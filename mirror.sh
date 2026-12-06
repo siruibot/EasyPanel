@@ -49,7 +49,15 @@ REGISTRY_SKIP=0
 REGISTRY_FORCE=""
 for a in "$@"; do
   case "$a" in
-    --mirror=*)        MIRROR="${a#*=}" ;;
+    --mirror=*)
+      # 未知镜像站不能静默回落官方源：`--mirror=aliyun` 这类笔误会让人以为
+      # 已经换到阿里云，实际仍写官方地址（部分网络下必然超时）。解析期直接报错。
+      MIRROR="${a#*=}"
+      case "$MIRROR" in
+        auto|keep|official|alibaba|tencent|huawei|tuna|ustc|volces) ;;
+        *) die "未知镜像站 '$MIRROR'（可选: auto keep official alibaba tencent huawei tuna ustc volces）" ;;
+      esac
+      ;;
     --check)           CHECK_ONLY=1 ;;
     --restore)         DO_RESTORE=1 ;;
     --no-restart)      NO_RESTART=1 ;;

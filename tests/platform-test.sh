@@ -648,6 +648,12 @@ grep -Fq 'systemctl is-active --quiet "${UNIT_NAME}.timer"' "$ROOT/auto-update.s
 grep -Fq 'rm -f "$CRON_FILE" 2>/dev/null || true' "$ROOT/auto-update.sh" \
   && ok "移除调度时 rm 失败不再触发 set -e 中止" \
   || bad "只读 /etc 下 rm 失败会中止脚本，回读告警分支执行不到"
+grep -Fq "未知安装模式" "$ROOT/install.sh" \
+  && ok "install 拒绝显式传入的未知 --mode" \
+  || bad "install 静默把 --mode 笔误回落 full，可能误装 MySQL"
+grep -Fq "未知镜像站" "$ROOT/mirror.sh" \
+  && ok "mirror 拒绝未知 --mirror 值" \
+  || bad "mirror 静默回落官方源，用户以为已换源"
 
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"

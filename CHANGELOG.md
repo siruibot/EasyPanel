@@ -12,6 +12,11 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
+- `install.sh` 拒绝显式传入的未知 `--mode`：原先 `--mode=cdn-only` 之类笔误会被
+  静默回落到 full，拉起 MySQL 与站点环境，与 CDN-only 意图完全相反，并写入
+  `.install_mode` 误导后续升级选型；现显式值非法即中止（交互输入仍允许回落）。
+- `mirror.sh` 拒绝未知 `--mirror` 值：`--mirror=aliyun` 之类笔误原先被静默当作
+  官方源处理，用户以为已换源、实际仍走官方地址；现解析期报错退出。
 - `auto-update.sh --remove-schedule` 在 `/etc` 只读时不再被 `set -e` 中断：
   原 `rm -f` 失败会直接中止脚本，「回读并告警」分支执行不到；同时回读
   timer 是否仍在运行，`disable --now` 未生效时不再报「已移除」。

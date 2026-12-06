@@ -629,7 +629,14 @@ resolve_mode() {
   fi
   case "$m" in
     full|cdn) ;;
-    *) warn "未知模式 '$m'，回落为 full"; m="full" ;;
+    *)
+      # 显式 --mode=xxx 拼错时必须报错：静默回落 full 会拉起 MySQL 与站点环境，
+      # 与用户想要的 CDN-only 完全相反，且覆盖 .install_mode 影响后续升级选型。
+      # 仅交互输入允许回落（用户当场看到了提示）。
+      if [[ "${INSTALL_MODE_SET:-0}" -eq 1 ]]; then
+        die "未知安装模式 '$m'（仅支持 full / cdn）"
+      fi
+      warn "未知模式 '$m'，回落为 full"; m="full" ;;
   esac
   # cdn 模式与额外 PHP 互斥：额外 php 属于"网站环境"，不应安装
   if [[ "$m" == "cdn" && ${#EXTRA_PHP[@]} -gt 0 ]]; then
