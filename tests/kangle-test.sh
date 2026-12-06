@@ -65,6 +65,22 @@ has data/kangle/nodewww/webftp/framework/runtime.php '非法模块名' && ok "lo
 has data/kangle/nodewww/webftp/framework/runtime.php 'is_file($model_file)' && ok "load_mod 只 include 存在的文件" || bad "load_mod 文件校验缺失"
 has data/kangle/nodewww/webftp/framework/runtime.php 'ep_session_dir' && ok "会话目录有兜底创建" || bad "会话目录无兜底"
 has data/kangle/nodewww/webftp/framework/runtime.php 'chmod($file, 0600)' && ok "错误日志仅属主可读" || bad "错误日志权限未收紧"
+# ── 调度 / 模板框架加固 ────────────────────────────────
+has data/kangle/nodewww/webftp/framework/dispatch.php "is_callable(array(\$inst" \
+  && ok "动作派发只允许公开方法" || bad "动作派发仍可命中私有方法"
+has data/kangle/nodewww/webftp/framework/dispatch.php "无效的控制器" \
+  && ok "空控制器名被拒绝" || bad "空控制器名落到基类"
+has data/kangle/nodewww/webftp/framework/control.php "catch (Throwable" \
+  && ok "模板回退捕获 Throwable" || bad "模板错误仅捕获 Exception"
+has data/kangle/nodewww/webftp/framework/tpl.php "SCRIPT_NAME" \
+  && ok "静态资源基址使用 SCRIPT_NAME" || bad "静态资源基址仍用 PHP_SELF"
+if grep -q "dirname(\$_SERVER\['PHP_SELF'\])" "$ROOT/data/kangle/nodewww/webftp/framework/tpl.php"; then
+  bad "tpl 仍用 PHP_SELF 推导资源基址"
+else
+  ok "tpl 不再用 PHP_SELF 推导资源基址"
+fi
+has data/kangle/nodewww/webftp/framework/tpl.php "is_dir(APPLICATON_ROOT . '/view/'" \
+  && ok "view_dir 校验真实目录" || bad "view_dir 未校验目录存在"
 
 # ── 备份 / 恢复口令链路 ─────────────────────────────────
 has data/kangle/nodewww/webftp/framework/api/backup.api.php 'function mysqlEnv' && ok "备份使用 MYSQL_PWD 环境变量" || bad "备份未使用 MYSQL_PWD"

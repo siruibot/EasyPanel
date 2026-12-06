@@ -92,7 +92,9 @@ class Control
 		try {
 			return $this->_tpl->fetch($template);
 		}
-		catch (Exception $e) {
+		catch (Throwable $e) {
+			// PHP 8 下模板 / 类型错误会抛 Error（Throwable），仅捕获 Exception 会让
+			// 自定义视图缺失时直接白屏；回退到默认视图目录再试一次。
 			$this->_tpl->template_dir = APPLICATON_ROOT . '/view/default';
 			return $this->_tpl->fetch($template);
 		}

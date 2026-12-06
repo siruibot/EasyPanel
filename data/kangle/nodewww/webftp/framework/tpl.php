@@ -40,14 +40,28 @@ class TPL
 				$view_dir = 'default';
 			}
 
+			// view_dir 来自数据库设置（管理端「视图目录」）；只接受单段目录名且必须
+			// 真实存在，避免被写入 ../ 之类内容后把模板 / 编译目录指向仓库外部。
+			if (!is_string($view_dir) || !preg_match('/^[A-Za-z0-9_-]+$/', $view_dir)
+				|| !is_dir(APPLICATON_ROOT . '/view/' . $view_dir)) {
+				$view_dir = 'default';
+			}
+
 			self::$instance->template_dir = APPLICATON_ROOT . '/view/' . $view_dir;
 			self::$instance->compile_dir = SYS_ROOT . '/templates_c/' . $view_dir;
 
 			if (!defined('TPL_ROOT')) {
-				// 注意：define() 的第一个参数必须是字符串常量名。
-				// 原写法 define(TPL_ROOT, ...) 在未定义常量时会触发 notice 并退化为
-				// 字符串 'TPL_ROOT'（PHP 7 兼容行为），这里显式写字符串。
-				define('TPL_ROOT', dirname($_SERVER['PHP_SELF']));
+				// STATIC 会被拼进 <script src> / <link href>；PHP_SELF 受请求路径影响，
+				// 改用 SCRIPT_NAME 并做字符白名单，避免畸形路径污染资源地址。
+				$script_name = isset($_SERVER['SCRIPT_NAME']) ? $_SERVER['SCRIPT_NAME'] : '';
+				$script_name = preg_replace('#[^A-Za-z0-9_./-]#', '', $script_name);
+				$tpl_root = dirname($script_name);
+
+				if ($tpl_root === '/' || $tpl_root === '\\' || $tpl_root === '.') {
+					$tpl_root = '';
+				}
+
+				define('TPL_ROOT', $tpl_root);
 			}
 
 			$static = TPL_ROOT;

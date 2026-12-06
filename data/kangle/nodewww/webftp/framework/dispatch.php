@@ -52,6 +52,12 @@ function __dispatch_start()
 	}
 
 	load_ctl($__core_env['control']);
+	// 形如 `?c=-` 会被转换成 '/'，截取后控制器名为空，落到基类 Control 上；
+	// 这类请求没有实际意义，直接拒绝，避免命中基类的空 index。
+	if ($control_name === '') {
+		__dispatch_exit('无效的控制器');
+	}
+
 	$control_name[0] = strtoupper($control_name[0]);
 	$class = $control_name . 'Control';
 
@@ -64,7 +70,9 @@ function __dispatch_start()
 	}
 
 	$inst = new $class();
-	if ($inst && method_exists($inst, $__core_env['action'])) {
+	// method_exists 对 private / protected 方法同样返回 true，直接调用会抛致命错误，
+	// 也等于把内部辅助方法暴露成 URL 入口；is_callable 从类外部判定更严格。
+	if ($inst && method_exists($inst, $__core_env['action']) && is_callable(array($inst, $__core_env['action']))) {
 		$t_start = microtime_float();
 		$func = $__core_env['action'];
 		$result = $inst->$func();
@@ -130,7 +138,7 @@ function dispatch($control, $action)
 	}
 
 	$inst = new $class();
-	if ($inst && method_exists($inst, $action)) {
+	if ($inst && method_exists($inst, $action) && is_callable(array($inst, $action))) {
 		$result = $inst->$action();
 	}
 	else {
