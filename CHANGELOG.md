@@ -7,6 +7,9 @@
 ## [Unreleased]
 
 ### Fixed
+- `install.sh` 安装失败时恢复 `.install_mode`：模式标记在编排启动前就写入，原先
+  full 模式装到一半失败会留下 `cdn` 标记，之后 `upgrade.sh` / `uninstall.sh` 会
+  按 CDN 编排操作，可能意外停掉 MySQL；现在失败退出自动恢复原值。
 - `install.sh` 非交互模式不再静默覆盖 `--easypanel-pass`：该口令与 kangle 共用，
   原先只有交互模式提示，自动化部署会以为自定义口令已生效。
 - `install.sh` 安装期就按 `add_php.sh` 的两位标识规则校验额外 PHP 版本：

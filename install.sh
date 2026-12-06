@@ -617,8 +617,29 @@ resolve_mode() {
   fi
   INSTALL_MODE="$m"
   # 持久化模式标记（供 upgrade.sh / uninstall.sh / add_php.sh 识别，决定用哪个编排文件）
+  # 标记一旦写入就会被后续脚本读取；若本次安装随后失败，标记会与实际运行的编排不一致
+  # （例如 full 装到一半失败，标记已是 cdn），升级时可能因此停掉 MySQL。故记录原值并
+  # 在非成功退出时恢复。
   if [[ "$HAVE_COMMON" -eq 1 ]]; then
-    mode_write "$m" 2>/dev/null || warn "无法写入 .install_mode（不影响本次安装）"
+    MODE_MARKER_WRITTEN=0
+    MODE_MARKER_PREV=""
+    [[ -f "$PROJECT_DIR/.install_mode" ]] \
+      && MODE_MARKER_PREV="$(tr -d '[:space:]' < "$PROJECT_DIR/.install_mode" 2>/dev/null || true)"
+    if mode_write "$m" 2>/dev/null; then
+      MODE_MARKER_WRITTEN=1
+      restore_mode_marker() {
+        [[ "${INSTALL_OK:-0}" -eq 1 ]] && return 0
+        [[ "${MODE_MARKER_WRITTEN:-0}" -eq 1 ]] || return 0
+        if [[ -n "${MODE_MARKER_PREV:-}" ]]; then
+          printf '%s\n' "$MODE_MARKER_PREV" | atomic_write "$PROJECT_DIR/.install_mode" 0644 2>/dev/null || true
+        else
+          rm -f "$PROJECT_DIR/.install_mode" 2>/dev/null || true
+        fi
+      }
+      trap restore_mode_marker EXIT
+    else
+      warn "无法写入 .install_mode（不影响本次安装）"
+    fi
   fi
 }
 resolve_mode
@@ -871,6 +892,8 @@ if [[ -n "$SITE_SYNC_TARGET" ]]; then
 fi
 
 # ───────────────────────── 完成摘要 ─────────────────────────
+# 走到这里说明编排已启动且关键步骤完成：放行模式标记（失败路径由 EXIT trap 恢复）。
+INSTALL_OK=1
 echo
 echo "=================================================================="
 echo -e "  \033[1;32m安装完成\033[0m"

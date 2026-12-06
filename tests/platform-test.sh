@@ -166,6 +166,8 @@ has install.sh '已按 kangle 密码统一' \
   && ok "非交互下覆盖 easypanel 密码会提示" || bad "显式 --easypanel-pass 会被静默覆盖"
 grep -Fq '仅支持 X.Y 两位标识' "$ROOT/install.sh" \
   && ok "安装期即拒绝三位 PHP 版本" || bad "8.10 会装到一半才失败"
+grep -Fq 'restore_mode_marker()' "$ROOT/install.sh" \
+  && ok "安装失败时恢复安装模式标记" || bad "失败后 .install_mode 会与实际编排不符"
 
 # ── prune_backups：仅保留最近 N 份并清理 .sha256 ──
 bt="$(mktemp -d 2>/dev/null || echo /tmp/ep-prune-test)"
