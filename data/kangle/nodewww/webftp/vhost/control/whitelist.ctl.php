@@ -333,7 +333,13 @@ class WhitelistControl extends Control
 			break;
 
 		case 2:
-			$this->access->delChainByName(BEGIN, ALLOW_BANURL_TABLE);
+			// 删链失败仍记「已关闭」会让 URL 白名单继续放行，必须如实报错。
+			if ($this->access->findChain(BEGIN, ALLOW_BANURL_TABLE)
+				&& !$this->access->delChainByName(BEGIN, ALLOW_BANURL_TABLE)) {
+				audit('whitelist', 'switchUrl', ALLOW_BANURL_TABLE, 'error', array('reason' => '不能删除链'));
+				return $this->show_msg('取消URL白名单失败：不能删除链');
+			}
+
 			audit('whitelist', 'switchUrl', getRole('vhost'), 'success', array('status' => 'off'));
 			break;
 

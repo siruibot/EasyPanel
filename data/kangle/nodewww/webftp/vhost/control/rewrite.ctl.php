@@ -127,24 +127,40 @@ class RewriteControl extends Control
 
 		switch ($status) {
 		case '2':
-			$this->access->delChainByName(BEGIN, TABLENAME);
+			// 删除挂载链失败时原实现仍跳回列表，用户以为已关闭重写，规则实际继续生效。
+			if ($this->access->findChain(BEGIN, TABLENAME)
+				&& !$this->access->delChainByName(BEGIN, TABLENAME)) {
+				exit('关闭伪静态失败：不能删除链');
+			}
+
 			break;
 
 		case '1':
 			$find_result = $this->access->findChain('BEGIN', '!ssl_rewrite');
-			if($find_result){
-				$this->access->delChainByName('BEGIN', '!ssl_rewrite');
+			$ssl_chain_removed = true;
+
+			if ($find_result) {
+				$ssl_chain_removed = $this->access->delChainByName('BEGIN', '!ssl_rewrite');
 			}
 
 			$arr = array('action' => ACTION, 'name' => TABLENAME);
-			$this->access->addChain(BEGIN, $arr);
 
-			if($find_result){
+			// addChain 失败时原实现仍跳回列表，伪静态规则实际未生效。
+			if (!$this->access->addChain(BEGIN, $arr)) {
+				exit('开启伪静态失败：不能增加链');
+			}
+
+			if ($find_result && $ssl_chain_removed) {
 				$arr['action'] = 'continue';
 				$arr['name'] = '!ssl_rewrite';
 				$models['mark_url_rewrite'] = array('url' => '^http://(.*)$', 'dst' => 'https://$1', 'nc' => '1', 'code' => '301');
-				$this->access->addChain('BEGIN', $arr, $models);
+
+				// 旧跳转链已摘除却没能重新挂上，站点会失去 80→443 跳转，不能静默成功。
+				if (!$this->access->addChain('BEGIN', $arr, $models)) {
+					exit('开启伪静态成功，但恢复 HTTPS 跳转失败，请重试');
+				}
 			}
+
 			break;
 
 		default:

@@ -12,6 +12,11 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
+- `vhost/control/rewrite.ctl.php` `rewriteCheckOn()` 校验挂载链的增删与 HTTPS 跳转
+  链恢复结果：原先增删失败仍跳回列表、恢复 `!ssl_rewrite` 失败也静默，伪静态或
+  80→443 跳转可能实际未生效；现逐项检查并如实报错。
+- `vhost/control/whitelist.ctl.php` `switchUrl()` 关闭白名单时检查删链结果并记录
+  审计：失败仍记「已关闭」会让 URL 白名单继续放行；现如实报错。
 - `vhost/control/banip.ctl.php` 批量导入前校验 IP 黑名单挂载链：BEGIN 挂载失败时
   规则只写进表但永不生效，原实现仍继续导入并提示「成功导入 N 条」；现直接报错并
   记录审计，不再产生假成功。

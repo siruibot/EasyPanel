@@ -1828,6 +1828,19 @@ grep -Fq '取消IP白名单失败：不能删除链' "$ROOT/data/kangle/nodewww/
   && ok "IP 白名单关闭失败不再记成功" \
   || bad "whitelist switchIp 关闭时仍忽略 delChainByName 结果"
 
+grep -Fq '取消URL白名单失败：不能删除链' "$ROOT/data/kangle/nodewww/webftp/vhost/control/whitelist.ctl.php" \
+  && ok "URL 白名单关闭失败不再记成功" \
+  || bad "whitelist switchUrl 关闭时仍忽略 delChainByName 结果"
+
+grep -Fq '关闭伪静态失败：不能删除链' "$ROOT/data/kangle/nodewww/webftp/vhost/control/rewrite.ctl.php" \
+  && grep -Fq '开启伪静态失败：不能增加链' "$ROOT/data/kangle/nodewww/webftp/vhost/control/rewrite.ctl.php" \
+  && ok "伪静态开关校验链写入与删除结果" \
+  || bad "rewriteCheckOn 仍忽略链操作结果并跳回列表"
+
+grep -Fq '恢复 HTTPS 跳转失败' "$ROOT/data/kangle/nodewww/webftp/vhost/control/rewrite.ctl.php" \
+  && ok "伪静态开启后恢复 HTTPS 跳转失败会如实报错" \
+  || bad "rewriteCheckOn 恢复 !ssl_rewrite 失败仍静默"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1
