@@ -167,7 +167,9 @@ if [[ -n "$DC" ]]; then
   ok "容器与项目网络已移除（模式: $INSTALL_MODE）"
 
   # 清理可能残留的旧网络名（项目前缀）
-  docker network ls --format '{{.Name}}' | grep -E 'kangle.*kangle_net|easypanel.*kangle_net' | while read -r net; do
+  # compose 项目名取自目录名，可能是任意前缀（如 mypanel_kangle_net）；
+  # 原正则只匹配 kangle/easypanel 前缀，克隆目录改名后网络会残留。
+  docker network ls --format '{{.Name}}' | grep -E '(^|_)kangle_net$' | while read -r net; do
     docker network rm "$net" >/dev/null 2>&1 && ok "移除网络: $net" || true
   done || true
 

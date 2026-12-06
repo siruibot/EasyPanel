@@ -160,6 +160,8 @@ has mirror.sh '无需推导 centos 路径' \
   && ok "mirror --check 区分 deb 系源推导" || bad "deb 系会显示 centos 推导假故障"
 grep -Fq 'EP_SESSION_IDLE=7200' "$ROOT/install.sh" \
   && ok "生成的 .env 覆盖模板全部变量" || bad "全新安装会持续提示缺少 EP_SESSION_IDLE"
+grep -Fq "(^|_)kangle_net\$" "$ROOT/uninstall.sh" \
+  && ok "卸载清理任意项目前缀的网络" || bad "改目录名后网络会残留"
 
 # ── prune_backups：仅保留最近 N 份并清理 .sha256 ──
 bt="$(mktemp -d 2>/dev/null || echo /tmp/ep-prune-test)"

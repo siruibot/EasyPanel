@@ -7,6 +7,9 @@
 ## [Unreleased]
 
 ### Fixed
+- `uninstall.sh` 兜底清理残留网络时匹配任意项目前缀：原正则只认 `kangle` /
+  `easypanel` 前缀，仓库目录改名（compose 项目名随之变化）后 `*_kangle_net`
+  会残留，重装时可能复用旧网络导致容器互通异常。
 - `install.sh` 生成的 `.env` 补写 `EP_SESSION_IDLE=7200`：模板 `.env.example` 里有
   该键、面板 PHP 也以 7200 为默认，但安装从不写入，导致全新安装后 `upgrade.sh` /
   `doctor` 每次都提示「缺少 .env 变量: EP_SESSION_IDLE」，属于永久性误报。
