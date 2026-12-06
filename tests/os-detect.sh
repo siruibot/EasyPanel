@@ -90,6 +90,18 @@ got="$(
 expect "os_load 夹具" "opencloudos|9|rhel centos fedora" "$got"
 rm -f "$fixture"
 
+# ── 静态契约：Debian 代号回退与 keyring 幂等 ──
+if grep -Fq '${UBUNTU_CODENAME:-${VERSION_CODENAME:-}}' "$ROOT/lib/os.sh"; then
+  ok "Debian 代号回退 VERSION_CODENAME"
+else
+  bad "最小化 Debian 缺 lsb-release 时无法获取代号并中止安装"
+fi
+if grep -Fq 'rm -f /etc/apt/keyrings/docker.gpg' "$ROOT/lib/os.sh"; then
+  ok "Docker keyring 重跑幂等"
+else
+  bad "重装时 gpg 覆盖确认会失败并退化为旧版 Docker"
+fi
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

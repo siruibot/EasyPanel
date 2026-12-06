@@ -226,10 +226,12 @@ install_docker_debian() {
   local codename=""
   # Mint / Pop!_OS 等衍生版的 lsb_release -cs 返回自身代号，Docker 官方仓库
   # 只认上游代号；os-release 的 UBUNTU_CODENAME 才是正确值。
+  # Debian 的 os-release 没有 UBUNTU_CODENAME，只有 VERSION_CODENAME；此前只读前者，
+  # 最小化 Debian（未装 lsb-release）会在下面 lsb_release 兜底前直接 die。
   codename="$(
     # shellcheck disable=SC1091
     . /etc/os-release 2>/dev/null
-    printf '%s' "${UBUNTU_CODENAME:-}"
+    printf '%s' "${UBUNTU_CODENAME:-${VERSION_CODENAME:-}}"
   )"
   [[ -n "$codename" ]] || codename="$(lsb_release -cs 2>/dev/null || echo "")"
   [[ -z "$codename" ]] && die "无法获取 Debian/Ubuntu 发行版代号（lsb_release 失败）。"
@@ -238,6 +240,9 @@ install_docker_debian() {
   apt-get install -y ca-certificates curl gnupg lsb-release
 
   install -m 0755 -d /etc/apt/keyrings
+  # 重跑 / 断点续装时旧 keyring 已存在：`gpg --dearmor -o` 会弹出覆盖确认并读到 EOF
+  # 而失败，pipefail 让整条管道判失败，最终退化成发行版仓库的旧版 Docker。先删保证幂等。
+  rm -f /etc/apt/keyrings/docker.gpg
   curl -fsSL "https://download.docker.com/linux/${repo}/gpg" \
     | gpg --dearmor -o /etc/apt/keyrings/docker.gpg
   chmod a+r /etc/apt/keyrings/docker.gpg

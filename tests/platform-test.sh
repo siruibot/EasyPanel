@@ -109,6 +109,8 @@ has tools/doctor.sh '最新备份不可读' \
   && ok "doctor 区分备份不可读与损坏" || bad "doctor 会把权限问题误报为备份损坏"
 has tools/doctor.sh 'https://127.0.0.1:443/' \
   && ok "doctor 443 使用 TLS 探活" || bad "doctor 443 仍先发明文 HTTP"
+has tools/doctor.sh 'ERR_COUNT=0' \
+  && ok "doctor 错误计数只保留纯数字" || bad "grep -c 的 0+退出码 1 会让错误计数失真"
 grep -Fq 'compgen -G "$STATE_DIR/sources.list.bak.*"' "$ROOT/mirror.sh" \
   && ok "mirror --restore 先确认备份存在" || bad "mirror --restore 会虚报已还原"
 has mirror.sh '存在备份但未能还原' \

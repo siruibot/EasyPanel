@@ -153,7 +153,10 @@ if [[ "$DAEMON_OK" -eq 1 ]] && docker inspect kangle >/dev/null 2>&1 \
   fi
 
   ERR_COUNT="$(docker exec kangle sh -c \
-    'tail -n 500 /vhs/kangle/var/log/php-error.log 2>/dev/null | grep -cE "FATAL|UNCAUGHT"' 2>/dev/null || echo 0)"
+    'tail -n 500 /vhs/kangle/var/log/php-error.log 2>/dev/null | grep -cE "FATAL|UNCAUGHT"' 2>/dev/null || true)"
+  # grep -c 无匹配时本身会打印 0 但退出码为 1；原先再 `|| echo 0` 会得到 "0\n0"，
+  # 正则校验失败后静默走「无 fatal」分支，数值也失去意义。这里只保留纯数字。
+  [[ "$ERR_COUNT" =~ ^[0-9]+$ ]] || ERR_COUNT=0
   if [[ "$ERR_COUNT" =~ ^[0-9]+$ ]] && [[ "$ERR_COUNT" -gt 0 ]]; then
     warn "最近 500 行面板错误日志含 $ERR_COUNT 条 FATAL/UNCAUGHT，见 /vhs/kangle/var/log/php-error.log"
   else

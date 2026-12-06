@@ -12,6 +12,14 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
+- `lib/os.sh` Debian 代号回退 `VERSION_CODENAME`：最小化 Debian 的 os-release 没有
+  `UBUNTU_CODENAME`，也未安装 `lsb_release`（需先装包才能有），原实现直接 `die`，
+  一键安装在最常见的 Debian 12 精简镜像上无法开始；现在优先读发行版自带代号。
+- `lib/os.sh` 重跑安装时先删除旧 Docker keyring：`gpg --dearmor -o` 对已存在文件会
+  等待覆盖确认并读到 EOF 失败，`pipefail` 让整条管道判失败，安装退化成发行版仓库的
+  旧版 Docker；现在幂等覆盖。
+- `tools/doctor.sh` 面板错误计数只保留纯数字：`grep -c` 无匹配时打印 0 但退出码为 1，
+  `|| echo 0` 会拼成 "0\n0"，正则校验失败后静默当作「无 fatal」，计数失去意义。
 - `lib/mysql.sh` 口令重置实例复用本项目镜像：`mysql` 服务是本地构建的
   `<项目>-mysql`（`FROM mysql:8.0`），硬编码 `mysql:8` 在离线/精简主机上不存在，
   重置容器起不来、口令永远无法修复。重置 SQL 同时改为容器内 mysql 用户可读
