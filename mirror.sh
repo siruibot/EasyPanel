@@ -96,7 +96,9 @@ fi
 source "$PROJECT_DIR/lib/os.sh"
 detect_pkg_manager
 
-[[ "$CHECK_ONLY" -eq 0 && "$DO_RESTORE" -eq 0 ]] && require_root
+# --restore 同样会改写 /etc/apt/sources.list 与 /etc/yum.repos.d，必须 root；
+# 此前放行非 root，权限不足时还原必然失败，却仍打印「无需还原」并退出 0。
+[[ "$CHECK_ONLY" -eq 0 ]] && require_root
 
 log "系统: ${OS_NAME:-unknown} ${OS_VERSION:-} (id=$OS_ID family=$FAMILY codename=${CODENAME:-n/a})"
 
@@ -638,14 +640,38 @@ restore_original() {
 do_restore() {
   log "还原系统源到修改前..."
   local ok_any=0
-  if [[ -f /etc/apt/sources.list ]]; then
-    if restore_original /etc/apt/sources.list >/dev/null 2>&1; then ok "已还原 /etc/apt/sources.list"; ok_any=1; fi
+  # 只有确实存在备份时才尝试还原：restore_original 找不到备份会返回 1，
+  # 不能把它当作成功，否则 --restore 会给出「已还原」的假象。
+  if compgen -G "$STATE_DIR/sources.list.bak.*" >/dev/null 2>&1; then
+    if restore_original /etc/apt/sources.list >/dev/null 2>&1; then
+      ok "已还原 /etc/apt/sources.list"; ok_any=1
+    else
+      warn "还原 /etc/apt/sources.list 失败（权限 / 磁盘？）"
+    fi
   fi
-  if [[ -d /etc/yum.repos.d ]]; then
-    if restore_original /etc/yum.repos.d >/dev/null 2>&1; then ok "已还原 /etc/yum.repos.d"; ok_any=1; fi
+  if compgen -G "$STATE_DIR/yum.repos.d.bak.*" >/dev/null 2>&1; then
+    if restore_original /etc/yum.repos.d >/dev/null 2>&1; then
+      ok "已还原 /etc/yum.repos.d"; ok_any=1
+    else
+      warn "还原 /etc/yum.repos.d 失败（权限 / 磁盘？）"
+    fi
   fi
-  daemon_json_del "registry-mirrors" >/dev/null 2>&1 && { ok "已移除 registry-mirrors"; ok_any=1; }
-  [[ "$ok_any" -eq 1 ]] || warn "未找到任何备份，无需还原"
+  # daemon_json_del 对「键不存在」也返回 0，必须先确认确实配置过，避免虚报已移除。
+  if [[ -s "$DAEMON_JSON" ]] && [[ -n "$(daemon_json_get "registry-mirrors" 2>/dev/null || true)" ]]; then
+    if daemon_json_del "registry-mirrors" >/dev/null 2>&1; then
+      ok "已移除 registry-mirrors"; ok_any=1
+    else
+      warn "移除 registry-mirrors 失败（缺少 jq/python3 或权限不足）"
+    fi
+  fi
+  if [[ "$ok_any" -eq 0 ]]; then
+    if compgen -G "$STATE_DIR/*.bak.*" >/dev/null 2>&1; then
+      warn "存在备份但未能还原，请检查 root 权限 / 磁盘空间；备份保留在 $STATE_DIR"
+      [[ "$NO_RESTART" -eq 0 ]] && consume_restart_docker
+      exit 1
+    fi
+    warn "未找到任何备份，无需还原"
+  fi
   if [[ "$NO_RESTART" -eq 0 ]]; then consume_restart_docker; fi
   exit 0
 }

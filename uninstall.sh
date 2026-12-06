@@ -96,14 +96,15 @@ DATA_PATHS=(
 # 必须先移除，否则卸载后定时器仍会拉取代码并尝试重建容器
 if [[ -x ./auto-update.sh ]]; then
   ./auto-update.sh --remove-schedule >/dev/null 2>&1 || true
-else
-  if command -v systemctl >/dev/null 2>&1; then
-    systemctl disable --now easypanel-auto-update.timer >/dev/null 2>&1 || true
-    rm -f /etc/systemd/system/easypanel-auto-update.timer /etc/systemd/system/easypanel-auto-update.service
-    systemctl daemon-reload >/dev/null 2>&1 || true
-  fi
-  rm -f /etc/cron.d/easypanel-auto-update
 fi
+# 兜底清理不依赖 auto-update.sh 是否可执行 / 执行成功：脚本缺失、仓库被改坏或
+# 非 root 时，systemd timer / cron 仍会残留并在卸载后继续拉代码、尝试重建容器。
+if command -v systemctl >/dev/null 2>&1; then
+  systemctl disable --now easypanel-auto-update.timer >/dev/null 2>&1 || true
+  rm -f /etc/systemd/system/easypanel-auto-update.timer /etc/systemd/system/easypanel-auto-update.service
+  systemctl daemon-reload >/dev/null 2>&1 || true
+fi
+rm -f /etc/cron.d/easypanel-auto-update
 ok "已移除自动更新定时任务"
 
 # ───────────────────────── 1) 备份 ─────────────────────────

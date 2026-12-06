@@ -7,6 +7,15 @@
 ## [Unreleased]
 
 ### Fixed
+- `mirror.sh --restore` 不再虚报成功：`daemon_json_del` 对「键不存在」也返回 0，
+  原实现据此把 ok_any 置 1，即使没有任何备份也打印「已还原」退出 0；现在只有
+  真实存在备份且还原成功才算成功，存在备份却还原失败时返回 1 并保留备份目录。
+  `--restore` 同时要求 root（会改写 `/etc/apt`、`/etc/yum.repos.d`），与 `--set` 一致。
+- `uninstall.sh` 无条件清理自动更新调度：原先仅当 `auto-update.sh` 缺失时才兜底删除
+  systemd timer / cron，脚本存在但执行失败（仓库损坏、非 root）时调度会残留，
+  卸载后仍每天拉代码并尝试重建容器。
+- `install.sh` 的 `--site-sync-source` 支持绝对路径：预检原来固定拼 `$PROJECT_DIR/`，
+  传入项目内的绝对路径会被误判为缺少 `index.html` 而中止安装。
 - `upgrade.sh` 的 `confirm()` 在非交互 stdin（CI / `</dev/null`）下不再崩溃：原实现
   `local ans` 未初始化且 `read` 失败未兜底，`set -u` 会直接报 `ans: unbound variable`，
   现在按「否」处理并正常给出取消提示。

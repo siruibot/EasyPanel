@@ -104,6 +104,14 @@ has tools/doctor.sh '最新备份不可读' \
   && ok "doctor 区分备份不可读与损坏" || bad "doctor 会把权限问题误报为备份损坏"
 has tools/doctor.sh 'https://127.0.0.1:443/' \
   && ok "doctor 443 使用 TLS 探活" || bad "doctor 443 仍先发明文 HTTP"
+grep -Fq 'compgen -G "$STATE_DIR/sources.list.bak.*"' "$ROOT/mirror.sh" \
+  && ok "mirror --restore 先确认备份存在" || bad "mirror --restore 会虚报已还原"
+has mirror.sh '存在备份但未能还原' \
+  && ok "mirror --restore 失败时明确报错" || bad "mirror --restore 失败仍报成功"
+grep -Fq '脚本缺失、仓库被改坏或' "$ROOT/uninstall.sh" \
+  && ok "卸载无条件清理自动更新调度" || bad "auto-update.sh 异常时调度会残留"
+grep -Fq '[[ "$SITE_SYNC_SOURCE" == /* ]] && _site_src="$SITE_SYNC_SOURCE"' "$ROOT/install.sh" \
+  && ok "install 支持绝对路径 site-sync-source" || bad "install 误判绝对路径源目录"
 
 # ── prune_backups：仅保留最近 N 份并清理 .sha256 ──
 bt="$(mktemp -d 2>/dev/null || echo /tmp/ep-prune-test)"

@@ -329,7 +329,11 @@ fi
 if [[ -n "$SITE_SYNC_TARGET" ]]; then
   [[ "$SITE_SYNC_TARGET" == /* ]] || die "--site-sync-target 必须是绝对路径：$SITE_SYNC_TARGET"
   [[ -d "$SITE_SYNC_TARGET" ]] || die "--site-sync-target 目录不存在：$SITE_SYNC_TARGET"
-  [[ -f "$PROJECT_DIR/$SITE_SYNC_SOURCE/index.html" ]] || die "--site-sync-source 缺少 index.html：$PROJECT_DIR/$SITE_SYNC_SOURCE"
+  # 与 site-sync.sh 的解析口径一致：相对路径按项目根解析，绝对路径原样使用，
+  # 否则传 --site-sync-source=/abs/path 时会被误判为缺少 index.html。
+  _site_src="$PROJECT_DIR/$SITE_SYNC_SOURCE"
+  [[ "$SITE_SYNC_SOURCE" == /* ]] && _site_src="$SITE_SYNC_SOURCE"
+  [[ -f "$_site_src/index.html" ]] || die "--site-sync-source 缺少 index.html：$_site_src"
   [[ "$SITE_SYNC_KEEP" =~ ^[0-9]+$ ]] || die "--site-sync-keep 必须是非负整数：$SITE_SYNC_KEEP"
 fi
 
