@@ -271,8 +271,15 @@ show_status() {
     systemctl list-timers "${UNIT_NAME}.timer" --no-pager 2>/dev/null | head -2 || true
   fi
   # 状态必须与实际调度一致：只读 .env 会给出「开启/关闭」的假象。
-  if [[ "$AUTO_UPDATE" != "0" && "$sched" == "未安装" ]]; then
-    warn "自动更新已开启但未安装调度，请运行 ./auto-update.sh --install-schedule 或 ./ep.sh reconcile"
+  if [[ "$AUTO_UPDATE" != "0" ]]; then
+    case "$sched" in
+      未安装)
+        warn "自动更新已开启但未安装调度，请运行 ./auto-update.sh --install-schedule 或 ./ep.sh reconcile" ;;
+      "systemd timer 未运行")
+        # timer 单元存在但未激活（被 stop / 启动失败 / systemd 未运行）：
+        # 只显示「未运行」不足以让巡检发现，任务实际永远不会执行。
+        warn "自动更新已开启，但 systemd timer 存在却未运行，任务不会执行；请运行 systemctl start ${UNIT_NAME}.timer" ;;
+    esac
   elif [[ "$AUTO_UPDATE" == "0" && "$sched" != "未安装" ]]; then
     warn "自动更新已关闭（AUTO_UPDATE=0），但检测到残留调度：$sched"
   fi

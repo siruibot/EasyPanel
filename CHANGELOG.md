@@ -12,6 +12,17 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
+- `install.sh` 摘要在自动更新调度安装失败时不再虚报「已启用」：原先只要
+  `AUTO_UPDATE=1` 就打印「已启用（每日 …）」，即使 systemd / cron 任务根本没装上，
+  用户会以为每天自动更新，实际永远不会执行；现在按真实安装结果标注「未完成」。
+- `install.sh` 失败退出时按「改写 .env 之前的有效模式」恢复 `.install_mode`：
+  老部署没有标记文件时，`--mode=cdn` 安装中途失败会留下被覆盖的 `.env`，仅删除
+  标记会让 `mode_detect` 回落到新模式，后续升级误用另一套编排（如 full 变 cdn
+  而停掉 MySQL）。
+- `ep.sh` 的 `status` / `reconcile` 拒绝未知参数（退出 2）：此前 `reconcile --dcn`
+  这类笔误被静默忽略，CDN 同步没执行却仍返回成功，自动化误判为已同步。
+- `auto-update.sh` 的 `--status` 在 systemd timer 存在却未运行时明确告警：
+  原先只显示「systemd timer 未运行」而不告警，自动更新静默失效无人发现。
 - `tools/php8-audit.sh` / `sql-audit.sh` / `exec-audit.sh` 的 CI 门禁补 fail-closed：
   - 未知 / 多余参数（如 `--strcit`）此前被静默当成报告模式并退出 0，现在报错退出 2；
   - `find` 遍历失败（目录不可读 / 权限异常）不再只扫到部分文件就打印「未发现高危项」，

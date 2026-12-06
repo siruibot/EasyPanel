@@ -586,6 +586,27 @@ for audit in php8-audit sql-audit exec-audit; do
   fi
 done
 
+# ── 一键脚本：摘要如实 + 参数 fail-closed ─────────────────────────
+grep -Fq 'AUTO_UPDATE_DONE=0' "$ROOT/install.sh" \
+  && grep -Fq '自动更新: 未完成（定时任务安装失败' "$ROOT/install.sh" \
+  && ok "install 摘要在调度安装失败时不再虚报「已启用」" \
+  || bad "自动更新调度安装失败仍打印已启用"
+grep -Fq 'MODE_MARKER_PREV_EFFECTIVE=' "$ROOT/install.sh" \
+  && grep -Fq 'ENV_REWRITTEN=1' "$ROOT/install.sh" \
+  && ok "安装失败时按旧有效模式恢复 .install_mode" \
+  || bad "失败后 .env 已覆盖却删标记，升级可能误用另一套编排"
+for sub in status reconcile; do
+  arg="--jsn"; [[ "$sub" == "reconcile" ]] && arg="--dcn"
+  if "$ROOT/ep.sh" "$sub" "$arg" >/dev/null 2>&1; then
+    bad "ep.sh $sub 未知参数被静默忽略"
+  else
+    ok "ep.sh $sub 拒绝未知参数"
+  fi
+done
+grep -Fq 'systemd timer 存在却未运行' "$ROOT/auto-update.sh" \
+  && ok "auto-update 状态对未运行的 timer 明确告警" \
+  || bad "timer 存在但未运行不告警，自动更新静默失效"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

@@ -89,8 +89,19 @@ port_code_https() {
 }
 
 status_cmd() {
-  local json=0
-  [[ "${1:-}" == "--json" ]] && json=1
+  local json=0 a
+  # 未知参数不得静默忽略：监控脚本把 --jsn 之类笔误当普通参数时，会拿到
+  # 人类可读文本并仍按退出码判定，故障被掩盖。仅接受 --json 并 fail-closed。
+  for a in "$@"; do
+    case "$a" in
+      --json) json=1 ;;
+      *)
+        warn "status 不支持参数: $a（仅支持 --json）"
+        usage
+        exit 2
+        ;;
+    esac
+  done
   ensure_php_bin
 
   local tmp
@@ -352,8 +363,19 @@ PY
 }
 
 reconcile_cmd() {
-  local do_cdn=0
-  [[ "${1:-}" == "--cdn" ]] && do_cdn=1
+  local do_cdn=0 a
+  # 未知参数不得静默忽略：`reconcile --dcn` 笔误时原先会跳过 CDN 同步
+  # 却仍返回成功，自动化会误以为已同步。仅接受 --cdn 并 fail-closed。
+  for a in "$@"; do
+    case "$a" in
+      --cdn) do_cdn=1 ;;
+      *)
+        warn "reconcile 不支持参数: $a（仅支持 --cdn）"
+        usage
+        exit 2
+        ;;
+    esac
+  done
   ensure_php_bin
 
   need_cmd docker || die "未找到 docker 命令"

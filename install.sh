@@ -179,6 +179,7 @@ NO_REGISTRY=0        # 1 = 不配置 Docker registry 镜像加速
 ALLOW_UNSUPPORTED=0  # 1 = 允许在 UNSUPPORTED 系统上强制继续
 AUTO_UPDATE_ON=1     # 1 = 安装每日自动更新任务
 AUTO_UPDATE_TIME="04:30"
+AUTO_UPDATE_DONE=0   # 1 = 本次已成功安装调度（摘要据此如实反映，避免虚报已启用）
 BACKUP_KEEP=5        # 升级前备份保留份数（0=不自动清理）
 SITE_SYNC_TARGET=""  # 官网发布目标目录；留空 = 不自动发布
 SITE_SYNC_SOURCE="official-web"  # 仓库内存放官网静态页的目录
@@ -642,6 +643,12 @@ resolve_mode() {
   if [[ "$HAVE_COMMON" -eq 1 ]]; then
     MODE_MARKER_WRITTEN=0
     MODE_MARKER_PREV=""
+    # 记录「本次改写 .env 之前」的有效模式：老部署可能没有 .install_mode，
+    # 模式只写在 .env 的 KANGLE_MODE 里。若安装随后失败而 .env 已被覆盖为
+    # 新模式，仅删除 .install_mode 会让 mode_detect 回落到新值，升级时可能
+    # 加载另一套编排（如 full 变 cdn）而停掉 MySQL —— 数据可用性事故。
+    MODE_MARKER_PREV_EFFECTIVE="$(mode_detect 2>/dev/null || echo full)"
+    ENV_REWRITTEN=0
     [[ -f "$PROJECT_DIR/.install_mode" ]] \
       && MODE_MARKER_PREV="$(tr -d '[:space:]' < "$PROJECT_DIR/.install_mode" 2>/dev/null || true)"
     if mode_write "$m" 2>/dev/null; then
@@ -651,6 +658,10 @@ resolve_mode() {
         [[ "${MODE_MARKER_WRITTEN:-0}" -eq 1 ]] || return 0
         if [[ -n "${MODE_MARKER_PREV:-}" ]]; then
           printf '%s\n' "$MODE_MARKER_PREV" | atomic_write "$PROJECT_DIR/.install_mode" 0644 2>/dev/null || true
+        elif [[ "${ENV_REWRITTEN:-0}" -eq 1 ]]; then
+          # 原本无标记文件但 .env 已被本次安装覆盖：写回旧有效模式，
+          # 让后续 upgrade/uninstall 仍按实际部署的编排行事。
+          printf '%s\n' "${MODE_MARKER_PREV_EFFECTIVE:-full}" | atomic_write "$PROJECT_DIR/.install_mode" 0644 2>/dev/null || true
         else
           rm -f "$PROJECT_DIR/.install_mode" 2>/dev/null || true
         fi
@@ -769,6 +780,9 @@ EOF
 [[ "$write_env_file_status" -eq 0 && -s "$PROJECT_DIR/.env" ]] \
   || die "写入 .env 失败（磁盘空间不足或权限异常），已中止安装"
 ok ".env 已生成（权限 600）"
+# .env 已被覆盖：失败退出时若原本没有 .install_mode，需据此写回旧有效模式，
+# 否则 mode_detect 会读到新 .env 的 KANGLE_MODE，升级时误用另一套编排。
+ENV_REWRITTEN=1
 
 # ───────────────────────── 生成 node.cfg.php（C3 / SEC-13/15）────────────────────────
 # 为什么必须从模板生成：node.cfg.php 历史上带着真实口令被提交进过 git。
@@ -886,6 +900,7 @@ if [[ "$AUTO_UPDATE_ON" -eq 1 ]]; then
   if [[ -x ./auto-update.sh ]]; then
     log "安装每日自动更新任务（$AUTO_UPDATE_TIME）..."
     if ./auto-update.sh --install-schedule --time="$AUTO_UPDATE_TIME"; then
+      AUTO_UPDATE_DONE=1
       ok "自动更新已启用：每天 $AUTO_UPDATE_TIME 检查 origin 当前分支"
     else
       warn "自动更新任务安装失败，可稍后手动运行: ./auto-update.sh --install-schedule"
@@ -935,7 +950,17 @@ echo "  编排文件: $MAIN_COMPOSE"
 if [[ -n "$DNS_SET" ]]; then
   echo "  DNS 设置: $( [[ "$DNS_STEP_DONE" -eq 1 ]] && echo "已应用（$DNS_SET）" || echo "未完成（可运行 ./dns.sh --set=$DNS_SET 重试）" )"
 fi
-echo "  自动更新: $( [[ "$AUTO_UPDATE_ON" -eq 1 ]] && echo "已启用（每日 $AUTO_UPDATE_TIME）" || echo "未启用" )"
+if [[ "$AUTO_UPDATE_ON" -eq 1 ]]; then
+  # 摘要必须反映「是否真的装上了」：调度安装失败（无 cron 守护 / 无 systemd 权限）
+  # 时若仍打印「已启用」，用户会以为每天会自动更新，实际永远不会执行。
+  if [[ "$AUTO_UPDATE_DONE" -eq 1 ]]; then
+    echo "  自动更新: 已启用（每日 $AUTO_UPDATE_TIME）"
+  else
+    echo "  自动更新: 未完成（定时任务安装失败，可运行 ./auto-update.sh --install-schedule 重试）"
+  fi
+else
+  echo "  自动更新: 未启用"
+fi
 if [[ -n "$SITE_SYNC_TARGET" ]]; then
   echo "  官网发布: $([[ "$SITE_SYNC_DONE" -eq 1 ]] && echo "已发布到 $SITE_SYNC_TARGET" || echo "未完成（可运行 ./site-sync.sh 重试）")"
 else
