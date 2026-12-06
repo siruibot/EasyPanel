@@ -145,6 +145,12 @@ case "$TARGET_DIR/" in
   "$PROJECT_DIR"/*) die "目标目录不能位于项目内：$TARGET_DIR" ;;
 esac
 
+# 记录目标目录属主：以 root 执行时 rsync/cp 新建的文件会变成 root:root，
+# 站点用户之后无法通过面板「在线文件管理」/ 网页 FTP 修改自己的站点，
+# 所以发布成功后要把属主还原成目录本身的属主。
+TARGET_OWNER="$(stat -c '%u:%g' "$TARGET_DIR" 2>/dev/null \
+  || stat -f '%u:%g' "$TARGET_DIR" 2>/dev/null || true)"
+
 # 目标非空且没有 index.html 时，需 --force，避免清空其他站点。
 # 仅约束真正的发布动作：--check 是只读差异检查，不应因目标状态被拒绝。
 if [[ "$ACTION" == "sync" && "$FORCE" -ne 1 \
@@ -269,6 +275,15 @@ if [[ ! -f "$TARGET_DIR/index.html" ]]; then
   restore_backup
   write_status "failed" "index.html missing after publish"
   exit 1
+fi
+
+# 还原属主（仅 root 有意义；非 root 时文件本就属于执行者）。
+if [[ -n "$TARGET_OWNER" && "$(id -u)" -eq 0 ]]; then
+  if chown -R "$TARGET_OWNER" "$TARGET_DIR" 2>/dev/null; then
+    say "已还原站点文件属主：$TARGET_OWNER"
+  else
+    warn "无法还原站点文件属主（$TARGET_OWNER），站点用户可能无法写入"
+  fi
 fi
 
 # 清理旧备份，只保留最近 KEEP 份

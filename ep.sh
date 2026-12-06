@@ -185,8 +185,11 @@ if meta.get("kangle_state") != "running":
     critical.append("kangle 未运行")
 if meta.get("http_3312") == "000":
     critical.append("面板端口 3312 不可达")
+# 全量模式下 MySQL 停止 / 反复重启同样属于故障（面板与 phpMyAdmin 都依赖它）。
+# 历史实现此处是空 pass，导致 --json 的 critical 永远不含 MySQL，监控据此判定「一切正常」。
+# absent 仍放行：兼容极旧部署（容器可能被手工重命名）与外置数据库场景。
 if meta.get("mode") == "full" and meta.get("mysql_state") not in ("running", "absent"):
-    pass
+    critical.append("MySQL 未运行（%s）" % (meta.get("mysql_state") or "未知"))
 
 out = {
     "generated_at": meta.get("generated_at", ""),

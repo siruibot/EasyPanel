@@ -743,6 +743,49 @@ if [[ -n "$_bp" ]]; then
   rm -rf "$_bp"
 fi
 
+# ── 平台状态 / 重装 .env / 站点发布属主 ─────────────────
+if grep -Fq 'not in ("running", "absent"):' "$ROOT/ep.sh" \
+   && ! grep -Fq 'not in ("running", "absent"):' -A1 "$ROOT/ep.sh" | grep -qx '    pass'; then
+  ok "ep.sh 将 MySQL 停机计入 critical"
+else
+  bad "ep.sh MySQL 停机未计为严重故障"
+fi
+grep -Fq 'critical.append("MySQL 未运行' "$ROOT/ep.sh" \
+  && ok "ep.sh 输出 MySQL 故障原因" || bad "ep.sh 缺少 MySQL 故障提示"
+
+has install.sh 'ENV_BACKUP="$PROJECT_DIR/.env.bak.' \
+  && ok "install.sh 重写 .env 前留备份" || bad "install.sh 覆盖 .env 会丢失自定义变量"
+grep -Fq 'cp -a "$PROJECT_DIR/.env" "$ENV_BACKUP"' "$ROOT/install.sh" \
+  && ok "install.sh .env 备份为原样复制" || bad "install.sh 未复制原 .env"
+
+has site-sync.sh 'TARGET_OWNER="$(stat -c' \
+  && ok "site-sync 记录目标目录属主" || bad "site-sync 未记录目标属主"
+grep -Fq 'chown -R "$TARGET_OWNER" "$TARGET_DIR"' "$ROOT/site-sync.sh" \
+  && ok "site-sync 发布后还原属主" || bad "site-sync 未还原属主（root 发布后站点用户不可写）"
+grep -Fq '$(id -u)" -eq 0' "$ROOT/site-sync.sh" \
+  && ok "site-sync 仅在 root 下 chown" || bad "site-sync 非 root 也会尝试 chown"
+
+# 功能测试：root 发布到属主为 65534 的目录后，文件属主应保持一致
+_ss="$(mktemp -d 2>/dev/null || true)"
+if [[ -n "$_ss" && "$(id -u)" -eq 0 ]] && command -v stat >/dev/null 2>&1; then
+  mkdir -p "$_ss/proj/official-web" "$_ss/proj/lib" "$_ss/proj/.state" "$_ss/target"
+  cp "$ROOT/site-sync.sh" "$_ss/proj/"
+  cp "$ROOT/lib/common.sh" "$_ss/proj/lib/"
+  printf '<html>ok</html>\n' > "$_ss/proj/official-web/index.html"
+  printf 'SITE_SYNC_TARGET=%s\nSITE_SYNC_ENABLED=1\n' "$_ss/target" > "$_ss/proj/.env"
+  chown -R 65534:65534 "$_ss/target" 2>/dev/null || true
+  if STATE_DIR="$_ss/proj/.state" bash "$_ss/proj/site-sync.sh" --quiet >/dev/null 2>&1; then
+    if [[ "$(stat -c '%u' "$_ss/target/index.html" 2>/dev/null)" == "65534" ]]; then
+      ok "site-sync 发布后保留站点目录属主"
+    else
+      bad "site-sync 发布后文件属主变为 root"
+    fi
+  else
+    bad "site-sync 功能测试执行失败"
+  fi
+  rm -rf "$_ss"
+fi
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

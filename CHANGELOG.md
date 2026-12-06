@@ -176,6 +176,15 @@
 - 固定基础镜像小版本：`centos:7.9.2009`、`mysql:8.0`。
 
 ### Fixed
+- 站点发布（site-sync）以 root 运行时，`rsync -a` / `cp -a` 会把 `official-web/` 的属主
+  （通常 root:root）照搬到站点目录，导致站点用户之后无法通过面板「在线文件管理」或网页
+  FTP 修改自己的站点。现记录目标目录属主，发布成功后统一 `chown -R` 还原。
+- `ep.sh status --json` 的 `critical` 判断中 MySQL 分支是空 `pass`：全量模式下 MySQL
+  `exited` / `restarting` 时状态仍报告正常、退出码为 0，监控无法发现数据库故障。现将其
+  计入 `critical` 并输出具体状态（`absent` 仍放行以兼容极旧部署与外置数据库）。
+- 重复执行 `install.sh` 会按模板整体重写 `.env`，脚本未识别的自定义变量（如
+  `GIT_FETCH_TIMEOUT`、`EP_SESSION_IDLE`）被无声丢弃。现覆盖前留一份 `0600` 的
+  `.env.bak.<时间戳>`，并在完成摘要中给出路径。
 - `mirror.sh --restore` 从最新备份还原：重复运行换源（重装 / 升级 / 多次换源）后，最新备份
   已经是镜像源，`--restore` 会把系统源还原成上一次的镜像源而不是最初的原始源。现
   `backup_path` 幂等、只保留首次修改前的备份，`restore_original` 取最早一份备份。

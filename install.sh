@@ -617,6 +617,21 @@ write_env_file() {
     cat > "$PROJECT_DIR/.env" && chmod 600 "$PROJECT_DIR/.env"
   fi
 }
+
+# 重复安装会按模板整体重写 .env：脚本未识别的自定义变量（如 GIT_FETCH_TIMEOUT、
+# EP_SESSION_IDLE 等手工补充项）不会带入新文件。覆盖前留一份 0600 备份，
+# 让「重跑安装修配置」不会无声丢掉这些设置；备份已被 .gitignore 的 .env.* 排除。
+ENV_BACKUP=""
+if [[ -f "$PROJECT_DIR/.env" ]]; then
+  ENV_BACKUP="$PROJECT_DIR/.env.bak.$(date '+%Y%m%d-%H%M%S')"
+  if ( umask 077; cp -a "$PROJECT_DIR/.env" "$ENV_BACKUP" ) 2>/dev/null; then
+    chmod 600 "$ENV_BACKUP" 2>/dev/null || true
+    log "已备份原 .env -> $(basename "$ENV_BACKUP")（自定义变量需手动合并回新文件）"
+  else
+    ENV_BACKUP=""
+    warn "无法备份原 .env（继续生成新配置；如有自定义变量请提前另存）"
+  fi
+fi
 write_env_file <<EOF
 # 由 install.sh 生成 — $(date '+%Y-%m-%d %H:%M:%S')
 # kangle 管理员 / easypanel 后台管理员（同一凭证）
@@ -808,6 +823,7 @@ if [[ -n "$SITE_SYNC_TARGET" ]]; then
 else
   echo "  官网发布: 未启用（加 --site-sync-target=/path 开启）"
 fi
+[[ -n "$ENV_BACKUP" ]] && echo "  .env 备份: $(basename "$ENV_BACKUP")（原文件，含自定义变量；需要时手动合并）"
 echo -e "  面板管理员 (kangle 3311 / easypanel 3312): \033[1;33m$KANGLE_PASS\033[0m"
 if [[ "$INSTALL_MODE" != "cdn" ]]; then
   echo -e "  MySQL root 密码:                          \033[1;33m$MYSQL_PASS\033[0m"
