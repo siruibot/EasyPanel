@@ -55,9 +55,17 @@ if ($action !== 'resync') {
 }
 
 // ── resync ──
+// 任一单元重建失败都要反映到退出码：entrypoint 只做告警，但 ep.sh reconcile
+// 依赖退出码判定「cron 重建失败」，历史实现末尾固定 exit(0) 会把失败吞掉。
+$problems = 0;
+
 // 1) 本单元自身：admin_cron 表兜底 + ep_admincron 全量重建（唯一写者 admincron.api.php）。
 $r = @apicall('admincron', 'install_all', array());
 echo '[cronresync] admincron install_all: ' . ($r === false ? 'FAILED' : 'ok') . "\n";
+
+if ($r === false) {
+	++$problems;
+}
 
 // 2) 其它单元的定时任务：api 文件存在才调 install_cron（合入前静默跳过）。
 foreach (array('healthprobe', 'certtask', 'remotestorage') as $mod) {
@@ -70,6 +78,10 @@ foreach (array('healthprobe', 'certtask', 'remotestorage') as $mod) {
 
 	$rr = @apicall($mod, 'install_cron', array());
 	echo '[cronresync] ' . $mod . ' install_cron: ' . ($rr === false ? 'FAILED' : 'ok') . "\n";
+
+	if ($rr === false) {
+		++$problems;
+	}
 }
 
 // 3) cert-renewal-cdn-distribution：同步段之后立即跑一轮分发任务（cronresync 兼做立即执行，
@@ -77,8 +89,12 @@ foreach (array('healthprobe', 'certtask', 'remotestorage') as $mod) {
 if (is_file(SYS_ROOT . '/api/certtask.api.php')) {
 	$rc = @apicall('certtask', 'runOnce', array());
 	echo '[cronresync] certtask runOnce: ' . ($rc === false ? 'FAILED' : 'ok') . "\n";
+
+	if ($rc === false) {
+		++$problems;
+	}
 }
 
-exit(0);
+exit($problems > 0 ? 1 : 0);
 
 ?>

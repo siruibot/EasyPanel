@@ -310,7 +310,9 @@ CRONRESYNC="/vhs/kangle/nodewww/webftp/framework/cronresync.php"
 if [ -n "$PHP_BIN" ] && [ -f "$CRONRESYNC" ]; then
     # set -e 之下必须用 if 保护：cronresync 失败只告警，绝不阻断容器启动。
     # 不用 `php | sed`：管道退出码是 sed 的，php 的失败会被吞掉。
-    CRONRESYNC_LOG=$(mktemp 2>/dev/null || echo /tmp/cronresync.log)
+    # 日志仅用于本地排障：mktemp 失败时退回 /dev/null，绝不用固定 /tmp 路径
+    # （固定名可被站点用户预置符号链接，root 的 `>` 重定向会覆盖容器内任意文件）。
+    CRONRESYNC_LOG=$(mktemp 2>/dev/null || echo /dev/null)
     if "$PHP_BIN" "$CRONRESYNC" >"$CRONRESYNC_LOG" 2>&1; then
         sed 's/^/[entrypoint][cronresync] /' "$CRONRESYNC_LOG"
         echo "[entrypoint] cronresync done"

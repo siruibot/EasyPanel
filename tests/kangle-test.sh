@@ -935,12 +935,36 @@ grep -Fq 'chmod($crt_target, 0644)' "$ROOT/data/kangle/bin/apply_all_acme_certs.
   && ok "acme 续期部署证书权限 0644" \
   || bad "acme 续期部署未规范证书权限"
 
+# ── 登录检查临时文件 / cron 重建退出码 ──
+if grep -Fq '/tmp/ep_install_cookie.txt' "$ROOT/lib/panel.sh"; then
+  bad "panel_login_check 仍回落到固定 cookie 路径"
+else
+  ok "panel_login_check 不再回落到固定 cookie 路径"
+fi
+grep -Fq '无法创建临时 cookie 文件' "$ROOT/lib/panel.sh" \
+  && ok "panel_login_check 临时文件失败时 fail-closed" \
+  || bad "panel_login_check 临时文件失败未判定失败"
+
+if grep -Fq '/tmp/cronresync.log' "$ROOT/kangle/entrypoint.sh"; then
+  bad "entrypoint cronresync 仍使用固定 /tmp 日志路径"
+else
+  ok "entrypoint cronresync 日志不再使用固定路径"
+fi
+
+grep -Fq 'exit($problems > 0 ? 1 : 0)' "$ROOT/data/kangle/nodewww/webftp/framework/cronresync.php" \
+  && ok "cronresync 失败时返回非零退出码" \
+  || bad "cronresync 失败仍返回 0"
+grep -Fq '++$problems' "$ROOT/data/kangle/nodewww/webftp/framework/cronresync.php" \
+  && ok "cronresync 汇总各单元失败" \
+  || bad "cronresync 未汇总单元失败"
+
 # 语法校验（宿主有 php 时）
 if command -v php >/dev/null 2>&1; then
   _php_bad=0
   for f in data/kangle/nodewww/webftp/crontab/platform_ctl.php \
            data/kangle/nodewww/webftp/crontab/cdn_ctl.php \
            data/kangle/nodewww/webftp/crontab/sync_cdn.php \
+           data/kangle/nodewww/webftp/framework/cronresync.php \
            data/kangle/bin/apply_all_acme_certs.php; do
     php -l "$ROOT/$f" >/dev/null 2>&1 || { _php_bad=1; echo "  php -l 失败: $f"; }
   done

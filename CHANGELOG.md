@@ -176,6 +176,14 @@
 - 固定基础镜像小版本：`centos:7.9.2009`、`mysql:8.0`。
 
 ### Fixed
+- `lib/panel.sh` 的登录检查在 `mktemp` 失败时回落到固定路径 `/tmp/ep_install_cookie.txt`
+  与 `/dev/null`：前者含会话 cookie，固定名 + 默认权限会让同机用户读取，预置同名符号
+  链接还会把写入重定向到任意文件。现改为临时文件创建失败即判定登录检查失败（fail-closed）。
+- `kangle/entrypoint.sh` 的 cronresync 日志在 `mktemp` 失败时回落到 `/tmp/cronresync.log`
+  （固定名，可被预置符号链接写穿）。现回落到 `/dev/null`，不再产生固定路径写入。
+- `framework/cronresync.php` 无论 `admincron install_all` / 各单元 `install_cron` /
+  `certtask runOnce` 是否失败都固定 `exit(0)`：`ep.sh reconcile` 依据退出码判断 cron
+  重建结果，失败被吞掉后仍显示「cronresync 完成」。现汇总失败并返回非零。
 - `crontab/platform_ctl.php` 的 cron 失败统计语义写反：`admincron` 的 `last_status` 为
   1=成功、2=失败、0=未执行，旧判断用 `!== 0`，把每天正常执行成功的任务全部计入
   `cron_failed`，导致 `./ep.sh status` 与 `platform_ctl.php health` 长期误报计划任务故障。
