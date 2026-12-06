@@ -12,6 +12,14 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
+- `dns.sh --restore` 逐文件还原失败时不再假成功：此前复制失败被 `|| true`
+  吞掉，仍删除修改记录并打印「还原完成」，用户既没还原成功也失去重试依据；
+  现在 fail-closed 并保留 `dns.state` 与备份目录。单文件还原改为「临时文件 + rename」，
+  避免先删除原文件后复制失败导致配置直接丢失。
+- `uninstall.sh --purge-images` 只删除本项目编排引用的 `mysql:` / `php:` 基础镜像，
+  不再按通配符删除同机其它项目正在使用的镜像。
+- `tools/doctor.sh` 从 `.env` 回落识别安装模式时同时去除单引号，`KANGLE_MODE='cdn'`
+  不再被误判为全量模式（进而误报 mysql8 容器不存在）。
 - `dns.sh --set` 在 `chattr` 不可用（overlayfs / tmpfs / 容器）且守护脚本或
   systemd/cron 调度都装不上时，原先仍打印「已生效并锁定」并返回 0，实际
   `/etc/resolv.conf` 无人看守；现在计为验证失败并回滚，成功提示也按是否真锁定区分。

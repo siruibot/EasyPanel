@@ -101,6 +101,10 @@ has lib/mysql.sh 'mysql_resume_resident' \
   && ok "MySQL 重置失败会恢复常驻容器" || bad "重置失败后数据库可能一直停机"
 grep -Fq '^(kangle-)?easypanel-' "$ROOT/uninstall.sh" \
   && ok "卸载清理匹配 compose 默认镜像名" || bad "卸载会漏删 easypanel-kangle/mysql 镜像"
+grep -Fq 'config --images' "$ROOT/uninstall.sh" \
+  && ok "卸载 --purge-images 只删本项目引用的基础镜像" || bad "卸载会误删同机其它项目的 mysql/php 镜像"
+grep -Fq "KANGLE_MODE=\"cdn\" 或 'cdn'" "$ROOT/tools/doctor.sh" \
+  && ok "doctor 读取 .env 模式时兼容单/双引号" || bad "KANGLE_MODE='cdn' 会让 doctor 误判为全量模式"
 has tools/doctor.sh '最新备份不可读' \
   && ok "doctor 区分备份不可读与损坏" || bad "doctor 会把权限问题误报为备份损坏"
 has tools/doctor.sh 'https://127.0.0.1:443/' \

@@ -286,23 +286,33 @@ backup_file() {   # $1=path
 }
 
 restore_manifest() {
-  local p kind backup target
+  local p kind backup target failed=0
   [[ -f "$MANIFEST" ]] || return 0
   while IFS=$'\t' read -r p kind backup target; do
     [[ -n "$p" ]] || continue
     case "$kind" in
       file)
-        [[ -n "$backup" && -f "$BK_DIR/$backup" ]] || continue
-        rm -f "$p" 2>/dev/null || true
+        [[ -n "$backup" && -f "$BK_DIR/$backup" ]] || { failed=$((failed + 1)); continue; }
         mkdir -p "$(dirname "$p")" 2>/dev/null || true
-        cp -a "$BK_DIR/$backup" "$p" 2>/dev/null || true ;;
+        # 先复制到同目录临时文件再 rename：历史实现先 rm 再 cp，cp 失败时原文件
+        # 已被删除，配置直接丢失且脚本仍报告「还原完成」。
+        if cp -a "$BK_DIR/$backup" "$p.kangle-restore.$$" 2>/dev/null \
+           && mv -f "$p.kangle-restore.$$" "$p" 2>/dev/null; then
+          :
+        else
+          rm -f "$p.kangle-restore.$$" 2>/dev/null || true
+          failed=$((failed + 1))
+        fi ;;
       link)
         rm -f "$p" 2>/dev/null || true
-        [[ -n "$target" ]] && ln -s "$target" "$p" 2>/dev/null || true ;;
+        if [[ -n "$target" ]]; then
+          ln -s "$target" "$p" 2>/dev/null || failed=$((failed + 1))
+        fi ;;
       absent)
-        rm -f "$p" 2>/dev/null || true ;;
+        rm -f "$p" 2>/dev/null || failed=$((failed + 1)) ;;
     esac
   done < "$MANIFEST"
+  [[ "$failed" -eq 0 ]]
 }
 
 write_if_changed() {   # $1=path $2=content $3=mode
@@ -354,7 +364,12 @@ do_restore() {
   fi
   BK_DIR="$BACKUP_DIR"; MANIFEST="$BK_DIR/manifest.tsv"
   need_cmd chattr && chattr -i "$RESOLV" 2>/dev/null || true
-  restore_manifest
+  # 还原失败必须 fail-closed：历史实现忽略逐文件复制错误，仍继续删除修改记录并
+  # 打印「还原完成」。一旦磁盘满 / 只读，用户既没还原成功也失去了重试所需的状态。
+  if ! restore_manifest; then
+    warn "DNS 配置还原失败，已保留修改记录（$STATE_FILE）与备份（$BACKUP_DIR），请修复后重试"
+    return 1
+  fi
   if need_cmd systemctl; then
     systemctl disable --now kangle-dns-guard.timer >/dev/null 2>&1 || true
   fi

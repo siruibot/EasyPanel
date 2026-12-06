@@ -200,10 +200,18 @@ else
 fi
 
 if [[ "$PURGE_IMAGES" -eq 1 && -n "$DC" ]]; then
-  log "删除外部基础镜像（mysql:8 / php:*-fpm）..."
-  docker images --format '{{.Repository}}:{{.Tag}}' | grep -E '^(mysql:8|php:.*-fpm)' | while read -r img; do
-    docker rmi -f "$img" >/dev/null 2>&1 && ok "删除镜像: $img" || true
-  done
+  log "删除本项目使用的外部基础镜像（mysql / php-fpm）..."
+  # 只删本编排引用的镜像。历史实现按 `mysql:8` / `php:*-fpm` 全局匹配，
+  # 会把同机其它项目正在使用的同名基础镜像一并删掉（例如别的面板的 php:8.2-fpm），
+  # 那些项目下次启动时才惊觉镜像没了。
+  PURGE_LIST="$($DC "${COMPOSE_ARGS[@]}" config --images 2>/dev/null || true)"
+  if [[ -z "$PURGE_LIST" ]]; then
+    warn "无法从 compose 获取镜像清单，跳过删除外部基础镜像（避免误删其它项目）"
+  else
+    printf '%s\n' "$PURGE_LIST" | grep -E '^(mysql:|php:)' | sort -u | while read -r img; do
+      docker rmi -f "$img" >/dev/null 2>&1 && ok "删除镜像: $img" || true
+    done
+  fi
 fi
 
 # ───────────────────────── 4) 删除 bind 数据卷（高危）─────────────────────────

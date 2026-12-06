@@ -29,7 +29,10 @@ if [[ -f .install_mode ]]; then
 elif [[ -f .env ]]; then
   # 老部署可能没有 .install_mode；与 lib/common.sh 的 mode_detect 口径保持一致，
   # 回落到 .env 的 KANGLE_MODE，避免 CDN-only 部署被当成全量模式误报。
-  MODE="$(grep -E '^[[:space:]]*KANGLE_MODE=' .env 2>/dev/null | tail -1 | cut -d= -f2- | tr -d '[:space:]"' | tr '[:upper:]' '[:lower:]')"
+  # 同时去掉单/双引号：.env 写成 KANGLE_MODE="cdn" 或 'cdn' 时，
+  # 只去双引号会得到 "'cdn'" 而被判成 full（随后误报 mysql8 不存在）。
+  MODE="$(sed -n 's/^[[:space:]]*KANGLE_MODE=//p' .env 2>/dev/null | tail -1 \
+    | tr -d "\"'" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')"
 fi
 case "$MODE" in
   cdn) ;;
