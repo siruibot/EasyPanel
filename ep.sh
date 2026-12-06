@@ -433,13 +433,17 @@ autoupdate_cmd() {
       ;;
     on|off)
       [[ -f "$ROOT/.env" ]] || die "未找到 .env，请先执行 ./install.sh"
+      # 先落实系统调度，再改 .env：非 root / 缺 cron 时安装或移除会失败，
+      # 若先写 .env 就会出现「显示已开启但没任务」或「显示已关闭但仍在跑」。
       if [[ "$action" == "on" ]]; then
+        "$ROOT/auto-update.sh" --install-schedule || exit $?
         dotenv_set AUTO_UPDATE 1 "$ROOT/.env" || die "写入 .env 失败"
-        exec "$ROOT/auto-update.sh" --install-schedule
+        ok "自动更新已开启（AUTO_UPDATE=1）"
+      else
+        "$ROOT/auto-update.sh" --remove-schedule || exit $?
+        dotenv_set AUTO_UPDATE 0 "$ROOT/.env" || die "写入 .env 失败"
+        ok "自动更新已关闭（AUTO_UPDATE=0）"
       fi
-      dotenv_set AUTO_UPDATE 0 "$ROOT/.env" || die "写入 .env 失败"
-      "$ROOT/auto-update.sh" --remove-schedule || exit $?
-      ok "自动更新已关闭（AUTO_UPDATE=0）"
       ;;
     *)
       die "用法: $0 autoupdate on|off|status"

@@ -177,6 +177,8 @@ for pat in 'do_status; exit' 'do_list; exit 0' 'do_unlock; exit' 'do_restore; ex
 done
 
 # ── 自动化诊断 / 还原 / 守护的真实性 ────────────────────
+grep -Fq '已重启 systemd-resolved 使还原生效' "$ROOT/dns.sh" \
+  && ok "还原后重启 resolved 真正生效" || bad "还原后运行中的 resolved 仍持有旧配置"
 grep -Fq '未安装 dig / nslookup' "$ROOT/dns.sh" \
   && ok "dns --doctor 缺探测工具时不误报失败" || bad "dns --doctor 会因缺 dig/nslookup 误报失败"
 grep -Fq '备份清单缺失' "$ROOT/dns.sh" \

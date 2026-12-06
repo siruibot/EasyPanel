@@ -7,6 +7,12 @@
 ## [Unreleased]
 
 ### Fixed
+- `dns.sh --restore` 还原配置文件后重启 `systemd-resolved`：此前只回写文件，
+  运行中的解析器仍持有被锁定的旧上游，表现为「提示还原完成但 DNS 没变」；
+  resolved 重启失败时明确告警。
+- `ep.sh autoupdate on/off` 先落实系统调度、再写 `.env`：原先先改 `.env` 再装卸
+  timer/cron，在非 root 或缺 cron 的系统上安装失败后会留下「显示已开启但没任务」
+  /「显示已关闭但仍在跑」的不一致状态。
 - `lib/common.sh` 修复 `daemon.json` 合并的 python 回退路径：python2（CentOS 7）
   的内置 `open` 不支持 `encoding` 参数，抛异常后被当成「空配置」并整文件覆盖，
   用户原有的 `data-root` / `insecure-registries` 会被抹掉；现在改用 `io.open`，

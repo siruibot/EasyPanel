@@ -360,6 +360,13 @@ do_restore() {
   fi
   rm -f "$GUARD_SERVICE" "$GUARD_TIMER" "$GUARD_CRON" "$GUARD_BIN" 2>/dev/null || true
   need_cmd systemctl && systemctl daemon-reload >/dev/null 2>&1 || true
+  # 还原的是配置文件，运行中的 systemd-resolved 仍持有旧（被锁定的）上游；
+  # 不重启会出现「提示还原完成，但实际解析仍走旧 DNS」的假成功。
+  if need_cmd systemctl && systemctl is-active --quiet systemd-resolved 2>/dev/null; then
+    systemctl restart systemd-resolved >/dev/null 2>&1 \
+      && ok "已重启 systemd-resolved 使还原生效" \
+      || warn "systemd-resolved 重启失败，请手动执行: systemctl restart systemd-resolved"
+  fi
   daemon_json_del "dns" >/dev/null 2>&1 || true
   daemon_json_del "dns-opts" >/dev/null 2>&1 || true
   rm -f "$STATE_FILE" 2>/dev/null || true

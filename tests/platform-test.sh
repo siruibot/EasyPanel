@@ -140,6 +140,8 @@ has lib/common.sh '前导零必须四个字节一起拒绝' \
   && ok "IPv4 四段统一拒绝前导零" || bad "IPv4 仅首段拒绝前导零"
 has auto-update.sh '未检测到 cron/crond（任务不会执行）' \
   && ok "自动更新状态区分 cron 未生效" || bad "自动更新状态会误报 cron 已计划"
+has ep.sh '先落实系统调度，再改 .env' \
+  && ok "autoupdate 开关先调度后写 .env" || bad "autoupdate 开关可能状态与调度不一致"
 
 # ── prune_backups：仅保留最近 N 份并清理 .sha256 ──
 bt="$(mktemp -d 2>/dev/null || echo /tmp/ep-prune-test)"
