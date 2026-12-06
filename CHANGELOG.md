@@ -95,6 +95,11 @@
   原实现吞掉每个 `unlink` 失败并返回 `true`，残留的旧 `.002/.003` 会与新下载的
   `.001` 混在一起被 7z 解压，恢复出损坏数据；现返回真实清理结果，`restoreMysqlInc`
   与 `wgetFtpfile()` 在清理失败时明确中止。
+- `admin/control/session.ctl.php` 修改管理信息检查本地 `node.cfg.php` 写入结果：
+  kangle 侧口令已变更而本地配置写失败时，原实现仍提示「修改成功」，重启后
+  管理信息会回退；现明确提示本地配置未落盘。
+- 同文件的首次登录流程在 `node.cfg.php` 写入失败时中止：原实现继续执行安装，
+  重启后管理员账号口令丢失且无任何提示。
 - `admin/control/session.ctl.php` 首次登录 `config.php` 打不开时同样返回错误页：
   原实现只 `trigger_error` 后继续执行，后续依赖配置的代码在无 `safe_dir` 时白屏 /
   报错；现与短写分支同口径。

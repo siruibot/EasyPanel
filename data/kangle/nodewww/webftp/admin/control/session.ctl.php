@@ -57,8 +57,14 @@ class SessionControl extends Control
 			$ret = apicall('nodes', 'changeAdminInfo', array('localhost', $_REQUEST['admin'], $_REQUEST['passwd']));
 
 			if ($ret) {
-				$this->resetAdminInfo($_REQUEST['admin'], $_REQUEST['passwd']);
-				$this->_tpl->assign('msg', '修改管理信息成功');
+				// 本地 node.cfg.php 写失败时 kangle 侧口令已改、面板配置仍是旧口令，
+				// 重启后管理信息会回退；不能仍提示「修改成功」。
+				if ($this->resetAdminInfo($_REQUEST['admin'], $_REQUEST['passwd'])) {
+					$this->_tpl->assign('msg', '修改管理信息成功');
+				}
+				else {
+					$this->_tpl->assign('msg', '管理信息已生效，但本地配置写入失败（权限或磁盘空间不足），重启后可能恢复旧密码');
+				}
 			}
 			else {
 				$this->_tpl->assign('msg', '修改管理信息失败');
@@ -249,7 +255,12 @@ class SessionControl extends Control
 
 		if ($_REQUEST['username'] != $GLOBALS['node_cfg']['localhost']['user'] || $_REQUEST['passwd'] != $GLOBALS['node_cfg']['localhost']['passwd']) {
 			$GLOBALS['node_cfg']['localhost']['win'] = strcasecmp($info->get('os'), 'windows') == 0 ? 1 : 0;
-			$this->resetAdminInfo($_REQUEST['username'], $_REQUEST['passwd']);
+
+			// 首次登录会生成 node.cfg.php；写失败仍继续安装，重启后管理员
+			// 账号口令会丢失，用户却看不到任何提示。
+			if (!$this->resetAdminInfo($_REQUEST['username'], $_REQUEST['passwd'])) {
+				exit('无法写入节点配置文件（目录权限或磁盘空间不足），请修复后重试');
+			}
 		}
 
 		$default_db = db_connect();

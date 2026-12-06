@@ -1709,6 +1709,14 @@ grep -Fq '站点确实删除后再清理 CDN 同步配置' "$ROOT/data/kangle/no
   && ok "config.php 打开失败与短写都返回错误页" \
   || bad "config.php fopen 失败仍继续执行"
 
+grep -Fq '本地配置写入失败（权限或磁盘空间不足）' "$ROOT/data/kangle/nodewww/webftp/admin/control/session.ctl.php" \
+  && ok "修改管理信息时本地配置写入失败会如实提示" \
+  || bad "resetAdminInfo 失败仍提示修改成功"
+
+grep -Fq '首次登录会生成 node.cfg.php' "$ROOT/data/kangle/nodewww/webftp/admin/control/session.ctl.php" \
+  && ok "首次登录写节点配置失败会中止" \
+  || bad "node.cfg.php 写失败仍继续安装"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1
