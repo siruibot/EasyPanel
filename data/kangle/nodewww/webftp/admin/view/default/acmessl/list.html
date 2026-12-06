@@ -9,7 +9,7 @@ function epRenew(domain, btn) {
   if (tip) tip.innerHTML = '续签中（DNS-01 需 30~120 秒）…';
   btn.disabled = true;
   $.ajax({
-    url: '?c=acmessl&amp;a=renew',
+    url: '?c=acmessl&a=renew',
     type: 'POST',
     data: {domain: domain},
     dataType: 'json',

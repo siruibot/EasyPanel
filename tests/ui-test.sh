@@ -152,6 +152,17 @@ not_has vhost/view/default/speed/speedfrom.html "id='script'" \
 # 伪静态编辑表单应提交到 rewrites 控制器（多一个 s），否则回车提交会 404
 has vhost/view/default/rewrite.html "c=rewrites&a=edit" \
   && ok "伪静态表单指向 rewrites 控制器" || bad "伪静态表单提交地址错误"
+# 内联 <script> 是 raw text，&amp; 不会被浏览器解码：URL 里出现即失效
+not_has vhost/view/default/changePassword.html '&amp;' \
+  && ok "改密页面脚本无 HTML 实体" || bad "改密页面脚本含 &amp;（请求会失效）"
+has vhost/view/default/changePassword.html 'c=session&a=changePassword' \
+  && ok "改密使用 POST 且地址正确" || bad "改密请求地址/方法异常"
+not_has admin/view/default/acmessl/list.html '&amp;a=renew' \
+  && ok "ACME 续签 URL 未被 HTML 转义" || bad "ACME 续签 URL 含 &amp;（续签静默失败）"
+not_has admin/view/default/kpanel.html "location.href='?c=index&amp;a=main'" \
+  && ok "管理端 kpanel 跳转地址正确" || bad "管理端 kpanel 跳转含 &amp;"
+not_has vhost/view/default/kpanel.html "location.href='?c=index&amp;a=main'" \
+  && ok "用户端 kpanel 跳转地址正确" || bad "用户端 kpanel 跳转含 &amp;"
 
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
