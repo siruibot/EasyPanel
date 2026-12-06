@@ -12,6 +12,13 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
+- `mirror.sh --restore` 复用 `restore_latest` 安全原语：原本地实现先 `rm -rf`
+  `/etc/yum.repos.d` 等路径再 `mv`，失败会直接丢掉系统源目录；现在目录改名替换、
+  失败回滚旧目录。
+- `mirror.sh` RHEL 换源先确认归档源可用再禁用 `mirrorlist`：原实现无条件注释掉
+  所有 mirrorlist，若随后找不到可用归档源就返回失败，系统变成「无任何 yum 源」。
+- `mirror.sh` 在 deb822 系统（Debian 12 / Ubuntu 24.04 原本无 `sources.list`）
+  换源失败时删除本次新建的 `sources.list`，避免把已验证失败的源永久留下。
 - `lib/common.sh restore_latest` 还原目录时不再「先删后建」：原实现 `rm -rf`
   成功但 `mv` 失败（权限/磁盘）会丢掉原目录；现在先把旧目录改名挪走，
   新目录落位失败时回滚旧目录。文件/软链走原子 `mv -f`。

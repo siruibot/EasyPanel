@@ -241,7 +241,14 @@ apply_deb() {
     return 0
   fi
   warn "apt-get update 失败，正在回滚 sources.list"
-  restore_latest /etc/apt/sources.list >/dev/null 2>&1 || true
+  # 原本没有 /etc/apt/sources.list 的 deb822 系统（Debian 12 / Ubuntu 24.04）：
+  # backup_path 不会产生备份，restore_latest 无从还原。此时必须删掉本次新建的文件，
+  # 否则一个已验证失败的源会永久留在系统里，后续 apt 安装（fail2ban 等）一直失败。
+  if ! restore_latest /etc/apt/sources.list >/dev/null 2>&1; then
+    if ! compgen -G "$STATE_DIR/sources.list.bak.*" >/dev/null 2>&1; then
+      rm -f /etc/apt/sources.list 2>/dev/null || true
+    fi
+  fi
   return 1
 }
 
@@ -276,13 +283,6 @@ apply_rhel() {
   [[ -d "$repo_dir" ]] || { warn "未找到 $repo_dir"; return 1; }
 
   backup_path "$repo_dir" >/dev/null 2>&1 || true
-
-  # 1) 禁用所有 mirrorlist（EOL 版本的 mirrorlist 接口已下线）
-  local f
-  for f in "$repo_dir"/*.repo; do
-    [[ -f "$f" ]] || continue
-    sed -i 's/^[[:space:]]*mirrorlist[[:space:]]*=/\#mirrorlist=/' "$f" 2>/dev/null || true
-  done
 
   # 2) 按发行版定位归档源
   local vault_base chosen="" repo_file="$repo_dir/CentOS-Base.repo"
@@ -357,6 +357,15 @@ apply_rhel() {
     return 1
   fi
   ok "选定 yum 源: $chosen"
+
+  # 确认找到可用归档源后才禁用 mirrorlist：历史实现先无条件注释掉所有
+  # mirrorlist，若随后 chosen 为空（如 CentOS 9 非 stream）就直接 return 1，
+  # 系统会变成「mirrorlist 被注释、又没有写入新 baseurl」——yum/dnf 一个源都没有。
+  local f
+  for f in "$repo_dir"/*.repo; do
+    [[ -f "$f" ]] || continue
+    sed -i 's/^[[:space:]]*mirrorlist[[:space:]]*=/\#mirrorlist=/' "$f" 2>/dev/null || true
+  done
 
   # 3) 写 repo
   local gpg="1"
@@ -628,21 +637,39 @@ restore_original() {
   # $1=原路径；从 $STATE_DIR 取**最早**一份备份还原（首次修改前的原始内容）。
   # 不能取最新：重复运行 mirror.sh 会留下多份备份，最新那份可能已经是镜像源。
   #
-  # 先复制到同目录临时名，成功后再替换原路径：历史实现先 rm -rf 原目录再 cp，
-  # 一旦 cp 失败（磁盘满 / 权限），系统源目录已被删除，apt/yum 直接不可用。
-  local src="$1" base bak tmp
+  # 统一委托 lib/common.sh 的 restore_latest：它先复制临时副本，目录用「改名挪走
+  # 旧目录 + 失败回滚」替换。历史实现先 rm -rf 原路径再 mv，mv 失败会直接丢掉
+  # /etc/yum.repos.d 等目录，yum/dnf 立即不可用。
+  local src="$1" base bak
   base="$(basename "$src")"
   bak="$(ls -1tr "$STATE_DIR"/"$base".bak.* 2>/dev/null | head -1 || true)"
   [[ -n "$bak" ]] || return 1
-  tmp="${src}.ep-restore.$$"
+  if declare -F restore_latest >/dev/null 2>&1; then
+    restore_latest "$src" >/dev/null 2>&1 || return 1
+    echo "$bak"
+    return 0
+  fi
+  # 库缺失时的最小安全实现（保持与上面的语义一致）
+  local tmp="${src}.ep-restore.$$"
   rm -rf "$tmp" 2>/dev/null || true
   cp -a "$bak" "$tmp" 2>/dev/null || { rm -rf "$tmp" 2>/dev/null || true; return 1; }
-  if [[ -e "$src" ]]; then rm -rf "$src" 2>/dev/null || true; fi
-  if ! mv "$tmp" "$src" 2>/dev/null; then
+  if [[ -d "$src" && ! -L "$src" ]]; then
+    local old="${src}.ep-old.$$"
+    rm -rf "$old" 2>/dev/null || true
+    mv "$src" "$old" 2>/dev/null || { rm -rf "$tmp"; return 1; }
+    if mv "$tmp" "$src" 2>/dev/null; then
+      rm -rf "$old" 2>/dev/null || true
+    else
+      mv "$old" "$src" 2>/dev/null || true
+      rm -rf "$tmp" 2>/dev/null || true
+      return 1
+    fi
+  elif ! mv -f "$tmp" "$src" 2>/dev/null; then
     rm -rf "$tmp" 2>/dev/null || true
     return 1
   fi
   echo "$bak"
+  return 0
 }
 
 do_restore() {

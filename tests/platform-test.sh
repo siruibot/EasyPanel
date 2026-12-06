@@ -113,6 +113,10 @@ grep -Fq 'compgen -G "$STATE_DIR/sources.list.bak.*"' "$ROOT/mirror.sh" \
   && ok "mirror --restore 先确认备份存在" || bad "mirror --restore 会虚报已还原"
 has mirror.sh '存在备份但未能还原' \
   && ok "mirror --restore 失败时明确报错" || bad "mirror --restore 失败仍报成功"
+grep -Fq 'restore_latest "$src"' "$ROOT/mirror.sh" \
+  && ok "mirror 还原复用安全原语（目录失败可回退）" || bad "mirror 还原仍先删后建，mv 失败会丢系统源"
+grep -Fq '确认找到可用归档源后才禁用 mirrorlist' "$ROOT/mirror.sh" \
+  && ok "mirror 先确认归档源再禁用 mirrorlist" || bad "mirror 可能注释掉 mirrorlist 却未写入新源（yum 无源可用）"
 grep -Fq '脚本缺失、仓库被改坏或' "$ROOT/uninstall.sh" \
   && ok "卸载无条件清理自动更新调度" || bad "auto-update.sh 异常时调度会残留"
 grep -Fq '[[ "$SITE_SYNC_SOURCE" == /* ]] && _site_src="$SITE_SYNC_SOURCE"' "$ROOT/install.sh" \
