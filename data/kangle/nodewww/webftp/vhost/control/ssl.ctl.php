@@ -175,6 +175,10 @@ class SslControl extends Control
 		$find_result = $this->access->findChain('BEGIN', '!ssl_rewrite');
 		$status = intval($_REQUEST['status']);
 
+		// 原 switch 的 break 写在 if 内部：status=1 且跳转链已存在时会贯穿到 case 2，
+		// 把刚被判定「已开启」的 !ssl_rewrite 链删掉——再次点击开启反而关闭了跳转。
+		// $result 预置 true 表示「已是目标状态」无需变更。
+		$result = true;
 		switch ($status) {
 		case 1:
 			if ($find_result == false) {
@@ -182,13 +186,13 @@ class SslControl extends Control
 				$arr['name'] = '!ssl_rewrite';
 				$models['mark_url_rewrite'] = array('url' => '^http://(.*)$', 'dst' => 'https://$1', 'nc' => '1', 'code' => '301');
 				$result = $this->access->addChain('BEGIN', $arr, $models);
-				break;
 			}
+			break;
 		case 2:
 			if ($find_result != null) {
 				$result = $this->access->delChainByName('BEGIN', '!ssl_rewrite');
-				break;
 			}
+			break;
 		default:
 			break;
 		}

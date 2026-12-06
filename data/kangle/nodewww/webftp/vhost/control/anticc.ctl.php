@@ -113,7 +113,12 @@ class AnticcControl extends Control
 		if(!array_key_exists($mode, $mode_list))exit('未知防护模式');
 		$msg = $mode_list[$mode]['html'];
 
-		$this->access->delChainByName(TABLENAME, TABLENAME);
+		// 重配前先清旧链。原实现忽略删除结果：删除失败又追加新链时，
+		// 新旧两套 CC 阈值会同时生效，实际拦截强度与页面设置不一致。
+		if ($this->access->findChain(TABLENAME, TABLENAME)
+			&& !$this->access->delChainByName(TABLENAME, TABLENAME)) {
+			exit('清除旧防护规则失败，请重试');
+		}
 
 		$request = intval($_REQUEST['request']);
 		$second = intval($_REQUEST['second']);

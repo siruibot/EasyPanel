@@ -2007,6 +2007,15 @@ grep -Fq '联动下拉直接 500' "$ROOT/data/kangle/nodewww/webftp/admin/contro
   && ok "辅节点列表查询失败不再 count(false) 崩溃" \
   || bad "slaveGetAll 仍直接 count(daocall 结果)"
 
+grep -Fq '反而关闭了跳转' "$ROOT/data/kangle/nodewww/webftp/vhost/control/ssl.ctl.php" \
+  && grep -Fq '$result = true;' "$ROOT/data/kangle/nodewww/webftp/vhost/control/ssl.ctl.php" \
+  && ok "开 HTTPS 跳转不再 switch 贯穿误删链" \
+  || bad "sslRewrite 仍存在 switch 贯穿"
+
+grep -Fq '清除旧防护规则失败' "$ROOT/data/kangle/nodewww/webftp/vhost/control/anticc.ctl.php" \
+  && ok "重配 CC 防护前校验旧链删除结果" \
+  || bad "anticcAdd 仍忽略 delChainByName 结果"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

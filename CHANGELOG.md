@@ -12,6 +12,11 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
+- `vhost/control/ssl.ctl.php` `sslRewrite()` 修正 switch 贯穿：`break` 写在 `if`
+  内部，`status=1` 且跳转链已存在时会落入 `case 2` 把链删掉——再次点击「开启」
+  反而关闭 HTTPS 跳转；现每个分支无条件 `break`，已是目标状态时直接成功。
+- `vhost/control/anticc.ctl.php` `anticcAdd()` 检查旧防护链删除结果：删除失败又
+  追加新链会让新旧两套 CC 阈值同时生效，拦截强度与页面设置不一致；现失败提示。
 - `framework/api/product.api.php` `getVhostProducts()` 校验 `getSellProducts` 返回：
   查询失败返回 false 时原实现直接 `count(false)`，PHP 8 抛 TypeError 使产品下拉框
   整页 500；现降级为仅含分组头的空列表。
