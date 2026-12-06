@@ -161,6 +161,8 @@ has lib/os.sh '但未找到 docker 命令' \
   && ok "跳过安装 Docker 时校验真实可用性" || bad "SKIP_DOCKER_INSTALL 会无条件假装成功"
 has add_php.sh '无法被 compose 解析' \
   && ok "add_php 覆盖 override 前先校验" || bad "add_php 可能写坏 override"
+grep -Fq 'atomic_write "$EXT_DIR/tpl_$PHP_KEY/config.xml"' "$ROOT/add_php.sh" \
+  && ok "add_php 原子写 ext 配置（中断不留半截 XML）" || bad "add_php 直接覆盖 ext 配置，中断会让 kangle 解析失败"
 has mirror.sh '无需推导 centos 路径' \
   && ok "mirror --check 区分 deb 系源推导" || bad "deb 系会显示 centos 推导假故障"
 grep -Fq 'EP_SESSION_IDLE=7200' "$ROOT/install.sh" \

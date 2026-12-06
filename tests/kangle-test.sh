@@ -1152,6 +1152,12 @@ if [[ -n "$_rl" ]]; then
   fi
   rm -rf "$_rl"
 fi
+grep -Fq '.ep-old.' "$ROOT/lib/common.sh" \
+  && ok "restore_latest 目录还原失败可回退旧目录" \
+  || bad "restore_latest 先删目录再 mv，失败会丢掉原内容"
+grep -Fq '已保留重启标记' "$ROOT/lib/common.sh" \
+  && ok "docker 重启失败保留标记以便重试" \
+  || bad "docker 重启失败后标记丢失，daemon.json 改动不会重试"
 
 # bash 4.2（CentOS 7）空数组展开兼容
 grep -Fq 'if (( ${#warnings[@]} > 0 )); then' "$ROOT/lib/security.sh" \

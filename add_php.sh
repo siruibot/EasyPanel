@@ -89,7 +89,9 @@ echo "    已确保 $FPM_INI_ROOT/$PHP_KEY 存在"
 
 # 1. 生成 ext 配置（server 指向同网络服务名 phpXX:9000，compose 网络别名可解析）
 mkdir -p "$EXT_DIR/tpl_$PHP_KEY"
-cat > "$EXT_DIR/tpl_$PHP_KEY/config.xml" <<EOF
+# 原子写：中断 / 磁盘满时若留下半截 XML，kangle 下次重载会解析失败，
+# 表现为「加一个 PHP 版本把整块面板弄挂」，且坏文件会一直留在 ext/ 里。
+if ! cat <<EOF | atomic_write "$EXT_DIR/tpl_$PHP_KEY/config.xml" 0644
 <!--#start 600 -->
 <config>
 <server name='$PHP_KEY' proto='fastcgi' host='$PHP_KEY' port='9000' life_time='60' max_error_count='10'/>
@@ -98,6 +100,10 @@ cat > "$EXT_DIR/tpl_$PHP_KEY/config.xml" <<EOF
 </vh_templete>
 </config>
 EOF
+then
+  echo "错误: 写入 $EXT_DIR/tpl_$PHP_KEY/config.xml 失败（磁盘/权限）" >&2
+  exit 1
+fi
 echo "    已写入 $EXT_DIR/tpl_$PHP_KEY/config.xml"
 
 # 2. 全量重建 compose override（幂等）：以 ext/tpl_phpXX 目录为唯一真源，

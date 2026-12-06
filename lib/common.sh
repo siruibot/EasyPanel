@@ -391,7 +391,10 @@ consume_restart_docker() {
     ok "docker 已重启（service）"
     return 0
   fi
-  warn "docker 重启失败，请手动执行: systemctl restart docker"
+  # 重启失败时把标记写回：daemon.json 的改动尚未生效，后续 install.sh / reconcile
+  # 重试时仍应消费该标记，否则「改了配置却没重启」会被永久遗忘。
+  mark_restart_docker
+  warn "docker 重启失败，已保留重启标记，请手动执行: systemctl restart docker"
   return 1
 }
 
@@ -432,12 +435,28 @@ restore_latest() {
   tmp="${src}.ep-restore.$$"
   rm -rf "$tmp" 2>/dev/null || true
   cp -a "$bak" "$tmp" 2>/dev/null || { rm -rf "$tmp" 2>/dev/null || true; return 1; }
-  if [[ -e "$src" || -L "$src" ]]; then
-    rm -rf "$src" 2>/dev/null || true
-  fi
-  if ! mv "$tmp" "$src" 2>/dev/null; then
-    rm -rf "$tmp" 2>/dev/null || true
-    return 1
+  if [[ -d "$src" && ! -L "$src" ]]; then
+    # 目录无法被 mv 直接覆盖：先改名挪走旧目录，新目录落位失败时再挪回，
+    # 避免「先 rm -rf 原目录、随后 mv 失败」把原内容彻底删除。
+    local old="${src}.ep-old.$$"
+    rm -rf "$old" 2>/dev/null || true
+    if ! mv "$src" "$old" 2>/dev/null; then
+      rm -rf "$tmp" 2>/dev/null || true
+      return 1
+    fi
+    if mv "$tmp" "$src" 2>/dev/null; then
+      rm -rf "$old" 2>/dev/null || true
+    else
+      mv "$old" "$src" 2>/dev/null || true
+      rm -rf "$tmp" 2>/dev/null || true
+      return 1
+    fi
+  else
+    # 文件 / 软链：同目录 mv 是原子替换，失败时原路径保持不变。
+    if ! mv -f "$tmp" "$src" 2>/dev/null; then
+      rm -rf "$tmp" 2>/dev/null || true
+      return 1
+    fi
   fi
   return 0
 }
