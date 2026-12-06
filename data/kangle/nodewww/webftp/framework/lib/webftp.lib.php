@@ -290,19 +290,21 @@ function getfileicon($file)
 	];
 	$ext = strrchr($file, '.');
 
+	// 无扩展名或扩展名不在映射表内（如 .php/.css/.js）时也必须给出确定值：
+	// 旧实现只在命中时赋值 $file_type，随后 if (!$file_type) 会读取未定义变量，
+	// PHP 8 下每个普通文件都触发一条告警，目录一多就把错误日志刷满。
+	$file_type = 'unknown';
+
 	if (!$ext) {
-		return 'unknown';
+		return $file_type;
 	}
 
 	$ext = strtolower(substr($ext, 1));
 	foreach($exts as $key=>$value){
 		if(in_array($ext, $value)){
 			$file_type = $key;
+			break;
 		}
-	}
-
-	if (!$file_type) {
-		return 'unknown';
 	}
 
 	return $file_type;
@@ -325,6 +327,16 @@ function ls($dir, $cwd, $file_access = null, $encoding = null)
 		}
 
 		$info = @stat($dir . '/' . $file);
+
+		// stat 会跟随符号链接，损坏的链接返回 false。此时退回 lstat
+		// （取链接自身信息）；两者都失败则跳过，避免 $info[2] 读取布尔下标。
+		if ($info === false) {
+			$info = @lstat($dir . '/' . $file);
+		}
+
+		if ($info === false) {
+			continue;
+		}
 
 		if ($info[2] & S_IFDIR) {
 			$type = 'folder';

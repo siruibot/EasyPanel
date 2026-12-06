@@ -3,6 +3,9 @@
 needRole('vhost');
 class WebftpControl extends Control
 {
+	/** 在线编辑单文件上限：超过则提示下载后编辑，避免整文件读入内存 */
+	const MAX_EDIT = 2097152;
+
 	private $file_encoding;
 
 	public function __construct()
@@ -41,7 +44,17 @@ class WebftpControl extends Control
 	public function editfrom()
 	{
 		$json['code'] = 400;
-		$filext = strtolower(substr($_REQUEST['file'], strripos($_REQUEST['file'], '.') + 1));
+
+		// 请求参数可能是数组（?file[]=x），直接参与 substr/strrpos 会抛 TypeError。
+		// 用 'param' 保留原文件名空间，只剔除非标量与控制字符；路径越界由 getphyfile 兜底。
+		$reqfile = filterParam(isset($_REQUEST['file']) ? $_REQUEST['file'] : '', 'param');
+
+		if ($reqfile === '') {
+			$json['msg'] = '参数错误';
+			exit(json_encode($json));
+		}
+
+		$filext = strtolower(pathinfo($reqfile, PATHINFO_EXTENSION));
 		$array = array('001', '002', '003', '004', '005', '006', 'exe', 'msi', 'db', 'png', 'jpg', 'zip', '7z', 'bmp', 'gif', 'mov', 'wmv', 'rmvb', 'mpeg', 'avi', 'mp3', 'mp4', 'rm', 'dat', 'asf', 'flv', '3gp', 'divx', 'wmv', 'rar', 'zip', 'cab', 'jar', 'iso', 'gz', 'tar', 'bz2', 'ace', 'arj');
 
 		if (in_array($filext, $array)) {
@@ -49,19 +62,33 @@ class WebftpControl extends Control
 			exit(json_encode($json));
 		}
 
-		$file = $this->getphyfile($_REQUEST['file']);
-		$fp = fopen($file, 'rb');
+		$file = $this->getphyfile($reqfile);
+		$fp = @fopen($file, 'rb');
 
 		if (!$fp) {
 			$json['msg'] = '不能打开文件:' . $file;
 			exit(json_encode($json));
 		}
 
-		$content = @fread($fp, filesize($file));
+		// 空文件 / stat 失败：fread($fp, 0) 在 PHP 8 会抛 ValueError 导致 500。
+		$size = @filesize($file);
+
+		if ($size === false) {
+			$size = 0;
+		}
+
+		// 编辑器把全文载入内存，大文件既慢又可能撑爆 memory_limit，明确提示改走下载。
+		if ($size > self::MAX_EDIT) {
+			fclose($fp);
+			$json['msg'] = '文件过大（' . round($size / 1048576, 1) . 'MB），请下载后编辑';
+			exit(json_encode($json));
+		}
+
+		$content = ($size > 0) ? @fread($fp, $size) : '';
 		fclose($fp);
 		$charset = 'UTF-8';
 
-		if (!$this->is_utf8($content)) {
+		if ($content !== '' && !$this->is_utf8($content)) {
 			$content = mb_convert_encoding($content, 'UTF-8', 'GBK');
 			$charset = 'GBK';
 		}
@@ -70,24 +97,16 @@ class WebftpControl extends Control
 		$json['code'] = 200;
 		$json['content'] = $content;
 		$json['charset'] = $charset;
-		$json['filename'] = $_REQUEST['file'];
+		$json['filename'] = $reqfile;
 		exit(json_encode($json));
-		header('Content-Type: text/xml; charset=' . $charset);
-		$str = '<?xml version="1.0" encoding="' . $charset . '"?>';
-		$str .= '<result>';
-		$str .= '<content>' . $content . '</content>';
-		$str .= '<charset>' . $charset . '</charset>';
-		$str .= '<filename>' . $_REQUEST['file'] . '</filename>';
-		$str .= '</result>';
-		exit($str);
 	}
 
 	public function editsave()
 	{
-		$content = $_REQUEST['content'];
-		$charset = $_REQUEST['charset'];
-		$filename = $_REQUEST['filename'];
-		if (!$content || !$charset || !$filename) {
+		$content = (isset($_REQUEST['content']) && is_string($_REQUEST['content'])) ? $_REQUEST['content'] : '';
+		$charset = filterParam(isset($_REQUEST['charset']) ? $_REQUEST['charset'] : '', 'word');
+		$filename = filterParam(isset($_REQUEST['filename']) ? $_REQUEST['filename'] : '', 'param');
+		if ($content === '' || $charset === '' || $filename === '') {
 			exit('编辑失败,请联系管理员.');
 		}
 

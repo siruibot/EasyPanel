@@ -1,5 +1,9 @@
 	var cur_file_id = 0;
 	var last_upload_status = false;
+	// 当前待解压文件名：避免把文件名拼进内联 onclick 字符串（含引号会截断/注入）
+	var unzip_target = '';
+	// 当前待重命名文件，同上
+	var rename_target = '';
 	var xxkf_ftlObj=new Array();
 	var xxkf_ie =  (document.all) ? true : false; 
 	function UrlEncode(str) {
@@ -22,7 +26,7 @@
 	function editfrom(files)
 	{
 		var editurl = "?c=webftp&a=editfrom";
-		var posturl = "file="+files;
+		var posturl = "file=" + UrlEncode(files);
 		var msg = '<div class="main webftp"  id="editfile" >';
 		msg += '<textarea name="content" id="content" >正在载入...</textarea>';
 		msg += '<br><input align="center" class="btn btn-warning" value="保存" style="width:160px;height:28px;" onClick="editsave(\'on\')" type="button">';
@@ -40,8 +44,11 @@
 				}
 				var filename = ret['filename'];
 				var charset = ret['charset'];
-				div.append('<input name="charset" type="hidden" id="charset" value="' +charset + '">');
-				div.append('<input name="filecwd" id="filecwd" type="hidden" value="' + filename + '">');
+				div.append('<input name="charset" type="hidden" id="charset" value="' + charset + '">');
+				// 文件名通过 value 属性赋值，而不是拼进 HTML 字符串：
+				// 含引号/尖括号的文件名不会破坏属性，也不会被当成标签解析。
+				div.append('<input name="filecwd" id="filecwd" type="hidden">');
+				div.find('#filecwd').val(filename);
 				var content = ret['content'];
 				var c = div.find("#content");
 				//c.css('width',jQuery(window).width()-300).css('height',window.screen.height-400);
@@ -66,7 +73,7 @@
 		var charset = jq("#charset").val();
 		var filename = jq("#filecwd").val();
 		var editurl = "?c=webftp&a=editsave";
-		var posturl = "content=" + encodeURIComponent(content) + "&charset=" + charset + "&filename=" + filename;
+		var posturl = "content=" + encodeURIComponent(content) + "&charset=" + encodeURIComponent(charset) + "&filename=" + encodeURIComponent(filename);
 		jq.ajax({url:editurl,type:'post',dataType:'html',data:posturl,
 			success:function(data){
 				alert(data);
@@ -124,6 +131,9 @@
 	 */
 	function addrename(oldfile)
 	{
+		if (typeof oldfile === 'undefined' || oldfile === null) {
+			oldfile = rename_target;
+		}
 		var newfile = document.getElementById('renamefile').value;
 		window.location = '?c=webftp&a=rename&oldname=' + UrlEncode(oldfile)
 				+ '&newname=' + UrlEncode(newfile);
@@ -135,9 +145,11 @@
 	 */
 	function rename(file) 
 	{
-		var msg = '<form name="rename" action="javascript:addrename(\'' + file + '\')">';
+		// 文件名走变量传递，避免含单引号时破坏内联 JS（如 it's.txt）
+		rename_target = file;
+		var msg = '<form name="rename" action="javascript:addrename()">';
 			msg += '新文件名:<input style="height:32px;line-height:32px;padding:0px;font-size:16px" name="newname" id="renamefile" >';
-			msg += '<input value="确定" style="width:80px;height:32px;" onClick="addrename(\'' + file + '\')" type="button">';
+			msg += '<input value="确定" style="width:80px;height:32px;" onClick="addrename()" type="button">';
 			msg += '</form>';
 		var dlog = art.dialog({id:'id22',content:msg,title:'',lock:true});
 		dlog.title('重命名文件' + file);
@@ -189,7 +201,7 @@
 			return;
 		}
 		var password = document.getElementById('compresspassword').value;
-		var ajax_url = '?c=webftp&a=compress&password=' + password + '&dst=' + UrlEncode(filename) + url;
+		var ajax_url = '?c=webftp&a=compress&password=' + UrlEncode(password) + '&dst=' + UrlEncode(filename) + url;
 		ajax_open_url(ajax_url, zipop_result);
 		return false;
 	}
@@ -213,13 +225,15 @@
 		}
 		var zipfilename = last_file + ".zip";
 		var msg = '<form name="compress" action="javascript:addzipfile()">';
-		msg += '文件:<input name="dst" id="compressdst" value=' + zipfilename + '><br><br>';
+		msg += '文件:<input name="dst" id="compressdst"><br><br>';
 		msg += '密码:<input name="password" id="compresspassword" ><br><br>';
 		msg += '<input style="width:100px;" value="压缩" onClick="addzipfile()" type="button">';
 		msg += '</form>';
 		art.dialog({id:'id22',content:msg,title:'压缩文件',lock:true});
+		// 默认包名在弹层渲染后赋值：文件名含空格/引号时不会破坏 HTML 属性
+		document.getElementById('compressdst').value = zipfilename;
 		document.getElementById('compresspassword').focus();
-		jQuery('#compressdst').css('width',(zipfilename.length * 12));
+		jQuery('#compressdst').css('width', Math.max(120, zipfilename.length * 12));
 	}
 	/**
 	 * 文件解压
@@ -227,10 +241,13 @@
 	 */
 	function decompress(file)
 	{
-		var msg = '<form name="decompress" onSubmit="return addunzipfile(\'' + file + '\')">';
+		// 文件名走变量传递，不拼进 HTML 的 onclick 字符串：
+		// 含单引号（如 it's.zip）会截断表达式，含标签还会被当作 HTML 解析。
+		unzip_target = file;
+		var msg = '<form name="decompress" onSubmit="return addunzipfile()">';
 			msg += '<div >解压目录:<input name="dst" id="decompressdst"></div>';
 			msg += '<div style="margin-top:10px;">密&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;码:<input name="password" id="decompresspassword" placeholder="没有请留空"></div>';
-			msg += '<div style="margin-top:10px;"><input value="解压" style="margin-left:60px;width:160px;" onClick="addunzipfile(\'' + file + '\')" type="button">';
+			msg += '<div style="margin-top:10px;"><input value="解压" style="margin-left:60px;width:160px;" onClick="addunzipfile()" type="button">';
 			msg += '</form>';
 		art.dialog({id:'id22',content:msg,title:'',lock:true});
 		document.getElementById('decompressdst').value = cwd ? cwd : '/'; 
@@ -239,14 +256,15 @@
 	}
 	/**
 	 * 文件解压
-	 * @param file
 	 * @returns {Boolean}
 	 */
-	function addunzipfile(file) 
+	function addunzipfile() 
 	{
+		var file = unzip_target;
 		var password = document.getElementById('decompresspassword').value;
 		var dst = document.getElementById('decompressdst').value;
-		ajax_open_url('?c=webftp&a=decompress&password=' + password + '&files[]=' + UrlEncode(file) + '&dst='+ UrlEncode(dst), zipop_result);
+		// 口令同样必须编码：含 & = + # 时未编码会截断查询串，导致解压失败或密码错误
+		ajax_open_url('?c=webftp&a=decompress&password=' + UrlEncode(password) + '&files[]=' + UrlEncode(file) + '&dst='+ UrlEncode(dst), zipop_result);
 		return false;
 	}
 	/**

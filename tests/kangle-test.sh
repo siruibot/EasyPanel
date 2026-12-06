@@ -582,6 +582,48 @@ if command -v php >/dev/null 2>&1; then
   fi
 fi
 
+# ── 列表渲染与在线编辑的实用性 / 适配性 ─────────────────
+WEBFTP_LIB_PHP="$ROOT/data/kangle/nodewww/webftp/framework/lib/webftp.lib.php"
+grep -Fq "\$file_type = 'unknown';" "$WEBFTP_LIB_PHP" \
+  && ok "文件类型识别初始化默认值" || bad "文件类型识别仍读取未定义变量"
+grep -Fq 'if ($info === false) {' "$WEBFTP_LIB_PHP" \
+  && ok "目录列举对 stat 失败做兜底" || bad "目录列举仍直接使用 stat 结果"
+WEBFTP_CTL="$ROOT/data/kangle/nodewww/webftp/vhost/control/webftp.ctl.php"
+grep -Fq 'pathinfo($reqfile, PATHINFO_EXTENSION)' "$WEBFTP_CTL" \
+  && ok "在线编辑扩展名解析不再依赖 strrpos" || bad "在线编辑扩展名解析仍脆弱"
+grep -Fq 'if ($size > self::MAX_EDIT)' "$WEBFTP_CTL" \
+  && ok "在线编辑限制单文件体积" || bad "在线编辑未限制文件体积"
+if grep -Fq 'fread($fp, filesize($file))' "$WEBFTP_CTL"; then
+  bad "在线编辑仍可能 fread(0) 致命错误"
+else
+  grep -Fq '$size > 0' "$WEBFTP_CTL" && ok "在线编辑空文件不再 fread(0)" || bad "在线编辑空文件分支缺失"
+fi
+WEBFTP_JS="$ROOT/data/kangle/nodewww/webftp/vhost/view/default/webftp/utils.js"
+grep -Fq 'UrlEncode(password)' "$WEBFTP_JS" \
+  && ok "压缩/解压口令已 URL 编码" || bad "压缩/解压口令未编码"
+if grep -Fq "addunzipfile(\\'" "$WEBFTP_JS"; then
+  bad "解压文件名仍拼入内联脚本"
+else
+  grep -Fq 'unzip_target' "$WEBFTP_JS" && ok "解压文件名通过变量传递" || bad "解压文件名传递方式未加固"
+fi
+grep -Fq 'rename_target' "$WEBFTP_JS" \
+  && ok "重命名文件名通过变量传递" || bad "重命名字符串拼接未加固"
+grep -Fq '&filename=" + encodeURIComponent(filename)' "$WEBFTP_JS" \
+  && ok "在线编辑保存文件名已编码" || bad "在线编辑保存文件名未编码"
+
+# getfileicon 真实运行：未知扩展名不得告警且返回 unknown
+if command -v php >/dev/null 2>&1; then
+  fout=$(php -d error_reporting=E_ALL -d display_errors=1 -r '
+    require $argv[1];
+    echo getfileicon("a.php") . "|" . getfileicon("a.zip") . "|" . getfileicon("README") . "|" . getfileicon("a.PNG");
+  ' "$WEBFTP_LIB_PHP" 2>&1)
+  if [[ "$fout" == "unknown|zip|unknown|image" ]]; then
+    ok "getfileicon 未知扩展名不告警且分类正确"
+  else
+    bad "getfileicon 分类/告警异常：$fout"
+  fi
+fi
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1
