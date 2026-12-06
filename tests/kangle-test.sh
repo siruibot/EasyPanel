@@ -678,6 +678,29 @@ grep -Fq '/opt|/var|/tmp' "$ROOT/site-sync.sh" \
 grep -Fq '.state/' "$ROOT/.gitignore" \
   && ok "非 root 状态目录已忽略" || bad ".state 可能被误提交"
 
+grep -Fq 'pre-restore-$TS）' "$ROOT/upgrade.sh" \
+  && ok "恢复时提示 stash 名称" || bad "恢复时未提示 stash 去向"
+grep -Fq '$ACTION" == "sync"' "$ROOT/site-sync.sh" \
+  && ok "site-sync --check 不受 --force 门槛约束" || bad "只读差异检查仍要求 --force"
+has mirror.sh '_rhel_rc' \
+  && ok "RHEL 换源失败不再静默" || bad "RHEL 换源失败被忽略"
+
+# site-sync --check 功能测试：目标非空且无 index.html 时仍应只读成功
+_ss="$(mktemp -d 2>/dev/null || true)"
+if [[ -n "$_ss" ]]; then
+  mkdir -p "$_ss/proj/lib" "$_ss/proj/official-web" "$_ss/target"
+  cp "$ROOT/site-sync.sh" "$_ss/proj/"
+  cp "$ROOT/lib/common.sh" "$_ss/proj/lib/"
+  printf '<html>ok</html>\n' > "$_ss/proj/official-web/index.html"
+  printf 'occupied\n' > "$_ss/target/keep.txt"
+  if ( cd "$_ss/proj" && bash ./site-sync.sh --check --source=official-web --target="$_ss/target" ) >/dev/null 2>&1; then
+    ok "site-sync --check 在无 index.html 目标上只读通过"
+  else
+    bad "site-sync --check 只读检查失败"
+  fi
+  rm -rf "$_ss"
+fi
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

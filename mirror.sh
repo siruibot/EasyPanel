@@ -681,7 +681,7 @@ elif [[ "$MIRROR" == "auto" ]]; then
     log "检测到系统已 EOL，自动切换到可用的归档源..."
     case "$FAMILY" in
       deb)  apply_deb  || warn "换源未完全成功，请检查上方输出" ;;
-      rhel) apply_rhel || true ;;
+      rhel) apply_rhel || { _rhel_rc=$?; [[ "$_rhel_rc" -eq 2 ]] || warn "换源未完全成功，请检查上方输出"; } ;;
     esac
   else
     ok "系统未 EOL，官方源可用，未做改动"
@@ -690,7 +690,7 @@ else
   log "切换到镜像站: $MIRROR"
   case "$FAMILY" in
     deb)  apply_deb  || warn "换源未完全成功，请检查上方输出" ;;
-    rhel) apply_rhel || true ;;
+    rhel) apply_rhel || { _rhel_rc=$?; [[ "$_rhel_rc" -eq 2 ]] || warn "换源未完全成功，请检查上方输出"; } ;;
   esac
 fi
 

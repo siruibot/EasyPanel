@@ -145,8 +145,10 @@ case "$TARGET_DIR/" in
   "$PROJECT_DIR"/*) die "目标目录不能位于项目内：$TARGET_DIR" ;;
 esac
 
-# 目标非空且没有 index.html 时，需 --force，避免清空其他站点
-if [[ "$FORCE" -ne 1 && -n "$(ls -A "$TARGET_DIR" 2>/dev/null)" && ! -f "$TARGET_DIR/index.html" ]]; then
+# 目标非空且没有 index.html 时，需 --force，避免清空其他站点。
+# 仅约束真正的发布动作：--check 是只读差异检查，不应因目标状态被拒绝。
+if [[ "$ACTION" == "sync" && "$FORCE" -ne 1 \
+      && -n "$(ls -A "$TARGET_DIR" 2>/dev/null)" && ! -f "$TARGET_DIR/index.html" ]]; then
   die "目标目录非空且不含 index.html；确认要覆盖请加 --force"
 fi
 

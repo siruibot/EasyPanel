@@ -146,7 +146,9 @@ restore_service() {
   # 但工作区可能带着用户未提交的修改；直接 reset --hard 会把它们丢掉。
   # 停机备份失败等路径也走这里，因此必须在 reset 前统一 stash。
   if ! git diff --quiet 2>/dev/null || ! git diff --cached --quiet 2>/dev/null; then
-    git stash push -m "pre-restore-$TS" >/dev/null 2>&1 || true
+    if git stash push -m "pre-restore-$TS" >/dev/null 2>&1; then
+      warn "未提交的本地改动已暂存到 stash（pre-restore-$TS），可用 git stash list 查看后 git stash pop 恢复"
+    fi
   fi
   git reset --hard "$BASE_HEAD" >/dev/null 2>&1 || true
   if $DC "${COMPOSE_FILES[@]}" up -d --build >/dev/null 2>&1; then

@@ -176,6 +176,12 @@
 - 固定基础镜像小版本：`centos:7.9.2009`、`mysql:8.0`。
 
 ### Fixed
+- `site-sync.sh --check`（只读差异检查）也会被「目标非空且无 index.html 需 --force」拦截，
+  与实际发布动作混在一起；现 `--force` 门槛只约束真正的发布，检查模式始终只读可用。
+- `mirror.sh` 对 RHEL 系换源失败用 `|| true` 吞掉（deb 系会告警），EOL 系统换源失败后
+  安装会继续并以晦涩的仓库错误失败；现在 RHEL 只对「无需换源」返回码放行，真正失败会告警。
+- `upgrade.sh` 恢复流程暂存本地改动后未提示 stash 名称，用户难以找回；现明确提示
+  `pre-restore-*` 及 `git stash pop` 恢复方式。
 - `upgrade.sh --no-pull`（本地改码后仅重建）在停机备份失败等路径会直接
   `git reset --hard`：此时基线就是当前 HEAD，会把用户未提交的修改一并丢弃。现恢复流程在
   reset 前统一 stash 工作区改动，并提示可从 `git stash list` 找回。
