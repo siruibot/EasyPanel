@@ -7,6 +7,10 @@
 ## [Unreleased]
 
 ### Fixed
+- `install.sh` 非交互模式不再静默覆盖 `--easypanel-pass`：该口令与 kangle 共用，
+  原先只有交互模式提示，自动化部署会以为自定义口令已生效。
+- `install.sh` 安装期就按 `add_php.sh` 的两位标识规则校验额外 PHP 版本：
+  `8.10` / `10.0` 原先会被接受，装到中途才因 `add_php.sh` 拒绝而失败。
 - `lib/security.sh` 防火墙放行不再虚报成功：`firewalld` / `ufw` 命令失败原先被
   `|| true` 吞掉并照样打印「已放行 / 已启用」，一旦 SSH 或面板端口没放行就会被锁在
   外面；现在逐项校验，失败明确告警并计为失败项。

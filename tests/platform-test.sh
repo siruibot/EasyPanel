@@ -162,6 +162,10 @@ grep -Fq 'EP_SESSION_IDLE=7200' "$ROOT/install.sh" \
   && ok "生成的 .env 覆盖模板全部变量" || bad "全新安装会持续提示缺少 EP_SESSION_IDLE"
 grep -Fq "(^|_)kangle_net\$" "$ROOT/uninstall.sh" \
   && ok "卸载清理任意项目前缀的网络" || bad "改目录名后网络会残留"
+has install.sh '已按 kangle 密码统一' \
+  && ok "非交互下覆盖 easypanel 密码会提示" || bad "显式 --easypanel-pass 会被静默覆盖"
+grep -Fq '仅支持 X.Y 两位标识' "$ROOT/install.sh" \
+  && ok "安装期即拒绝三位 PHP 版本" || bad "8.10 会装到一半才失败"
 
 # ── prune_backups：仅保留最近 N 份并清理 .sha256 ──
 bt="$(mktemp -d 2>/dev/null || echo /tmp/ep-prune-test)"

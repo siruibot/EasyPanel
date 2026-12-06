@@ -515,6 +515,11 @@ if [[ "$NONINTERACTIVE" -eq 1 ]]; then
   # 显式传入的 --kangle-pass / --mysql-pass 优先保留，不被随机值覆盖。
   [[ -n "$KANGLE_PASS" ]] || KANGLE_PASS="$(genpass)"
   [[ -n "$MYSQL_PASS" ]] || MYSQL_PASS="$(genpass)"
+  # 非交互也必须提示：显式传了 --easypanel-pass 却与 kangle 不同时，
+  # 直接覆盖会让用户以为该口令已生效，实际登录仍是 kangle 密码。
+  if [[ -n "$EASYPANEL_PASS" && "$EASYPANEL_PASS" != "$KANGLE_PASS" ]]; then
+    warn "easypanel 后台与 kangle 共用同一管理员凭证，--easypanel-pass 已按 kangle 密码统一。"
+  fi
   EASYPANEL_PASS="$KANGLE_PASS"
   if [[ "$AUTO" -eq 1 ]]; then
     log "自动模式：未指定的密码已随机生成"
@@ -568,8 +573,10 @@ if [[ -n "$PHP_VERSIONS" ]]; then
   for v in "${raw_versions[@]}"; do
     v="$(echo "$v" | tr -d '[:space:]')"
     [[ -z "$v" ]] && continue
-    if [[ ! "$v" =~ ^[0-9]+\.[0-9]+$ ]]; then
-      warn "忽略非法版本号: $v"
+    # 与 add_php.sh 的两位标识约束保持一致：8.10 / 10.0 会生成 tpl_php810
+    # 却无法被 override 收录，必须在安装期就忽略，而不是装到一半才失败。
+    if [[ ! "$v" =~ ^[0-9]\.[0-9]$ ]]; then
+      warn "忽略非法版本号: $v（仅支持 X.Y 两位标识，如 8.2）"
       continue
     fi
     if [[ "$v" == "7.4" ]]; then
