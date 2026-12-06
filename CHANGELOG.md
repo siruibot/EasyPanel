@@ -12,6 +12,11 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
+- `platform_ctl.php` 拒绝未知选项：与 `cdn_ctl.php` 同款问题，`status --jsn` 之类
+  拼写错误原先被静默略过、输出文本并退出 0，监控按 JSON 解析时才失败。
+- `kangle/entrypoint.sh` 回读口令/私钥文件权限：`chmod 600` 失败（只读层或权限
+  异常）时原实现 `|| true` 吞掉，config.xml / server.key / vhs.db 仍可被站点进程
+  读取，日志里无任何告警；现回读后对非 600 的文件明确告警。
 - `uninstall.sh` 回读自动更新 timer 是否仍在运行：`disable --now` 失败且
   `daemon-reload` 未生效时，内存中的 timer 仍会触发升级；原实现只检查单元文件
   是否残留，文件已删便认定「已移除定时任务」。

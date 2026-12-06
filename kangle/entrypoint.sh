@@ -300,6 +300,17 @@ chmod 600 /vhs/kangle/etc/server.key /vhs/kangle/etc/default_ssl.key 2>/dev/null
 # vhs.db 含口令哈希、站点与远程备份凭据，连同日志/预写文件一并收紧。
 chmod 600 /vhs/kangle/etc/vhs.db* 2>/dev/null || true
 
+# 回读权限：chmod 失败（只读层 / 权限异常）时，config.xml / 私钥 / vhs.db 仍可能
+# 被站点进程读取，等于把面板管理员口令与数据库凭据交给租户站点。原实现用 `|| true`
+# 吞掉失败且从不回读，日志里看不出来。只告警不阻断启动。
+for _perm_f in /vhs/kangle/etc/config.xml /vhs/kangle/etc/node.cfg.php \
+               /vhs/kangle/etc/server.key /vhs/kangle/etc/default_ssl.key \
+               /vhs/kangle/etc/vhs.db; do
+    [ -e "$_perm_f" ] || continue
+    _perm_m="$(stat -c '%a' "$_perm_f" 2>/dev/null || echo '?')"
+    [ "$_perm_m" = "600" ] || warn "无法收紧 $_perm_f 权限（当前 $_perm_m），站点进程可能读取其中的口令/私钥"
+done
+
 # 注册 easypanel sync_flow 定时任务（内嵌 php，自带 mysql 驱动，可连 mysql 容器）
 if [ -n "$PHP_BIN" ] && [ -f /vhs/kangle/nodewww/webftp/framework/shell.php ]; then
     if cat > /etc/cron.d/ep_sync_flow <<EOF

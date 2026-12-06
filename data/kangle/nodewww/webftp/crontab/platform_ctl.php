@@ -28,6 +28,13 @@ foreach ($args as $a) {
 	if ($a === '--json') {
 		$json = true;
 	}
+	else if ($a !== '' && $a[0] === '-' && $a !== '-h' && $a !== '--help') {
+		// 与 cdn_ctl.php 一致：未知选项必须报错。`status --jsn` 若被静默略过，
+		// 只会输出文本并退出 0，监控按 JSON 解析时才失败却看不到真正原因。
+		fwrite(STDERR, "未知参数: " . $a . "\n");
+		echo "用法: platform_ctl.php <status|health|version> [--json]\n";
+		exit(2);
+	}
 	else if ($a === '-h' || $a === '--help') {
 		$rest[] = 'help';
 	}
