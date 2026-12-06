@@ -289,6 +289,14 @@ class UtilsAPI extends API
 
 	public function mergeKeyword($keyword)
 	{
+		// PHP 8 下未初始化的 $va 首次参与拼接会抛 Undefined variable 警告，
+		// 污染日志；空列表也应返回空串而不是依赖告警后的 null。
+		$va = '';
+
+		if (!is_array($keyword)) {
+			return '';
+		}
+
 		foreach ($keyword as $key) {
 			$va = '(' . $key['value'] . ')' . '|' . $va;
 		}

@@ -131,9 +131,16 @@ class ManynodeControl extends control
 
 		apicall('cdnPrimary', 'sync_node', array($name));
 		/* 新增辅节点后立即落地自动同步 cron（首次即可持续推送，不必等容器重启） */
-		apicall('cdnPrimary', 'install_cron', array());
+		$cron_ok = apicall('cdnPrimary', 'install_cron', array());
 		/* 审计入口：辅节点新增/替换（detail 不含 skey 原文） */
 		audit('manynode', 'add', $name, 'success', array('host' => $host, 'port' => $port));
+
+		// 只写日志不提示时，/etc/cron.d 不可写会让自动同步静默失效；
+		// 模板已渲染 $msg。
+		if ($cron_ok === false) {
+			$this->_tpl->assign('msg', '辅节点已添加，但自动同步计划任务安装失败（/etc/cron.d 不可写），请稍后在本页重新开启自动同步。');
+		}
+
 		return $this->pageList();
 	}
 
@@ -176,13 +183,22 @@ class ManynodeControl extends control
 		}
 
 		/* 删除最后一个辅节点后回收 cron，避免每 10 分钟空转失败 */
+		$cron_ok = true;
+
 		if ($return) {
-			apicall('cdnPrimary', 'install_cron', array());
+			$cron_ok = apicall('cdnPrimary', 'install_cron', array());
 		}
 
 		/* 审计入口：辅节点删除。host 以 rawurlencode 后的形态入日志
 		 * （与回显 script URL 一致，验收可 grep '%20' 等转义段），不记录 skey 原文 */
 		audit('manynode', 'del', rawurlencode($name), $return ? 'success' : 'error', array('host' => is_array($node) ? rawurlencode($node['host']) : ''));
+
+		// 回收 cron 失败时旧任务仍在，会在节点已删除后每轮空转失败；
+		// 原实现忽略返回值，管理员只能靠日志发现。
+		if ($return && $cron_ok === false) {
+			$this->_tpl->assign('msg', '辅节点已删除，但自动同步计划任务回收失败（/etc/cron.d 不可写），任务可能继续空转，请手动检查。');
+		}
+
 		return $this->pageList();
 	}
 
@@ -276,8 +292,9 @@ class ManynodeControl extends control
 				daocall($this->daoname, 'del', array($node['name']));
 			}
 			/* 节点清零后回收自动同步 cron，避免每 10 分钟空转 */
-			apicall('cdnPrimary', 'install_cron', array());
-			$this->_tpl->assign('msg', '已停用多节点：' . count($nodes) . ' 个辅节点已移除。');
+			$cron_ok = apicall('cdnPrimary', 'install_cron', array());
+			$this->_tpl->assign('msg', '已停用多节点：' . count($nodes) . ' 个辅节点已移除。'
+				. ($cron_ok === false ? ' 但自动同步计划任务回收失败（/etc/cron.d 不可写），请手动检查。' : ''));
 		}
 		else {
 			$this->_tpl->assign('msg', '当前没有辅节点，多节点已处于停用状态。');

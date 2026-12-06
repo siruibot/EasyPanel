@@ -15,7 +15,13 @@ class ProcessApi extends API
 	 */
 	public function daemon($shell_call, array $args = null, $stdin = null, $worker = null)
 	{
-		$this->check_whm_file();
+		// whm 配置文件写不出来时继续执行只会在 fwrite(false) 上触发 TypeError，
+		// 把一次可恢复的配置问题变成 500；此处改为显式失败。
+		if (!$this->check_whm_file()) {
+			trigger_error('cann\'t write easypanel_shell.whm');
+			return false;
+		}
+
 		$whm = apicall('nodes', 'makeWhm');
 
 		if (!$whm) {
@@ -84,7 +90,12 @@ class ProcessApi extends API
 
 		if (!file_exists($whm_file_name)) {
 			$cmd = $this->get_easypanel_shell();
-			$fp = fopen($whm_file_name, 'wb');
+			$fp = @fopen($whm_file_name, 'wb');
+
+			if (!$fp) {
+				return false;
+			}
+
 			$str = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n";
 			$str .= "<whm version=\"1.0\">\r\n";
 			$str .= "<extend type='shell' name='daemon' async='1' merge='0'>\r\n";
@@ -98,9 +109,18 @@ class ProcessApi extends API
 			$str .= "<call name='daemon' extend='daemon'></call>\r\n";
 			$str .= "<call name='merge' extend='merge'></call>\r\n";
 			$str .= '</whm>';
-			fwrite($fp, $str);
-			fclose($fp);
+
+			// 短写会留下无法解析的 whm 配置，之后每次后台调用都失败；
+			// 校验长度并回读文件存在性，失败时删掉残片以便下次重建。
+			$ok = (@fwrite($fp, $str) === strlen($str));
+
+			if (!@fclose($fp) || !$ok || !file_exists($whm_file_name)) {
+				@unlink($whm_file_name);
+				return false;
+			}
 		}
+
+		return true;
 	}
 }
 

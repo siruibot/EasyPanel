@@ -1,6 +1,12 @@
 {{include file='common/head.html'}}
 <script language='javascript' src='{{$STATIC}}/scripts/manynode.js'></script>
 <div class="ep-content">
+  {{if $msg}}
+  <div class="ep-alert ep-alert-danger">
+    <i data-lucide="alert-circle"></i>
+    <span>{{$msg}}</span>
+  </div>
+  {{/if}}
   <div class="ep-card">
     <div class="ep-card-header">
       <h3>多节点CDN设置</h3>

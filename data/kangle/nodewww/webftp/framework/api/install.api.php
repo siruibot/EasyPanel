@@ -10,8 +10,16 @@ class InstallAPI extends API
 			return false;
 		}
 
-		fwrite($fp, EASYPANEL_VERSION);
-		fclose($fp);
+		// install.lock 记录已安装版本。短写会留下空/截断的版本号，
+		// getInstallVersion() 读不到版本时会认为「尚未安装」，于是每次请求都
+		// 重放安装 SQL 与升级流程；原实现忽略 fwrite/fclose 结果仍返回 true。
+		$ok = (@fwrite($fp, EASYPANEL_VERSION) === strlen(EASYPANEL_VERSION));
+
+		if (!@fclose($fp) || !$ok) {
+			$GLOBALS['last_error'] = '写入 install.lock 失败';
+			return false;
+		}
+
 		return true;
 	}
 

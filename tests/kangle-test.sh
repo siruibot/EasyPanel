@@ -1552,6 +1552,27 @@ grep -Fq 'all_in_one.xml incomplete' "$ROOT/data/kangle/nodewww/webftp/admin/con
   && ok "all_in_one.xml 校验完整写入" \
   || bad "all_in_one.xml 短写仍被当作成功"
 
+grep -Fq '=== strlen(EASYPANEL_VERSION)' "$ROOT/data/kangle/nodewww/webftp/framework/api/install.api.php" \
+  && ok "install.lock 版本号校验完整写入" \
+  || bad "writeVersion 短写仍返回 true，版本丢失会反复重放安装 SQL"
+
+grep -Fq 'write easypanel_shell.whm' "$ROOT/data/kangle/nodewww/webftp/framework/api/process.api.php" \
+  && ok "whm 配置写入失败显式返回而非 fatal" \
+  || bad "fopen 失败后 fwrite(false) 触发 TypeError 500"
+
+grep -Fq '@unlink($whm_file_name)' "$ROOT/data/kangle/nodewww/webftp/framework/api/process.api.php" \
+  && ok "whm 配置短写清理残片以便重建" \
+  || bad "whm 配置短写残片保留，后续后台调用持续失败"
+
+grep -Fq '// PHP 8 下未初始化的 $va' "$ROOT/data/kangle/nodewww/webftp/framework/api/utils.api.php" \
+  && ok "mergeKeyword 初始化累加变量" \
+  || bad "mergeKeyword 首次拼接未定义变量，PHP 8 日志告警"
+
+grep -Fq '自动同步计划任务安装失败（/etc/cron.d 不可写）' "$ROOT/data/kangle/nodewww/webftp/admin/control/manynode.ctl.php" \
+  && grep -Fq '{{if $msg}}' "$ROOT/data/kangle/nodewww/webftp/admin/view/default/manynode/pagelist.html" \
+  && ok "多节点增删失败提示可展示" \
+  || bad "install_cron 失败被静默忽略，页面无任何提示"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

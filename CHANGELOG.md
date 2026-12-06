@@ -60,6 +60,17 @@
 - `admin/control/session.ctl.php` 初始化写入 `all_in_one.xml` 校验结果：原实现
   忽略 `fwrite` 并恒返回 `NULL`，短写后 kangle 站点模板缺失，机器表现为「面板能开、
   站点起不来」；现失败即中止初始化并明确报错。
+- `framework/api/install.api.php` 的 `writeVersion()` 校验 `install.lock` 写入长度：
+  短写会留下空/截断的版本号，`getInstallVersion()` 读不到版本便认为「尚未安装」，
+  每次请求都重放安装 SQL 与升级流程；原先忽略 `fwrite`/`fclose` 仍返回 `true`。
+- `framework/api/process.api.php` 的 `check_whm_file()` 打开失败不再崩溃：
+  原实现不判 `fopen` 结果，失败时 `fwrite(false, ...)` 在 PHP 8 抛 `TypeError`
+  把可恢复的配置问题变成 500；现返回失败并校验 whm 配置完整写入、短写清理残片。
+- `framework/api/utils.api.php` 的 `mergeKeyword()` 初始化累加变量并拒绝非数组：
+  首次拼接 `$va` 未定义，PHP 8 会刷 `Undefined variable` 警告。
+- `admin/control/manynode.ctl.php` 增删 / 停用节点不再忽略 `install_cron` 结果：
+  `/etc/cron.d` 不可写时自动同步任务装不上或回收不掉，原实现只写审计日志，
+  页面无任何提示；现通过 `$msg` 展示失败，并在 `manynode/pagelist.html` 渲染提示。
 - `kangle/entrypoint.sh` 的 sed 兜底注入不再虚报「已注入」：PHP 不可用或无匹配时
   调用 sed，`sed` 在字段缺失 / 双引号属性下不替换仍返回 0，原实现无条件 `return 0`；
   现回读确认新口令确实出现在文件中，否则告警并返回失败。
