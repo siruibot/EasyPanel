@@ -123,6 +123,17 @@ done
 grep -q '^\.quick-action-btn' "$WEB/admin/view/default/virtualhost/virtualhost.html" \
   && bad "虚拟主机页仍内联 quick-action 样式" || ok "快捷操作样式已收敛到主题"
 
+# 用户端大卡片：深色模式可读，样式收敛主题
+grep -q '^\.ep-big-card' "$WEB/style/ep-theme.css" \
+  && ok "主题已定义用户端大卡片" || bad "主题缺少 ep-big-card"
+grep -q 'background: #fff' "$WEB/vhost/view/default/kfinfo.html" \
+  && bad "用户首页仍硬编码白色卡片" || ok "用户首页卡片使用主题变量"
+grep -q '<style>' "$WEB/vhost/view/default/kfinfo.html" \
+  && bad "用户首页仍有内联样式块" || ok "用户首页样式已收敛"
+# 文件编辑弹层深色模式可读
+grep -q 'background:#fff' "$WEB/admin/view/default/filemanager/ls.html" \
+  && bad "文件编辑弹层仍硬编码白色背景" || ok "文件编辑弹层适配深色模式"
+
 # ── 移动端侧栏无障碍 ────────────────────────────────────
 has admin/view/default/common/head.html 'aria-expanded' \
   && ok "菜单按钮同步 aria-expanded" || bad "菜单按钮缺少 aria-expanded"

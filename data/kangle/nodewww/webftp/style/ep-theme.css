@@ -2032,8 +2032,72 @@ input:focus, select:focus, textarea:focus {
 .qa-icon i[data-lucide] { width: 22px; height: 22px; }
 .qa-label { font-size: var(--font-size-sm); font-weight: 500; }
 
+/* 用户端大卡片入口（原先硬编码浅色，深色模式下不协调） */
+.ep-big-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: calc(var(--spacing) * 5);
+  margin-bottom: calc(var(--spacing) * 6);
+}
+.ep-big-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 150px;
+  padding: calc(var(--spacing) * 7) calc(var(--spacing) * 4);
+  text-align: center;
+  text-decoration: none;
+  color: var(--color-font-primary);
+  background: var(--color-bg-elevated);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+.ep-big-card:hover,
+.ep-big-card:focus-visible {
+  transform: translateY(-4px);
+  color: var(--color-font-primary);
+  text-decoration: none;
+  border-color: var(--color-brand);
+  box-shadow: var(--shadow-lg);
+}
+.ep-big-card .ep-big-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  margin-bottom: calc(var(--spacing) * 3);
+  color: var(--color-brand);
+}
+.ep-big-card .ep-big-icon svg,
+.ep-big-card .ep-big-icon i[data-lucide] {
+  width: 40px;
+  height: 40px;
+}
+.ep-big-card .ep-big-label {
+  font-size: var(--font-size-md);
+  font-weight: 600;
+  line-height: 1.3;
+}
+.ep-big-card .ep-big-hint {
+  margin-top: calc(var(--spacing) * 1.5);
+  font-size: var(--font-size-xs);
+  line-height: 1.4;
+  color: var(--color-font-muted);
+}
+
 @media (max-width: 1024px) {
   .ep-dash-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 576px) {
+  .ep-big-card-grid { grid-template-columns: repeat(2, 1fr); gap: calc(var(--spacing) * 3.5); }
+  .ep-big-card { min-height: 130px; padding: calc(var(--spacing) * 5) calc(var(--spacing) * 2.5); }
+  .ep-big-card .ep-big-icon svg,
+  .ep-big-card .ep-big-icon i[data-lucide] { width: 34px; height: 34px; }
+  .ep-big-card .ep-big-label { font-size: var(--font-size-sm); }
 }
 @media (max-width: 480px) {
   .quick-action-grid { grid-template-columns: repeat(2, 1fr); }

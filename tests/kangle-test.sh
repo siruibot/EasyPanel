@@ -444,6 +444,18 @@ grep -Fq 'FILTER_FLAG_IPV6' "$BANIP_CTL" \
 grep -Fq '0 < $expire ? $expire : 0' "$BANIP_CTL" \
   && ok "banip 永久封禁过期时间归一为 0" || bad "banip 过期时间仍可能为负"
 
+# ── 模板元素 ID 唯一性 ──────────────────────────────────
+if [[ "$(grep -c "id='msg'" "$ROOT/data/kangle/nodewww/webftp/vhost/view/default/antisql/antisqlfrom.html" 2>/dev/null || true)" -ne 1 ]]; then
+  bad "防 SQL 注入页存在重复 #msg"
+else
+  ok "防 SQL 注入页 #msg 唯一"
+fi
+if [[ "$(grep -c "id='passwd'" "$ROOT/data/kangle/nodewww/webftp/vhost/view/default/shell/index.html" 2>/dev/null || true)" -ne 0 ]]; then
+  bad "备份页仍存在重复 #passwd"
+else
+  ok "备份页数据库密码输入无重复 ID"
+fi
+
 # ── 管理聚合首页（仪表盘）─────────────────────────────────
 has data/kangle/nodewww/webftp/admin/control/index.ctl.php "'vhost_count'" \
   && ok "首页聚合站点总数" || bad "首页未聚合站点总数"
