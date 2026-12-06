@@ -316,6 +316,10 @@ if [[ -f "$PROJECT_DIR/.env" ]] && declare -F dotenv_get >/dev/null 2>&1; then
   unset _reuse_v _reuse_p
 fi
 
+# 与 lib/common.sh / Makefile 口径一致：模式大小写不敏感。复用旧 .env 时若写成
+# KANGLE_MODE=CDN，不应在这里误报「模式非法」，否则无法完成一键安装 / 升级收敛。
+INSTALL_MODE="$(printf '%s' "$INSTALL_MODE" | tr '[:upper:]' '[:lower:]')"
+
 # --mode 取值校验（越早失败越好，避免装到一半才发现模式非法）
 case "$INSTALL_MODE" in
   ""|full|cdn) ;;

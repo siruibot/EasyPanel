@@ -37,7 +37,7 @@ backup: ## 离线一致性备份（短暂停机 + 完整性校验）
 	else echo "未找到 docker compose"; exit 1; fi; \
 	co="docker-compose.yml"; \
 	if [ "$$(cat .install_mode 2>/dev/null | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')" = "cdn" ]; then co="docker-compose.cdn.yml"; \
-	elif grep -qE '^[[:space:]]*KANGLE_MODE=cdn' .env 2>/dev/null; then co="docker-compose.cdn.yml"; fi; \
+	elif [ "$$(/bin/bash -c '. ./lib/common.sh >/dev/null 2>&1; dotenv_get KANGLE_MODE .env' 2>/dev/null | tr '[:upper:]' '[:lower:]')" = "cdn" ]; then co="docker-compose.cdn.yml"; fi; \
 	files="-f $$co"; \
 	if [ "$$co" = "docker-compose.yml" ] && [ -f docker-compose.override.yml ]; then files="$$files -f docker-compose.override.yml"; fi; \
 	echo "短暂停机以获取一致性备份..."; \

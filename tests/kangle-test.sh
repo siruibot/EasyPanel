@@ -874,8 +874,8 @@ grep -Fq -- '--env-file "$$envf"' "$ROOT/Makefile" \
 
 has tools/doctor.sh 'KANGLE_MODE=' \
   && ok "doctor 回落到 .env 识别安装模式" || bad "doctor 仅认 .install_mode（老部署误报）"
-grep -Fq 'KANGLE_MODE=cdn' "$ROOT/Makefile" \
-  && ok "make backup 按 .env 识别 cdn 模式" || bad "make backup 老 CDN 部署会拉起全量编排"
+grep -Fq 'dotenv_get KANGLE_MODE .env' "$ROOT/Makefile" \
+  && ok "make backup 按 .env 识别 cdn 模式（支持引号/大小写）" || bad "make backup 老 CDN 部署会拉起全量编排"
 grep -Fq 'if [ "$$co" = "docker-compose.yml" ]' "$ROOT/Makefile" \
   && ok "make backup 仅在 full 模式加载 override" || bad "make backup 在 cdn 模式仍加载 override"
 

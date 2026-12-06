@@ -190,6 +190,9 @@ grep -Fq '"$(guard_active && echo true || echo false)"' "$ROOT/dns.sh" \
 grep -Fq '回退前清掉可能已 enable 的 timer 单元' "$ROOT/dns.sh" \
   && ok "dns 回退 cron 前清理 timer 单元（避免双调度）" \
   || bad "dns 回退 cron 后残留 timer，systemd 恢复会与 cron 重复执行"
+grep -Fq 'DNS 守护未就绪且 chattr 锁定不可用' "$ROOT/dns.sh" \
+  && ok "dns 守护装不上且无法 chattr 锁定时判定失败" \
+  || bad "dns 守护装不上仍报告已锁定（实际无人看守）"
 
 # ── 监控契约：--status --json 必须是合法 JSON（ep.sh / 外部监控直接消费）──
 if command -v python3 >/dev/null 2>&1; then

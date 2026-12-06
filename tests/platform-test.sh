@@ -230,6 +230,12 @@ has ep.sh 'atomic_write "$STATE_DIR/reconcile.status"' \
 has auto-update.sh '同一天按两个时间各升级一次' \
   && ok "auto-update 回退 cron 前清理残留 systemd 单元" \
   || bad "自动更新可能同时被 timer 与 cron 调度，一天升级两次"
+has_fixed install.sh "INSTALL_MODE=\"\$(printf '%s' \"\$INSTALL_MODE\" | tr '[:upper:]' '[:lower:]')\"" \
+  && ok "install 复用旧 .env 时模式大小写不敏感" \
+  || bad "KANGLE_MODE=CDN 会让一键安装误报模式非法"
+has Makefile 'dotenv_get KANGLE_MODE .env' \
+  && ok "make backup 用 dotenv_get 识别 CDN 模式（支持引号/大小写）" \
+  || bad "make backup 只认无引号的 KANGLE_MODE=cdn，可能按全量模式拉起 MySQL"
 bt="$(mktemp -d 2>/dev/null || echo /tmp/ep-prune-test)"
 mkdir -p "$bt"
 for i in 1 2 3; do

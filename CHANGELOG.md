@@ -12,6 +12,14 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
+- `dns.sh --set` 在 `chattr` 不可用（overlayfs / tmpfs / 容器）且守护脚本或
+  systemd/cron 调度都装不上时，原先仍打印「已生效并锁定」并返回 0，实际
+  `/etc/resolv.conf` 无人看守；现在计为验证失败并回滚，成功提示也按是否真锁定区分。
+- `Makefile backup` 识别 CDN 模式时只匹配无引号、小写的 `KANGLE_MODE=cdn`，
+  `.env` 写成 `KANGLE_MODE="CDN"` 会被当成全量模式，`docker compose up -d` 会意外
+  拉起 MySQL；改用 `dotenv_get` 读取（去引号、转小写）。
+- `install.sh` 复用旧 `.env` 时未把 `KANGLE_MODE` 转小写，`KANGLE_MODE=CDN` 会在
+  模式校验处误报非法，导致一键安装 / 升级收敛中断；现与其他入口口径一致。
 - `auto-update.sh` 回退到 cron 时清理残留的 systemd 单元：此前在 `timer` 已装但
   当前 systemd 未运行的环境里只写 cron，systemd 恢复后 timer 与 cron 会按两个
   时间各跑一次，同一提交被重复升级。

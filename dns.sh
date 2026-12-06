@@ -677,7 +677,7 @@ install_guard() {
   fi
   guard_timer_install "$mode"
 }
-install_guard "$GUARD_MODE"
+install_guard "$GUARD_MODE" && GUARD_OK=1 || GUARD_OK=0
 
 # ───────────────────────── 容器 DNS ─────────────────────────
 log "Step 6/7 配置容器 DNS ..."
@@ -723,9 +723,20 @@ fi
 if [[ "$CHATTR_OK" -eq 1 ]] && ! is_locked; then
   warn "锁定状态异常"; VERIFY_FAIL=1
 fi
+# chattr 不可用（overlayfs / tmpfs / 容器常见）时，resolv.conf 只能靠守护进程维持。
+# 历史实现忽略 install_guard 的返回值：守护脚本写失败或 systemd/cron 都装不上时，
+# 仍在最后打印「已锁定」并返回 0，实际无人看守。这里将其计为验证失败。
+if [[ "$CHATTR_OK" -eq 0 ]] && { [[ "$GUARD_OK" -ne 1 ]] || ! guard_active; }; then
+  warn "DNS 守护未就绪且 chattr 锁定不可用，resolv.conf 将被网络管理器改回"
+  VERIFY_FAIL=1
+fi
 [[ "$VERIFY_FAIL" -ne 0 ]] && abort_rollback
 
-ok "宿主 DNS 已生效并锁定"
+if [[ "$CHATTR_OK" -eq 1 ]]; then
+  ok "宿主 DNS 已生效并锁定"
+else
+  ok "宿主 DNS 已生效（未 chattr 锁定，由守护调度维持）"
+fi
 ok "目标: $VALID"
 
 if [[ "$NO_RESTART" -eq 0 ]]; then
