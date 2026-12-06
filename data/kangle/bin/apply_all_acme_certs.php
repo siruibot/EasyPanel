@@ -110,28 +110,35 @@ while (($entry = readdir($dh)) !== false) {
     $crt_target = $docRoot . '/ssl.crt';
     $key_target = $docRoot . '/ssl.key';
 
-    // 清理旧文件（避免 root 属主导致无法覆盖）
-    if (is_file($crt_target) || is_link($crt_target)) @unlink($crt_target);
-    if (is_file($key_target) || is_link($key_target)) @unlink($key_target);
-
-    if (false === file_put_contents($crt_target, $certificate)) {
-        echo "[apply_all_acme_certs] skip {$domain}: write ssl.crt failed\n";
+    // 先写临时文件再 rename：历史实现先 unlink 旧证书/私钥再写入，若写入失败
+    // （磁盘满 / 目录只读），站点会立刻变成「证书没了 / 私钥没了」而 HTTPS 中断，
+    // 且旧文件已不可恢复。临时文件写完整、权限设好后再原子替换。
+    $crt_tmp = $crt_target . '.tmp.' . getmypid();
+    $key_tmp = $key_target . '.tmp.' . getmypid();
+    if (false === @file_put_contents($crt_tmp, $certificate)
+        || false === @file_put_contents($key_tmp, $certificate_key)) {
+        @unlink($crt_tmp);
+        @unlink($key_tmp);
+        echo "[apply_all_acme_certs] skip {$domain}: write temp cert/key failed\n";
         continue;
     }
-    if (false === file_put_contents($key_target, $certificate_key)) {
-        echo "[apply_all_acme_certs] skip {$domain}: write ssl.key failed\n";
-        continue;
-    }
 
-    @chown($crt_target, intval($user['uid']));
-    @chgrp($crt_target, intval($user['gid']));
-    @chown($key_target, intval($user['uid']));
-    @chgrp($key_target, intval($user['gid']));
+    @chown($crt_tmp, intval($user['uid']));
+    @chgrp($crt_tmp, intval($user['gid']));
+    @chown($key_tmp, intval($user['uid']));
+    @chgrp($key_tmp, intval($user['gid']));
     /* 证书私钥落在站点根目录下，必须与面板侧部署（vhost.api::setSystemFile 的 0600）
      * 保持一致。此处若沿用 file_put_contents 的默认 0644（受 umask 影响），
      * 每日续期都会把私钥重新变成同机其它站点用户可读，属于权限回退。 */
-    @chmod($crt_target, 0644);
-    @chmod($key_target, 0600);
+    @chmod($crt_tmp, 0644);
+    @chmod($key_tmp, 0600);
+
+    if (!@rename($key_tmp, $key_target) || !@rename($crt_tmp, $crt_target)) {
+        @unlink($crt_tmp);
+        @unlink($key_tmp);
+        echo "[apply_all_acme_certs] skip {$domain}: replace cert/key failed\n";
+        continue;
+    }
 
     $arr = array('certificate' => 'ssl.crt', 'certificate_key' => 'ssl.key');
     $port = isset($user['port']) ? trim($user['port']) : '';
@@ -149,7 +156,17 @@ closedir($dh);
 
 if ($changed) {
     echo "[apply_all_acme_certs] reloading kangle...\n";
-    exec('/vhs/kangle/bin/sync_all_vhost.sh >/dev/null 2>&1');
+    // 必须回读 sync_all_vhost 的结果：历史实现忽略返回值，reload 失败时脚本仍
+    // 以 0 退出，cron 日志看起来一切正常，实际新证书没有加载、站点继续用旧证书。
+    $reload_out = array();
+    $reload_rc = 0;
+    exec('/vhs/kangle/bin/sync_all_vhost.sh 2>&1', $reload_out, $reload_rc);
+    if ($reload_rc !== 0) {
+        echo "[apply_all_acme_certs] WARN: sync_all_vhost 失败(rc={$reload_rc})，证书已写入但 kangle 未重载：\n";
+        echo implode("\n", array_slice($reload_out, -20)) . "\n";
+        exit(1);
+    }
+    echo "[apply_all_acme_certs] kangle reloaded\n";
 } else {
     echo "[apply_all_acme_certs] no cert changed\n";
 }

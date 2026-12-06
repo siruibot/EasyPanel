@@ -389,6 +389,12 @@ do_restore() {
   fi
   rm -f "$GUARD_SERVICE" "$GUARD_TIMER" "$GUARD_CRON" "$GUARD_BIN" 2>/dev/null || true
   need_cmd systemctl && systemctl daemon-reload >/dev/null 2>&1 || true
+  # 回读守护文件删除结果：只读 /etc 或权限异常时 rm 会失败，残留的 cron / timer
+  # 仍会按旧配置 enforce，把刚还原的 resolv.conf 又改回托管值，而用户已看到「还原完成」。
+  local _guard_left=0 _gf
+  for _gf in "$GUARD_BIN" "$GUARD_CRON" "$GUARD_SERVICE" "$GUARD_TIMER"; do
+    [[ -e "$_gf" ]] && _guard_left=1
+  done
   # 还原的是配置文件，运行中的 systemd-resolved 仍持有旧（被锁定的）上游；
   # 不重启会出现「提示还原完成，但实际解析仍走旧 DNS」的假成功。
   if need_cmd systemctl && systemctl is-active --quiet systemd-resolved 2>/dev/null; then
@@ -412,6 +418,11 @@ do_restore() {
     return 1
   fi
   [[ "$NO_RESTART" -eq 0 ]] && consume_restart_docker
+  if [[ "$_guard_left" -eq 1 ]]; then
+    warn "DNS 守护文件未能完全移除（只读/权限），残留守护仍可能把 resolv.conf 改回托管值"
+    warn "请手动删除 $GUARD_BIN / $GUARD_CRON / $GUARD_SERVICE / $GUARD_TIMER 后重试"
+    return 1
+  fi
   ok "还原完成"
   return 0
 }

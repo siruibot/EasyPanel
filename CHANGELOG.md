@@ -12,6 +12,14 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
+- acme 证书续期部署改为「先写临时文件 + rename」：原实现先 unlink 旧 `ssl.crt` /
+  `ssl.key` 再写入，磁盘满 / 目录只读时会把站点证书或私钥直接删掉，HTTPS 立刻中断
+  且旧文件不可恢复；现在写入/替换任一步失败都保留原证书。
+- acme 续期部署回读 kangle 重载结果：`sync_all_vhost.sh` 失败时原先仍以 0 退出，
+  cron 日志看似正常，实际新证书未加载、站点继续使用旧证书；现在输出失败尾部并以 1 退出。
+- `dns.sh --restore` 回读 DNS 守护文件删除结果：`/etc` 只读或权限异常导致
+  `GUARD_BIN` / cron / timer 残留时，原先仍打印「还原完成」，残留调度会把刚还原的
+  resolv.conf 再次改回托管值；现在明确告警并返回非 0。
 - `lib/compose.sh` 在 CDN 模式下缺少 `docker-compose.cdn.yml` 时不再静默回落到全量
   编排：原逻辑会拉起 MySQL / php-fpm，而调用方仍按 cdn 跳过 MySQL 口令初始化，双口径
   错位；现在直接失败并提示 `git checkout -- docker-compose.cdn.yml`。

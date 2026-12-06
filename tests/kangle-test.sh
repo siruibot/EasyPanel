@@ -1106,13 +1106,20 @@ else
   ok "cdn_ctl purge 失败会返回非零"
 fi
 
-# 证书续期部署：私钥必须与面板侧一致保持 0600
-grep -Fq 'chmod($key_target, 0600)' "$ROOT/data/kangle/bin/apply_all_acme_certs.php" \
-  && ok "acme 续期部署私钥权限 0600" \
+# 证书续期部署：私钥必须与面板侧一致保持 0600；且必须先写临时文件再 rename，
+# 避免旧实现「先 unlink 再写」在写入失败时把站点证书/私钥直接删掉导致 HTTPS 中断。
+grep -Fq 'chmod($key_tmp, 0600)' "$ROOT/data/kangle/bin/apply_all_acme_certs.php" \
+  && ok "acme 续期部署私钥权限 0600（临时文件）" \
   || bad "acme 续期部署未限制私钥权限"
-grep -Fq 'chmod($crt_target, 0644)' "$ROOT/data/kangle/bin/apply_all_acme_certs.php" \
-  && ok "acme 续期部署证书权限 0644" \
+grep -Fq 'chmod($crt_tmp, 0644)' "$ROOT/data/kangle/bin/apply_all_acme_certs.php" \
+  && ok "acme 续期部署证书权限 0644（临时文件）" \
   || bad "acme 续期部署未规范证书权限"
+grep -Fq 'replace cert/key failed' "$ROOT/data/kangle/bin/apply_all_acme_certs.php" \
+  && ok "acme 续期部署按临时文件+rename 原子替换（失败保留旧证书）" \
+  || bad "续期仍先删旧证书再写，写入失败会让站点 HTTPS 中断"
+grep -Fq 'sync_all_vhost 失败' "$ROOT/data/kangle/bin/apply_all_acme_certs.php" \
+  && ok "acme 续期部署回读 kangle 重载结果" \
+  || bad "sync_all_vhost 失败仍以 0 退出，新证书未生效却无告警"
 
 # ── 登录检查临时文件 / cron 重建退出码 ──
 if grep -Fq '/tmp/ep_install_cookie.txt' "$ROOT/lib/panel.sh"; then

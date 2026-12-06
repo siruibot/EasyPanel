@@ -229,6 +229,9 @@ grep -Fq 'NetworkManager 已启用，但没有可更新的活动连接' "$ROOT/d
 grep -Fq '已跳过该文件以避免重复条目' "$ROOT/dns.sh" \
   && ok "dns ifcfg 清理失败时跳过（避免旧 DNS 残留生效）" \
   || bad "sed 失败仍追加，重复 DNS 条目可能让旧服务器继续生效"
+grep -Fq 'DNS 守护文件未能完全移除' "$ROOT/dns.sh" \
+  && ok "dns --restore 回读守护文件删除结果（残留不再报还原完成）" \
+  || bad "守护文件删不掉仍报「还原完成」，残留 cron 会把 DNS 改回托管值"
 
 # ── 监控契约：--status --json 必须是合法 JSON（ep.sh / 外部监控直接消费）──
 if command -v python3 >/dev/null 2>&1; then
