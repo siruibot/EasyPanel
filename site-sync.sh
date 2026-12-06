@@ -169,11 +169,17 @@ show_diff() {
     rsync -ani --delete \
       --exclude='.git/' --exclude='.DS_Store' --exclude='.well-known/' \
       "$SOURCE_DIR/" "$TARGET_DIR/" 2>/dev/null
-  else
-    diff -qr \
-      -x '.git' -x '.DS_Store' -x '.well-known' \
-      "$SOURCE_DIR" "$TARGET_DIR" 2>/dev/null || true
+    return $?
   fi
+  local rc=0
+  # diff 退出码：0=无差异，1=有差异（正常），>1=比较失败（权限不足 / 目录消失）。
+  # 历史实现用 `|| true` 把 >1 也吞成 0，目标不可读时会被误判成「已是最新」：
+  # --check 永远报最新，sync 直接跳过发布（静默不更新）。
+  diff -qr \
+    -x '.git' -x '.DS_Store' -x '.well-known' \
+    "$SOURCE_DIR" "$TARGET_DIR" 2>/dev/null || rc=$?
+  (( rc <= 1 )) || return "$rc"
+  return 0
 }
 
 if [[ "$ACTION" == "check" ]]; then
@@ -256,10 +262,18 @@ if command -v rsync >/dev/null 2>&1; then
   fi
 else
   # 无 rsync 的兜底：备份 -> 清空 -> 复制 -> 还原 .well-known
+  # .well-known 里是 ACME HTTP 校验文件，下面清空目标前必须先完整暂存。
+  # 暂存失败要立即中止（此时目标尚未改动），不能静默丢弃，否则证书续期会失败。
   WELL_TMP=""
   if [[ -d "$TARGET_DIR/.well-known" ]]; then
-    WELL_TMP="$(mktemp -d 2>/dev/null)" || WELL_TMP=""
-    [[ -n "$WELL_TMP" ]] && cp -a "$TARGET_DIR/.well-known/." "$WELL_TMP/"
+    WELL_TMP="$(mktemp -d 2>/dev/null)" \
+      || WELL_TMP="$(mktemp -d "$BACKUP_DIR/well.XXXXXX" 2>/dev/null)" \
+      || WELL_TMP=""
+    [[ -n "$WELL_TMP" ]] || die "无法创建 .well-known 暂存目录，已中止发布（目标目录未改动）"
+    if ! cp -a "$TARGET_DIR/.well-known/." "$WELL_TMP/" 2>/dev/null; then
+      rm -rf "$WELL_TMP"
+      die "暂存 .well-known 失败，已中止发布（目标目录未改动）"
+    fi
   fi
   if ! find "$TARGET_DIR" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} + 2>/dev/null; then
     restore_backup
@@ -272,8 +286,16 @@ else
     exit 1
   fi
   rm -rf "$TARGET_DIR/.git"
-  [[ -n "$WELL_TMP" && -d "$WELL_TMP" ]] && cp -a "$WELL_TMP/." "$TARGET_DIR/.well-known/"
-  [[ -n "$WELL_TMP" ]] && rm -rf "$WELL_TMP"
+  if [[ -n "$WELL_TMP" && -d "$WELL_TMP" ]]; then
+    # 回写失败说明 ACME 校验目录没保住，按发布失败回滚，避免留下缺文件的站点根。
+    if ! cp -a "$WELL_TMP/." "$TARGET_DIR/.well-known/" 2>/dev/null; then
+      rm -rf "$WELL_TMP"
+      restore_backup
+      write_status "failed" "restore .well-known failed"
+      exit 1
+    fi
+    rm -rf "$WELL_TMP"
+  fi
 fi
 
 if [[ ! -f "$TARGET_DIR/index.html" ]]; then

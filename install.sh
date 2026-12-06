@@ -322,8 +322,16 @@ case "$INSTALL_MODE" in
     *) die "--mode 只支持 full（全量：面板 + 网站环境）或 cdn（仅 CDN，不装网站环境），当前值: $INSTALL_MODE" ;;
 esac
 
-if [[ "$AUTO_UPDATE_ON" -eq 1 && ! "$AUTO_UPDATE_TIME" =~ ^([01][0-9]|2[0-3]):[0-5][0-9]$ ]]; then
-  die "--auto-update-time 格式非法: $AUTO_UPDATE_TIME（应为 HH:MM，如 04:30）"
+if [[ "$AUTO_UPDATE_ON" -eq 1 ]]; then
+  # 接受 4:30 与 04:30 两种写法，统一规范化为 HH:MM 后再写入 .env / 安装调度，
+  # 否则下游按两位小时校验会失败，表现为「一键安装成功但自动更新任务装不上」。
+  if [[ "$AUTO_UPDATE_TIME" =~ ^([0-9]|1[0-9]|2[0-3]):[0-5][0-9]$ ]]; then
+    printf -v _au_hh '%02d' "$((10#${AUTO_UPDATE_TIME%%:*}))"
+    printf -v _au_mm '%02d' "$((10#${AUTO_UPDATE_TIME##*:}))"
+    AUTO_UPDATE_TIME="${_au_hh}:${_au_mm}"
+  else
+    die "--auto-update-time 格式非法: $AUTO_UPDATE_TIME（应为 HH:MM，如 04:30）"
+  fi
 fi
 
 [[ "$BACKUP_KEEP" =~ ^[0-9]+$ ]] || die "--backup-keep 必须是非负整数：$BACKUP_KEEP"

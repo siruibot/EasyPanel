@@ -410,11 +410,13 @@ reconcile_cmd() {
     fi
   fi
 
+  # 原子写：ep.sh status --json / 外部监控可能正在并发读取，直接覆盖会读到半截内容，
+  # 导致 reconcile_failed 被解析成 0 或空（把失败误报成正常）。
   {
     printf 'TIME=%s\n' "$(date '+%Y-%m-%d %H:%M:%S')"
     printf 'FAILED=%s\n' "$failed"
     printf 'CDN_SYNC=%s\n' "$do_cdn"
-  } >"$STATE_DIR/reconcile.status"
+  } | atomic_write "$STATE_DIR/reconcile.status" 0644 || warn "写入 reconcile.status 失败"
 
   if [[ "$failed" -gt 0 ]]; then
     warn "reconcile 完成，$failed 项失败；状态: $STATE_DIR/reconcile.status"

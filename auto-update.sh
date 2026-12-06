@@ -140,8 +140,10 @@ sync_site() {
 }
 
 # ───────────────────────── 定时任务 ─────────────────────────
+# 接受 4:30 与 04:30 两种写法；安装时统一补零为 HH:MM。
+# 用户在 .env 写 4:30 很自然，旧实现只认两位小时，会让每次安装 / reconcile 都报格式非法。
 valid_time() {
-  [[ "$1" =~ ^([01][0-9]|2[0-3]):[0-5][0-9]$ ]]
+  [[ "$1" =~ ^([0-9]|1[0-9]|2[0-3]):[0-5][0-9]$ ]]
 }
 
 use_systemd() {
@@ -151,7 +153,10 @@ use_systemd() {
 install_schedule() {
   [[ "$EUID" -eq 0 ]] || die "安装定时任务需要 root 权限。"
   valid_time "$SCHED_TIME" || die "时间格式非法: $SCHED_TIME（应为 HH:MM，如 04:30）"
-  local hh="${SCHED_TIME%%:*}" mm="${SCHED_TIME##*:}"
+  # 10# 前缀避免 "08" 被当成八进制；补零后 systemd OnCalendar 与 cron 都能正确解析。
+  local hh mm
+  printf -v hh '%02d' "$((10#${SCHED_TIME%%:*}))"
+  printf -v mm '%02d' "$((10#${SCHED_TIME##*:}))"
 
   if use_systemd; then
     cat > "/etc/systemd/system/${UNIT_NAME}.service" <<EOF

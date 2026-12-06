@@ -18,6 +18,7 @@ FAIL=0
 ok()  { printf '\033[1;32m[PASS]\033[0m %s\n' "$*"; PASS=$((PASS + 1)); }
 bad() { printf '\033[1;31m[FAIL]\033[0m %s\n' "$*"; FAIL=$((FAIL + 1)); }
 has() { grep -q -- "$2" "$ROOT/$1"; }
+has_fixed() { grep -qF -- "$2" "$ROOT/$1"; }
 
 if bash -n "$ROOT/ep.sh" 2>/dev/null; then ok "ep.sh 语法通过"; else bad "ep.sh 语法错误"; fi
 
@@ -208,6 +209,24 @@ has upgrade.sh 'BACKUP_TARGETS+=(".install_mode")' \
 has lib/compose.sh 'dev/tcp/127.0.0.1/' \
   && ok "wait_port 无 curl 时回退 /dev/tcp" \
   || bad "无 curl 时端口探测空等并误触发回滚"
+has site-sync.sh 'rc <= 1' \
+  && ok "site-sync 无 rsync 时区分「有差异」与「比较失败」" \
+  || bad "diff 比较失败仍被当成无差异（静默不发布）"
+has site-sync.sh '无法创建 .well-known 暂存目录' \
+  && ok "site-sync 暂存 .well-known 失败时中止发布" \
+  || bad "暂存失败仍清空目标，丢失 ACME 校验文件"
+has auto-update.sh 'printf -v hh' \
+  && ok "auto-update 安装调度时把时间补零为 HH:MM" \
+  || bad "auto-update 未规范化时间，4:30 会安装失败"
+has_fixed auto-update.sh '([0-9]|1[0-9]|2[0-3])' \
+  && ok "auto-update 接受单数字小时" \
+  || bad "auto-update 仍拒绝 4:30 这类时间写法"
+has install.sh 'printf -v _au_hh' \
+  && ok "install 规范化自动更新时间到 .env" \
+  || bad "install 未规范化时间，一键安装后调度装不上"
+has ep.sh 'atomic_write "$STATE_DIR/reconcile.status"' \
+  && ok "reconcile.status 原子写入" \
+  || bad "reconcile.status 非原子写入，监控可能读到半截"
 bt="$(mktemp -d 2>/dev/null || echo /tmp/ep-prune-test)"
 mkdir -p "$bt"
 for i in 1 2 3; do

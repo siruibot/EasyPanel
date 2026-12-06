@@ -12,6 +12,17 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
+- `site-sync.sh` 无 `rsync` 时用 `diff -qr` 比较差异，原先把退出码 2（权限不足 /
+  目录消失）也用 `|| true` 吞掉，误判为「已是最新」：`--check` 永远报最新，
+  `sync` 直接跳过发布（静默不更新）。现在只把 0/1（无差异/有差异）视为成功。
+- `site-sync.sh` 无 `rsync` 回退路径在暂存 `.well-known` 失败时仍会清空目标目录，
+  丢失 ACME HTTP 校验文件；现在暂存失败立即中止（目标未改动），回写失败则按发布
+  失败回滚。
+- `auto-update.sh` / `install.sh` 接受 `4:30` 这类单数字小时，并统一补零为
+  `HH:MM`：`.env` 手动写 `4:30` 时原先每次安装 / reconcile 都报时间格式非法、
+  自动更新调度装不上。
+- `ep.sh` 的 `reconcile.status` 改为原子写入：监控与 `ep.sh status --json` 并发
+  读取时可能读到半截内容，把收敛失败误解析成正常。
 - `upgrade.sh` 备份补上 `.install_mode`：此前升级备份不含模式标记，用该备份手工
   恢复 CDN-only 部署时会回落全量模式，升级意外拉起 MySQL；与 `make backup` /
   `uninstall.sh` 口径统一。
