@@ -64,6 +64,23 @@ backup: ## 离线一致性备份（短暂停机 + 完整性校验）
 		else rm -f "$$f" "$$f.sha256"; echo "备份失败（未生成可用备份）"; rc=1; fi; \
 	fi; \
 	echo "恢复服务..."; $$dc $$files up -d || { echo "服务恢复失败，请手动执行: $$dc $$files up -d"; exit 1; }; \
+	restored=0; i=0; \
+	while [ "$$i" -lt 15 ]; do \
+		ids=$$($$dc $$files ps -q 2>/dev/null || true); \
+		if [ -z "$$ids" ]; then i=$$((i+1)); sleep 2; continue; fi; \
+		all_up=1; \
+		for cid in $$ids; do \
+			r=$$(docker inspect -f '{{.State.Running}}' "$$cid" 2>/dev/null || echo false); \
+			if [ "$$r" != "true" ]; then all_up=0; fi; \
+		done; \
+		if [ "$$all_up" -eq 1 ]; then restored=1; break; fi; \
+		i=$$((i+1)); sleep 2; \
+	done; \
+	if [ "$$restored" -ne 1 ]; then \
+		echo "备份虽已完成，但服务未能恢复运行；请执行: $$dc $$files ps 查看"; \
+		exit 1; \
+	fi; \
+	echo "服务已恢复运行"; \
 	if [ "$$rc" -eq 0 ]; then \
 		keep=$$(sed -n 's/^BACKUP_KEEP=//p' .env 2>/dev/null | tail -1 | tr -d '"' | tr -d '[:space:]'); \
 		case "$$keep" in ''|*[!0-9]*) keep=5;; esac; \

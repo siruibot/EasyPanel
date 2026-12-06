@@ -210,6 +210,15 @@ has ep.sh '非 root 跳过调度安装' \
 has Makefile '避免生成不一致快照' \
   && ok "make backup 停机失败时放弃快照" \
   || bad "make backup 停机失败仍会产出不一致备份"
+has Makefile '服务未能恢复运行' \
+  && ok "make backup 校验服务恢复运行" \
+  || bad "make backup 可能在服务未恢复时仍报成功"
+has uninstall.sh '容器未能停止，已中止卸载' \
+  && ok "卸载在容器未停止时 fail-closed" \
+  || bad "容器仍运行时会继续卸载并删除数据"
+has site-sync.sh 'LOCK_DIR=' \
+  && ok "site-sync 无 flock 时退回 mkdir 锁" \
+  || bad "无 flock 时并发发布无互斥"
 has upgrade.sh 'systemctl start docker' \
   && ok "upgrade 区分 Docker 停机与未安装" \
   || bad "Docker 停机仍被报成未安装"

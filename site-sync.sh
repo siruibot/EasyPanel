@@ -199,6 +199,18 @@ fi
 if command -v flock >/dev/null 2>&1; then
   exec 9>"$LOCK_FILE"
   flock -n 9 || die "已有站点同步任务在运行"
+else
+  # 无 flock（精简系统）时退回 mkdir 原子锁：自动化与手动同时发布时，
+  # 两个进程会交替清空 / 复制同一个站点目录，产出缺文件或新旧混杂的站点。
+  LOCK_DIR="$LOCK_FILE.d"
+  if ! mkdir "$LOCK_DIR" 2>/dev/null; then
+    # 清理崩溃残留的陈旧锁（超过 2 小时），避免永久阻塞每日发布
+    if [[ -n "$(find "$LOCK_DIR" -maxdepth 0 -mmin +120 2>/dev/null)" ]]; then
+      rm -rf "$LOCK_DIR"
+    fi
+    mkdir "$LOCK_DIR" 2>/dev/null || die "已有站点同步任务在运行"
+  fi
+  trap 'rmdir "$LOCK_DIR" 2>/dev/null || true' EXIT
 fi
 
 # 无差异且未强制时直接返回：避免每日自动更新产生无意义的备份与写入。

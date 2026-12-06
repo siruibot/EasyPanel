@@ -164,6 +164,12 @@ if [[ -n "$DC" ]]; then
   if [[ "$MAIN_COMPOSE" != "docker-compose.yml" ]]; then
     $DC -f docker-compose.yml down --remove-orphans >/dev/null 2>&1 || true
   fi
+  # 停止失败不能继续：容器仍挂载着 ./data，此时若继续删数据 / 删镜像，
+  # 会得到「提示卸载完成、其实站点还在跑并往已删除目录写」的诡异状态。
+  # down 失败通常是 Docker 守护进程不可用（容器本就没跑），此时 ps 为空，可继续。
+  if [[ -n "$($DC "${COMPOSE_ARGS[@]}" ps -q 2>/dev/null || true)" ]]; then
+    die "容器未能停止，已中止卸载（避免在容器运行中删除数据）。请先手动执行: $DC ${COMPOSE_ARGS[*]} down --remove-orphans"
+  fi
   ok "容器与项目网络已移除（模式: $INSTALL_MODE）"
 
   # 清理可能残留的旧网络名（项目前缀）
