@@ -951,13 +951,22 @@ class CertControl extends Control
 		if (is_file($key_target) || is_link($key_target)) {
 			@unlink($key_target);
 		}
-		if (false === file_put_contents($crt_target, $certificate)) {
+		// 磁盘满时 file_put_contents 返回已写字节数而非 false；截断的证书会让
+		// 443 TLS 握手失败，原实现仍继续更新 vhost 并返回成功。
+		$written = @file_put_contents($crt_target, $certificate);
+
+		if ($written !== strlen($certificate)) {
+			@unlink($crt_target);
 			change_to_super();
-			return '写入 ssl.crt 失败';
+			return '写入 ssl.crt 失败（磁盘空间或目录权限）';
 		}
-		if (false === file_put_contents($key_target, $certificate_key)) {
+
+		$written = @file_put_contents($key_target, $certificate_key);
+
+		if ($written !== strlen($certificate_key)) {
+			@unlink($key_target);
 			change_to_super();
-			return '写入 ssl.key 失败';
+			return '写入 ssl.key 失败（磁盘空间或目录权限）';
 		}
 		/* 私钥仅属主可读：默认 umask 下 0644 会让同机其它站点用户读到私钥。 */
 		@chmod($crt_target, 0644);

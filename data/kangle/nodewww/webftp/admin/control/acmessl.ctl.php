@@ -253,9 +253,15 @@ class AcmesslControl extends control
 			return;
 		}
 		$f = $this->acmeHome . '/dnsapi/ep_renew_token';
-		if (@file_put_contents($f, $pt) !== false) {
-			@chmod($f, 0600);
+		// 磁盘满短写会留下残缺 token，续期时才失败且难以定位；长度不符即删残片
+		// 并记日志，避免 acme.sh 带着坏 token 反复失败。
+		if (@file_put_contents($f, $pt) !== strlen($pt)) {
+			@unlink($f);
+			$this->ctllog('writePermToken failed (disk/permission)');
+			return;
 		}
+
+		@chmod($f, 0600);
 	}
 
 	/** 控制器诊断日志（写 safe_dir/dnsapi.log，与 dnsapi.apilog 同文件；静默失败） */

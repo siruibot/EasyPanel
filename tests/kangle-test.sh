@@ -1793,6 +1793,15 @@ grep -Fq 'node.cfg.php 生成失败（磁盘或权限）' "$ROOT/install.sh" \
   && ok "安装时 node.cfg.php 生成失败会如实告警" \
   || bad "install.sh 复制兜底配置失败仍提示已生成"
 
+grep -Fq '写入 ssl.crt 失败（磁盘空间或目录权限）' "$ROOT/data/kangle/nodewww/webftp/api/control/cert.ctl.php" \
+  && grep -Fq '写入 ssl.key 失败（磁盘空间或目录权限）' "$ROOT/data/kangle/nodewww/webftp/api/control/cert.ctl.php" \
+  && ok "API 部署证书时校验 ssl.crt/ssl.key 写入长度" \
+  || bad "cert.ctl.php 仍只判 false，短写证书被当作成功"
+
+grep -Fq 'writePermToken failed (disk/permission)' "$ROOT/data/kangle/nodewww/webftp/admin/control/acmessl.ctl.php" \
+  && ok "续签 token 短写时删除残片并记日志" \
+  || bad "writePermToken 仍忽略短写，残缺 token 留到续期才失败"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1
