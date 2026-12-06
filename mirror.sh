@@ -533,8 +533,14 @@ probe_registry_mirror() {
   [[ -z "$service" ]] && service="registry.docker.io"
 
   # 2) 用它的 realm 换 token（官方 token 在第三方站无效）
-  tok="$(curl -s -m 15 "$realm?service=$service&scope=repository:library/mysql:pull" 2>/dev/null \
-        | sed -n 's/.*"token":"\([^"]*\)".*/\1/p' | head -1)"
+  # JSON 可能带空格，且部分实现返回 access_token 而非 token；两种都要认，
+  # 否则会把可用加速站误判为不可用（随后回退官方 registry）。
+  local tok_json
+  tok_json="$(curl -s -m 15 "$realm?service=$service&scope=repository:library/mysql:pull" 2>/dev/null || true)"
+  tok="$(printf '%s' "$tok_json" | sed -n 's/.*"token":[[:space:]]*"\([^"]*\)".*/\1/p' | head -1)"
+  if [[ -z "$tok" ]]; then
+    tok="$(printf '%s' "$tok_json" | sed -n 's/.*"access_token":[[:space:]]*"\([^"]*\)".*/\1/p' | head -1)"
+  fi
   [[ -z "$tok" ]] && return 1
 
   # 3) 拉真实 manifest，要求 200 且响应体非空

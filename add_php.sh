@@ -68,6 +68,11 @@ VERSION="${1:-}"
 [[ "$VERSION" == "7.4" ]] && { echo "php 7.4 已内置在主容器，无需添加。"; exit 1; }
 
 PHP_KEY="php${VERSION/./}"   # 8.2 -> php82
+# ext 目录与 compose 服务名统一按 phpXX（两位）命名。8.10 / 10.0 这类三位标识
+# 会写出 tpl_php810 配置却无法被 override 收录，最后提示「已接入」但站点选不到，
+# 留下半套配置；这里直接拒绝。
+[[ "$PHP_KEY" =~ ^php[0-9][0-9]$ ]] \
+  || { echo "错误: 暂不支持该版本号 $VERSION（仅支持 X.Y 形式的两位标识，如 8.2）" >&2; exit 1; }
 
 # phpXX -> X.X（用于重建 override 时还原 build arg）
 key_to_version() {

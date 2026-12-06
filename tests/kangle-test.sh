@@ -39,6 +39,10 @@ else
 fi
 # 重复安装遇到已初始化的 MySQL：不得静默轮换弱口令，否则新口令与库内不一致
 has install.sh '沿用现有弱口令以免锁库' && ok "重复安装不轮换已初始化库口令" || bad "重复安装可能轮换库口令导致锁库"
+# 仅支持 phpXX（两位）标识：三位版本号会留下无法被 override 收录的半套 ext 配置
+has add_php.sh '暂不支持该版本号' && ok "add_php 拒绝三位版本号" || bad "add_php 会生成半套配置"
+# registry 探测需兼容带空格的 JSON 与 access_token 字段
+has mirror.sh 'access_token' && ok "registry token 兼容 access_token" || bad "registry 只认紧凑 token 字段"
 for pat in 'panel_login_check' 'panel_persist_credentials' 'stream_get_contents(STDIN)'; do
   has lib/panel.sh "$pat" && ok "panel 提供: $pat" || bad "panel 缺: $pat"
 done

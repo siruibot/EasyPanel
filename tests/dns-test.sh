@@ -161,6 +161,15 @@ expect "search 文件不存在" "" "$(dns_current_search /nonexistent/resolv.con
 expect "json 转义"     'a\"b\\c' "$(dns_json_escape 'a"b\c')"
 expect "json 换行转义" 'a\nb'   "$(dns_json_escape "$(printf 'a\nb')")"
 
+# ── 一键动作必须早退，不得落入交互式设置向导 ─────────────
+for pat in 'do_status; exit' 'do_list; exit 0' 'do_unlock; exit' 'do_restore; exit'; do
+  if grep -Fq -- "$pat" "$ROOT/dns.sh"; then
+    ok "dns.sh 一键动作早退: $pat"
+  else
+    bad "dns.sh 缺少早退（会进入交互向导）: $pat"
+  fi
+done
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

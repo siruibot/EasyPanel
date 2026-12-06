@@ -7,6 +7,13 @@
 ## [Unreleased]
 
 ### Fixed
+- `dns.sh` 的 `--status` / `--list` / `--unlock` / `--restore` 执行后立即退出：
+  此前会继续落入「选择 DNS 服务器」交互向导，非交互调用被 `read` 阻塞，
+  交互执行也会莫名多出一轮设置提示。
+- `add_php.sh` 拒绝 `8.10` / `10.0` 等三位版本标识：此前会写出 `tpl_php810`
+  配置却无法被 compose override 收录，提示「已接入」但站点选不到，留下半套配置。
+- `mirror.sh` 的 registry 加速探测兼容带空格的 JSON 与 `access_token` 字段：
+  此前会把可用加速站误判为不可用，并回退到官方 registry。
 - 重复执行 `install.sh` 不再轮换已初始化 MySQL 的弱口令：此前 `.env` 中的口令
   被判为过弱时会重新生成，但数据目录里的 root 口令不会随之改变，导致面板 /
   phpMyAdmin 连库失败且无法自动恢复；现在已有 `data/mysql/mysql` 时沿用原口令

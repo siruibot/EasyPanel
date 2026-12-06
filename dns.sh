@@ -407,12 +407,15 @@ do_ensure_guard() {
 }
 
 ensure_state_dir
-[[ "$DO_STATUS" -eq 1 ]] && do_status
+# 这些都是一键只读 / 维护动作，执行完必须退出：历史实现打印状态或解锁后仍会
+# 落入下方「选择 DNS 服务器」的交互向导，非交互调用会被 read 卡住，
+# 人类执行也会莫名多出一轮设置提示。
+[[ "$DO_STATUS" -eq 1 ]] && { do_status; exit $?; }
 [[ "$DO_DOCTOR" -eq 1 ]] && { do_doctor; exit $?; }
 [[ "$DO_TEST" -eq 1 ]] && { do_test; exit $?; }
-[[ "$DO_LIST" -eq 1 ]] && do_list
-[[ "$DO_UNLOCK" -eq 1 ]] && do_unlock
-[[ "$DO_RESTORE" -eq 1 ]] && do_restore
+[[ "$DO_LIST" -eq 1 ]] && { do_list; exit 0; }
+[[ "$DO_UNLOCK" -eq 1 ]] && { do_unlock; exit $?; }
+[[ "$DO_RESTORE" -eq 1 ]] && { do_restore; exit $?; }
 [[ "$DO_ENSURE_GUARD" -eq 1 ]] && { do_ensure_guard; exit $?; }
 
 # ───────────────────────── 选择服务器 ─────────────────────────
