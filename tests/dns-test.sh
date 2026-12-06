@@ -187,6 +187,9 @@ grep -Fq '未检测到 cron 守护进程' "$ROOT/dns.sh" \
   && ok "dns 守护识别 cron 守护进程缺失" || bad "dns 守护在无 cron 时仍报已就绪"
 grep -Fq '"$(guard_active && echo true || echo false)"' "$ROOT/dns.sh" \
   && ok "dns 状态按调度真实性上报守护" || bad "dns 状态仅凭脚本存在上报守护"
+grep -Fq '回退前清掉可能已 enable 的 timer 单元' "$ROOT/dns.sh" \
+  && ok "dns 回退 cron 前清理 timer 单元（避免双调度）" \
+  || bad "dns 回退 cron 后残留 timer，systemd 恢复会与 cron 重复执行"
 
 # ── 监控契约：--status --json 必须是合法 JSON（ep.sh / 外部监控直接消费）──
 if command -v python3 >/dev/null 2>&1; then

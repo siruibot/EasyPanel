@@ -404,6 +404,11 @@ EOF
       return 0
     fi
     warn "systemd timer 启用失败，回退 cron"
+    # 回退前清掉可能已 enable 的 timer 单元：否则 systemd 恢复后 timer 与 cron
+    # 会同时触发守护，同一次漂移被重复还原 / 产生重复日志。
+    systemctl disable kangle-dns-guard.timer >/dev/null 2>&1 || true
+    rm -f "$GUARD_SERVICE" "$GUARD_TIMER" 2>/dev/null || true
+    systemctl daemon-reload >/dev/null 2>&1 || true
   fi
   if [[ -d /etc/cron.d ]]; then
     printf '*/5 * * * * root %s >/dev/null 2>&1\n' "$GUARD_BIN" > "$GUARD_CRON"

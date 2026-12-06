@@ -140,7 +140,8 @@ install_acme_verified() {
     got="$(sha256sum "$tmp" | cut -d' ' -f1)"
     if [ "$got" != "$ACME_SHA256" ]; then
         echo "[entrypoint] WARN: acme.sh sha256 mismatch (got=$got), abort install"
-        rm -f "$tmp"
+        # 校验失败也要清掉已建的空工作目录，否则每次启动都会在 /tmp 残留一个目录。
+        rm -rf "$work" "$tmp"
         return 1
     fi
     mkdir -p "$work"
@@ -487,13 +488,21 @@ GEODATA
         # GNU sed 0,/re/ 只改首个匹配。config 无 mark_replace_ip（老配置）时
         # 回落插入首个 BEGIN 表头。
         if grep -q 'mark_replace_ip' "$GEO_CFG"; then
-            sed -i "0,/<\/mark_replace_ip>/s//<\/mark_replace_ip>\n\t\t\t\t<mark_geo  file='\/vhs\/kangle\/etc\/geo-ipdata.txt'  flush_time='86400' name='_geo' > <\/mark_geo>/" "$GEO_CFG" \
-                && echo "[entrypoint] mark_geo chain injected after mark_replace_ip" \
-                || echo "[entrypoint] WARN: mark_geo injection failed"
+            sed -i "0,/<\/mark_replace_ip>/s//<\/mark_replace_ip>\n\t\t\t\t<mark_geo  file='\/vhs\/kangle\/etc\/geo-ipdata.txt'  flush_time='86400' name='_geo' > <\/mark_geo>/" "$GEO_CFG" 2>/dev/null || true
+            # 注入后回读确认：配置若写成自闭合 <mark_replace_ip .../>，上面的 sed 不会匹配，
+            # 但 sed 仍返回 0。不校验就会打印「已注入」而地区封禁实际从未生效。
+            if grep -q 'mark_geo' "$GEO_CFG"; then
+                echo "[entrypoint] mark_geo chain injected after mark_replace_ip"
+            else
+                echo "[entrypoint] WARN: mark_geo injection failed (no matching </mark_replace_ip>)"
+            fi
         else
-            sed -i "0,/<table name='BEGIN'>/s//<table name='BEGIN'>\n\t\t\t<chain  action='continue' >\n\t\t\t\t<mark_geo  file='\/vhs\/kangle\/etc\/geo-ipdata.txt'  flush_time='86400' name='_geo' > <\/mark_geo>\n\t\t\t<\/chain>/" "$GEO_CFG" \
-                && echo "[entrypoint] mark_geo chain injected at BEGIN head (no mark_replace_ip present)" \
-                || echo "[entrypoint] WARN: mark_geo injection failed"
+            sed -i "0,/<table name='BEGIN'>/s//<table name='BEGIN'>\n\t\t\t<chain  action='continue' >\n\t\t\t\t<mark_geo  file='\/vhs\/kangle\/etc\/geo-ipdata.txt'  flush_time='86400' name='_geo' > <\/mark_geo>\n\t\t\t<\/chain>/" "$GEO_CFG" 2>/dev/null || true
+            if grep -q 'mark_geo' "$GEO_CFG"; then
+                echo "[entrypoint] mark_geo chain injected at BEGIN head (no mark_replace_ip present)"
+            else
+                echo "[entrypoint] WARN: mark_geo injection failed (no matching <table name='BEGIN'>)"
+            fi
         fi
     fi
 }

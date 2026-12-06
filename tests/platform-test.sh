@@ -227,6 +227,9 @@ has install.sh 'printf -v _au_hh' \
 has ep.sh 'atomic_write "$STATE_DIR/reconcile.status"' \
   && ok "reconcile.status 原子写入" \
   || bad "reconcile.status 非原子写入，监控可能读到半截"
+has auto-update.sh '同一天按两个时间各升级一次' \
+  && ok "auto-update 回退 cron 前清理残留 systemd 单元" \
+  || bad "自动更新可能同时被 timer 与 cron 调度，一天升级两次"
 bt="$(mktemp -d 2>/dev/null || echo /tmp/ep-prune-test)"
 mkdir -p "$bt"
 for i in 1 2 3; do

@@ -195,6 +195,14 @@ EOF
     rm -f "$CRON_FILE" 2>/dev/null || true
     ok "已安装 systemd 定时器：每日 ${SCHED_TIME}（±10 分钟随机延迟，开机补跑）"
   else
+    # systemd 不可用（容器 / 非 systemd 启动）时，之前可能装过 systemd 单元。
+    # 只写 cron 会让两者在 systemd 恢复后同时生效：同一天按两个时间各升级一次。
+    # 因此回退 cron 前清理旧单元（systemd 分支本就已清 cron，口径对称）。
+    if [[ -f "/etc/systemd/system/${UNIT_NAME}.timer" || -f "/etc/systemd/system/${UNIT_NAME}.service" ]]; then
+      command -v systemctl >/dev/null 2>&1 && systemctl disable "${UNIT_NAME}.timer" >/dev/null 2>&1 || true
+      rm -f "/etc/systemd/system/${UNIT_NAME}.timer" "/etc/systemd/system/${UNIT_NAME}.service" 2>/dev/null || true
+      command -v systemctl >/dev/null 2>&1 && systemctl daemon-reload >/dev/null 2>&1 || true
+    fi
     # 部分最小化系统（容器 / 精简镜像）没有 /etc/cron.d，先补齐目录，
     # 否则下面的重定向在 set -e 下直接失败，表现为「安装失败」却无明确原因。
     [[ -d /etc/cron.d ]] || mkdir -p /etc/cron.d 2>/dev/null \

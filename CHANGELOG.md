@@ -12,6 +12,14 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
+- `auto-update.sh` 回退到 cron 时清理残留的 systemd 单元：此前在 `timer` 已装但
+  当前 systemd 未运行的环境里只写 cron，systemd 恢复后 timer 与 cron 会按两个
+  时间各跑一次，同一提交被重复升级。
+- `dns.sh` 的 systemd timer 启用失败回退 cron 时，先 disable 并删除 timer 单元，
+  避免 systemd 恢复后守护被 timer 与 cron 双重触发。
+- `kangle/entrypoint.sh` 注入 `mark_geo` 后回读配置确认：配置写成自闭合
+  `<mark_replace_ip .../>` 时 sed 不匹配但仍返回 0，原先会打印「已注入」而地区
+  封禁实际从未生效；同时 acme.sh 校验失败分支补清临时工作目录。
 - `site-sync.sh` 无 `rsync` 时用 `diff -qr` 比较差异，原先把退出码 2（权限不足 /
   目录消失）也用 `|| true` 吞掉，误判为「已是最新」：`--check` 永远报最新，
   `sync` 直接跳过发布（静默不更新）。现在只把 0/1（无差异/有差异）视为成功。
