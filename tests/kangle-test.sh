@@ -1598,6 +1598,19 @@ grep -Fq 'private function smtpWriteAll' "$ROOT/data/kangle/nodewww/webftp/frame
   && ok "SMTP 写入循环处理部分写" \
   || bad "SMTP 单次 fwrite 短写会截断邮件/命令"
 
+grep -Fq "if (!@rename(\$file . '.tmp', \$file)) {" "$ROOT/data/kangle/nodewww/webftp/framework/api/cdn.api.php" \
+  && ok "cdn.api 节点配置 rename 结果不再判反" \
+  || bad "rename()==0 把成功判成失败、失败判成成功"
+
+grep -Fq "if (!@rename(\$file . '.tmp', \$file)) {" "$ROOT/data/kangle/nodewww/webftp/api/control/cdn.ctl.php" \
+  && ok "cdn.ctl 节点配置 rename 结果不再判反" \
+  || bad "同步落盘失败仍报成功，节点配置未更新"
+
+grep -Fq 'restore error: 无法清理旧分卷' "$ROOT/data/kangle/nodewww/webftp/framework/api/restore.api.php" \
+  && grep -Fq 'clean old backup parts' "$ROOT/data/kangle/nodewww/webftp/framework/api/restore.api.php" \
+  && ok "恢复前旧分卷清理失败即中止" \
+  || bad "旧分卷删不掉仍下载，新旧分卷混用会恢复出损坏数据"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

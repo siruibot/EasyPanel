@@ -709,7 +709,17 @@ class CdnAPI extends API
 
 		fclose($fp);
 		@unlink($file);
-		return rename($file . '.tmp', $file) == 0;
+
+		// rename() 返回 bool，原实现 `== 0` 把结果判反了：
+		// 成功时 true==0 为 false（cron 误报失败），失败时 false==0 为 true
+		// （节点配置根本没落盘却报成功）。现按真实返回值处理并清理残片。
+		if (!@rename($file . '.tmp', $file)) {
+			@unlink($file . '.tmp');
+			trigger_error('rename ' . $file . '.tmp to ' . $file . ' failed');
+			return false;
+		}
+
+		return true;
 	}
 
 	/**

@@ -87,6 +87,14 @@
   远程端实际没有任何备份；现与 `remotePush()` 同样先收主包再收分卷。
 - `framework/api/notify.api.php` 的 SMTP 写入改为循环写满：网络流上的 `fwrite`
   可能返回部分写入字节数，原实现只判 `false`，大邮件正文或命令会被截断。
+- `framework/api/cdn.api.php` 与 `api/control/cdn.ctl.php` 的 `rename()` 结果
+  判反：`rename()` 返回 `bool`，原写法 `rename(...) == 0` 在成功时得到 `false`
+  （`sync_cdn` cron 误报失败、返回非 0），失败时得到 `true`（节点配置根本没落盘
+  却报告成功）。现按真实返回值处理，失败清理残片并报错。
+- `framework/api/restore.api.php` 恢复前清理旧分卷失败即中止：`delLocalFile()`
+  原实现吞掉每个 `unlink` 失败并返回 `true`，残留的旧 `.002/.003` 会与新下载的
+  `.001` 混在一起被 7z 解压，恢复出损坏数据；现返回真实清理结果，`restoreMysqlInc`
+  与 `wgetFtpfile()` 在清理失败时明确中止。
 - `kangle/entrypoint.sh` 的 sed 兜底注入不再虚报「已注入」：PHP 不可用或无匹配时
   调用 sed，`sed` 在字段缺失 / 双引号属性下不替换仍返回 0，原实现无条件 `return 0`；
   现回读确认新口令确实出现在文件中，否则告警并返回失败。

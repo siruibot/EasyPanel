@@ -521,7 +521,15 @@ class CdnControl extends Control
 
 		fclose($fp);
 		@unlink($file);
-		return rename($file . '.tmp', $file) == 0;
+
+		// 同上：rename() 返回 bool，`== 0` 会把成功判成失败、失败判成成功。
+		if (!@rename($file . '.tmp', $file)) {
+			@unlink($file . '.tmp');
+			trigger_error('rename ' . $file . '.tmp to ' . $file . ' failed');
+			return false;
+		}
+
+		return true;
 	}
 }
 

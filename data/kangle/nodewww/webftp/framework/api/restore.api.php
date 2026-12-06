@@ -307,12 +307,18 @@ class RestoreAPI extends API
 
 		$filename = 'mysql.sql.7z.001';
 
-		if (file_exists($this->backup_dir . $filename)) {
-			$this->delLocalFile($this->backup_dir . $filename);
+		// 清理旧分卷失败时必须中止：残留的旧 .002/.003 会被 7z 当成
+		// 本次备份的一部分，恢复结果直接损坏。
+		if (file_exists($this->backup_dir . $filename)
+			&& !$this->delLocalFile($this->backup_dir . $filename)) {
+			$this->showMsg('restore error: 无法清理旧分卷 ' . $this->backup_dir . $filename . "\n");
+			return false;
 		}
 
-		if (file_exists($this->backup_dir . MYSQL_LIST_FILE)) {
-			$this->delLocalFile($this->backup_dir . MYSQL_LIST_FILE);
+		if (file_exists($this->backup_dir . MYSQL_LIST_FILE)
+			&& !$this->delLocalFile($this->backup_dir . MYSQL_LIST_FILE)) {
+			$this->showMsg('restore error: 无法清理旧清单 ' . $this->backup_dir . MYSQL_LIST_FILE . "\n");
+			return false;
 		}
 
 		$wget_file = $this->wgetFtpfile($filename, $dir);
@@ -635,18 +641,28 @@ class RestoreAPI extends API
 		if ($suffix_file == '.001') {
 			$base_file = substr($file, 0, strlen($file) - 4);
 			$i = 1;
+			$ok = true;
 
 			while ($i < 1000) {
 				$new_file = $base_file . sprintf('.%03d', $i);
 
 				if (!file_exists($new_file)) {
-					return true;
+					break;
 				}
 
-				@unlink($new_file);
+				// 旧分卷删不掉时必须让调用方知道：残留的 .002/.003 会与
+				// 新下载的 .001 混在一起被 7z 解压，恢复出损坏的数据。
+				if (!@unlink($new_file)) {
+					$ok = false;
+				}
+
 				++$i;
 			}
 
+			return $ok;
+		}
+
+		if (!file_exists($file) && !is_link($file)) {
 			return true;
 		}
 
@@ -983,7 +999,13 @@ class RestoreAPI extends API
 
 		$suffix_file = substr($file, 0 - 4);
 		$base_file = substr($file, 0, strlen($file) - 4);
-		$this->delLocalFile($this->setting['backup_dir'] . $file);
+
+		// 同 restoreMysqlInc：旧分卷清理不掉就不要再下载，否则新旧分卷混用。
+		if (!$this->delLocalFile($this->setting['backup_dir'] . $file)) {
+			$this->showMsg('cann\'t clean old backup parts ' . $file . "\n");
+			return false;
+		}
+
 		$i = 1;
 
 		while ($i < 1000) {
