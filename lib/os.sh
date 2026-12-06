@@ -337,8 +337,15 @@ ensure_docker() {
   fi
 
   if [[ "${SKIP_DOCKER_INSTALL:-0}" -eq 1 ]]; then
-    ok "检测到可用 Docker，跳过自动安装"
-    return 0
+    # 跳过安装的前提是 Docker 真实存在；原实现无条件返回成功，
+    # 在完全没有 Docker 的机器上会让安装继续跑到 compose 阶段才以晦涩错误失败。
+    if command -v docker >/dev/null 2>&1; then
+      docker info >/dev/null 2>&1 \
+        || warn "SKIP_DOCKER_INSTALL=1：docker 命令存在但守护进程不可用，后续步骤可能失败"
+      ok "跳过 Docker 自动安装（SKIP_DOCKER_INSTALL=1）"
+      return 0
+    fi
+    die "SKIP_DOCKER_INSTALL=1 但未找到 docker 命令；请先手动安装 Docker 或去掉该变量"
   fi
 
   log "开始安装 Docker Engine + Compose 插件..."

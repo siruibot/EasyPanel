@@ -7,6 +7,9 @@
 ## [Unreleased]
 
 ### Fixed
+- `lib/os.sh` `ensure_docker` 在 `SKIP_DOCKER_INSTALL=1` 时校验 docker 是否真实存在：
+  原实现无条件返回成功，完全没有 Docker 的机器会一路跑到 compose 阶段才报错；
+  现在缺命令直接失败并说明原因，守护进程未启动则明确告警。
 - `tools/doctor.sh` 先判定 docker daemon：daemon 停机时原先会把 kangle/mysql
   误报成「容器不存在」，现在明确提示先启动 Docker，并跳过容器 / 面板检查。
 - `tools/doctor.sh` 把 `add_php.sh` 生成的额外 PHP 容器（`phpfpm-phpXX`）纳入容器

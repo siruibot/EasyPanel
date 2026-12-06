@@ -152,6 +152,8 @@ has tools/doctor.sh 'phpfpm-php' \
   && ok "doctor 巡检额外 PHP 容器" || bad "doctor 漏检额外 PHP 容器"
 has tools/doctor.sh 'docker daemon 未运行（容器检查将跳过' \
   && ok "doctor 区分 daemon 停机与容器缺失" || bad "doctor 会把 daemon 停机误报为容器缺失"
+has lib/os.sh '但未找到 docker 命令' \
+  && ok "跳过安装 Docker 时校验真实可用性" || bad "SKIP_DOCKER_INSTALL 会无条件假装成功"
 
 # ── prune_backups：仅保留最近 N 份并清理 .sha256 ──
 bt="$(mktemp -d 2>/dev/null || echo /tmp/ep-prune-test)"
