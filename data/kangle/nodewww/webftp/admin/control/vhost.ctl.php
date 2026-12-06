@@ -99,11 +99,26 @@ class VhostControl extends Control
 	{
 		$vhosts = daocall('vhostinfo', 'selectExpireDomain', array('vhost', 'name'));
 
+		$deleted = 0;
+		$failed = 0;
+
 		if (is_array($vhosts)) {
 			foreach ($vhosts as $vhost) {
 				echo '正在删除' . $vhost['vhost'] . '域名信息 <br>';
-				daocall('vhostinfo', 'delAllInfo', array($vhost['vhost']));
+
+				// 过期域名清理失败时不能仍然只输出「删除完成」，否则运维会以为
+				// 已经清理干净。
+				if (daocall('vhostinfo', 'delAllInfo', array($vhost['vhost']))) {
+					++$deleted;
+				}
+				else {
+					++$failed;
+				}
 			}
+		}
+
+		if ($failed > 0) {
+			exit('删除完成：成功 ' . $deleted . ' 个，失败 ' . $failed . ' 个');
 		}
 
 		exit('删除完成');

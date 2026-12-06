@@ -265,7 +265,13 @@ function php_call($params)
 		if(!array_key_exists($v, $ver)) return;
 
 		if (!is_win()) {
-			@unlink('/vhs/kangle/phpini/php-'.$vhost.'.ini');
+			// 旧版本自定义 ini 删不掉时若继续切换，它会被套用到新版本（含
+			// disable_functions/open_basedir 等），配置与界面不一致；直接中止切换。
+			$ini = '/vhs/kangle/phpini/php-' . $vhost . '.ini';
+
+			if (file_exists($ini) && !@unlink($ini)) {
+				return false;
+			}
 		}
 
 		$prefix = php_get_handler_prefix($v);

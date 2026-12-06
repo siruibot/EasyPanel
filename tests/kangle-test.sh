@@ -1692,6 +1692,14 @@ grep -Fq '填了数据库账号却连不上' "$ROOT/data/kangle/nodewww/webftp/a
   && ok "数据库口令未变更时不再提示更新成功" \
   || bad "fixPriv 失败仍按旧口令保存并提示成功"
 
+grep -Fq '旧版本自定义 ini 删不掉时若继续切换' "$ROOT/data/kangle/nodewww/webftp/modules/php/php.php" \
+  && ok "PHP 版本切换在旧 ini 删不掉时中止" \
+  || bad "旧版本 ini 残留仍继续切换，配置套用到新版本"
+
+grep -Fq '删除完成：成功' "$ROOT/data/kangle/nodewww/webftp/admin/control/vhost.ctl.php" \
+  && ok "过期域名清理失败数如实输出" \
+  || bad "过期域名删除失败仍只提示删除完成"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

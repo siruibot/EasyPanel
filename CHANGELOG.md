@@ -95,6 +95,11 @@
   原实现吞掉每个 `unlink` 失败并返回 `true`，残留的旧 `.002/.003` 会与新下载的
   `.001` 混在一起被 7z 解压，恢复出损坏数据；现返回真实清理结果，`restoreMysqlInc`
   与 `wgetFtpfile()` 在清理失败时明确中止。
+- `modules/php/php.php` 切换 PHP 版本时检查旧 `php-<vhost>.ini` 是否删除成功：
+  删不掉时原实现仍继续切换，旧版本的 `disable_functions` / `open_basedir` 等
+  会套用到新版本；现直接中止切换。
+- `admin/control/vhost.ctl.php` 过期域名清理汇总失败数：`delAllInfo` 失败原先
+  仍只输出「删除完成」，运维会误以为已清理干净。
 - `admin/control/migrate.ctl.php` 远端 `migrate_complete` 成功后才删除本地中转包：
   原实现先删再判结果，远端失败时源包已被删除，用户无法重试迁移。
 - `admin/control/nodes.ctl.php` 数据库口令未实际变更时不再跳转「更新成功」：
