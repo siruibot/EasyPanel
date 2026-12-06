@@ -94,13 +94,19 @@ class SslControl extends Control
 
 		if (empty($certificate) && empty($certificate_key) && ($user['certificate'] || $user['certificate_key'])){
 			$arr = array('certificate' => null, 'certificate_key' => null);
-			daocall('vhost', 'updateVhost', array($vhost, $arr));
+			// 清空证书必须先确认配置已解绑：写库失败仍删除站点文件时，vhost 会
+			// 继续指向已不存在的 .crt/.key，443 端口直接握手失败且无法回滚。
+			if (!daocall('vhost', 'updateVhost', array($vhost, $arr))) {
+				exit("<script language='javascript'>alert('更新虚拟主机证书配置失败（数据库写入异常），证书未改动');history.go(-1);</script>");
+			}
 		}
 		elseif (!$user['certificate'] || !$user['certificate_key']) {
 			$user['certificate'] = 'ssl.crt';
 			$user['certificate_key'] = 'ssl.key';
 			$arr = array('certificate' => $user['certificate'], 'certificate_key' => $user['certificate_key']);
-			daocall('vhost', 'updateVhost', array($vhost, $arr));
+			if (!daocall('vhost', 'updateVhost', array($vhost, $arr))) {
+				exit("<script language='javascript'>alert('更新虚拟主机证书配置失败（数据库写入异常），证书未改动');history.go(-1);</script>");
+			}
 		}
 
 		change_to_user($user['uid'], $user['gid']);
@@ -165,7 +171,11 @@ class SslControl extends Control
 		));
 		}
 		change_to_super();
-		apicall('vhost', 'noticeChange', array('localhost', $vhost));
+
+		// kangle 重载失败时新证书尚未生效，原实现仍提示「保存成功」。
+		if (apicall('vhost', 'noticeChange', array('localhost', $vhost)) === false) {
+			exit("<script language='javascript'>alert('证书已保存，但 kangle 重载失败，请稍后重试或重启 kangle');history.go(-1);</script>");
+		}
 		notice_cdn_changed();
 		exit("<script language='javascript'>alert('保存成功');history.go(-1);</script>");
 	}
@@ -388,7 +398,11 @@ class SslControl extends Control
 		));
 		}
 		change_to_super();
-		apicall('vhost', 'noticeChange', array('localhost', $vhost));
+
+		// 单域名证书保存同样要确认 kangle 已重载，否则页面显示已保存、443 仍在用旧证书。
+		if (apicall('vhost', 'noticeChange', array('localhost', $vhost)) === false) {
+			exit("<script language='javascript'>alert('证书已保存，但 kangle 重载失败，请稍后重试或重启 kangle');history.go(-1);</script>");
+		}
 		notice_cdn_changed();
 		exit("<script language='javascript'>alert('保存成功');history.go(-1);</script>");
 	}
@@ -443,7 +457,10 @@ class SslControl extends Control
 		$result = daocall('vhost', 'updateVhost', array($vhost, $arr));
 
 		if($result){
-			apicall('vhost', 'noticeChange', array('localhost', $vhost));
+			// 与证书保存一致：重载失败时 HTTP/2 开关并未真正生效，不能提示成功。
+			if (apicall('vhost', 'noticeChange', array('localhost', $vhost)) === false) {
+				exit('配置已保存，但 kangle 重载失败，请稍后重试');
+			}
 			notice_cdn_changed();
 			exit('成功');
 		}else{

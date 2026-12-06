@@ -12,6 +12,14 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
+- `vhost/control/ssl.ctl.php` 证书保存链路补齐结果校验：`updateVhost` 失败时不再
+  先删站点证书文件（否则配置仍指向已删除的 .crt/.key，443 直接握手失败）；
+  `noticeChange` 失败不再提示「保存成功」；`http2()` 同步校验重载结果。
+- `admin/control/session.ctl.php` `changePassword()`：原密码改用 `hash_equals`
+  恒定时间比较并拒绝数组入参（原 `!=` 松散比较），服务端校验管理员账号非空、
+  新密码长度 6-128，避免把空账号/超短口令写入 kangle。
+- `admin/control/sso.ctl.php`、`vhost/control/sso.ctl.php`：SSO `sess_key` 改为
+  一次性令牌，验签成功即从会话移除，原实现同一签名链接在会话存活期内可反复登录。
 - `framework/api/restore.api.php` 数据库恢复链路补齐结果校验：
   `restoreMysql()` 捕获 `PDOException`（原实现裸 `new PDO` 在数据库不可用时
   致命中断）、使用配置的 `db_host`、校验 `SHOW VARIABLES`；

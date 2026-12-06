@@ -61,6 +61,9 @@ class SsoControl extends Control
 		 * 强转字符串防 ?s[]= 数组注进比较；两侧统一 strtolower。 */
 		$sign = isset($_REQUEST['s']) ? strval($_REQUEST['s']) : '';
 		if ($sign !== '' && hash_equals(strtolower($md5str), strtolower($sign))) {
+			/* 一次性令牌：与 admin 端一致，验签成功即作废 sess_key，
+			 * 避免同一签名链接在会话存活期内被反复使用。 */
+			unset($_SESSION['sess_key']);
 			/* 注册名与参与签名的 $name（已 trim）保持一致，防尾空格造成签名主体与会话主体错位 */
 			registerRole('vhost', $name);
 			$_SESSION['login_from'] = 'vhost';

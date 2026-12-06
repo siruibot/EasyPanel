@@ -57,6 +57,9 @@ class SsoControl extends Control
 		 * 两侧统一 strtolower：上游与 dnsmgr 客户端均产小写 md5，兼容不变。 */
 		$sign = isset($_REQUEST['s']) ? strval($_REQUEST['s']) : '';
 		if ($sign !== '' && hash_equals(strtolower($md5str), strtolower($sign))) {
+			/* 一次性令牌：原实现验签后保留 sess_key，同一签名链接在会话存活期内
+			 * 可反复登录（日志/Referer 泄露即等于长期免密凭据）；成功即作废。 */
+			unset($_SESSION['sess_key']);
 			registerRole('admin', 'admin');
 			/* 审计入口：SSO 免密登录成功（target 用 rawurlencode 归一，防伪造日志换行） */
 			audit('sso', 'login', rawurlencode($name), 'success', array('entry' => 'admin'));

@@ -2042,6 +2042,21 @@ grep -Fq '缺失一段 binlog' "$ROOT/data/kangle/nodewww/webftp/framework/api/r
   && ok "binlog 回放失败不再虚报成功" \
   || bad "restoreMysqlInc 仍继续并 return true"
 
+grep -Fq '更新虚拟主机证书配置失败' "$ROOT/data/kangle/nodewww/webftp/vhost/control/ssl.ctl.php" \
+  && grep -Fq 'kangle 重载失败' "$ROOT/data/kangle/nodewww/webftp/vhost/control/ssl.ctl.php" \
+  && ok "站点证书保存校验写库与重载结果" \
+  || bad "ssl() 仍忽略 updateVhost/noticeChange"
+
+grep -Fq 'hash_equals($expect, $old)' "$ROOT/data/kangle/nodewww/webftp/admin/control/session.ctl.php" \
+  && grep -Fq '新密码长度需在 6-128' "$ROOT/data/kangle/nodewww/webftp/admin/control/session.ctl.php" \
+  && ok "管理员改密严格校验原密码与新口令" \
+  || bad "changePassword 仍松散比较/缺少校验"
+
+grep -Fq '一次性令牌' "$ROOT/data/kangle/nodewww/webftp/admin/control/sso.ctl.php" \
+  && grep -Fq '一次性令牌' "$ROOT/data/kangle/nodewww/webftp/vhost/control/sso.ctl.php" \
+  && ok "SSO sess_key 验签成功即作废" \
+  || bad "SSO 令牌仍可重放"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

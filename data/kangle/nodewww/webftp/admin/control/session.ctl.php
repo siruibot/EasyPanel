@@ -50,16 +50,29 @@ class SessionControl extends Control
 			return $this->_tpl->display('msg.html');
 		}
 
-		if ($_REQUEST['oldpasswd'] != $GLOBALS['node_cfg']['localhost']['passwd']) {
+		// 服务端校验：原实现对 oldpasswd 用 != 松散比较，且不校验新账号/口令。
+		// ?oldpasswd[]=x 会触发数组比较告警；空账号写进 kangle 后管理员将无法登录。
+		$old = (isset($_REQUEST['oldpasswd']) && is_scalar($_REQUEST['oldpasswd'])) ? strval($_REQUEST['oldpasswd']) : '';
+		$admin = (isset($_REQUEST['admin']) && is_scalar($_REQUEST['admin'])) ? trim(strval($_REQUEST['admin'])) : '';
+		$passwd = (isset($_REQUEST['passwd']) && is_scalar($_REQUEST['passwd'])) ? strval($_REQUEST['passwd']) : '';
+		$expect = isset($GLOBALS['node_cfg']['localhost']['passwd']) ? strval($GLOBALS['node_cfg']['localhost']['passwd']) : '';
+
+		if ($admin === '' || preg_match('/[\x00-\x1F\x7F]/', $admin)) {
+			$this->_tpl->assign('msg', '管理员账号不能为空且不能包含控制字符');
+		}
+		else if (strlen($passwd) < 6 || strlen($passwd) > 128) {
+			$this->_tpl->assign('msg', '新密码长度需在 6-128 个字符之间');
+		}
+		else if ($expect === '' || !hash_equals($expect, $old)) {
 			$this->_tpl->assign('msg', '原密码不对!');
 		}
 		else {
-			$ret = apicall('nodes', 'changeAdminInfo', array('localhost', $_REQUEST['admin'], $_REQUEST['passwd']));
+			$ret = apicall('nodes', 'changeAdminInfo', array('localhost', $admin, $passwd));
 
 			if ($ret) {
 				// 本地 node.cfg.php 写失败时 kangle 侧口令已改、面板配置仍是旧口令，
 				// 重启后管理信息会回退；不能仍提示「修改成功」。
-				if ($this->resetAdminInfo($_REQUEST['admin'], $_REQUEST['passwd'])) {
+				if ($this->resetAdminInfo($admin, $passwd)) {
 					$this->_tpl->assign('msg', '修改管理信息成功');
 				}
 				else {
