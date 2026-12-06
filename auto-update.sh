@@ -176,8 +176,12 @@ Persistent=true
 WantedBy=timers.target
 EOF
     systemctl daemon-reload || die "systemctl daemon-reload 失败"
-    systemctl enable --now "${UNIT_NAME}.timer" >/dev/null 2>&1 \
+    # enable --now 对已在运行的 timer 不会重新读取 OnCalendar：修改 AUTO_UPDATE_TIME
+    # 后重跑安装 / reconcile 时，新时间必须靠 restart 才会生效（否则要等重启）。
+    systemctl enable "${UNIT_NAME}.timer" >/dev/null 2>&1 \
       || die "启用 ${UNIT_NAME}.timer 失败"
+    systemctl restart "${UNIT_NAME}.timer" >/dev/null 2>&1 \
+      || die "启动 ${UNIT_NAME}.timer 失败"
     rm -f "$CRON_FILE" 2>/dev/null || true
     ok "已安装 systemd 定时器：每日 ${SCHED_TIME}（±10 分钟随机延迟，开机补跑）"
   else

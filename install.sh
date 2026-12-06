@@ -54,13 +54,15 @@
 #
 # 用法：
 #   ./install.sh                              # 交互式（逐项询问，可留空随机）
-#   ./install.sh --auto                       # 全部随机密码，不选额外 PHP（BBR/安全基线需显式开启）
+#   ./install.sh --auto                       # 全自动：随机密码 + 自动启用安全基线与 BBR（能力允许时）
 #   注：已存在 .env 时视为重复安装（修复 / 补组件 / 改配置），默认沿用其中的口令、
 #       安装模式、自动更新与站点发布配置；显式传入的参数仍然优先。这样不会把已在
 #       运行的 MySQL / 面板口令悄悄换掉。如需更换口令请显式传 --kangle-pass/--mysql-pass。
 #   ./install.sh --kangle-pass=XXX --mysql-pass=YYY
 #   ./install.sh --php-versions=8.2,8.5       # 非交互安装额外 PHP 版本
 #   ./install.sh --enable-bbr                 # 非交互启用 BBR 自动优化
+#   ./install.sh --no-security                # 配合 --auto 关闭自动安全基线
+#   ./install.sh --no-bbr                     # 配合 --auto 关闭自动 BBR
 #   ./install.sh --security                   # 同时应用服务器安全基线（sysctl + fail2ban）
 #   ./install.sh --security --security-firewall  # 并用已有 ufw/firewalld 放行面板端口
 #   ./install.sh --force-recreate             # 先 down 再 up（干净重建，bind 数据卷不受影响）
@@ -159,6 +161,8 @@ SECURITY_APPLY=0        # 1 = 同时应用服务器安全基线
 SECURITY_FIREWALL=0     # 1 = 用已有 ufw/firewalld 放行面板端口
 SECURITY_FAIL2BAN=1     # 0 = 安全基线中跳过 fail2ban
 SECURITY_DONE=0         # 1 = 安全基线实际应用成功
+SECURITY_DISABLED=0     # 1 = 显式 --no-security（即使 --auto 也不启用）
+BBR_DISABLED=0          # 1 = 显式 --no-bbr（即使 --auto 也不启用）
 KANGLE_PASS=""
 MYSQL_PASS=""
 EASYPANEL_PASS=""
@@ -195,6 +199,8 @@ while [[ $# -gt 0 ]]; do
     --enable-bbr) ENABLE_BBR=1 ;;
     --security) SECURITY_APPLY=1 ;;
     --security-firewall) SECURITY_APPLY=1; SECURITY_FIREWALL=1 ;;
+    --no-security) SECURITY_APPLY=0; SECURITY_DISABLED=1 ;;
+    --no-bbr) ENABLE_BBR=0; BBR_DISABLED=1 ;;
     --no-fail2ban) SECURITY_FAIL2BAN=0 ;;
     --force-recreate) FORCE_RECREATE=1 ;;
     --kangle-pass=*) KANGLE_PASS="${1#*=}"; KANGLE_PASS_SET=1 ;;
@@ -221,6 +227,16 @@ while [[ $# -gt 0 ]]; do
   esac
   shift
 done
+
+# ───────────────────────── 全自动安装：自动加固 ─────────────────────────
+# --auto 的语义是「无人值守装完即可用」：除随机口令外，自动启用 BBR 与安全基线。
+# BBR 会先经过 bbr_detect 能力门控（容器 / 只读 sysctl 自动跳过），安全基线只做
+# sysctl + fail2ban，不自动开防火墙，避免在未知网络环境下锁死 SSH / 面板端口。
+# 需要保留手工控制时用 --no-bbr / --no-security 显式关闭。
+if [[ "$AUTO" -eq 1 ]]; then
+  [[ "$BBR_DISABLED" -eq 1 ]] || ENABLE_BBR=1
+  [[ "$SECURITY_DISABLED" -eq 1 ]] || SECURITY_APPLY=1
+fi
 
 # ───────────────────────── 重复安装：沿用既有配置 ─────────────────────────
 # install.sh 允许重复执行（修复 / 改配置 / 补组件）。但历史实现每次都会重新
@@ -790,7 +806,16 @@ if [[ "$AUTO_UPDATE_ON" -eq 1 ]]; then
     warn "auto-update.sh 不存在或不可执行，跳过自动更新任务"
   fi
 else
-  log "已按 --no-auto-update 跳过自动更新任务"
+  # 关闭自动更新必须同时移除已有定时任务，否则重跑安装无法收敛：
+  # 历史实现只打印「跳过」，之前装过的 systemd timer / cron 仍会每天执行。
+  log "自动更新为关闭状态（.env AUTO_UPDATE=0 或 --no-auto-update），移除已有定时任务..."
+  if [[ -x ./auto-update.sh ]]; then
+    if ./auto-update.sh --remove-schedule >/dev/null 2>&1; then
+      ok "已确保自动更新定时任务不存在"
+    else
+      warn "移除自动更新定时任务失败，可稍后运行: ./auto-update.sh --remove-schedule"
+    fi
+  fi
 fi
 
 # ───────────────────────── 首次发布官网 ─────────────────────────

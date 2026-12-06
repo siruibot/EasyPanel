@@ -400,7 +400,13 @@ fi
 if [[ -x ./auto-update.sh && "$EUID" -eq 0 ]]; then
   # 用 dotenv_get 解析，统一处理引号与 CRLF；旧实现手写 sed，Windows 编辑过的
   # .env（AUTO_UPDATE=0\r）会被判为「未关闭」而重新装上定时任务。
-  AU_OFF="$(dotenv_get AUTO_UPDATE 1 2>/dev/null || echo 1)"
+  # 注意：dotenv_get 第二个参数是「文件路径」而不是默认值；历史实现误传 1，
+  # 实际去读名为 1 的文件 → 永远为空 → AUTO_UPDATE=0 被当成开启并重新装回定时任务。
+  au_off=""
+  if declare -F dotenv_get >/dev/null 2>&1; then
+    au_off="$(dotenv_get AUTO_UPDATE "$PROJECT_DIR/.env" 2>/dev/null || true)"
+  fi
+  AU_OFF="${au_off:-1}"
   if [[ "$AU_OFF" != "0" ]]; then
     if ! systemctl is-enabled --quiet easypanel-auto-update.timer 2>/dev/null \
        && [[ ! -f /etc/cron.d/easypanel-auto-update ]]; then

@@ -184,6 +184,18 @@
 - 固定基础镜像小版本：`centos:7.9.2009`、`mysql:8.0`。
 
 ### Fixed
+- `upgrade.sh` 误用 `dotenv_get`：第二个参数是「文件路径」，历史实现传入 `1`，
+  实际去读名为 `1` 的文件 → 永远为空 → 已设置 `AUTO_UPDATE=0` 的部署在升级后
+  仍被重新安装自动更新定时任务。现正确读取 `.env`，未配置时默认开启、显式为 0 时尊重关闭。
+- `auto-update.sh --install-schedule` 使用 `systemctl enable --now`，对已在运行的 timer
+  不会重新加载 `OnCalendar`：修改 `AUTO_UPDATE_TIME` 后重跑安装 / reconcile，新时间要等
+  重启才生效。现 `enable` 后显式 `restart` timer。
+- `install.sh` 在 `AUTO_UPDATE=0` / `--no-auto-update` 时只打印「跳过」，不会移除
+  之前安装的 systemd timer / cron，重复安装无法收敛。现调用
+  `auto-update.sh --remove-schedule` 幂等清理。
+- `install.sh --auto` 名不副实：仍要手工加 `--security` / `--enable-bbr` 才会加固与
+  优化网络。现 `--auto` 自动启用安全基线与 BBR（BBR 仍经能力门控；不自动开防火墙），
+  并提供 `--no-security` / `--no-bbr` 关闭。
 - `lib/bbr.sh` 的 `bbr_optimize()` 忽略 `atomic_write` 返回值：sysctl 持久化文件或模块
   加载配置写入失败（磁盘满、只读 `/etc`）时，本次运行 BBR 已生效、重启后却丢失，
   函数仍报告「已启用」。现在任一持久化写入失败都会告警并返回非零；原参数也无法

@@ -641,8 +641,10 @@ grep -Fq "\$name = filterParam(isset(\$_REQUEST['dir'])" "$WEBFTP_CTL" \
   && ok "新建目录校验空名/非法字符" || bad "新建目录参数未校验"
 
 # ── 升级 / 自动更新 / 自动同步 ──────────────────────────
-has upgrade.sh 'dotenv_get AUTO_UPDATE 1' \
-  && ok "升级按统一解析读取 AUTO_UPDATE（兼容引号/CRLF）" || bad "升级仍手写解析 AUTO_UPDATE"
+has upgrade.sh 'dotenv_get AUTO_UPDATE "$PROJECT_DIR/.env"' \
+  && ok "升级按统一解析读取 AUTO_UPDATE（文件参数正确）" || bad "升级 dotenv_get 参数错误，AUTO_UPDATE=0 会失效"
+grep -Fq 'AU_OFF="${au_off:-1}"' "$ROOT/upgrade.sh" \
+  && ok "AUTO_UPDATE 未配置时默认开启（显式为 0 时尊重关闭）" || bad "AUTO_UPDATE 缺省/关闭语义不明确"
 has upgrade.sh '容器停止失败，继续升级' \
   && ok "停机失败时明确提示备份为热拷贝" || bad "停机失败被静默忽略"
 has auto-update.sh 'MAX_FAILED_RETRIES' \
@@ -653,6 +655,19 @@ grep -Fq '"${PROJECT_DIR}/auto-update.sh" >/dev/null' "$ROOT/auto-update.sh" \
   && ok "cron 路径带引号（支持含空格项目路径）" || bad "cron 路径未加引号"
 grep -Fq 'GIT_TERMINAL_PROMPT=0' "$ROOT/auto-update.sh" \
   && ok "定时拉取禁用交互式凭据提示" || bad "定时拉取可能卡在凭据输入"
+# 修改执行时间后，已在运行的 systemd timer 必须 restart 才会加载新 OnCalendar
+grep -Fq 'systemctl restart "${UNIT_NAME}.timer"' "$ROOT/auto-update.sh" \
+  && ok "自动更新时间变更后重启 timer 生效" || bad "timer 时间变更不会生效"
+# 关闭自动更新时安装流程要移除旧定时任务，保证重复安装可收敛
+grep -Fq './auto-update.sh --remove-schedule' "$ROOT/install.sh" \
+  && ok "关闭自动更新时移除既有定时任务" || bad "关闭自动更新后旧定时任务仍存在"
+# --auto 应真正全自动：自动启用安全基线与 BBR（可用 --no-* 关闭）
+grep -Fq '全自动安装：自动加固' "$ROOT/install.sh" \
+  && ok "install --auto 自动启用安全基线/BBR" || bad "install --auto 仍需手工开启加固"
+grep -Fq -- '--no-security' "$ROOT/install.sh" \
+  && ok "提供 --no-security 关闭自动基线" || bad "缺少 --no-security 逃生口"
+grep -Fq -- '--no-bbr' "$ROOT/install.sh" \
+  && ok "提供 --no-bbr 关闭自动 BBR" || bad "缺少 --no-bbr 逃生口"
 grep -Fq 'chmod 600 "$BK_FILE"' "$ROOT/site-sync.sh" \
   && ok "站点备份仅属主可读" || bad "站点备份权限过宽"
 
