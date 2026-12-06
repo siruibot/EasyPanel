@@ -12,6 +12,12 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
+- `tools/php8-audit.sh` / `sql-audit.sh` / `exec-audit.sh` 的 CI 门禁补 fail-closed：
+  - 未知 / 多余参数（如 `--strcit`）此前被静默当成报告模式并退出 0，现在报错退出 2；
+  - `find` 遍历失败（目录不可读 / 权限异常）不再只扫到部分文件就打印「未发现高危项」，
+    而是中止退出 2，避免把漏检伪装成通过；
+  - `grep` 扫描出错（参数过长 / 文件不可读，退出码 >1）不再按 0 命中计数，改为中止，
+    防止 `--strict` 在扫描不完整时静默放行。
 - `lib/bbr.sh` 的 `--revert` 回读持久化文件删除结果：`/etc` 只读时 `rm` 失败，
   原先仍宣称「已回滚」，重启后 sysctl.d / modules-load.d 会把 BBR 重新启用。
 - `tools/doctor.sh` 在缺少 `sha256sum` / `shasum` 时不再误报「备份校验失败」：

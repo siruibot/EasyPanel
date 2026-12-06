@@ -572,6 +572,20 @@ grep -Fq '缺少 sha256sum / shasum，无法校验备份完整性' "$ROOT/tools/
   && ok "doctor 在缺校验工具时不再误报备份损坏" \
   || bad "无 sha256sum/shasum 时把工具缺失报成校验失败"
 
+# ── CI 静态审计门禁：未知参数 / 扫描失败必须 fail-closed ──────────
+for audit in php8-audit sql-audit exec-audit; do
+  if "$ROOT/tools/${audit}.sh" --strcit >/dev/null 2>&1; then
+    bad "$audit 未知参数被静默当作报告模式（门禁可被拼写错误绕过）"
+  else
+    ok "$audit 拒绝未知参数"
+  fi
+  if grep -Fq '避免漏检' "$ROOT/tools/${audit}.sh"; then
+    ok "$audit 扫描失败时中止而非漏检放行"
+  else
+    bad "$audit 扫描失败可能被当作 0 命中静默放行"
+  fi
+done
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

@@ -14,15 +14,32 @@ set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TARGET="${ROOT}/data/kangle/nodewww/webftp"
-STRICT=0
-[[ "${1:-}" == "--strict" ]] && STRICT=1
 
-# 排除第三方 vendored 代码（Smarty / phpMyAdmin），只审面板自有代码
-mapfile -t FILES < <(
-  find "$TARGET" \
-    \( -path '*/smarty/*' -o -path '*/dbadmin/*' -o -path '*/templates_c/*' \) -prune -o \
-    -name '*.php' -print | sort
-)
+# 参数门禁：未知 / 多余参数必须报错。早期只判断第一个参数是否为 --strict，
+# 把 --strcit 这类拼写错误静默当成报告模式（退出 0），CI 门禁会被悄悄绕过。
+STRICT=0
+case "$#:${1:-}" in
+  0:) ;;
+  1:--strict) STRICT=1 ;;
+  *)
+    echo "参数错误：$*（仅支持 --strict）" >&2
+    echo "用法: $0 [--strict]" >&2
+    exit 2
+    ;;
+esac
+
+# 排除第三方 vendored 代码（Smarty / phpMyAdmin），只审面板自有代码。
+# find 失败（目录不可读 / 权限异常）时必须中止：否则只扫到部分文件仍会
+# 打印「未发现高危项」，把漏检伪装成通过。
+LIST_FILE="$(mktemp 2>/dev/null || echo "/tmp/ep-php8-audit-$$.list")"
+trap 'rm -f "$LIST_FILE"' EXIT
+if ! find "$TARGET" \
+      \( -path '*/smarty/*' -o -path '*/dbadmin/*' -o -path '*/templates_c/*' \) -prune -o \
+      -name '*.php' -print >"$LIST_FILE" 2>/dev/null; then
+  echo "审计中止：无法完整遍历 $TARGET（权限或路径异常），避免漏检" >&2
+  exit 2
+fi
+mapfile -t FILES < <(sort "$LIST_FILE")
 
 if [[ ${#FILES[@]} -eq 0 ]]; then
   echo "未找到待审计的 PHP 文件：$TARGET" >&2
@@ -58,9 +75,19 @@ printf '%s\n' '-----------------------------------------------------------------
 
 for rule in "${RULES[@]}"; do
   IFS='|' read -r name level desc regex <<<"$rule"
-  # 过滤整行注释（// * /* #），避免把“原写法说明”误判为代码
-  matches=$(grep -E -n -H -- "$regex" "${FILES[@]}" 2>/dev/null \
-    | grep -vE ':[0-9]+:[[:space:]]*(//|\*|/\*|#)' || true)
+  # 过滤整行注释（// * /* #），避免把“原写法说明”误判为代码。
+  # grep 退出码 >1 表示扫描本身出错（参数过长 / 文件不可读），此时不能
+  # 当作 0 命中，否则 --strict 门禁会静默放行。
+  raw=$(grep -E -n -H -- "$regex" "${FILES[@]}" 2>/dev/null)
+  grc=$?
+  if [[ "$grc" -gt 1 ]]; then
+    echo "审计中止：规则 $name 扫描出错（grep 退出码 $grc），避免漏检" >&2
+    exit 2
+  fi
+  matches=""
+  if [[ -n "$raw" ]]; then
+    matches=$(printf '%s\n' "$raw" | grep -vE ':[0-9]+:[[:space:]]*(//|\*|/\*|#)' || true)
+  fi
   if [[ -z "$matches" ]]; then
     count=0
   else
@@ -82,4 +109,8 @@ if [[ "$STRICT" -eq 1 && "$high" -gt 0 ]]; then
   echo "FAIL: 存在 PHP 8 高危不兼容项" >&2
   exit 1
 fi
-echo "OK: 未发现高危项（报告模式）"
+if [[ "$STRICT" -eq 1 ]]; then
+  echo "OK: 未发现高危项（门禁通过）"
+else
+  echo "OK: 未发现高危项（报告模式）"
+fi
