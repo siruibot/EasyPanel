@@ -1120,6 +1120,9 @@ grep -Fq '未知参数: ' "$ROOT/data/kangle/nodewww/webftp/crontab/platform_ctl
 grep -Fq '站点进程可能读取其中的口令/私钥' "$ROOT/kangle/entrypoint.sh" \
   && ok "entrypoint 回读口令/私钥文件权限，未收紧即告警" \
   || bad "chmod 失败被吞掉，站点进程可读口令却无告警"
+grep -Fq '权限位异常时回落到 0644' "$ROOT/lib/panel.sh" \
+  && ok "panel_inject_secret 权限位异常时回落 0644" \
+  || bad "fileperms 失败会 chmod 0000，kangle 重启后读不到配置"
 
 # 证书续期部署：私钥必须与面板侧一致保持 0600；且必须先写临时文件再 rename，
 # 避免旧实现「先 unlink 再写」在写入失败时把站点证书/私钥直接删掉导致 HTTPS 中断。

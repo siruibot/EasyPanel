@@ -642,6 +642,12 @@ grep -Fq 'systemctl is-active --quiet easypanel-auto-update.timer' "$ROOT/uninst
 grep -Fq '未发现可备份内容（未生成备份）' "$ROOT/Makefile" \
   && ok "make backup 无可备份内容时返回失败" \
   || bad "未生成备份却返回成功，自动化误判备份完成"
+grep -Fq 'systemctl is-active --quiet "${UNIT_NAME}.timer"' "$ROOT/auto-update.sh" \
+  && ok "移除调度回读 timer 是否仍在运行" \
+  || bad "disable 未生效仍报已移除自动更新"
+grep -Fq 'rm -f "$CRON_FILE" 2>/dev/null || true' "$ROOT/auto-update.sh" \
+  && ok "移除调度时 rm 失败不再触发 set -e 中止" \
+  || bad "只读 /etc 下 rm 失败会中止脚本，回读告警分支执行不到"
 
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"

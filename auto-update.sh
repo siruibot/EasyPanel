@@ -235,14 +235,22 @@ remove_schedule() {
   [[ "$EUID" -eq 0 ]] || die "移除定时任务需要 root 权限。"
   if command -v systemctl >/dev/null 2>&1; then
     systemctl disable --now "${UNIT_NAME}.timer" >/dev/null 2>&1 || true
-    rm -f "/etc/systemd/system/${UNIT_NAME}.timer" "/etc/systemd/system/${UNIT_NAME}.service"
+    # 本脚本是 set -e：rm 失败（/etc 只读挂载）若不加 `|| true` 会直接中止，
+    # 下面「回读并告警」的分支根本执行不到，用户只看到一个晦涩的 rm 错误。
+    rm -f "/etc/systemd/system/${UNIT_NAME}.timer" "/etc/systemd/system/${UNIT_NAME}.service" 2>/dev/null || true
     systemctl daemon-reload >/dev/null 2>&1 || true
   fi
-  rm -f "$CRON_FILE"
+  rm -f "$CRON_FILE" 2>/dev/null || true
   # 删除失败（/etc 只读挂载、权限异常）时不能报「已移除」：ep.sh autoupdate off
   # 会据此认为已关闭，实际每天仍在跑。回读确认后再给结论。
   if [[ -f "/etc/systemd/system/${UNIT_NAME}.timer" || -f "/etc/systemd/system/${UNIT_NAME}.service" || -f "$CRON_FILE" ]]; then
     warn "定时任务文件未能完全删除，请手动检查 /etc/systemd/system/${UNIT_NAME}.* 与 $CRON_FILE"
+    return 1
+  fi
+  # 回读 timer 是否仍在运行：disable --now 失败时即使文件已删，内存中的 timer
+  # 仍会按旧计划触发升级，报「已移除」会让用户以为彻底关掉了。
+  if command -v systemctl >/dev/null 2>&1 && systemctl is-active --quiet "${UNIT_NAME}.timer" 2>/dev/null; then
+    warn "systemd timer ${UNIT_NAME}.timer 仍在运行（disable 未生效），请手动执行: systemctl disable --now ${UNIT_NAME}.timer"
     return 1
   fi
   ok "已移除自动更新定时任务（手动执行 ./auto-update.sh 仍可用）"

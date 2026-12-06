@@ -170,7 +170,12 @@ panel_inject_secret() {
     if ($new === null || $count < 1) { exit(2); }
     $tmp = $file . ".tmp." . getmypid();
     if (@file_put_contents($tmp, $new, LOCK_EX) === false) { exit(3); }
-    @chmod($tmp, fileperms($file) & 0777);
+    // fileperms 失败会返回 false，false & 0777 等于 0：chmod 0000 后 kangle 读不到
+    // 配置，面板直接起不来。权限位异常时回落到 0644（entrypoint 启动时会再收紧到 0600）。
+    $perms = @fileperms($file);
+    $mode = ($perms === false) ? 0644 : ($perms & 0777);
+    if ($mode === 0) { $mode = 0644; }
+    @chmod($tmp, $mode);
     if (!@rename($tmp, $file)) { @unlink($tmp); exit(4); }
   ' "$mode" "$file" 2>/dev/null
 }

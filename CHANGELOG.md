@@ -12,6 +12,12 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
+- `auto-update.sh --remove-schedule` 在 `/etc` 只读时不再被 `set -e` 中断：
+  原 `rm -f` 失败会直接中止脚本，「回读并告警」分支执行不到；同时回读
+  timer 是否仍在运行，`disable --now` 未生效时不再报「已移除」。
+- `lib/panel.sh` 写入凭据时权限位兜底：`fileperms()` 失败返回 `false`，
+  `false & 0777 = 0` 会把 config.xml 改成 0000，kangle 重启后读不到配置；
+  现权限位异常回落 0644（entrypoint 启动时再收紧 0600）。
 - `platform_ctl.php` 拒绝未知选项：与 `cdn_ctl.php` 同款问题，`status --jsn` 之类
   拼写错误原先被静默略过、输出文本并退出 0，监控按 JSON 解析时才失败。
 - `kangle/entrypoint.sh` 回读口令/私钥文件权限：`chmod 600` 失败（只读层或权限
