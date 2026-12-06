@@ -104,6 +104,8 @@ fi
 has data/kangle/nodewww/webftp/admin/control/acmessl.ctl.php 'chmod($key_target, 0600)' && ok "ACME 私钥 0600" || bad "ACME 私钥权限未收紧"
 has data/kangle/nodewww/webftp/api/control/cert.ctl.php 'chmod($key_target, 0600)' && ok "证书上传私钥 0600" || bad "证书上传私钥权限未收紧"
 has data/kangle/nodewww/webftp/admin/control/security.ctl.php 'chmod($keyfile, 0600)' && ok "面板私钥 0600" || bad "面板私钥权限未收紧"
+has data/kangle/nodewww/webftp/vhost/control/ssl.ctl.php 'chmod($key_file, 0600)' && ok "站点 SSL 私钥 0600" || bad "站点 SSL 私钥权限未收紧"
+has data/kangle/nodewww/webftp/vhost/control/ssl.ctl.php '同时填写或同时留空' && ok "站点 SSL 拒绝半套证书" || bad "站点 SSL 允许只填证书或私钥"
 # ── CLI 入口：引导 runtime 之前先拒绝 Web SAPI ─────────
 for f in framework/shell.php framework/crontab.php framework/cronresync.php; do
   has "data/kangle/nodewww/webftp/$f" "PHP_SAPI !== 'cli'" && ok "$(basename "$f") 拒绝 Web SAPI" || bad "$(basename "$f") 未在引导前拒绝 Web"
@@ -1206,11 +1208,13 @@ if command -v php >/dev/null 2>&1; then
   printf '%s\n' \
     'network,geoname_id,registered_country_geoname_id,represented_country_geoname_id,is_anonymous_proxy,is_satellite_provider' \
     '1.2.4.0/24,1814991,1814991,,0,0' \
+    '9.9.9.0/abc,1814991,1814991,,0,0' \
     '2001:db8::/32,1814991,1814991,,0,0' >"$_gt/blk.csv"
   if php "$ROOT/bin/geo_csv2ipdata.php" --blocks="$_gt/blk.csv" \
        --locations="$_gt/loc.csv" --output="$_gt/out.txt" >/dev/null 2>&1 \
      && grep -Fq '*亚洲*中国大陆' "$_gt/out.txt" \
-     && grep -Fq '1.2.4.0-1.2.4.255' "$_gt/out.txt"; then
+     && grep -Fq '1.2.4.0-1.2.4.255' "$_gt/out.txt" \
+     && ! grep -Fq '0.0.0.0-255.255.255.255' "$_gt/out.txt"; then
     ok "geo CSV 转换器生成洲/国标签与 IPv4 范围"
   else
     bad "geo CSV 转换器输出异常"

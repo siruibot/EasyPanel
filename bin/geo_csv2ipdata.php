@@ -157,6 +157,12 @@ function geo_cidr_range($cidr)
 		return false;
 	}
 
+	// 前缀长度必须是纯数字：否则 "1.2.3.0/abc" 会被 intval 成 0，
+	// 进而生成 0.0.0.0-255.255.255.255，把整段公网都划进某个国家。
+	if (!ctype_digit($p[1])) {
+		return false;
+	}
+
 	$bits = intval($p[1]);
 
 	if ($bits < 0 || $bits > 32) {

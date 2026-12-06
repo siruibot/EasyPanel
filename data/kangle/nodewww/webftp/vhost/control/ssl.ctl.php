@@ -87,6 +87,11 @@ class SslControl extends Control
 			}
 		}
 
+		// 证书与私钥必须同时填写或同时留空，否则会写入半套文件却仍提示成功。
+		if (empty($certificate) !== empty($certificate_key)) {
+			exit("<script language='javascript'>alert('证书与私钥需要同时填写或同时留空');history.go(-1);</script>");
+		}
+
 		if (empty($certificate) && empty($certificate_key) && ($user['certificate'] || $user['certificate_key'])){
 			$arr = array('certificate' => null, 'certificate_key' => null);
 			daocall('vhost', 'updateVhost', array($vhost, $arr));
@@ -121,11 +126,14 @@ class SslControl extends Control
 			if ($fp) {
 				fwrite($fp, $certificate);
 				fclose($fp);
+				@chmod($crt_file, 0644);
 			}
 
 			if ($fp2) {
 				fwrite($fp2, $certificate_key);
 				fclose($fp2);
+				// 私钥位于站点根目录且可能被 Web 直接访问，必须仅属主可读。
+				@chmod($key_file, 0600);
 			}
 
 			apicall('vhost', 'setSystemFile', array(
@@ -269,6 +277,12 @@ class SslControl extends Control
 				exit("<script language='javascript'>alert('{$check}');history.go(-1);</script>");
 			}
 		}
+
+		// 证书与私钥必须同时填写或同时留空：只填一项时若继续写入，会留下空的
+		// .key / .crt 并仍提示「保存成功」，站点 HTTPS 实际已不可用且难以排查。
+		if (empty($certificate) !== empty($certificate_key)) {
+			exit("<script language='javascript'>alert('证书与私钥需要同时填写或同时留空');history.go(-1);</script>");
+		}
 		
 		if (empty($certificate) && empty($certificate_key) && strncasecmp($info['value'], 'server://', 9) == 0 && strpos($info['value'],';') && strpos($info['value'],'.crt') && strpos($info['value'],'.key')){
 			$temp = explode(';',$info['value']);
@@ -309,11 +323,14 @@ class SslControl extends Control
 			if ($fp) {
 				fwrite($fp, $certificate);
 				fclose($fp);
+				@chmod($crt_file, 0644);
 			}
 
 			if ($fp2) {
 				fwrite($fp2, $certificate_key);
 				fclose($fp2);
+				// 私钥位于站点根目录且可能被 Web 直接访问，必须仅属主可读。
+				@chmod($key_file, 0600);
 			}
 
 			apicall('vhost', 'setSystemFile', array(
