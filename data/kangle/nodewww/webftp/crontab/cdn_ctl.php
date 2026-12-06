@@ -270,12 +270,17 @@ case 'autosync':
 			? apicall('cdnPrimary', 'install_cron', array())
 			: apicall('cdnPrimary', 'uninstall_cron', array());
 		$status = apicall('cdnPrimary', 'autoSyncStatus', array());
+		// 回读持久化状态：setting 写入失败 / install_cron 只装了任务却没落盘时，
+		// 只看 $ok 会报成功，但容器重启后开关又回到原值（每天静默少一次同步）。
+		$want = ($action === 'on');
+		$enabled = is_array($status) && !empty($status['enabled']);
+		$applied = is_array($status) && ($enabled === $want);
 		cdn_ctl_emit(array(
-			'success' => (bool) $ok,
+			'success' => (bool) $ok && $applied,
 			'action' => $action,
 			'status' => is_array($status) ? $status : array(),
 		), $json);
-		exit($ok ? 0 : 1);
+		exit(((bool) $ok && $applied) ? 0 : 1);
 	}
 
 	if ($action !== 'status') {

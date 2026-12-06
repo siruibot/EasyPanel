@@ -918,6 +918,9 @@ else
 fi
 grep -Fq 'critical.append("MySQL 未运行' "$ROOT/ep.sh" \
   && ok "ep.sh 输出 MySQL 故障原因" || bad "ep.sh 缺少 MySQL 故障提示"
+grep -Fq 'MySQL 健康检查未通过' "$ROOT/ep.sh" \
+  && ok "ep.sh 将 MySQL running 但 unhealthy 计入 critical" \
+  || bad "MySQL 容器 running/unhealthy 被判定健康，面板连库失败无人告警"
 
 has install.sh 'ENV_BACKUP="$PROJECT_DIR/.env.bak.' \
   && ok "install.sh 重写 .env 前留备份" || bad "install.sh 覆盖 .env 会丢失自定义变量"
@@ -1057,6 +1060,9 @@ else
 fi
 grep -Fq 'acme.sh --cron 失败' "$ROOT/data/kangle/bin/renew_ssl.sh" \
   && ok "证书续期失败留痕（不再丢进 /dev/null）" || bad "续期失败无任何可查输出，证书可能静默过期"
+grep -Fq 'if [ "$acme_rc" -ne 0 ] || [ "$apply_rc" -ne 0 ]' "$ROOT/data/kangle/bin/renew_ssl.sh" \
+  && ok "证书续期/部署失败以非 0 退出（cron 可告警）" \
+  || bad "acme 或部署失败仍返回 0，cron 看不到续期故障"
 grep -Fq '直接扫 /proc 取 kangle 主进程' "$ROOT/add_php.sh" \
   && ok "add_php 重载不依赖 pid 文件/pgrep" || bad "缺 pid 文件即整体重启容器（站点中断）"
 
@@ -1233,6 +1239,9 @@ has data/kangle/nodewww/webftp/framework/cronresync.php "'cdnPrimary'" \
   && ok "cronresync 重建 CDN 自动同步任务" || bad "容器重建后 CDN 同步任务丢失"
 has data/kangle/nodewww/webftp/crontab/cdn_ctl.php "case 'autosync'" \
   && ok "cdn_ctl 提供 autosync 开关" || bad "cdn_ctl 缺少 autosync"
+grep -Fq '$enabled === $want' "$ROOT/data/kangle/nodewww/webftp/crontab/cdn_ctl.php" \
+  && ok "cdn_ctl autosync 回读持久化状态后再报成功" \
+  || bad "autosync 只看 install_cron 返回值，setting 未落盘也报成功"
 has cdn.sh 'autosync' \
   && ok "宿主 cdn.sh 暴露 autosync" || bad "宿主 cdn.sh 未接线 autosync"
 has data/kangle/nodewww/webftp/admin/control/manynode.ctl.php "apicall('cdnPrimary', 'install_cron'" \

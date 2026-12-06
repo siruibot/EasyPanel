@@ -246,8 +246,13 @@ else:
 # 全量模式下 MySQL 停止 / 反复重启同样属于故障（面板与 phpMyAdmin 都依赖它）。
 # 历史实现此处是空 pass，导致 --json 的 critical 永远不含 MySQL，监控据此判定「一切正常」。
 # absent 仍放行：兼容极旧部署（容器可能被手工重命名）与外置数据库场景。
-if not docker_down and meta.get("mode") == "full" and meta.get("mysql_state") not in ("running", "absent"):
-    critical.append("MySQL 未运行（%s）" % (meta.get("mysql_state") or "未知"))
+if not docker_down and meta.get("mode") == "full":
+    if meta.get("mysql_state") not in ("running", "absent"):
+        critical.append("MySQL 未运行（%s）" % (meta.get("mysql_state") or "未知"))
+    # 容器 running 但 healthcheck 已 unhealthy：反复重启 / 初始化失败时容器状态
+    # 仍是 running，只看 State.Status 会把「面板连不上库」判成健康。
+    elif meta.get("mysql_state") == "running" and meta.get("mysql_health") == "unhealthy":
+        critical.append("MySQL 健康检查未通过（容器 running 但 unhealthy）")
 
 out = {
     "generated_at": meta.get("generated_at", ""),

@@ -12,6 +12,14 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
+- `renew_ssl.sh` 续期 / 部署失败以非 0 退出：原先只打印 WARN，随后仍以 apply 脚本的 0
+  退出，cron 侧看不到失败，证书可能在无人察觉的情况下过期；现在 acme 失败或
+  证书部署脚本缺失/失败均返回 1。
+- `cdn_ctl.php autosync on|off` 回读持久化状态：原先只看 `install_cron` 返回值，
+  setting 未落盘（DB 写失败）时仍报成功，容器重启后开关回到原值、每天静默少一次同步。
+- `ep.sh status --json` 将 MySQL「running 但 healthcheck unhealthy」计入 critical：
+  反复重启 / 初始化失败时容器状态仍是 running，只看 `State.Status` 会把「面板连不上库」
+  判成健康；现在与停机同样返回退出码 1。
 - `add_php.sh` 重建 override 后会一并 `up -d` 所有历史 fpm 版本：原先只启动新版本，
   旧容器仍沿用旧挂载 / 旧容器名，面板「PHP扩展开关」对旧版本静默失效（文件已改、
   容器未重建）；现在按 ext 目录收集全部服务并逐个检查镜像后统一收敛。
