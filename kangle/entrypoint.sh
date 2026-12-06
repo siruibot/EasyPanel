@@ -231,8 +231,9 @@ inject_secret_sed()
 {
     local file="$1" mode="$2" value="$3"
     [ -f "$file" ] || return 0
-    # 转义 sed 替换串中的 \ & 及分隔符 |
-    value="$(printf '%s' "$value" | sed -e 's/[\\&|]/\\&/g')"
+    # 转义 sed 替换串中的 \ & 及分隔符 | #（口令含 # 时未转义会让整条 sed 失效，
+    # 配置保留旧口令而入口脚本仍打印「已注入」，用户改密后无法登录）
+    value="$(printf '%s' "$value" | sed -e 's/[\\&|#]/\\&/g')"
     if [ "$mode" = "kangle" ]; then
         sed -i -E "s#(<admin [^>]*password=')[^']*(')#\1${value}\2#" "$file" 2>/dev/null || true
     elif [ "$mode" = "db" ]; then
@@ -257,24 +258,34 @@ inject_secret()
         return 0
     fi
     warn "凭据写入失败（mode=$mode file=$file rc=$rc），保留原配置"
-    return 0
+    return 1
 }
 
 if [ -n "$KANGLE_ADMIN_PASSWORD" ]; then
-    inject_secret kangle /vhs/kangle/etc/config.xml "$KANGLE_ADMIN_PASSWORD"
-    inject_secret admin /vhs/kangle/etc/node.cfg.php "$KANGLE_ADMIN_PASSWORD"
+    _inj_ok=1
+    inject_secret kangle /vhs/kangle/etc/config.xml "$KANGLE_ADMIN_PASSWORD" || _inj_ok=0
+    inject_secret admin /vhs/kangle/etc/node.cfg.php "$KANGLE_ADMIN_PASSWORD" || _inj_ok=0
     case "$KANGLE_ADMIN_PASSWORD" in
         kangle|admin|123456|password)
             warn "KANGLE_ADMIN_PASSWORD 仍为弱口令，请修改 .env 后 recreate 容器"
             ;;
     esac
-    log "admin password injected"
+    # 不能无条件打印「已注入」：配置里没有 admin/passwd 字段（老配置 / 双引号属性）
+    # 或写入失败时会保留旧口令，用户会以为新口令生效而登录失败。
+    if [ "$_inj_ok" -eq 1 ]; then
+        log "admin password injected"
+    else
+        warn "admin password NOT injected（配置未匹配 admin/passwd 字段或写入失败），将继续用旧口令启动"
+    fi
 fi
 
 # 同步更新 easypanel 节点配置文件中的 MySQL root 密码
 if [ -n "$MYSQL_ROOT_PASSWORD" ] && [ -f /vhs/kangle/etc/node.cfg.php ]; then
-    inject_secret db /vhs/kangle/etc/node.cfg.php "$MYSQL_ROOT_PASSWORD"
-    log "db password injected"
+    if inject_secret db /vhs/kangle/etc/node.cfg.php "$MYSQL_ROOT_PASSWORD"; then
+        log "db password injected"
+    else
+        warn "db password NOT injected（node.cfg.php 未匹配 db_passwd 或写入失败），面板可能连不上 MySQL"
+    fi
 fi
 
 # config.xml / node.cfg.php 含明文口令，收紧为仅 root 可读写；
@@ -387,6 +398,19 @@ wait_for_mysql()
 }
 wait_for_mysql
 
+# 按进程名发送信号：镜像不保证有 pgrep/pkill（procps 可能被精简），
+# 与 proc_running 同口径改用 /proc 扫描，避免停止 / 清理时只能依赖外部工具。
+kill_comm()
+{
+    local name="$1" sig="${2:-TERM}" f pid
+    for f in /proc/[0-9]*/comm; do
+        [ "$(cat "$f" 2>/dev/null)" = "$name" ] || continue
+        pid="${f#/proc/}"
+        pid="${pid%/comm}"
+        kill -"$sig" "$pid" 2>/dev/null || true
+    done
+}
+
 # ── 启动 pure-ftpd（修复 webftp 文件管理白屏问题）──
 # webftp 底层通过容器内部 localhost:21 访问 pure-ftpd；easypanel 的 FTP 认证
 # 由 pure-authd 调用 /vhs/kangle/bin/pureftp_auth（从 sqlite vhs.db 按 vhost name
@@ -409,8 +433,8 @@ start_ftp()
     fi
 
     # 清理上一次遗留的进程与 socket，避免重建容器后重复拉起 / socket 被占用
-    pkill -x pure-ftpd 2>/dev/null || true
-    pkill -x pure-authd 2>/dev/null || true
+    kill_comm pure-ftpd TERM
+    kill_comm pure-authd TERM
     sleep 1
     rm -f "$SOCK" 2>/dev/null || true
 
@@ -552,13 +576,13 @@ kangle_running()
 stop_stack()
 {
     log "收到停止信号，正在收敛服务 ..."
-    pkill -TERM -x kangle 2>/dev/null || true
-    pkill -TERM -x pure-ftpd 2>/dev/null || true
-    pkill -TERM -x pure-authd 2>/dev/null || true
-    pkill -TERM -x crond 2>/dev/null || true
-    pkill -TERM -x memcached 2>/dev/null || true
+    kill_comm kangle TERM
+    kill_comm pure-ftpd TERM
+    kill_comm pure-authd TERM
+    kill_comm crond TERM
+    kill_comm memcached TERM
     sleep 1
-    pkill -KILL -x kangle 2>/dev/null || true
+    kill_comm kangle KILL
 }
 trap 'stop_stack; exit 0' TERM INT
 

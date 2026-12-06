@@ -1373,6 +1373,17 @@ grep -Fq '把已有的 443 原地升级为 443s' "$ROOT/data/kangle/bin/apply_al
   && ok "证书部署不会产生重复 443 端口条目" \
   || bad "站点端口已含 443 时仍追加 443s，可能绑定失败"
 
+grep -Fq 'admin password NOT injected' "$ROOT/kangle/entrypoint.sh" \
+  && ok "入口脚本不再虚报 admin 口令已注入" \
+  || bad "口令未注入仍打印已注入，用户会以为新口令生效"
+grep -Fq '口令含 # 时未转义' "$ROOT/kangle/entrypoint.sh" \
+  && ok "sed 兜底转义包含 # 分隔符" \
+  || bad "口令含 # 时 sed 兜底失效且无感知"
+grep -Fq 'kill_comm()' "$ROOT/kangle/entrypoint.sh" \
+  && ! grep -qE '(^|[^[:alnum:]_])pkill[[:space:]]' "$ROOT/kangle/entrypoint.sh" \
+  && ok "入口脚本停止/清理不再依赖 pkill" \
+  || bad "入口脚本仍依赖 pkill（精简镜像可能缺失）"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1
