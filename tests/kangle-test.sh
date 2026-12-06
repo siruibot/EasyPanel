@@ -1136,6 +1136,16 @@ fi
 grep -Fq '无法创建临时 cookie 文件' "$ROOT/lib/panel.sh" \
   && ok "panel_login_check 临时文件失败时 fail-closed" \
   || bad "panel_login_check 临时文件失败未判定失败"
+grep -Fq '弱口令仍被接受' "$ROOT/lib/panel.sh" \
+  && ok "口令持久化在弱口令仍可用时返回失败" \
+  || bad "弱口令仍被接受却返回成功，摘要把未生效的口令当有效"
+if grep -Fq 'mktemp /tmp/ep_login_cookie' "$ROOT/lib/panel.sh"; then
+  bad "登录 cookie 临时文件仍写死 /tmp，忽略 TMPDIR"
+else
+  grep -Fq 'mktemp "${TMPDIR:-/tmp}/ep_login_cookie' "$ROOT/lib/panel.sh" \
+    && ok "登录 cookie 临时文件尊重 TMPDIR" \
+    || bad "登录 cookie 临时文件未使用 TMPDIR 兜底"
+fi
 
 if grep -Fq '/tmp/cronresync.log' "$ROOT/kangle/entrypoint.sh"; then
   bad "entrypoint cronresync 仍使用固定 /tmp 日志路径"

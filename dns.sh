@@ -429,6 +429,13 @@ do_restore() {
     warn "请手动删除 $GUARD_BIN / $GUARD_CRON / $GUARD_SERVICE / $GUARD_TIMER 后重试"
     return 1
   fi
+  # 回读 timer 是否仍在运行：disable --now 失败或 daemon-reload 未生效时，内存中的
+  # timer 仍会每 5 分钟执行一次 enforce，把刚还原的 resolv.conf 改回托管值，而用户
+  # 已看到「还原完成」。上面的文件存在性检查覆盖不到「单元已卸载但服务仍在跑」。
+  if need_cmd systemctl && systemctl is-active --quiet kangle-dns-guard.timer 2>/dev/null; then
+    warn "DNS 守护 timer 仍在运行（disable 未生效），请手动执行: systemctl disable --now kangle-dns-guard.timer"
+    return 1
+  fi
   ok "还原完成"
   return 0
 }

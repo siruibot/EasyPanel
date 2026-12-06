@@ -264,6 +264,10 @@ grep -Fq '无需重启 docker（daemon.json 未改动或写入失败）' "$ROOT/
   && ok "--no-restart 只在确有标记时宣称待重启" \
   || bad "未写标记仍宣称 install.sh 会统一重启 docker"
 
+grep -Fq 'DNS 守护 timer 仍在运行' "$ROOT/dns.sh" \
+  && ok "--restore 回读 timer 运行状态，未停掉不再宣称还原完成" \
+  || bad "disable 未生效时 timer 仍会改回 resolv.conf，却报还原完成"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

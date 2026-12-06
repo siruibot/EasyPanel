@@ -97,7 +97,7 @@ panel_login_check() {
   # 临时文件创建失败时直接判定登录检查失败：绝不能回落到固定路径
   # （固定名 + 默认权限会让同机用户读到会话 cookie / CSRF 页面，
   #  预置符号链接还会把 root 的写入重定向到任意文件）。
-  jar="$(mktemp /tmp/ep_login_cookie.XXXXXX 2>/dev/null)" \
+  jar="$(mktemp "${TMPDIR:-/tmp}/ep_login_cookie.XXXXXX" 2>/dev/null)" \
     || { PANEL_LOGIN_REASON="无法创建临时 cookie 文件"; return 1; }
   if [[ -z "$PANEL_LOGIN_BODY" ]]; then
     PANEL_LOGIN_BODY="$(mktemp "${TMPDIR:-/tmp}/ep_login_body.XXXXXX" 2>/dev/null)" \
@@ -229,6 +229,9 @@ panel_persist_credentials() {
     if [[ "$good" == "200" && "$bad" != "200" ]]; then
       ok "验证通过：强口令生效，弱口令 'kangle' 已被拒绝"
     else
+      # 弱口令仍被接受是明确的失败：磁盘强口令没有真正生效（或 Basic Auth 仍读旧值），
+      # 历史实现只打一行告警仍返回成功，调用方会把打印的强口令当成已验证的有效凭证。
+      [[ "$bad" == "200" ]] && rc=1
       warn "验证异常：强口令HTTP=$good 弱口令HTTP=$bad（请手动检查 /vhs/kangle/etc/config.xml）"
     fi
   else
