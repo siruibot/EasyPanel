@@ -36,7 +36,7 @@ backup: ## 离线一致性备份（短暂停机 + 完整性校验）
 	elif command -v docker-compose >/dev/null 2>&1; then dc="docker-compose"; \
 	else echo "未找到 docker compose"; exit 1; fi; \
 	co="docker-compose.yml"; \
-	if [ "$$(cat .install_mode 2>/dev/null)" = "cdn" ]; then co="docker-compose.cdn.yml"; \
+	if [ "$$(cat .install_mode 2>/dev/null | tr -d '[:space:]')" = "cdn" ]; then co="docker-compose.cdn.yml"; \
 	elif grep -qE '^[[:space:]]*KANGLE_MODE=cdn' .env 2>/dev/null; then co="docker-compose.cdn.yml"; fi; \
 	files="-f $$co"; \
 	if [ "$$co" = "docker-compose.yml" ] && [ -f docker-compose.override.yml ]; then files="$$files -f docker-compose.override.yml"; fi; \
@@ -49,6 +49,7 @@ backup: ## 离线一致性备份（短暂停机 + 完整性校验）
 	done; \
 	if [ -f .env ]; then targets="$$targets .env"; fi; \
 	if [ -f docker-compose.override.yml ]; then targets="$$targets docker-compose.override.yml"; fi; \
+	if [ -f .install_mode ]; then targets="$$targets .install_mode"; fi; \
 	if [ -z "$$targets" ]; then echo "未发现可备份内容"; else \
 		if ( umask 077; tar -czf "$$f" $$targets ) && tar -tzf "$$f" >/dev/null 2>&1; then \
 			chmod 600 "$$f" 2>/dev/null || true; \

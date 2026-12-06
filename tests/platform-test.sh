@@ -142,6 +142,12 @@ has auto-update.sh '未检测到 cron/crond（任务不会执行）' \
   && ok "自动更新状态区分 cron 未生效" || bad "自动更新状态会误报 cron 已计划"
 has ep.sh '先落实系统调度，再改 .env' \
   && ok "autoupdate 开关先调度后写 .env" || bad "autoupdate 开关可能状态与调度不一致"
+grep -Fq "cat .install_mode 2>/dev/null | tr -d" "$ROOT/Makefile" \
+  && ok "make backup 正确识别 CDN 模式标记" || bad "make backup 会因换行误判安装模式"
+grep -Fq 'if [ -f .install_mode ]; then targets=' "$ROOT/Makefile" \
+  && ok "make backup 备份安装模式标记" || bad "make backup 丢失 .install_mode"
+grep -Fq 'NONINTERACTIVE" -eq 1 || ! -t 0' "$ROOT/install.sh" \
+  && ok "非 TTY 安装不再静默跳过 DNS" || bad "dns 确认会在无 TTY 时静默取消"
 
 # ── prune_backups：仅保留最近 N 份并清理 .sha256 ──
 bt="$(mktemp -d 2>/dev/null || echo /tmp/ep-prune-test)"

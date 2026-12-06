@@ -469,7 +469,9 @@ run_dns_step() {
   fi
   local args=(--set="$DNS_SET" --no-restart)
   [[ -n "$DNS_SERVERS" ]] && args+=(--servers="$DNS_SERVERS")
-  [[ "$NONINTERACTIVE" -eq 1 ]] && args+=(--yes)
+  # 非交互，或 stdin 不是终端（curl | bash、CI、</dev/null）：dns.sh 的内网 DNS
+  # 二次确认会读不到输入而按默认「否」取消，表现为静默跳过 DNS 设置却报安装成功。
+  [[ "$NONINTERACTIVE" -eq 1 || ! -t 0 ]] && args+=(--yes)
   log "设置并锁定 DNS（预设: $DNS_SET）..."
   "$PROJECT_DIR/dns.sh" "${args[@]}" || warn "dns.sh 未完全成功，已忽略并继续安装"
 }

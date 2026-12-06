@@ -7,6 +7,11 @@
 ## [Unreleased]
 
 ### Fixed
+- `make backup` 识别安装模式时去掉换行：`.install_mode` 带末尾换行，原判断
+  `cat` 结果等于 `cdn` 永远不成立，CDN 部署会误用全量编排 `down`/`up`；
+  同时把 `.install_mode` 纳入备份目标，恢复后模式不再丢失。
+- `install.sh` 在 stdin 非终端时给 `dns.sh` 传 `--yes`：`curl | bash` / CI 下
+  内网 DNS 二次确认读不到输入会按「否」静默取消，出现「装了但 DNS 没改」却报成功。
 - `dns.sh --restore` 还原配置文件后重启 `systemd-resolved`：此前只回写文件，
   运行中的解析器仍持有被锁定的旧上游，表现为「提示还原完成但 DNS 没变」；
   resolved 重启失败时明确告警。
