@@ -99,7 +99,21 @@ class IndexControl extends Control
 		$dbisok = daocall('vhost', 'isok', null);
 		$this->assign('dbisok', $dbisok['integrity_check']);
 		$info = apicall('nodes', 'getKangleInfo', array('localhost'));
+
+		// Kangle 控制台暂时不可达时 apicall 会返回 false；模板直接调用
+		// $info->get() 会在 PHP 8 下抛「Call to a member function get() on bool」，
+		// 导致整个管理首页 500，这里改为读取结果并给出空字符串兜底。
+		$kangle_version = '';
+		$kangle_type = '';
+
+		if (is_object($info) && method_exists($info, 'get')) {
+			$kangle_version = (string) $info->get('version');
+			$kangle_type = (string) $info->get('type');
+		}
+
 		$this->assign('info', $info);
+		$this->assign('kangle_version', $kangle_version);
+		$this->assign('kangle_type', $kangle_type);
 		$this->assign('EASYPANEL_VERSION', EASYPANEL_VERSION);
 		$kangle_console_url = 'http://' . $_SERVER['SERVER_NAME'] . ':3311/';
 		$this->assign('kangle_console_url', $kangle_console_url);

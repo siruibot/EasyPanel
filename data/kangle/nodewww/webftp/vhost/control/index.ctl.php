@@ -167,8 +167,11 @@ class IndexControl extends Control
 
 		if ($user) {
 			$info = apicall('nodes', 'getKangleInfo', array('localhost'));
-			$_SESSION['kangle_info']['kangle_version'] = (string) $info->get('version');
-			$_SESSION['kangle_info']['kangle_type'] = (string) $info->get('type');
+			// 控制台不可达时返回 false，直接 ->get() 会让用户首页 500。
+			if (is_object($info) && method_exists($info, 'get')) {
+				$_SESSION['kangle_info']['kangle_version'] = (string) $info->get('version');
+				$_SESSION['kangle_info']['kangle_type'] = (string) $info->get('type');
+			}
 			if (0 < $user['db_quota'] && $user['db_type'] != 'sqlsrv') {
 				/*
 				 * 统一走面板内的 SSO 入口（?c=index&a=dbadmin），不再直连 :3313。

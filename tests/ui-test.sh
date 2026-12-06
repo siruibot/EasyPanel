@@ -152,6 +152,14 @@ not_has vhost/view/default/speed/speedfrom.html "id='script'" \
 # 伪静态编辑表单应提交到 rewrites 控制器（多一个 s），否则回车提交会 404
 has vhost/view/default/rewrite.html "c=rewrites&a=edit" \
   && ok "伪静态表单指向 rewrites 控制器" || bad "伪静态表单提交地址错误"
+# 仪表盘：Kangle 控制台不可达时不得对 false 调用 ->get()（会致命 500）
+not_has admin/view/default/main.html '->get(' \
+  && ok "管理首页模板不再直接调用对象方法" || bad "管理首页模板仍调用 ->get()"
+has admin/control/index.ctl.php 'method_exists($info' \
+  && ok "管理首页对 Kangle 信息做对象兜底" || bad "管理首页未兜底 Kangle 信息"
+has vhost/control/index.ctl.php 'method_exists($info' \
+  && ok "用户首页对 Kangle 信息做对象兜底" || bad "用户首页未兜底 Kangle 信息"
+
 # 内联 <script> 是 raw text，&amp; 不会被浏览器解码：URL 里出现即失效
 not_has vhost/view/default/changePassword.html '&amp;' \
   && ok "改密页面脚本无 HTML 实体" || bad "改密页面脚本含 &amp;（请求会失效）"

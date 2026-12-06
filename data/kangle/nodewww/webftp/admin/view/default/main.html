@@ -85,7 +85,7 @@
       <div class="ep-stat-info">
         <div class="stat-label">EasyPanel 版本</div>
         <div class="stat-value">{{$EASYPANEL_VERSION}}</div>
-        <div class="ep-muted" style="font-size:12px">Kangle {{$info->get('version')}}</div>
+        <div class="ep-muted" style="font-size:12px">Kangle {{$kangle_version}}</div>
       </div>
     </div>
   </div>
@@ -100,7 +100,7 @@
         <table class="table ep-table-plain">
           <tbody>
             <tr><td class="ep-muted">服务器 IP</td><td>{{gethostbyname($smarty.server.SERVER_NAME)}}</td></tr>
-            <tr><td class="ep-muted">Kangle 版本</td><td>{{$info->get('type')}} {{$info->get('version')}}</td></tr>
+            <tr><td class="ep-muted">Kangle 版本</td><td>{{$kangle_type}} {{$kangle_version}}</td></tr>
             <tr><td class="ep-muted">内存</td><td id="mem"><span class="skeleton" style="display:inline-block;width:200px;height:14px;"></span></td></tr>
             <tr><td class="ep-muted">内存使用率</td><td>
               <div class="progress-bar" id="mem-progress"><div class="progress-fill {{if $memPct>80}}is-danger{{elseif $memPct>60}}is-warning{{else}}is-success{{/if}}" style="width:{{$memPct}}%"></div></div>
