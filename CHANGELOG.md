@@ -95,6 +95,12 @@
   原实现吞掉每个 `unlink` 失败并返回 `true`，残留的旧 `.002/.003` 会与新下载的
   `.001` 混在一起被 7z 解压，恢复出损坏数据；现返回真实清理结果，`restoreMysqlInc`
   与 `wgetFtpfile()` 在清理失败时明确中止。
+- `vhost/control/rewrites.ctl.php` 伪静态规则保存 / 删除如实反馈：目录不存在、
+  写入短写、`unlink` 失败原先一律输出「成功」，用户以为规则已生效；现分别明确
+  报错（清空规则删除失败会让旧规则继续生效）。
+- `admin/control/acmessl.ctl.php` 下发证书校验完整长度并校验旧文件清理：原实现
+  只判 `file_put_contents === false`，磁盘满时截断的 `ssl.crt` / `ssl.key` 会让
+  443 端口 TLS 握手失败，而面板仍按成功继续下发。
 - `framework/api/bind.api.php` 不再忽略解析生效结果：`writeDomainConfig()` 在
   `rndc reload` 失败、向从节点 `syncAllNOdeDns` 失败时返回失败（原先界面提示保存
   成功但 named 仍跑旧配置 / 从节点停留在旧记录）；`domainAdd()` 也检查 zone 文件

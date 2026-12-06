@@ -850,13 +850,24 @@ class AcmesslControl extends control
 		$key_target = $docRoot . '/ssl.key';
 		if (is_file($crt_target) || is_link($crt_target)) @unlink($crt_target);
 		if (is_file($key_target) || is_link($key_target)) @unlink($key_target);
-		if (false === file_put_contents($crt_target, $certificate)) {
+
+		// 旧文件删不掉时继续写可能沿符号链接写穿或被截断，直接失败更安全。
+		if (file_exists($crt_target) || is_link($crt_target) || file_exists($key_target) || is_link($key_target)) {
 			change_to_super();
-			return '写入 ssl.crt 失败';
+			return '清理旧证书文件失败，请检查目录权限';
 		}
-		if (false === file_put_contents($key_target, $certificate_key)) {
+
+		// 磁盘满时 file_put_contents 返回已写字节数而非 false，截断的证书会让
+		// 443 端口 TLS 握手失败，原实现仍按成功继续下发。
+		$crt_written = @file_put_contents($crt_target, $certificate);
+		$key_written = @file_put_contents($key_target, $certificate_key);
+
+		if ($crt_written === false || $crt_written !== strlen($certificate)
+			|| $key_written === false || $key_written !== strlen($certificate_key)) {
+			@unlink($crt_target);
+			@unlink($key_target);
 			change_to_super();
-			return '写入 ssl.key 失败';
+			return '写入证书文件不完整（磁盘空间不足？）';
 		}
 		/* 私钥仅属主可读：默认 umask 下 0644 会让同机其它站点用户读到私钥。 */
 		@chmod($crt_target, 0644);

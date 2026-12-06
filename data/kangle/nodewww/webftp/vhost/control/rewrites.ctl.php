@@ -65,25 +65,44 @@ class RewritesControl extends Control
 		$id = isset($_POST['id'])?intval($_POST['id']):exit('请选择目录');
 		$content = isset($_POST['content'])?$_POST['content']:exit('请填写伪静态规则');
 		$paths = $this->getPathList($vhost);
-		if(isset($paths[$id])){
-			if($paths[$id] == '/'){
-				$dir = $user['doc_root'];
-			}else{
-				$dir = $user['doc_root'] . $paths[$id];
-			}
 
-			change_to_user($user['uid'], $user['gid']);
-			if(is_dir($dir)){
-				$file = $dir . '/.htaccess';
-				if(empty($content)){
-					unlink($file);
-				}else{
-					file_put_contents($file, $content);
-				}
-			}
-			change_to_super();
+		// 原实现在目录不存在时也会直接输出「成功」，用户以为规则已保存。
+		if(!isset($paths[$id])){
+			exit('目录不存在，规则未保存');
 		}
 
+		if($paths[$id] == '/'){
+			$dir = $user['doc_root'];
+		}else{
+			$dir = $user['doc_root'] . $paths[$id];
+		}
+
+		change_to_user($user['uid'], $user['gid']);
+
+		if(!is_dir($dir)){
+			change_to_super();
+			exit('目录不存在，规则未保存');
+		}
+
+		$file = $dir . '/.htaccess';
+
+		if(empty($content)){
+			// 规则清空后删除失败会让旧规则继续生效，不能静默提示成功。
+			if(file_exists($file) && !@unlink($file)){
+				change_to_super();
+				exit('删除 .htaccess 失败，请检查目录权限');
+			}
+		}else{
+			// 磁盘满时 file_put_contents 返回已写字节数而非 false，截断规则仍会生效。
+			$ret = @file_put_contents($file, $content);
+
+			if($ret === false || $ret !== strlen($content)){
+				change_to_super();
+				exit('伪静态规则保存失败（磁盘空间或目录权限）');
+			}
+		}
+
+		change_to_super();
 		exit('成功');
 	}
 
@@ -95,19 +114,25 @@ class RewritesControl extends Control
 
 		$id = isset($_POST['id'])?intval($_POST['id']):exit('请选择目录');
 		$paths = $this->getPathList($vhost);
-		if($paths[$id]){
-			if($paths[$id] == '/'){
-				$file = $user['doc_root'] . '/.htaccess';
-			}else{
-				$file = $user['doc_root'] . $paths[$id] . '/.htaccess';
-			}
 
-			change_to_user($user['uid'], $user['gid']);
-			if (file_exists($file)) {
-				unlink($file);
-			}
-			change_to_super();
+		if(!isset($paths[$id])){
+			exit('目录不存在，规则未删除');
 		}
+
+		if($paths[$id] == '/'){
+			$file = $user['doc_root'] . '/.htaccess';
+		}else{
+			$file = $user['doc_root'] . $paths[$id] . '/.htaccess';
+		}
+
+		change_to_user($user['uid'], $user['gid']);
+
+		if(file_exists($file) && !@unlink($file)){
+			change_to_super();
+			exit('删除 .htaccess 失败，请检查目录权限');
+		}
+
+		change_to_super();
 
 		exit('成功');
 	}

@@ -1644,6 +1644,15 @@ grep -Fq '合并文件落盘失败' "$ROOT/data/kangle/nodewww/webftp/framework/
   && ok "分片合并短写/落盘失败会中止上传" \
   || bad "分片合并短写仍提示上传完成"
 
+grep -Fq '伪静态规则保存失败' "$ROOT/data/kangle/nodewww/webftp/vhost/control/rewrites.ctl.php" \
+  && grep -Fq '规则未删除' "$ROOT/data/kangle/nodewww/webftp/vhost/control/rewrites.ctl.php" \
+  && ok "伪静态规则保存/删除失败不再提示成功" \
+  || bad "目录缺失或写入失败仍提示「成功」"
+
+grep -Fq '写入证书文件不完整' "$ROOT/data/kangle/nodewww/webftp/admin/control/acmessl.ctl.php" \
+  && ok "面板证书下发校验完整长度并清理残片" \
+  || bad "acmessl 证书短写仍按成功下发"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1
