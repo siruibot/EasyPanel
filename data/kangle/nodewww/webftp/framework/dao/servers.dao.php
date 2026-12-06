@@ -29,10 +29,7 @@ class ServersDAO extends DAO
 	public function serverPageList($page, $page_count, &$count)
 	{
 		$fields = array('server', 'ns');
-
-		if (!$order_field) {
-			$order_field = 'server';
-		}
+		$order_field = 'server';
 
 		$where = '';
 		return $this->selectPage($fields, $where, $order_field, true, $page, $page_count, $count);

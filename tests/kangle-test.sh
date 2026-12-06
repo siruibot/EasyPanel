@@ -507,6 +507,69 @@ if command -v php >/dev/null 2>&1; then
   fi
 fi
 
+# ── 分页与排序健壮性 ────────────────────────────────────
+# count 必须按引用回传，否则列表页总数恒为 0（页码永远 0/0）
+grep -Fq 'recordPageList($page, $page_count, &$count' "$ROOT/data/kangle/nodewww/webftp/framework/dao/records.dao.php" \
+  && ok "记录分页 count 按引用回传" || bad "记录分页 count 未回传，总数恒为 0"
+grep -Fq 'slavePageList($page, $page_count, &$count' "$ROOT/data/kangle/nodewww/webftp/framework/dao/slaves.dao.php" \
+  && ok "从服务器分页 count 按引用回传" || bad "从服务器分页 count 未回传，总数恒为 0"
+# 排序字段来自请求参数时必须走白名单，否则空标识符导致整条 SQL 语法错误
+grep -Fq 'isset($this->MAP_ARR[$order_field])' "$ROOT/data/kangle/nodewww/webftp/framework/dao.php" \
+  && ok "分页排序字段走映射白名单" || bad "分页排序字段未白名单校验"
+grep -Fq 'if ($page < 1)' "$ROOT/data/kangle/nodewww/webftp/framework/dao.php" \
+  && ok "分页偏移下限已夹紧" || bad "分页偏移可能为负"
+# 控制器排序参数名必须与模板一致（历史 roder 拼写从未被提交）
+if grep -Fq "\$_REQUEST['roder']" "$ROOT/data/kangle/nodewww/webftp/admin/control/record.ctl.php"; then
+  bad "记录列表仍读取拼错的 roder 参数"
+else
+  grep -Fq "\$_REQUEST['order']" "$ROOT/data/kangle/nodewww/webftp/admin/control/record.ctl.php" \
+    && ok "记录列表排序参数与模板一致" || bad "记录列表排序参数缺失"
+fi
+
+# 流量页空数据 / 缺失参数不得触发告警
+grep -Fq "isset(\$flows[0]['t'])" "$ROOT/data/kangle/nodewww/webftp/admin/control/flow.ctl.php" \
+  && ok "流量排行空结果不读取未定义偏移" || bad "流量排行空结果仍访问 \$flows[0]"
+has data/kangle/nodewww/webftp/vhost/control/flow.ctl.php '$t_type = filterParam' \
+  && ok "站点流量参数已做标量过滤" || bad "站点流量参数仍直接读 \$_REQUEST"
+
+# 真实运行 DAO::selectPage：非法排序字段不得拼出 ORDER BY，分页参数兜底
+if command -v php >/dev/null 2>&1; then
+  out=$(php -r '
+    require $argv[1];
+    class TDAO extends DAO {
+      public $last = "";
+      public function __construct() {
+        $this->MAP_ARR = array("id" => "id", "name" => "name");
+        $this->_TABLE = "t";
+      }
+      protected function executex($sql, $type = "result") {
+        $this->last = $sql;
+        return ($type === "row") ? array("count" => 0) : array();
+      }
+      public function go($order, $page, $pc, &$c) {
+        return $this->selectPage(array("id"), "", $order, false, $page, $pc, $c);
+      }
+    }
+    $t = new TDAO();
+    $c = 0;
+    $t->go("bad` ORDER BY x", 0, 0, $c);
+    $s1 = $t->last;
+    $t->go(array("x"), 0, 0, $c);
+    $s2 = $t->last;
+    $t->go("name", 1, 20, $c);
+    $s3 = $t->last;
+    $ok = (strpos($s1, "ORDER BY") === false) && (strpos($s1, "LIMIT 0,1") !== false)
+       && (strpos($s2, "ORDER BY") === false) && (strpos($s2, "LIMIT 0,1") !== false)
+       && (strpos($s3, "ORDER BY `name`") !== false) && (strpos($s3, "LIMIT 0,20") !== false);
+    echo $ok ? "OK" : ("BAD s1=[" . $s1 . "] s2=[" . $s2 . "] s3=[" . $s3 . "]");
+  ' "$ROOT/data/kangle/nodewww/webftp/framework/dao.php" 2>&1)
+  if [[ "$out" == "OK" ]]; then
+    ok "selectPage 拒绝非法排序并夹紧分页"
+  else
+    bad "selectPage 分页/排序兜底失败：$out"
+  fi
+fi
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

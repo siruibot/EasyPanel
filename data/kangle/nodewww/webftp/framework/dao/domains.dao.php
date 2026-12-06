@@ -47,21 +47,23 @@ class DomainsDAO extends DAO
 	{
 		$fields = array('name', 'passwd', 'salt', 'status', 'max_record', 'server');
 
+		$where_arr = is_array($where_arr) ? $where_arr : array();
+
 		if (!$order_field) {
 			$order_field = 'name';
 		}
 
 		$where = null;
 
-		if ($where_arr['server']) {
+		if (isset($where_arr['server']) && $where_arr['server']) {
 			$where = $this->getFieldValue2('server', $where_arr['server']);
 		}
 
-		if ($where_arr['name']) {
+		if (isset($where_arr['name']) && $where_arr['name']) {
 			$where = $this->getFieldValue2('name', $where_arr['name']);
 		}
 
-		return $this->selectPage($fields, $where, $order_field, $desc, $page, $page_count, $count);
+		return $this->selectPage($fields, $where, $order_field, false, $page, $page_count, $count);
 	}
 }
 

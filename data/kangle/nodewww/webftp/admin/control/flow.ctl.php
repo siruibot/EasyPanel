@@ -13,8 +13,9 @@ class FlowControl extends control
 		}
 
 		$time = date('YmdH', time());
+		$t_type = filterParam(isset($_REQUEST['t']) ? $_REQUEST['t'] : '', 'word');
 
-		switch ($_REQUEST['t']) {
+		switch ($t_type) {
 		case 'day':
 			$t = substr($time, 0, 8);
 			$table = 'flow_day';
@@ -28,6 +29,7 @@ class FlowControl extends control
 			break;
 
 		default:
+			$t_type = 'day';
 			$t = substr($time, 0, 8);
 			$table = 'flow_day';
 			$data = '当天';
@@ -35,12 +37,22 @@ class FlowControl extends control
 		}
 
 		$page = intval($_REQUEST['page']) ? intval($_REQUEST['page']) : 1;
-		$count = intval($_REQUEST['count']) ? intval($_REQUEST['count']) : 25;
+		$count = intval(filterParam(isset($_REQUEST['count']) ? $_REQUEST['count'] : '', 'int'));
+
+		if ($count < 1) {
+			$count = 25;
+		}
+
 		$flows = $flowobj->getAll($table, $t, $count);
+
+		if (!is_array($flows)) {
+			$flows = array();
+		}
+
 		$this->_tpl->assign('data', $data);
-		$this->_tpl->assign('t', $_REQUEST['t']);
+		$this->_tpl->assign('t', $t_type);
 		$this->_tpl->assign('flows', $flows);
-		$this->_tpl->assign('date', $flows[0]['t']);
+		$this->_tpl->assign('date', isset($flows[0]['t']) ? $flows[0]['t'] : '');
 		return $this->_tpl->display('flow/sort.html');
 	}
 }

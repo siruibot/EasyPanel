@@ -75,7 +75,7 @@ class DnsdomainControl extends Control
 
 	public function dnsdomainPageList()
 	{
-		$page = intval($_REQUEST['page']);
+		$page = intval(filterParam(isset($_REQUEST['page']) ? $_REQUEST['page'] : '', 'int'));
 
 		if ($page <= 0) {
 			$page = 1;
@@ -84,15 +84,17 @@ class DnsdomainControl extends Control
 		$page_count = 20;
 		$count = 0;
 		$where = null;
+		$mode = filterParam(isset($_REQUEST['mode']) ? $_REQUEST['mode'] : '', 'word');
+		$mode_value = isset($_REQUEST['mode_value']) ? $_REQUEST['mode_value'] : '';
 
-		if ($_REQUEST['mode']) {
-			switch ($_REQUEST['mode']) {
+		if ($mode) {
+			switch ($mode) {
 			case 'name':
-				$where['name'] = trim($_REQUEST['mode_value']);
+				$where['name'] = filterParam($mode_value, 'param');
 				break;
 
 			case 'server':
-				$where['server'] = trim($_REQUEST['mode_value']);
+				$where['server'] = filterParam($mode_value, 'param');
 				break;
 
 			default:
@@ -100,17 +102,19 @@ class DnsdomainControl extends Control
 			}
 		}
 
-		$order = $_REQUEST['order'] ? $_REQUEST['order'] : null;
-		$list = daocall('domains', 'domainPageList', array($page, $page_count, &$count, $where, $order));
-		$total_page = ceil($count / $page_count);
+		$order = filterParam(isset($_REQUEST['order']) ? $_REQUEST['order'] : '', 'word');
+		$list = daocall('domains', 'domainPageList', array($page, $page_count, &$count, $where, $order !== '' ? $order : null));
+		$total_page = (int)ceil($count / $page_count);
 
-		if ($total_page <= $page) {
+		if ($total_page < 1) {
+			$total_page = 1;
+		}
+
+		if ($page > $total_page) {
 			$page = $total_page;
 		}
 
-		if ($order) {
-			$this->_tpl->assign('order', $order);
-		}
+		$this->_tpl->assign('order', $order);
 
 		$this->_tpl->assign('count', $count);
 		$this->_tpl->assign('total_page', $total_page);

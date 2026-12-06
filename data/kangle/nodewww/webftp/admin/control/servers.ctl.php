@@ -86,7 +86,7 @@ class ServersControl extends Control
 
 	public function serverPageList()
 	{
-		$page = intval($_REQUEST['page']);
+		$page = intval(filterParam(isset($_REQUEST['page']) ? $_REQUEST['page'] : '', 'int'));
 
 		if ($page <= 0) {
 			$page = 1;
@@ -97,7 +97,11 @@ class ServersControl extends Control
 		$list = daocall('servers', 'serverPageList', array($page, $page_count, &$count));
 		$slaves = daocall('slaves', 'slavesGet', array());
 
-		if (0 < count($slaves)) {
+		// 空结果集时 select() 可能返回 false：直接 foreach / count 会触发 PHP 8 告警。
+		$list = is_array($list) ? $list : array();
+		$slaves = is_array($slaves) ? $slaves : array();
+
+		if (!empty($slaves)) {
 			foreach ($list as &$li) {
 				foreach ($slaves as $sl) {
 					if ($li['server'] == $sl['server']) {
@@ -105,11 +109,18 @@ class ServersControl extends Control
 					}
 				}
 			}
+
+			// 及时断开引用，避免后续复用 $li 变量时意外改写最后一个元素
+			unset($li);
 		}
 
-		$total_page = ceil($count / $page_count);
+		$total_page = (int)ceil($count / $page_count);
 
-		if ($total_page <= $page) {
+		if ($total_page < 1) {
+			$total_page = 1;
+		}
+
+		if ($page > $total_page) {
 			$page = $total_page;
 		}
 

@@ -176,6 +176,23 @@
 - 固定基础镜像小版本：`centos:7.9.2009`、`mysql:8.0`。
 
 ### Fixed
+- 分页列表总数恒为 0：`records.dao.php` 与 `slaves.dao.php` 的 `PageList` 方法把 `$count`
+  声明成了值参数，控制器传入的引用在函数返回时被丢弃，列表能显示但页码始终是 `0/0`，
+  翻页链接失效。现改为 `&$count`，与 `domains/servers/views` 一致。
+- 排序参数可让整页 SQL 报错：`DAO::selectPage` 直接把 `$order_field` 拼进
+  `ORDER BY` 反引号，若请求传入映射表以外的字段（如 `?order=xxx`）会得到空标识符
+  `` ORDER BY `` ``，SQLite 语法错误导致列表空白；传入数组还会触发「Illegal offset
+  type」。现按 `MAP_ARR` 白名单校验，非法字段忽略排序；`page/page_count` 统一夹到
+  `>=1`，空列表时不再产生负 `LIMIT` 偏移。
+- 管理端 DNS 记录 / 从服务器列表的排序参数名拼写为 `roder`（模板提交的是 `order`），
+  排序从未生效；同时 `$where_arr[...]` 在无筛选条件时分页会读取 `null` 数组下标、
+  空结果集时 `ceil(0/N)=0` 把页码回填成 0。现统一参数名、以 `is_array`/`isset`
+  兜底，并把总页数与当前页夹到 `>=1`。
+- 服务器列表在没有任何数据时对 `select()` 返回的 `false` 直接 `count()` / `foreach`，
+  PHP 8 下会告警；引用遍历后也未 `unset($li)`。现先归一为数组并断开引用。
+- 流量排行页在库中无记录时访问 `$flows[0]['t']`，触发未定义偏移告警；站点/管理端流量页
+  对 `$_REQUEST['t']` 未判空即用于 `switch`。现统一用 `filterParam` 取标量并给出默认值，
+  空结果回填空字符串。
 - 在线文件管理分片上传不再直接 `fopen($target, 'wb')`：旧实现一旦分片缺失或写入失败，
   目标文件已被截断成半截且无法回滚（同名旧文件永久丢失）。现先合并到同目录随机临时
   文件，全部成功后再 `rename` 原子替换，失败即清理；同时给分片总数加上限。

@@ -24,9 +24,29 @@ class DAO
 		$count_sql = 'SELECT COUNT(*) AS count FROM ' . $this->_TABLE . $where;
 		$ret = $this->executex($count_sql, 'row');
 		$count = $ret['count'];
+
+		// 分页参数兜底：page/page_count 来自控制器，可能为 0 或负数
+		// （空列表时 ceil(0/N)=0 会被上游回填成 page=0），
+		// 负数会让 LIMIT 偏移变成负值，SQLite 行为不确定，统一夹到 >=1。
+		$page = intval($page);
+		$page_count = intval($page_count);
+
+		if ($page < 1) {
+			$page = 1;
+		}
+
+		if ($page_count < 1) {
+			$page_count = 1;
+		}
+
 		$sql = 'SELECT ' . ($fields ? $this->queryFields($fields) : $this->AllQueryFields()) . ' FROM ' . $this->_TABLE . $where;
 
-		if ($order_field) {
+		// 排序字段白名单：$order_field 可能直接来自请求参数（如 ?order=xxx），
+		// 若不在 MAP_ARR 中，拼接出空标识符 `ORDER BY ``` 会让整条 SQL 语法错误；
+		// 数组值还会触发「Illegal offset type」。只接受映射表中的字符串键。
+		if (is_string($order_field) && $order_field !== ''
+			&& is_array($this->MAP_ARR) && isset($this->MAP_ARR[$order_field])
+			&& is_string($this->MAP_ARR[$order_field]) && $this->MAP_ARR[$order_field] !== '') {
 			$sql .= ' ORDER BY `' . $this->MAP_ARR[$order_field] . '`';
 
 			if ($desc) {

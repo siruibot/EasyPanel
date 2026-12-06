@@ -59,7 +59,7 @@ class ViewsControl extends Control
 
 	public function viewsPageList()
 	{
-		$page = intval($_REQUEST['page']);
+		$page = intval(filterParam(isset($_REQUEST['page']) ? $_REQUEST['page'] : '', 'int'));
 
 		if ($page <= 0) {
 			$page = 1;
@@ -68,9 +68,13 @@ class ViewsControl extends Control
 		$page_count = 20;
 		$count = 0;
 		$list = daocall('views', 'viewsPageList', array($page, $page_count, &$count));
-		$total_page = ceil($count / $page_count);
+		$total_page = (int)ceil($count / $page_count);
 
-		if ($total_page <= $page) {
+		if ($total_page < 1) {
+			$total_page = 1;
+		}
+
+		if ($page > $total_page) {
 			$page = $total_page;
 		}
 

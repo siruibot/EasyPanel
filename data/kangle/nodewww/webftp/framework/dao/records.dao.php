@@ -130,9 +130,12 @@ class RecordsDAO extends DAO
 		return $this->select(null, $where, $type);
 	}
 
-	public function recordPageList($page, $page_count, $count, $where_arr = null, $order_field = null)
+	public function recordPageList($page, $page_count, &$count, $where_arr = null, $order_field = null)
 	{
 		$fields = array('id', 'domain', 'name', 'type', 'value', 'view', 'ttl', 'status', 'prio', 'change_date');
+
+		// count 必须按引用回传给控制器，否则分页总数恒为 0（列表正常但页码显示 0/0）。
+		$where_arr = is_array($where_arr) ? $where_arr : array();
 
 		if (!$order_field) {
 			$order_field = 'id';
@@ -140,19 +143,19 @@ class RecordsDAO extends DAO
 
 		$where = null;
 
-		if ($where_arr['id']) {
+		if (isset($where_arr['id']) && $where_arr['id']) {
 			$where = $this->getFieldValue2('id', $where_arr['id']);
 		}
 
-		if ($where_arr['domain']) {
+		if (isset($where_arr['domain']) && $where_arr['domain']) {
 			$where = $this->getFieldValue2('domain', $where_arr['domain']);
 		}
 
-		if ($where_arr['view']) {
+		if (isset($where_arr['view']) && $where_arr['view']) {
 			$where = $this->getFieldValue2('view', $where_arr['view']);
 		}
 
-		return $this->selectPage($fields, $where, $order_field, $desc, $page, $page_count, $count);
+		return $this->selectPage($fields, $where, $order_field, false, $page, $page_count, $count);
 	}
 }
 

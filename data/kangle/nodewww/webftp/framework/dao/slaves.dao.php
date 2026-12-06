@@ -31,15 +31,16 @@ class SlavesDAO extends DAO
 		return $this->update($arr, $this->getFieldValue2('server', $server) . ' and ' . $this->getFieldValue2('slave', $slave));
 	}
 
-	public function slavePageList($page, $page_count, $count, $where_arr = null)
+	public function slavePageList($page, $page_count, &$count, $where_arr = null)
 	{
 		$fields = array('server', 'slave', 'skey', 'ns');
 
-		if (!$order_field) {
-			$order_field = 'slave';
-		}
+		// count 必须按引用回传，否则控制器拿到的总数恒为 0，分页永远停在 0/0。
+		$where_arr = is_array($where_arr) ? $where_arr : array();
+		$where = null;
+		$order_field = 'slave';
 
-		if ($where_arr['server']) {
+		if (isset($where_arr['server']) && $where_arr['server']) {
 			$where = $this->getFieldValue2('server', $where_arr['server']);
 		}
 
@@ -48,15 +49,16 @@ class SlavesDAO extends DAO
 
 	public function slavesGet($where_arr = null)
 	{
+		$where_arr = is_array($where_arr) ? $where_arr : array();
 		$where = null;
 		$type = 'rows';
 		$fields = array('server', 'slave', 'ns', 'skey');
 
-		if ($where_arr['server']) {
+		if (isset($where_arr['server']) && $where_arr['server']) {
 			$where = $this->getFieldValue2('server', $where_arr['server']);
 			$type = 'rows';
 
-			if ($where_arr['slave']) {
+			if (isset($where_arr['slave']) && $where_arr['slave']) {
 				$where .= ' and ' . $this->getFieldValue2('slave', $where_arr['slave']);
 				$type = 'row';
 			}
