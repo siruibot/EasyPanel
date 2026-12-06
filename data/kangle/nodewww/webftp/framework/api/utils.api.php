@@ -224,44 +224,56 @@ class UtilsAPI extends API
 	{
 		$vhs = daocall('vhost', 'getAllVhostByProduct_id', array());
 
-		if (is_array($vhs)) {
-			$dsn = 'mysql:host=' . $db_host . ';dbname=' . $db_name;
+		if (!is_array($vhs)) {
+			return true;
+		}
+
+		// 目标库不可达 / 账号错误 / 缺少驱动时 PDO 会抛异常，原实现没有捕获，
+		// 首次安装的导入页直接 500，用户看不到任何可操作的错误信息。
+		try {
+			$dsn = 'mysql:host=' . $db_host . ';port=' . $db_port . ';dbname=' . $db_name;
 			$pdo = new PDO($dsn, $db_user, $db_passwd, array(PDO::MYSQL_ATTR_INIT_COMMAND => 'SET NAMES utf8'));
+		}
+		catch (PDOException $e) {
+			echo '<font color=red>同步失败：无法连接目标数据库（' . htmlspecialchars($e->getMessage()) . '）</font><br>';
+			return false;
+		}
 
-			if (!$pdo) {
-				exit('pdo not connect');
+		$ok = true;
+
+		foreach ($vhs as $vh) {
+			$name = $vh['name'];
+			$passwd = 'null';
+			$doc_root = $vh['doc_root'];
+			$gid = '1100';
+			$templete = $vh['templete'];
+			$subtemplete = $vh['subtemplete'];
+			$create_time = date('Y-m-d H:i:s', $vh['create_time']);
+			$expire_time = date('Y-m-d H:i:s', $vh['create_time'] + 31536000);
+			$status = $vh['status'];
+			$node = '';
+			$product_id = '0';
+			$username = $user;
+			$flow = $vh['flow_limit'] ? $vh['flow_limit'] : '0';
+			$sql = 'insert into vhost(name,passwd,doc_root,gid,templete,subtemplete,create_time,expire_time,status,node,product_id,username,flow) ';
+			$sql .= 'values(\'' . $name . '\',\'' . $passwd . '\',\'' . $doc_root . '\',\'' . $gid . '\',\'' . $templete . '\',\'' . $subtemplete . '\',\'' . $create_time . '\',\'' . $expire_time . '\',\'' . $status . '\'';
+			$sql .= ',\'' . $node . '\',\'' . $product_id . '\',\'' . $username . '\',\'' . $flow . '\')';
+
+			try {
+				$pdo->query($sql);
+				echo 'sync ';
+				echo $vh['name'];
+				echo ' success<br>';
 			}
-
-			foreach ($vhs as $vh) {
-				$name = $vh['name'];
-				$passwd = 'null';
-				$doc_root = $vh['doc_root'];
-				$gid = '1100';
-				$templete = $vh['templete'];
-				$subtemplete = $vh['subtemplete'];
-				$create_time = date('Y-m-d H:i:s', $vh['create_time']);
-				$expire_time = date('Y-m-d H:i:s', $vh['create_time'] + 31536000);
-				$status = $vh['status'];
-				$node = '';
-				$product_id = '0';
-				$username = $user;
-				$flow = $vh['flow_limit'] ? $vh['flow_limit'] : '0';
-				$sql = 'insert into vhost(name,passwd,doc_root,gid,templete,subtemplete,create_time,expire_time,status,node,product_id,username,flow) ';
-				$sql .= 'values(\'' . $name . '\',\'' . $passwd . '\',\'' . $doc_root . '\',\'' . $gid . '\',\'' . $templete . '\',\'' . $subtemplete . '\',\'' . $create_time . '\',\'' . $expire_time . '\',\'' . $status . '\'';
-				$sql .= ',\'' . $node . '\',\'' . $product_id . '\',\'' . $username . '\',\'' . $flow . '\')';
-
-				if ($pdo->query($sql)) {
-					echo 'sync ';
-					echo $vh['name'];
-					echo ' success<br>';
-				}
-				else {
-					echo '<font color=red>sync ';
-					echo $vh['name'];
-					echo ' failed</font><br>';
-				}
+			catch (PDOException $e) {
+				$ok = false;
+				echo '<font color=red>sync ';
+				echo $vh['name'];
+				echo ' failed（' . htmlspecialchars($e->getMessage()) . '）</font><br>';
 			}
 		}
+
+		return $ok;
 	}
 
 	public function fixPriv($db_host, $db_user, $old_passwd, $db_passwd)

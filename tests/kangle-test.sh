@@ -1748,6 +1748,10 @@ grep -Fq '模板缓存清理失败' "$ROOT/data/kangle/nodewww/webftp/admin/cont
   && ok "清理模板缓存失败时不再提示成功" \
   || bad "delTempleteFile 仍无返回值，面板清理缓存永远显示成功"
 
+grep -Fq '同步失败：无法连接目标数据库' "$ROOT/data/kangle/nodewww/webftp/framework/api/utils.api.php" \
+  && ok "vhms 导入连接失败时给出可读错误而非 500" \
+  || bad "syncVhost 仍未捕获 PDO 异常"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1
