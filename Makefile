@@ -105,14 +105,16 @@ shellcheck: ## Shell 语法与静态检查（仅 error 级阻断）
 	else echo "shellcheck 未安装，已跳过（bash -n 已通过）"; fi
 
 php-lint: ## 面板 PHP 语法检查
-	@if command -v php >/dev/null 2>&1; then \
-		find data/kangle/nodewww/webftp -name '*.php' -print0 \
-			| xargs -0 -n1 -P4 php -l > /dev/null; \
+	@set -o pipefail; if command -v php >/dev/null 2>&1; then \
+		if ! find data/kangle/nodewww/webftp -name '*.php' -print0 \
+			| xargs -0 -n1 -P4 php -l > /dev/null; then \
+			echo "PHP 语法检查失败（见上方错误）"; exit 1; \
+		fi; \
 		echo "PHP 语法检查通过"; \
 	else echo "php 未安装，已跳过"; fi
 
 compose-config: ## 校验两份 compose 编排可解析
-	@if command -v docker >/dev/null 2>&1 && docker compose version >/dev/null 2>&1; then \
+	@set -e; if command -v docker >/dev/null 2>&1 && docker compose version >/dev/null 2>&1; then \
 		envf=".env"; [ -f "$$envf" ] || envf=".env.example"; \
 		docker compose --env-file "$$envf" -f docker-compose.yml config > /dev/null; \
 		docker compose --env-file "$$envf" -f docker-compose.cdn.yml config > /dev/null; \

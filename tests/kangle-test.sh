@@ -1437,6 +1437,10 @@ grep -Fq '[ ! -x /root/.acme.sh/acme.sh ]' "$ROOT/kangle/entrypoint.sh" \
   && ok "入口脚本按可执行文件判定 acme 未装（可自愈半装状态）" \
   || bad "acme 半装（有目录无二进制）后永不重装，续期持续失败"
 
+grep -Fq '未找到 curl，跳过 Basic Auth 强弱口令探测' "$ROOT/lib/panel.sh" \
+  && ok "缺 curl 时跳过强弱口令探测而非误报异常" \
+  || bad "缺 curl 被当成验证异常，安装日志出现误导告警"
+
 grep -Fq '无法写入重置 SQL' "$ROOT/lib/mysql.sh" \
   && ok "重置 SQL 写入失败会拉回常驻 MySQL" \
   || bad "重置 SQL 写失败时 set -e 直接退出，数据库持续停机"

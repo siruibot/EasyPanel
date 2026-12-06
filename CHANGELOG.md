@@ -12,6 +12,11 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
+- `Makefile` 的 `php-lint` 与 `compose-config` 门禁原先忽略失败：`php -l` 报错、
+  `docker compose config` 解析失败时仍打印「通过」并以 0 结束；现分别在失败时
+  打印明确错误并退出 1，CI 才能真正阻断。
+- `lib/panel.sh` 在缺少 `curl` 的主机上不再误报「验证异常」：两次探测都得到
+  `000` 会被当成强弱口令探测失败；现明确跳过探测（与无 curl 的其它检查同口径）。
 - `framework/crontab.php` 与 `crontab.api.php` 让每日调度失败可见：原实现顶层
   `return apicall(...)` 恒以 0 退出，`runDay()` 也逐个节点丢弃 `reload_all_vh`
   结果；现聚合节点失败并转为非 0 退出码。
