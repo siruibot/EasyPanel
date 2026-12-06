@@ -95,6 +95,9 @@
   原实现吞掉每个 `unlink` 失败并返回 `true`，残留的旧 `.002/.003` 会与新下载的
   `.001` 混在一起被 7z 解压，恢复出损坏数据；现返回真实清理结果，`restoreMysqlInc`
   与 `wgetFtpfile()` 在清理失败时明确中止。
+- `utils.api.php` 的 `delTempleteFile()` 返回真实清理结果：原实现恒返回 `null`，
+  且对普通文件也先 `rmdir`（必然失败并刷警告日志）；`func.ctl.php` 的「清理模板
+  缓存」因此永远提示成功，权限异常时旧编译模板继续被命中。
 - `admin/control/setting.ctl.php` 的 `set()` 逐项检查 `daocall('setting','add')`
   结果：原实现忽略写入失败继续循环，最后把旧值写回配置文件并提示成功，用户以为
   系统设置已生效；现失败即回显具体项名。

@@ -43,8 +43,16 @@ class FuncControl extends control
 
 	public function delSmartyCache()
 	{
-		@apicall('utils', 'delTempleteFile', array());
-		$json['code'] = 200;
+		// 删除失败时旧编译模板仍会被命中，升级后页面可能继续显示旧内容；
+		// 原实现无论结果如何都返回 200，用户无从发现。
+		if (apicall('utils', 'delTempleteFile', array()) === false) {
+			$json['code'] = 400;
+			$json['msg'] = '模板缓存清理失败，请检查 templates_c 目录权限';
+		}
+		else {
+			$json['code'] = 200;
+		}
+
 		exit(json_encode($json));
 	}
 

@@ -1743,6 +1743,11 @@ grep -Fq '设置保存失败：' "$ROOT/data/kangle/nodewww/webftp/admin/control
   && ok "系统设置逐项检查数据库写入结果" \
   || bad "设置写入失败仍按旧配置提示成功"
 
+grep -Fq '模板缓存清理失败' "$ROOT/data/kangle/nodewww/webftp/admin/control/func.ctl.php" \
+  && grep -Fq '目录本就不存在' "$ROOT/data/kangle/nodewww/webftp/framework/api/utils.api.php" \
+  && ok "清理模板缓存失败时不再提示成功" \
+  || bad "delTempleteFile 仍无返回值，面板清理缓存永远显示成功"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

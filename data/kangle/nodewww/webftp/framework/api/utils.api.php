@@ -136,33 +136,46 @@ class UtilsAPI extends API
 			$temp_dir = dirname(__FILE__) . '/../templates_c/' . $view_dir . '/';
 		}
 
+		// 目录本就不存在（从未编译过模板）视为已清理成功。
+		if (!is_dir($temp_dir)) {
+			return true;
+		}
+
 		$op = opendir($temp_dir);
 
 		if (!$op) {
 			return false;
 		}
 
+		$ok = true;
+
 		while (($file = readdir($op)) !== false) {
-			if ($file != '.' && $file != '..') {
-				rmdir($temp_dir . $file);
+			if ($file == '.' || $file == '..') {
+				continue;
+			}
 
-				if (is_dir($temp_dir . $file)) {
-					if (substr($file, 0 - 1) != '/' || substr($file, 0 - 1) != '\\') {
-						$dir_r = '/';
-					}
-					else {
-						$dir_r = '';
-					}
+			$path = $temp_dir . $file;
 
-					$this->delTempleteFile($temp_dir . $file . $dir_r);
+			if (is_dir($path)) {
+				$dir_r = (substr($path, 0 - 1) != '/' && substr($path, 0 - 1) != '\\') ? '/' : '';
+
+				if (!$this->delTempleteFile($path . $dir_r)) {
+					$ok = false;
 				}
-				else {
-					unlink($temp_dir . $file);
-				}
+			}
+			// 原实现先对所有条目 rmdir 再 unlink：对普通文件 rmdir 必然失败并刷
+			// 警告日志；删除结果也从未返回，面板「清理缓存」因此永远显示成功。
+			else if (!@unlink($path)) {
+				$ok = false;
 			}
 		}
 
-		rmdir($temp_dir);
+		closedir($op);
+
+		// 顶层目录清空后一并删除；删除失败但已无残留时不影响本次清理结果。
+		@rmdir($temp_dir);
+
+		return $ok;
 	}
 
 	/**
