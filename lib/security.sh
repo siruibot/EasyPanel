@@ -368,7 +368,7 @@ security_status_json() {
   security_env_detect
   local strict="${SECURITY_STRICT:-$SEC_ENV_DEPLOYED}"
   [[ "$strict" == "1" ]] || strict=0
-  local bbr_eff=0 bbr_pers=0 warnings=() w jw="" f2b fw ssh_pw ssh_root
+  local bbr_eff=0 bbr_pers=0 warnings=() w jw="" f2b fw ssh_pw ssh_root risky=0
   bbr_effective && bbr_eff=1
   bbr_persisted && bbr_pers=1
   f2b="$(security_fail2ban_state)"
@@ -378,8 +378,8 @@ security_status_json() {
 
   [[ "$BBR_SUPPORTED" -ne 1 ]] && warnings+=("BBR 不可用：$BBR_REASON")
   [[ "$bbr_pers" -ne 1 && "$BBR_SUPPORTED" -eq 1 ]] && warnings+=("BBR 未持久化")
-  [[ "$ssh_pw" == "yes" ]] && warnings+=("SSH 密码登录开启，建议改用密钥")
-  [[ "$ssh_root" == "yes" ]] && warnings+=("SSH 允许 root 密码登录，建议改为 prohibit-password")
+  [[ "$ssh_pw" == "yes" ]] && { warnings+=("SSH 密码登录开启，建议改用密钥"); risky=1; }
+  [[ "$ssh_root" == "yes" ]] && { warnings+=("SSH 允许 root 密码登录，建议改为 prohibit-password"); risky=1; }
   [[ "$f2b" == "absent" ]] && warnings+=("未安装 fail2ban")
 
   # bash 4.2（CentOS 7）在 set -u 下对空数组展开 "${arr[@]}" 会报 unbound variable，
@@ -404,6 +404,9 @@ security_status_json() {
     "$(json_escape "$f2b")" "$(json_escape "$fw")" \
     "$(json_escape "${ssh_pw:-unknown}")" "$(json_escape "${ssh_root:-unknown}")" \
     "$jw"
+  # 与文本体检保持同一退出码契约：监控用 --json 轮询时同样能在 SSH 风险时拿到 1，
+  # 历史实现恒返回 0，等于任何告警都不会触发。
+  return "$risky"
 }
 
 security_status() {
@@ -411,7 +414,7 @@ security_status() {
   [[ "${1:-}" == "--json" ]] && json=1
   if [[ "$json" -eq 1 ]]; then
     security_status_json
-    return 0
+    return $?
   fi
 
   bbr_detect

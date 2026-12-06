@@ -12,6 +12,14 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
+- `security.sh --check --json` 退出码与文本体检统一：文档承诺「体检发现 SSH 风险
+  返回 1」，但 JSON 分支恒返回 0，监控轮询 `--json` 时永远不会告警；现在 SSH 密码
+  登录 / root 密码登录命中时同样返回 1（`ep.sh status` 的调用已 `|| true`，不受影响）。
+- `dns.sh` NetworkManager 分支不再虚报「已更新」：`nmcli con mod` 全部失败或没有
+  活动连接时 `nm_count=0`，原先仍打印「已更新 0 个活动连接」；现在明确告警，提示
+  resolv.conf 可能被 NM 下次重载覆盖。
+- `dns.sh` ifcfg 分支清理旧 DNS 失败时跳过该文件：原先 `sed -i` 失败被忽略后继续追加，
+  留下重复 DNS 条目且可能仍采用旧服务器，却计入「已更新 N 个」。
 - `mirror.sh` 备份失败即中止换源：deb 系 `sources.list` / rhel 系仓库目录备份失败
   （磁盘满 / 权限 / STATE_DIR 不可写）时过去仍继续追加源、注释 mirrorlist，之后
   `apt` / `makecache` 失败或用户执行 `--restore` 都无原始内容可还原；现在先备份

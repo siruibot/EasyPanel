@@ -219,6 +219,12 @@ grep -Fq '缺少 chattr/lsattr（e2fsprogs）' "$ROOT/dns.sh" \
 grep -Fq -- '--ensure-guard 仍会按旧记录重建守护' "$ROOT/dns.sh" \
   && ok "dns --restore 修改记录删不掉时明确告警（避免被 reconcile 重新托管）" \
   || bad "状态文件残留仍报还原完成，reconcile 会把 DNS 改回托管值"
+grep -Fq 'NetworkManager 已启用，但没有可更新的活动连接' "$ROOT/dns.sh" \
+  && ok "dns 无活动连接时不虚报 NetworkManager 已更新" \
+  || bad "nm_count=0 仍打印「已更新 0 个活动连接」，用户以为已生效"
+grep -Fq '已跳过该文件以避免重复条目' "$ROOT/dns.sh" \
+  && ok "dns ifcfg 清理失败时跳过（避免旧 DNS 残留生效）" \
+  || bad "sed 失败仍追加，重复 DNS 条目可能让旧服务器继续生效"
 
 # ── 监控契约：--status --json 必须是合法 JSON（ep.sh / 外部监控直接消费）──
 if command -v python3 >/dev/null 2>&1; then

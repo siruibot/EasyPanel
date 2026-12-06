@@ -636,7 +636,13 @@ if [[ "$DNS_MGR_NM" -eq 1 ]] && need_cmd nmcli; then
     nm_count=$((nm_count + 1))
   done < <(nmcli -t -f NAME,DEVICE con show --active 2>/dev/null || true)
   nmcli general reload >/dev/null 2>&1 || true
-  ok "NetworkManager 已更新 $nm_count 个活动连接"
+  # nm_count=0 表示所有 nmcli con mod 都失败 / 没有活动连接，此时 resolv.conf 会被
+  # NetworkManager 在下次重载时覆盖，不能打印「已更新」让用户以为已生效。
+  if [[ "$nm_count" -eq 0 ]]; then
+    warn "NetworkManager 已启用，但没有可更新的活动连接（或 nmcli 修改全部失败）"
+  else
+    ok "NetworkManager 已更新 $nm_count 个活动连接"
+  fi
 fi
 
 if [[ "$DNS_MGR_IFCFG" -eq 1 ]]; then
@@ -645,9 +651,17 @@ if [[ "$DNS_MGR_IFCFG" -eq 1 ]]; then
     [[ -f "$f" ]] || continue
     case "$(basename "$f")" in *lo|*~|*.bak) continue ;; esac
     backup_file "$f"
-    sed -i '/^DNS[0-9]*=/d; /^PEERDNS=/d' "$f" 2>/dev/null || true
-    { echo "PEERDNS=no"; i=1; for s in $VALID; do echo "DNS$i=$s"; i=$((i + 1)); done; } >> "$f"
-    if_count=$((if_count + 1))
+    if sed -i '/^DNS[0-9]*=/d; /^PEERDNS=/d' "$f" 2>/dev/null; then
+      if { echo "PEERDNS=no"; i=1; for s in $VALID; do echo "DNS$i=$s"; i=$((i + 1)); done; } >> "$f" 2>/dev/null; then
+        if_count=$((if_count + 1))
+      else
+        warn "追加 DNS 到 $f 失败（磁盘/权限）"
+      fi
+    else
+      # 旧 DNS 行没清掉就追加会留下重复条目，resolv 可能仍采用旧服务器；
+      # 宁可跳过该文件并告警，也不制造「半新半旧」的 ifcfg。
+      warn "清理 $f 旧 DNS 失败（只读/权限），已跳过该文件以避免重复条目"
+    fi
   done
   ok "ifcfg 已更新 $if_count 个（PEERDNS=no）"
 fi

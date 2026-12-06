@@ -188,16 +188,21 @@ else
 fi
 
 # 严格模式开关在只读体检下也应被接受（不影响系统）
-if "$ROOT/security.sh" --check --json --no-strict >/dev/null 2>&1; then
+# 注意：--json 的退出码与文本体检一致（SSH 风险时返回 1），因此这里以是否
+# 输出 JSON 判断「参数被识别」，不能以退出码 0 判断。
+if [[ "$("$ROOT/security.sh" --check --json --no-strict 2>/dev/null || true)" == \{* ]]; then
   ok "--no-strict 可关闭严格模式"
 else
   bad "--no-strict 不被识别"
 fi
-if "$ROOT/security.sh" --check --json --strict >/dev/null 2>&1; then
+if [[ "$("$ROOT/security.sh" --check --json --strict 2>/dev/null || true)" == \{* ]]; then
   ok "--strict 可强制严格模式"
 else
   bad "--strict 不被识别"
 fi
+grep -Fq 'return "$risky"' "$ROOT/lib/security.sh" \
+  && ok "--check --json 与文本体检退出码一致（SSH 风险返回 1）" \
+  || bad "--check --json 恒返回 0，监控无法发现 SSH 风险"
 
 grep -Fq 'ufw 启用失败' "$ROOT/lib/security.sh" \
   && ok "ufw 启用失败不再虚报成功" || bad "ufw 启用失败仍会报已启用"
