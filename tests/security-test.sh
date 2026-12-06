@@ -198,6 +198,15 @@ grep -Fq 'ufw 启用失败' "$ROOT/lib/security.sh" \
 grep -Fq 'firewalld 放行部分端口失败' "$ROOT/lib/security.sh" \
   && ok "firewalld 放行失败不再虚报成功" || bad "firewalld 失败仍会报已放行"
 
+# 监控契约：--check --json 必须是合法 JSON
+if command -v python3 >/dev/null 2>&1; then
+  if "$ROOT/security.sh" --check --json 2>/dev/null | python3 -m json.tool >/dev/null 2>&1; then
+    ok "security --check --json 输出可被 JSON 解析"
+  else
+    bad "security --check --json 输出不是合法 JSON（监控会解析失败）"
+  fi
+fi
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

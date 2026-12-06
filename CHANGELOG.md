@@ -7,8 +7,9 @@
 ## [Unreleased]
 
 ### Tests
-- 新增监控契约回归：`dns.sh --status --json` 的输出必须能被 JSON 解析器接受
-  （`ep.sh` 与外部监控直接消费该接口，格式损坏会导致采集失败）。
+- 新增监控契约回归：`dns.sh --status --json`、`security.sh --check --json`、
+  `ep.sh status --json` 的输出必须能被 JSON 解析器接受（`ep.sh` 与外部监控直接
+  消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
 - 安装模式识别改为大小写不敏感（`lib/common.sh` / `tools/doctor.sh` / `Makefile`）：

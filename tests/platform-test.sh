@@ -181,6 +181,17 @@ has uninstall.sh '未完全卸载' \
 grep -Fq "tr '[:upper:]' '[:lower:]'" "$ROOT/lib/common.sh" \
   && ok "安装模式标记大小写不敏感" || bad "CDN 大写标记会回落 full 并拉起 MySQL"
 
+# 监控契约：ep.sh status --json 必须是合法 JSON（退出码可为 1，表示存在 critical）
+if command -v python3 >/dev/null 2>&1; then
+  # 先落变量再解析：本脚本启用了 pipefail，ep.sh 返回 1 会让管道整体判失败
+  ep_json="$("$ROOT/ep.sh" status --json 2>/dev/null || true)"
+  if printf '%s' "$ep_json" | python3 -m json.tool >/dev/null 2>&1; then
+    ok "ep status --json 输出可被 JSON 解析"
+  else
+    bad "ep status --json 输出不是合法 JSON（监控会解析失败）"
+  fi
+fi
+
 # ── prune_backups：仅保留最近 N 份并清理 .sha256 ──
 bt="$(mktemp -d 2>/dev/null || echo /tmp/ep-prune-test)"
 mkdir -p "$bt"
