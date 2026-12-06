@@ -459,15 +459,19 @@ autoupdate_cmd() {
       ;;
     on|off)
       [[ -f "$ROOT/.env" ]] || die "未找到 .env，请先执行 ./install.sh"
-      # 先落实系统调度，再改 .env：非 root / 缺 cron 时安装或移除会失败，
-      # 若先写 .env 就会出现「显示已开启但没任务」或「显示已关闭但仍在跑」。
+      # 先写 .env 再落实系统调度：.env 是 reconcile 的收敛依据。
+      # 历史实现先改调度后写 .env，一旦 .env 写入失败，下一次 reconcile 会按
+      # 旧值把调度改回去（典型：`autoupdate off` 移除成功但 .env 仍为 1，
+      # 随后定时任务被重新装回，用户以为关不掉）。
       if [[ "$action" == "on" ]]; then
-        "$ROOT/auto-update.sh" --install-schedule || exit $?
-        dotenv_set AUTO_UPDATE 1 "$ROOT/.env" || die "写入 .env 失败"
+        dotenv_set AUTO_UPDATE 1 "$ROOT/.env" || die "写入 .env 失败（自动更新保持关闭）"
+        "$ROOT/auto-update.sh" --install-schedule \
+          || die "已标记开启（AUTO_UPDATE=1），但定时任务安装失败；请运行 ./ep.sh reconcile 或 ./auto-update.sh --install-schedule"
         ok "自动更新已开启（AUTO_UPDATE=1）"
       else
-        "$ROOT/auto-update.sh" --remove-schedule || exit $?
-        dotenv_set AUTO_UPDATE 0 "$ROOT/.env" || die "写入 .env 失败"
+        dotenv_set AUTO_UPDATE 0 "$ROOT/.env" || die "写入 .env 失败（自动更新保持开启）"
+        "$ROOT/auto-update.sh" --remove-schedule \
+          || die "已标记关闭（AUTO_UPDATE=0），但定时任务移除失败；请运行 ./ep.sh reconcile 或 ./auto-update.sh --remove-schedule"
         ok "自动更新已关闭（AUTO_UPDATE=0）"
       fi
       ;;

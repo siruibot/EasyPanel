@@ -192,12 +192,27 @@ if [[ -n "$DC" ]]; then
     # easypanel-kangle / easypanel-mysql；旧实现只匹配 kangle-easypanel-，
     # 在标准目录名部署下永远匹配不到，卸载后仍残留本地镜像。
     _proj="$(basename "$PROJECT_DIR" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9_-]//g')"
-    docker images --format '{{.Repository}}:{{.Tag}}' \
-      | grep -E "^(kangle-)?easypanel-|^${_proj}-(kangle|mysql):" \
-      | while read -r img; do
-          docker rmi -f "$img" >/dev/null 2>&1 && ok "删除镜像: $img" || true
-        done
-    ok "本地构建镜像已删除"
+    # 先收集再逐个删除：管道里的 while 在子 shell 中执行，失败状态无法回传，
+    # 历史实现即使 rmi 全失败也照样打印「本地构建镜像已删除」。
+    _local_imgs="$(docker images --format '{{.Repository}}:{{.Tag}}' 2>/dev/null \
+      | grep -E "^(kangle-)?easypanel-|^${_proj}-(kangle|mysql):" || true)"
+    _img_fail=0
+    while IFS= read -r img; do
+      [[ -n "$img" ]] || continue
+      if docker rmi -f "$img" >/dev/null 2>&1; then
+        ok "删除镜像: $img"
+      else
+        _img_fail=1
+        warn "删除镜像失败: $img（可能仍被容器占用）"
+      fi
+    done <<< "$_local_imgs"
+    if [[ "$_img_fail" -eq 1 ]]; then
+      IMAGE_DELETE_OK=0
+      warn "部分本地构建镜像未能删除，请手动检查: docker images"
+    else
+      IMAGE_DELETE_OK=1
+      ok "本地构建镜像已删除"
+    fi
   else
     log "保留所有镜像（--keep-images）"
   fi
@@ -297,7 +312,16 @@ echo "=================================================================="
 echo -e "  \033[1;32m卸载完成\033[0m"
 echo "=================================================================="
 echo "  容器 / 网络：$( [[ -n "$DC" ]] && echo '已移除' || echo '未清理（无 Docker）' )"
-echo "  镜像：本地构建镜像$( [[ "$KEEP_IMAGES" -eq 1 ]] && echo '（已保留）' || echo '（已删除）' )"
+# 镜像汇总必须反映真实结果：删除失败 / 无 Docker 时不能打印「已删除」。
+IMAGE_SUMMARY="（已删除）"
+if [[ "$KEEP_IMAGES" -eq 1 ]]; then
+  IMAGE_SUMMARY="（已保留）"
+elif [[ -z "$DC" ]]; then
+  IMAGE_SUMMARY="（未清理：无 Docker）"
+elif [[ "${IMAGE_DELETE_OK:-1}" -ne 1 ]]; then
+  IMAGE_SUMMARY="（部分删除失败，请手动检查）"
+fi
+echo "  镜像：本地构建镜像$IMAGE_SUMMARY"
 DATA_SUMMARY="（已保留）"
 if [[ "$DELETE_DATA" -eq 1 ]]; then
   case "${DATA_DELETE_OK:-0}" in

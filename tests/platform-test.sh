@@ -163,8 +163,8 @@ has lib/common.sh '前导零必须四个字节一起拒绝' \
   && ok "IPv4 四段统一拒绝前导零" || bad "IPv4 仅首段拒绝前导零"
 has auto-update.sh '未检测到 cron/crond（任务不会执行）' \
   && ok "自动更新状态区分 cron 未生效" || bad "自动更新状态会误报 cron 已计划"
-has ep.sh '先落实系统调度，再改 .env' \
-  && ok "autoupdate 开关先调度后写 .env" || bad "autoupdate 开关可能状态与调度不一致"
+has ep.sh '先写 .env 再落实系统调度' \
+  && ok "autoupdate 开关先写 .env 再改调度（reconcile 不会反向改回）" || bad "autoupdate 开关可能被 reconcile 反向恢复"
 grep -Fq "cat .install_mode 2>/dev/null | tr -d" "$ROOT/Makefile" \
   && ok "make backup 正确识别 CDN 模式标记" || bad "make backup 会因换行误判安装模式"
 grep -Fq 'if [ -f .install_mode ]; then targets=' "$ROOT/Makefile" \
@@ -266,6 +266,12 @@ has upgrade.sh 'UPGRADE_LOCK_HELD' \
 has upgrade.sh '自动回滚未完成' \
   && ok "回滚失败不再宣称「已回滚」" \
   || bad "git reset 失败仍报已回滚到旧版本"
+has upgrade.sh '代码已回退到 $BASE_SHORT，但容器重建失败' \
+  && ok "回滚后容器重建失败单独报告（不宣称已恢复）" \
+  || bad "容器重建失败仍按「已回滚」收尾，服务实际未恢复"
+has uninstall.sh '部分本地构建镜像未能删除' \
+  && ok "卸载回读本地镜像删除结果" \
+  || bad "docker rmi 失败仍报「本地构建镜像已删除」"
 has uninstall.sh '删除未完成，请手动检查' \
   && ok "卸载删除数据回读结果" \
   || bad "rm -rf 失败仍报「数据已删除」"

@@ -175,9 +175,13 @@ restore_service() {
   fi
   if $DC "${COMPOSE_FILES[@]}" up -d --build >/dev/null 2>&1; then
     ok "已恢复到 $BASE_SHORT 并重建容器（数据卷自始至终未被改动）"
-  else
-    warn "自动恢复失败，请手动执行: $DC ${COMPOSE_FILES[*]} up -d --build"
+    return 0
   fi
+  # 返回 2 而不是 0：代码已回退但容器没能起来，服务实际不可用。
+  # 历史实现只 warn 后隐式返回 0，调用方会继续打印「已回滚到旧版本」，
+  # 用户看到的是回滚成功、实际站点 502 / 面板打不开。
+  warn "代码已回退到 $BASE_SHORT，但容器重建失败，服务可能未恢复"
+  return 2
 }
 
 rollback() {
@@ -185,11 +189,16 @@ rollback() {
   warn "升级失败，开始回滚 ..."
   # 回滚前把当前工作区状态存入 stash，避免 reset --hard 丢弃任何未提交内容
   git stash push -m "pre-rollback-$TS" >/dev/null 2>&1 || true
-  if ! restore_service; then
+  local rr=0
+  restore_service || rr=$?
+  if [[ "$rr" -ne 0 ]]; then
     if [[ -n "$BK_FILE" && -f "$BK_FILE" ]]; then
       warn "升级前的数据备份位于: $BK_FILE"
     fi
-    die "升级失败，且自动回滚未完成：代码可能仍停留在新版本，数据卷未被改动。请手动执行: git reset --hard $BASE_SHORT && $DC ${COMPOSE_FILES[*]} up -d --build"
+    if [[ "$rr" -eq 1 ]]; then
+      die "升级失败，且自动回滚未完成：代码可能仍停留在新版本，数据卷未被改动。请手动执行: git reset --hard $BASE_SHORT && $DC ${COMPOSE_FILES[*]} up -d --build"
+    fi
+    die "升级失败，代码已回退到 $BASE_SHORT，但容器重建失败，服务可能未恢复；数据卷未被改动。请手动执行: $DC ${COMPOSE_FILES[*]} up -d --build"
   fi
   if [[ -n "$BK_FILE" && -f "$BK_FILE" ]]; then
     warn "如需恢复数据，备份位于: $BK_FILE"
@@ -325,8 +334,13 @@ if [[ "$DO_BACKUP" -eq 1 ]]; then
       fi
     else
       rm -f "$BK_FILE" "$BK_FILE.sha256"
-      if ! restore_service; then
-        die "备份失败，且自动恢复未完成：代码可能仍停留在新版本，数据卷未做任何改动。请手动执行: git reset --hard $BASE_SHORT && $DC ${COMPOSE_FILES[*]} up -d --build"
+      _restore_rc=0
+      restore_service || _restore_rc=$?
+      if [[ "$_restore_rc" -ne 0 ]]; then
+        if [[ "$_restore_rc" -eq 1 ]]; then
+          die "备份失败，且自动恢复未完成：代码可能仍停留在新版本，数据卷未做任何改动。请手动执行: git reset --hard $BASE_SHORT && $DC ${COMPOSE_FILES[*]} up -d --build"
+        fi
+        die "备份失败，代码已回退到 $BASE_SHORT，但容器重建失败，服务可能未恢复；数据卷未做任何改动。请手动执行: $DC ${COMPOSE_FILES[*]} up -d --build"
       fi
       if [[ -n "$STASH_NAME" ]]; then
         warn "升级前的本地改动仍保留在 stash 中（$STASH_NAME，git stash list 查看后 git stash pop 恢复）。"
