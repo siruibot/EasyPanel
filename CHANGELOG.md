@@ -7,6 +7,10 @@
 ## [Unreleased]
 
 ### Fixed
+- `lib/os.sh` Docker 官方 apt 仓库适配 Ubuntu/Debian 衍生版：原先直接用
+  `ID`（linuxmint / raspbian / kali / deepin 等）拼 `download.docker.com/linux/<id>`
+  必然 404，且 Mint 的 `lsb_release -cs` 返回自身代号也不被上游仓库接受；
+  现在映射到 ubuntu/debian 上游仓库并优先使用 `UBUNTU_CODENAME`。
 - `install.sh` 安装失败时恢复 `.install_mode`：模式标记在编排启动前就写入，原先
   full 模式装到一半失败会留下 `cdn` 标记，之后 `upgrade.sh` / `uninstall.sh` 会
   按 CDN 编排操作，可能意外停掉 MySQL；现在失败退出自动恢复原值。

@@ -211,8 +211,27 @@ check_version_gate() {
 # ───────────────────────── Docker 安装 ─────────────────────────
 install_docker_debian() {
   local repo="$1"
-  local codename
-  codename="$(lsb_release -cs 2>/dev/null || echo "")"
+  # 衍生版的 ID（linuxmint / raspbian / kali / deepin …）在 Docker 官方仓库里
+  # 没有对应目录，直接拼 URL 必然 404；按其兼容的上游仓库映射。
+  case "$repo" in
+    ubuntu|debian) ;;
+    *)
+      case " ${ID_LIKE:-} ${ID:-} " in
+        *ubuntu*|*linuxmint*|*zorin*|*pop*|*elementary*) repo="ubuntu" ;;
+        *debian*|*raspbian*|*kali*|*deepin*|*uos*|*uniontech*) repo="debian" ;;
+      esac
+      ;;
+  esac
+
+  local codename=""
+  # Mint / Pop!_OS 等衍生版的 lsb_release -cs 返回自身代号，Docker 官方仓库
+  # 只认上游代号；os-release 的 UBUNTU_CODENAME 才是正确值。
+  codename="$(
+    # shellcheck disable=SC1091
+    . /etc/os-release 2>/dev/null
+    printf '%s' "${UBUNTU_CODENAME:-}"
+  )"
+  [[ -n "$codename" ]] || codename="$(lsb_release -cs 2>/dev/null || echo "")"
   [[ -z "$codename" ]] && die "无法获取 Debian/Ubuntu 发行版代号（lsb_release 失败）。"
 
   apt-get update

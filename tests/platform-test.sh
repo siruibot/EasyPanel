@@ -168,6 +168,10 @@ grep -Fq '仅支持 X.Y 两位标识' "$ROOT/install.sh" \
   && ok "安装期即拒绝三位 PHP 版本" || bad "8.10 会装到一半才失败"
 grep -Fq 'restore_mode_marker()' "$ROOT/install.sh" \
   && ok "安装失败时恢复安装模式标记" || bad "失败后 .install_mode 会与实际编排不符"
+grep -Fq 'UBUNTU_CODENAME' "$ROOT/lib/os.sh" \
+  && ok "Docker 源适配 Ubuntu 衍生版代号" || bad "Mint/Pop 上官方 Docker 源会 404"
+grep -Fq '*linuxmint*' "$ROOT/lib/os.sh" \
+  && ok "Docker 源映射发行版衍生 ID" || bad "衍生版 ID 会拼出不存在的仓库路径"
 
 # ── prune_backups：仅保留最近 N 份并清理 .sha256 ──
 bt="$(mktemp -d 2>/dev/null || echo /tmp/ep-prune-test)"
