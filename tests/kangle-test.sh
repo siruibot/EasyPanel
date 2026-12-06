@@ -1123,6 +1123,15 @@ grep -Fq '站点进程可能读取其中的口令/私钥' "$ROOT/kangle/entrypoi
 grep -Fq '权限位异常时回落到 0644' "$ROOT/lib/panel.sh" \
   && ok "panel_inject_secret 权限位异常时回落 0644" \
   || bad "fileperms 失败会 chmod 0000，kangle 重启后读不到配置"
+grep -Fq 'skip reinitialization to protect existing data' "$ROOT/kangle/entrypoint.sh" \
+  && ok "vhs.db 备份失败时跳过重建，避免丢站点数据" \
+  || bad "vhs.db 备份失败仍 DROP TABLE，站点/证书可能永久丢失"
+grep -Fq 'vhs.db restore from' "$ROOT/kangle/entrypoint.sh" \
+  && ok "vhs.db 还原失败有明确告警" \
+  || bad "还原失败被当成已恢复，数据库实际仍是空壳"
+grep -Fq '仅接受一个 PHP 版本号' "$ROOT/add_php.sh" \
+  && ok "add_php 拒绝多余参数" \
+  || bad "add_php 静默忽略多余参数并退出 0"
 
 # 证书续期部署：私钥必须与面板侧一致保持 0600；且必须先写临时文件再 rename，
 # 避免旧实现「先 unlink 再写」在写入失败时把站点证书/私钥直接删掉导致 HTTPS 中断。

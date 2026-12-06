@@ -81,18 +81,33 @@ if [ -f /usr/bin/sqlite3 ] && [ -f "$VHS_SQL" ]; then
     if [ "${HAS_CERT:-0}" -eq 0 ]; then
         echo "[entrypoint] vhs.db schema incomplete (missing certificate column), reinitializing from kangle.sql..."
         _vhs_backup=""
+        _vhs_reinit=1
         if [ -s "$VHS_DB" ]; then
             _vhs_backup="${VHS_DB}.bak.$(date +%s)"
-            cp "$VHS_DB" "$_vhs_backup"
+            # 备份失败必须中止重建：vhs.db 含站点 / 用户 / 证书，DROP TABLE 后没有
+            # 可用副本就永久丢失。历史实现不检查 cp 结果，磁盘满时 set -e 直接把容器
+            # 打成重启循环；这里改为告警并保留现有库，优先保数据。
+            if ! cp "$VHS_DB" "$_vhs_backup" 2>/dev/null || [ ! -s "$_vhs_backup" ]; then
+                warn "vhs.db backup failed (disk/permission), skip reinitialization to protect existing data"
+                _vhs_backup=""
+                _vhs_reinit=0
+            fi
         fi
-        if sqlite3 -bail "$VHS_DB" "DROP TABLE IF EXISTS vhost; DROP TABLE IF EXISTS vhost_info;" \
-            && sqlite3 -bail "$VHS_DB" < "$VHS_SQL"; then
-            log "vhs.db reinitialized (backup: ${_vhs_backup:-none})"
-        else
-            warn "vhs.db reinitialization failed"
-            if [ -n "$_vhs_backup" ] && [ -s "$_vhs_backup" ]; then
-                cp "$_vhs_backup" "$VHS_DB"
-                warn "vhs.db restored from ${_vhs_backup}"
+        if [ "$_vhs_reinit" -eq 1 ]; then
+            if sqlite3 -bail "$VHS_DB" "DROP TABLE IF EXISTS vhost; DROP TABLE IF EXISTS vhost_info;" \
+                && sqlite3 -bail "$VHS_DB" < "$VHS_SQL"; then
+                log "vhs.db reinitialized (backup: ${_vhs_backup:-none})"
+            else
+                warn "vhs.db reinitialization failed"
+                if [ -n "$_vhs_backup" ] && [ -s "$_vhs_backup" ]; then
+                    # 还原也可能失败（磁盘满 / 只读）：必须明确告知，避免用户以为
+                    # 「已 restored」而实际数据库仍是空壳。
+                    if cp "$_vhs_backup" "$VHS_DB" 2>/dev/null; then
+                        warn "vhs.db restored from ${_vhs_backup}"
+                    else
+                        warn "vhs.db restore from ${_vhs_backup} FAILED, manual recovery required"
+                    fi
+                fi
             fi
         fi
     fi
