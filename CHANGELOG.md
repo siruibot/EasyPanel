@@ -12,6 +12,14 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
+- `lib/bbr.sh` `--revert` 回读每个 `sysctl -w` 的恢复结果：原实现逐个 `|| true`
+  吞掉失败，最后仍打印「BBR 配置已回滚」。当旧值不被当前内核接受时，参数实际
+  未恢复，用户却被误导；现检测到恢复失败即告警并返回 1。
+- `lib/bbr.sh` 写入 BBR 状态文件失败时告警：原忽略 `atomic_write` 返回值，状态
+  写入失败后监控会一直读到陈旧状态（与 `security.sh` 的安全状态文件口径一致）。
+- `ep.sh version` 拒绝多余参数：`version --json` 之类的调用原先被静默忽略、只
+  输出文本并退出 0，自动化按 JSON 解析时才报错却无从定位；现与 `status` /
+  `reconcile` 一样 fail-closed。
 - `kangle/entrypoint.sh` 缺 `simplexml` 扩展时不再拒绝启动：原先把 php -r 的致命
   错误（扩展缺失）误判成「config.xml 不良构」而 `exit 1`，容器因此无限重启。
   现先探测扩展，缺失时告警并跳过校验，由 kangle 自行解析配置（与

@@ -222,7 +222,7 @@ bbr_optimize() {
       printf 'BUFFER_KB=%s\n' "$BBR_BUFFER_KB"
       printf 'KERNEL=%s\n' "$BBR_KERNEL"
       printf 'VIRT=%s\n' "$BBR_VIRT"
-    } | atomic_write "$BBR_STATUS_FILE" 0644
+    } | atomic_write "$BBR_STATUS_FILE" 0644 || warn "写入 BBR 状态文件失败：$BBR_STATUS_FILE（监控可能读到陈旧状态）"
     return 0
   fi
 
@@ -258,16 +258,23 @@ bbr_revert() {
   # sysctl.d / modules-load.d 仍会重新启用 BBR，此时宣称「已回滚」会误导用户。
   local persist_left=0
   [[ -e "$BBR_SYSCTL_FILE" || -e "$BBR_MODULE_FILE" ]] && persist_left=1
-  [[ -n "$prev_cc" && "$prev_cc" != "unknown" ]] && sysctl -w "net.ipv4.tcp_congestion_control=$prev_cc" >/dev/null 2>&1 || true
-  [[ -n "$prev_qdisc" && "$prev_qdisc" != "unknown" ]] && sysctl -w "net.core.default_qdisc=$prev_qdisc" >/dev/null 2>&1 || true
-  [[ -n "$prev_rmem" ]] && [[ "$prev_rmem" != "0" ]] && sysctl -w "net.core.rmem_max=$prev_rmem" >/dev/null 2>&1 || true
-  [[ -n "$prev_wmem" ]] && [[ "$prev_wmem" != "0" ]] && sysctl -w "net.core.wmem_max=$prev_wmem" >/dev/null 2>&1 || true
-  [[ -n "$prev_trmem" ]] && sysctl -w "net.ipv4.tcp_rmem=$prev_trmem" >/dev/null 2>&1 || true
-  [[ -n "$prev_twmem" ]] && sysctl -w "net.ipv4.tcp_wmem=$prev_twmem" >/dev/null 2>&1 || true
+  # 回读每个参数的恢复结果：sysctl -w 可能因模块缺失/内核拒绝而失败，
+  # 历史实现用 `|| true` 吞掉后仍打印「已回滚」，用户以为网络参数已恢复原值。
+  local restore_fail=0
+  if [[ -n "$prev_cc" && "$prev_cc" != "unknown" ]]; then
+    sysctl -w "net.ipv4.tcp_congestion_control=$prev_cc" >/dev/null 2>&1 || restore_fail=1
+  fi
+  if [[ -n "$prev_qdisc" && "$prev_qdisc" != "unknown" ]]; then
+    sysctl -w "net.core.default_qdisc=$prev_qdisc" >/dev/null 2>&1 || restore_fail=1
+  fi
+  [[ -n "$prev_rmem" && "$prev_rmem" != "0" ]] && { sysctl -w "net.core.rmem_max=$prev_rmem" >/dev/null 2>&1 || restore_fail=1; }
+  [[ -n "$prev_wmem" && "$prev_wmem" != "0" ]] && { sysctl -w "net.core.wmem_max=$prev_wmem" >/dev/null 2>&1 || restore_fail=1; }
+  [[ -n "$prev_trmem" ]] && { sysctl -w "net.ipv4.tcp_rmem=$prev_trmem" >/dev/null 2>&1 || restore_fail=1; }
+  [[ -n "$prev_twmem" ]] && { sysctl -w "net.ipv4.tcp_wmem=$prev_twmem" >/dev/null 2>&1 || restore_fail=1; }
   # 仅恢复数值型原值；空值代表采集失败，保持现状而不是写入非法内容
-  [[ "$prev_mtu" =~ ^[0-9]+$ ]] && sysctl -w "net.ipv4.tcp_mtu_probing=$prev_mtu" >/dev/null 2>&1 || true
-  [[ "$prev_ss" =~ ^[0-9]+$ ]] && sysctl -w "net.ipv4.tcp_slow_start_after_idle=$prev_ss" >/dev/null 2>&1 || true
-  [[ "$prev_ns" =~ ^[0-9]+$ ]] && sysctl -w "net.ipv4.tcp_notsent_lowat=$prev_ns" >/dev/null 2>&1 || true
+  [[ "$prev_mtu" =~ ^[0-9]+$ ]] && { sysctl -w "net.ipv4.tcp_mtu_probing=$prev_mtu" >/dev/null 2>&1 || restore_fail=1; }
+  [[ "$prev_ss" =~ ^[0-9]+$ ]] && { sysctl -w "net.ipv4.tcp_slow_start_after_idle=$prev_ss" >/dev/null 2>&1 || restore_fail=1; }
+  [[ "$prev_ns" =~ ^[0-9]+$ ]] && { sysctl -w "net.ipv4.tcp_notsent_lowat=$prev_ns" >/dev/null 2>&1 || restore_fail=1; }
 
   [[ -f "$BBR_PREV_FILE" ]] && mv -f "$BBR_PREV_FILE" "$BBR_PREV_FILE.restored" 2>/dev/null || true
   if [[ "$persist_left" -eq 1 ]]; then
@@ -279,6 +286,10 @@ bbr_revert() {
     # 报「已回滚」会让人误以为网络参数被改动过。
     warn "未找到优化前参数记录（$BBR_PREV_FILE），已移除持久化配置，当前内核参数保持不变"
     return 0
+  fi
+  if [[ "$restore_fail" -eq 1 ]]; then
+    warn "持久化配置已移除，但部分内核参数未能恢复为优化前值（旧值可能不被当前内核接受），请检查: sysctl net.ipv4.tcp_congestion_control net.core.default_qdisc"
+    return 1
   fi
   ok "BBR 配置已回滚（congestion=$(sysctl -n net.ipv4.tcp_congestion_control 2>/dev/null || echo -) qdisc=$(sysctl -n net.core.default_qdisc 2>/dev/null || echo -)）"
 }

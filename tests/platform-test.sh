@@ -630,6 +630,12 @@ grep -Fq '未能完全清理 Smarty 编译缓存' "$ROOT/upgrade.sh" \
 grep -Fq '无 curl 时无法取得 HTTP 状态码' "$ROOT/ep.sh" \
   && ok "ep.sh 无 curl 时将端口标记为未探测而非 000" \
   || bad "无 curl 时健康面板被判 000 不可达，监控持续误告警"
+grep -Fq '不支持额外参数' "$ROOT/ep.sh" \
+  && ok "ep.sh version 拒绝多余参数" \
+  || bad "ep.sh version 静默忽略参数，自动化拿到文本而非预期格式"
+grep -Fq '写入 BBR 状态文件失败' "$ROOT/lib/bbr.sh" \
+  && ok "BBR 状态文件写入失败有告警" \
+  || bad "BBR 状态写失败被静默忽略，监控读到陈旧状态"
 
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"

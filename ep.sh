@@ -529,6 +529,9 @@ autoupdate_cmd() {
 }
 
 version_cmd() {
+  # 与 status/reconcile 一致：多余参数绝不静默忽略。`version --json` 之类的调用
+  # 若被容忍，只会打印文本并退出 0，自动化按 JSON 解析时报错却找不到原因。
+  [[ "$#" -eq 0 ]] || die "用法: $0 version（不支持额外参数）"
   local gitv="" pv=""
   ensure_php_bin
   gitv="$(git -C "$ROOT" describe --tags --always --dirty 2>/dev/null || git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo unknown)"
@@ -552,7 +555,7 @@ case "$cmd" in
   security)   exec "$ROOT/security.sh" "$@" ;;
   autoupdate|auto-update) autoupdate_cmd "$@" ;;
   site-sync|sitesync) exec "$ROOT/site-sync.sh" "$@" ;;
-  version)    version_cmd ;;
+  version)    version_cmd "$@" ;;
   -h|--help|help) usage ;;
   *) usage; exit 2 ;;
 esac

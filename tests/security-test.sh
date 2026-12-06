@@ -234,6 +234,10 @@ grep -Fq '持久化配置未能删除' "$ROOT/lib/bbr.sh" \
   && ok "BBR --revert 回读持久化文件删除结果" \
   || bad "/etc 只读时仍宣称已回滚，重启后 BBR 再次生效"
 
+grep -Fq '部分内核参数未能恢复为优化前值' "$ROOT/lib/bbr.sh" \
+  && ok "BBR --revert 回读 sysctl 恢复结果，未恢复不再宣称已回滚" \
+  || bad "sysctl 恢复失败仍报已回滚，用户误以为网络参数已复原"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1
