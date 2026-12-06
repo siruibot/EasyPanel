@@ -383,7 +383,13 @@ PY
 # 各脚本只"打标记"，由 install.sh 统一消费。
 mark_restart_docker() {
   ensure_state_dir
-  : > "$RESTART_FLAG" 2>/dev/null || true
+  # 标记写不进去时（STATE_DIR 只读 / 磁盘满）必须告警：调用方随后会打印「已标记待重启」，
+  # 而 install.sh 统一消费标记时会直接跳过，daemon.json 的改动永远不生效。
+  if ! : > "$RESTART_FLAG" 2>/dev/null; then
+    warn "无法写入 Docker 重启标记 $RESTART_FLAG（磁盘/权限）；daemon.json 变更可能不会自动生效，请手动重启 docker"
+    return 1
+  fi
+  return 0
 }
 
 consume_restart_docker() {

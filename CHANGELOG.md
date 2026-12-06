@@ -12,6 +12,12 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
+- `auto-update.sh` 切换 systemd 定时器时回读残留 cron：`/etc/cron.d` 只读导致 `rm`
+  失败时，systemd timer 与 cron 会双跑，同一天升级两次；现在明确告警。
+- `uninstall.sh --delete-data` 回读 `docker-compose.override.yml` / `.install_mode`
+  删除结果：残留 override 会在重装时拉起旧 PHP 容器，残留模式标记会让重装模式串味。
+- `mark_restart_docker` 写标记失败会告警：此前静默失败，install.sh 消费不到标记，
+  daemon.json 改动永不生效；`dns.sh --no-restart` 也只在确有标记时宣称「待重启」。
 - `dns.sh` ifcfg 全部失败时不再虚报：所有 ifcfg 清理/追加失败（只读、权限）时原先仍
   打印「已更新 0 个」，实际旧 DNS 仍生效；现在明确告警。
 - `dns.sh` ifupdown / SUSE wicked 写入结果回读：内容未变化不再冒充「已写入」，

@@ -193,6 +193,11 @@ EOF
     systemctl restart "${UNIT_NAME}.timer" >/dev/null 2>&1 \
       || die "启动 ${UNIT_NAME}.timer 失败"
     rm -f "$CRON_FILE" 2>/dev/null || true
+    # 回读 cron 删除结果：/etc/cron.d 只读或权限异常时 rm 会静默失败，残留 cron 与
+    # systemd timer 会在 systemd 恢复后同时触发，同一天执行两次升级。
+    if [[ -f "$CRON_FILE" ]]; then
+      warn "已安装 systemd timer，但未能删除残留 cron 调度 $CRON_FILE，可能重复执行；请手动删除"
+    fi
     ok "已安装 systemd 定时器：每日 ${SCHED_TIME}（±10 分钟随机延迟，开机补跑）"
   else
     # systemd 不可用（容器 / 非 systemd 启动）时，之前可能装过 systemd 单元。

@@ -275,6 +275,11 @@ if [[ "$DELETE_DATA" -eq 1 ]]; then
     done
     # 同时清理 add_php.sh 生成的 override 与扩展配置，以及 v3 新增的安装模式标记
     rm -f docker-compose.override.yml .install_mode 2>/dev/null || true
+    # 删除失败不能宣称已清理：残留 override 会在重装时拉起旧 PHP 容器，
+    # 残留 .install_mode 会让重装模式判断错误（cdn / full 串味）。
+    for _mf in docker-compose.override.yml .install_mode; do
+      [[ -e "$_mf" ]] && { DATA_DELETE_OK=0; warn "未能删除 $_mf（只读/权限）"; }
+    done
     if [[ "$DATA_DELETE_OK" -eq 1 ]]; then
       ok "数据卷、override 与安装模式标记已删除"
     else

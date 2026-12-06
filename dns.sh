@@ -843,7 +843,13 @@ ok "目标: $VALID"
 if [[ "$NO_RESTART" -eq 0 ]]; then
   consume_restart_docker
 else
-  info "已标记待重启 docker（由 install.sh 统一执行）"
+  # 只有标记文件真的存在才算「待重启」：daemon.json 未改动（或写标记失败）时
+  # 旧文案会让人以为 install.sh 稍后一定会重启 docker。
+  if [[ -f "$RESTART_FLAG" ]]; then
+    info "已标记待重启 docker（由 install.sh 统一执行）"
+  else
+    info "无需重启 docker（daemon.json 未改动或写入失败）"
+  fi
 fi
 
 echo

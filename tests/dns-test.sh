@@ -260,6 +260,10 @@ grep -Fq '更新 /etc/sysconfig/network/config 失败' "$ROOT/dns.sh" \
   && ok "SUSE 静态 DNS 写入失败会告警" \
   || bad "SUSE 写入失败仍报成功，重启后解析回退"
 
+grep -Fq '无需重启 docker（daemon.json 未改动或写入失败）' "$ROOT/dns.sh" \
+  && ok "--no-restart 只在确有标记时宣称待重启" \
+  || bad "未写标记仍宣称 install.sh 会统一重启 docker"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

@@ -532,6 +532,16 @@ grep -Fq '已恢复原有 registry-mirrors' "$ROOT/mirror.sh" \
   && ok "mirror --restore 恢复用户原有 registry-mirrors" \
   || bad "--restore 直接删键，用户私有加速站配置被抹掉"
 
+grep -Fq '未能删除残留 cron 调度' "$ROOT/auto-update.sh" \
+  && ok "auto-update 切换 systemd 时回读残留 cron" \
+  || bad "systemd 与残留 cron 双跑同一天升级两次"
+grep -Fq '未能删除 $_mf' "$ROOT/uninstall.sh" \
+  && ok "卸载回读 override/安装模式标记删除结果" \
+  || bad "override/.install_mode 删除失败仍宣称已清理"
+grep -Fq '无法写入 Docker 重启标记' "$ROOT/lib/common.sh" \
+  && ok "重启标记写失败会告警" \
+  || bad "标记写入失败静默，daemon.json 改动永不生效"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1
