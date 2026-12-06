@@ -9,6 +9,36 @@ class DomainControl extends Control
 		return $this->_tpl->fetch('domain/domainfrom.html');
 	}
 
+	/**
+	 * 原子写回保留域名配置。
+	 *
+	 * 原实现直接 fopen('wt') 截断正式文件，接着忽略 writeDomainConfig 的写入
+	 * 结果并无条件跳转：磁盘满 / 权限异常时保留域名表被清空或截断，管理端却
+	 * 显示操作成功，用户随后可以注册本该被禁止的保留域名。现先写临时文件，
+	 * 校验完整后再 rename 覆盖，失败时保留旧配置并明确报错。
+	 *
+	 * @return bool
+	 */
+	private function persistDomains($domains, $delDomain = null)
+	{
+		$file = SYS_ROOT . '/configs/reserv_domain.cfg.php';
+		$tmp = $file . '.tmp.' . getmypid();
+		$fp = @fopen($tmp, 'wb');
+
+		if (!$fp) {
+			return false;
+		}
+
+		$ok = apicall('utils', 'writeDomainConfig', array($fp, $domains, $delDomain));
+		$ok = ($ok !== false) && @fclose($fp) && @rename($tmp, $file);
+
+		if (!$ok) {
+			@unlink($tmp);
+		}
+
+		return $ok;
+	}
+
 	public function domainAdd()
 	{
 		$domain_name = trim($_REQUEST['domain_name']);
@@ -17,13 +47,10 @@ class DomainControl extends Control
 			$GLOBALS['reserv_domain'][] = $domain_name;
 		}
 
-		$fp = fopen(SYS_ROOT . '/configs/reserv_domain.cfg.php', 'wt');
-
-		if (!$fp) {
-			exit('不能打开文件' . SYS_ROOT . '/configs/reserv_domain.cfg.php');
+		if (!$this->persistDomains(array_unique($GLOBALS['reserv_domain']))) {
+			exit('保存保留域名失败：配置文件不可写或磁盘空间不足');
 		}
 
-		apicall('utils', 'writeDomainConfig', array($fp, array_unique($GLOBALS['reserv_domain'])));
 		header('Location: ?c=domain&a=domainFrom');
 		exit();
 	}
@@ -31,13 +58,11 @@ class DomainControl extends Control
 	public function domainDel()
 	{
 		$del_domain_name = trim($_REQUEST['domain_name']);
-		$fp = fopen(SYS_ROOT . '/configs/reserv_domain.cfg.php', 'wt');
 
-		if (!$fp) {
-			exit('不能打开文件' . SYS_ROOT . '/configs/reserv_domain.cfg.php');
+		if (!$this->persistDomains(array_unique($GLOBALS['reserv_domain']), $del_domain_name)) {
+			exit('保存保留域名失败：配置文件不可写或磁盘空间不足');
 		}
 
-		apicall('utils', 'writeDomainConfig', array($fp, array_unique($GLOBALS['reserv_domain']), $del_domain_name));
 		header('Location: ?c=domain&a=domainFrom');
 		exit();
 	}

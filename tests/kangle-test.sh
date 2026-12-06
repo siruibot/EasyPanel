@@ -1509,6 +1509,33 @@ grep -Fq '$ok = (@fwrite($fp, $head) === strlen($head));' "$ROOT/data/kangle/nod
   && ok "面板配置文件写入校验长度，短写不再报成功" \
   || bad "writeConfig 短写仍返回 true，关键配置可能被截断"
 
+grep -Fq 'persistDomains' "$ROOT/data/kangle/nodewww/webftp/admin/control/domain.ctl.php" \
+  && grep -Fq "fopen(\$tmp, 'wb')" "$ROOT/data/kangle/nodewww/webftp/admin/control/domain.ctl.php" \
+  && ok "保留域名配置改为临时文件原子写回" \
+  || bad "保留域名仍直接截断正式配置，写入失败即丢失"
+
+grep -Fq '保存保留域名失败' "$ROOT/data/kangle/nodewww/webftp/admin/control/domain.ctl.php" \
+  && ok "保留域名写入失败明确报错而非静默跳转" \
+  || bad "保留域名写失败仍跳转成功，用户可注册被保留域名"
+
+grep -Fq 'return (@fwrite($fp, $str) === strlen($str));' "$ROOT/data/kangle/nodewww/webftp/framework/api/utils.api.php" \
+  && ok "writeDomainConfig 返回真实写入结果" \
+  || bad "writeDomainConfig 忽略短写，调用方无法感知"
+
+if grep -Fq "return trigger_error('cann" "$ROOT/data/kangle/nodewww/webftp/framework/api/utils.api.php"; then
+  bad "writeConfig 打开失败仍通过 trigger_error 返回 true"
+else
+  ok "writeConfig 打开失败返回 false"
+fi
+
+grep -Fq '配置文件保存失败（权限或磁盘空间）' "$ROOT/data/kangle/nodewww/webftp/admin/control/setting.ctl.php" \
+  && ok "设置保存失败时提示配置未落盘" \
+  || bad "setting.cfg.php 写失败仍显示已保存"
+
+grep -Fq '!== strlen($content)' "$ROOT/data/kangle/nodewww/webftp/framework/api/cdnPrimary.api.php" \
+  && ok "CDN 自动同步 cron 校验写入长度" \
+  || bad "ep_cdn_sync 短写残片仍被 rename 发布"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

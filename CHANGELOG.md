@@ -36,6 +36,21 @@
 - `utils.api.php` `writeConfig()` 校验关键配置文件写入长度：节点 / 设置 / 产品
   配置被短写后会留下无法解析的 PHP，面板重启直接白屏；原先忽略 `fwrite` /
   `fclose` 结果仍返回 `true`，现不完整即返回失败。
+- `admin/control/domain.ctl.php` 保留域名配置改为原子写回：原先 `fopen('wt')`
+  先截断正式文件，再忽略 `writeDomainConfig` 的写入结果并无条件跳转，磁盘满 /
+  权限异常时保留域名表被清空或截断，管理端却显示成功，用户可注册本该禁止的
+  保留域名；现写临时文件、校验完整后 `rename`，失败保留旧配置并明确报错。
+- `framework/api/utils.api.php` 的 `writeConfig()` 打开失败不再通过
+  `return trigger_error(...)` 返回 `true`（`trigger_error` 恒返回 true），
+  并让 `writeDomainConfig()` 返回真实写入结果。
+- `admin/control/setting.ctl.php` 在 `writeConfig()` 失败时提示「配置文件保存
+  失败」：数据库已更新但 `setting.cfg.php` 仍旧，面板实际读的仍是旧配置，
+  原实现忽略返回值让用户以为设置已生效。
+- `framework/api/cdnPrimary.api.php` 安装自动同步 cron 校验写入长度：磁盘满短写
+  产生的残缺 cron 行原会被 `rename` 发布，cron 静默忽略后 CDN 自动同步永不
+  执行，而面板显示已启用。
+- `tools/doctor.sh` 的磁盘余量与备份新鲜度不再静默跳过：`df` 输出异常时明确
+  告警「跳过余量检查」，`find` 失败时不再因输出为空把陈旧备份当成很新。
 - `kangle/entrypoint.sh` 的 sed 兜底注入不再虚报「已注入」：PHP 不可用或无匹配时
   调用 sed，`sed` 在字段缺失 / 双引号属性下不替换仍返回 0，原实现无条件 `return 0`；
   现回读确认新口令确实出现在文件中，否则告警并返回失败。

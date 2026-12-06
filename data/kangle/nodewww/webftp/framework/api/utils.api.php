@@ -307,7 +307,10 @@ class UtilsAPI extends API
 		$fp = fopen($file, 'wt');
 
 		if (!$fp) {
-			return trigger_error('cann\'t open ' . $file . ' to write!Please check right');
+			// trigger_error 返回 true，原实现 `return trigger_error(...)` 在打开失败
+			// 时反而告诉调用方写入成功；改为明确失败。
+			$GLOBALS['last_error'] = 'cann\'t open ' . $file . ' to write!Please check right';
+			return false;
 		}
 
 		// 这是节点 / 设置 / 产品等关键配置文件，短写会留下无法解析的 PHP，
@@ -443,7 +446,9 @@ class UtilsAPI extends API
 
 		$str .= ');';
 		$str .= "\n?>";
-		fwrite($fp, $str);
+		// 返回真实写入结果：保留域名表被短写清空后，管理端仍会跳转成功，
+		// 用户可继续注册本该被禁止的保留域名。
+		return (@fwrite($fp, $str) === strlen($str));
 	}
 }
 

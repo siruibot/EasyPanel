@@ -152,7 +152,13 @@ class SettingControl extends Control
 		}
 
 		$list = daocall('setting', 'getAll');
-		apicall('utils', 'writeConfig', array($list, 'name', 'setting'));
+
+		// writeConfig 失败（只读 / 磁盘满）时数据库已更新但 setting.cfg.php 仍旧，
+		// 面板实际读的还是旧配置；原实现忽略返回值，用户以为设置已生效。
+		if (apicall('utils', 'writeConfig', array($list, 'name', 'setting')) === false) {
+			$this->_tpl->assign('msg', '设置已写入数据库，但配置文件保存失败（权限或磁盘空间），重启后可能回退旧值');
+		}
+
 		return $this->index();
 	}
 }

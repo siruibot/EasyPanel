@@ -664,6 +664,13 @@ grep -Fq 'set -e; if command -v docker' "$ROOT/Makefile" \
   && ok "compose-config 解析失败时中止" \
   || bad "compose config 失败仍打印校验通过"
 
+grep -Fq '无法读取磁盘余量（df 不可用或输出异常）' "$ROOT/tools/doctor.sh" \
+  && ok "doctor 无法读取磁盘余量时明确告警" \
+  || bad "df 失败时磁盘检查静默跳过，巡检仍显示全绿"
+grep -Fq '无法读取备份修改时间（find 失败）' "$ROOT/tools/doctor.sh" \
+  && ok "doctor find 失败时不再把陈旧备份当成很新" \
+  || bad "find 失败输出为空被当作备份新鲜，陈旧备份无人处理"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

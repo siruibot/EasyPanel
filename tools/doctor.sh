@@ -212,6 +212,10 @@ if [[ "$AVAIL_KB" =~ ^[0-9]+$ ]]; then
   else
     ok "可用 $((AVAIL_KB / 1024))MB"
   fi
+else
+  # df 缺失（精简镜像）或路径异常时原先整段静默跳过，巡检结论看起来「全绿」，
+  # 但磁盘余量实际上从未检查；必须明确标注跳过原因。
+  warn "无法读取磁盘余量（df 不可用或输出异常），已跳过余量检查"
 fi
 
 # ───────────────────────── 备份完整性 ─────────────────────────
@@ -252,8 +256,14 @@ else
     else
       warn "备份缺少 .sha256 校验文件"
     fi
-    AGE_DAYS="$(find "$LATEST" -mtime +7 -print 2>/dev/null | head -1)"
-    if [[ -n "$AGE_DAYS" ]]; then
+    AGE_OUT="$(find "$LATEST" -mtime +7 -print 2>/dev/null)"
+    AGE_RC=$?
+    AGE_DAYS="$(printf '%s\n' "$AGE_OUT" | head -1)"
+    if [[ "$AGE_RC" -ne 0 ]]; then
+      # find 失败（路径异常 / 权限）时原先输出为空，被当成「备份很新」，
+      # 陈旧备份无人处理；要求明确告警。
+      warn "无法读取备份修改时间（find 失败），已跳过新鲜度检查"
+    elif [[ -n "$AGE_DAYS" ]]; then
       warn "最新备份超过 7 天，建议重新备份"
     fi
   fi

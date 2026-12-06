@@ -895,7 +895,10 @@ class CdnPrimaryAPI extends API
 
 		$tmp = self::CRON_FILE . '.tmp.' . getmypid();
 
-		if (@file_put_contents($tmp, $content, LOCK_EX) === false) {
+		// 磁盘满时 file_put_contents 返回已写入字节数而非 false，截断的 cron 行
+		// 会被 cron 静默忽略；原实现只判 false，后续 rename 仍把残片发布出去。
+		if (@file_put_contents($tmp, $content, LOCK_EX) !== strlen($content)) {
+			@unlink($tmp);
 			return false;
 		}
 
