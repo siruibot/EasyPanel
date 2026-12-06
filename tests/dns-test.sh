@@ -193,6 +193,9 @@ grep -Fq '回退前清掉可能已 enable 的 timer 单元' "$ROOT/dns.sh" \
 grep -Fq 'DNS 守护未就绪且 chattr 锁定不可用' "$ROOT/dns.sh" \
   && ok "dns 守护装不上且无法 chattr 锁定时判定失败" \
   || bad "dns 守护装不上仍报告已锁定（实际无人看守）"
+grep -Fq 'daemon.json 的 DNS 配置未能移除' "$ROOT/dns.sh" \
+  && ok "dns --restore 清理 daemon.json 失败时告警" \
+  || bad "daemon.json 清理失败会静默留下旧 DNS"
 grep -Fq 'DNS 配置还原失败，已保留修改记录' "$ROOT/dns.sh" \
   && ok "dns --restore 逐文件还原失败时 fail-closed" \
   || bad "dns --restore 复制失败仍报还原完成并删除修改记录"

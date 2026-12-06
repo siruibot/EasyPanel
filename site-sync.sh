@@ -275,7 +275,10 @@ else
       die "暂存 .well-known 失败，已中止发布（目标目录未改动）"
     fi
   fi
-  if ! find "$TARGET_DIR" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} + 2>/dev/null; then
+  # 清理目标（保留 .git，与 rsync 分支 --exclude='.git/' 的保护语义一致）：
+  # 历史实现在这里连 .git 一起删除，导致未装 rsync 的机器上「git 部署站点」的
+  # 版本库被清空，与脚本头部「默认保留 .git」的承诺相反。
+  if ! find "$TARGET_DIR" -mindepth 1 -maxdepth 1 ! -name '.git' -exec rm -rf -- {} + 2>/dev/null; then
     restore_backup
     write_status "failed" "clean target failed"
     exit 1
@@ -285,7 +288,6 @@ else
     write_status "failed" "cp failed"
     exit 1
   fi
-  rm -rf "$TARGET_DIR/.git"
   if [[ -n "$WELL_TMP" && -d "$WELL_TMP" ]]; then
     # 回写失败说明 ACME 校验目录没保住，按发布失败回滚，避免留下缺文件的站点根。
     if ! cp -a "$WELL_TMP/." "$TARGET_DIR/.well-known/" 2>/dev/null; then

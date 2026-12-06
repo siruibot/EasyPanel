@@ -12,6 +12,14 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
+- `site-sync.sh` 无 `rsync` 的兜底分支不再清空站点 `.git`：历史实现清空目标后
+  还执行 `rm -rf "$TARGET_DIR/.git"`，与 `rsync --exclude='.git/'` 的保护行为
+  不一致，未装 rsync 的机器上 git 部署的站点会丢版本库。现在两个分支一致保留。
+- `upgrade.sh` / `tools/doctor.sh` 统计数据体积时对 `du` 失败容错：`du` 输出为空
+  直接参与算术会让升级（`set -e`）以 `syntax error in expression` 中止、
+  让只读巡检输出莫名报错；现按 0 处理。
+- `dns.sh --restore` 清理 `daemon.json` 中的 DNS 失败时明确告警：此前静默忽略，
+  宿主 DNS 已还原但之后新建的容器仍继承旧 DNS 服务器。
 - `mirror.sh --restore` 复用 `restore_latest` 安全原语：原本地实现先 `rm -rf`
   `/etc/yum.repos.d` 等路径再 `mv`，失败会直接丢掉系统源目录；现在目录改名替换、
   失败回滚旧目录。

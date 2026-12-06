@@ -349,6 +349,12 @@ has site-sync.sh 'restore_backup' && ok "site-sync 失败自动回滚" || bad "s
 has site-sync.sh 'tar -tzf "$BK_FILE"' && ok "site-sync 备份创建后校验" || bad "site-sync 备份未校验"
 has site-sync.sh 'RESTORE_TMP\|restore_tmp' && ok "site-sync 回滚先解压到临时目录" || bad "site-sync 回滚仍先清空目标"
 has site-sync.sh "--exclude='.well-known/'" && ok "site-sync 保留 .well-known" || bad "site-sync 未保留 .well-known"
+grep -Fq "! -name '.git'" "$ROOT/site-sync.sh" \
+  && ok "site-sync 无 rsync 兜底同样保留 .git" || bad "无 rsync 时会清空站点 .git（与 rsync 分支不一致）"
+has upgrade.sh '_kb=0' \
+  && ok "upgrade 数据量统计对 du 失败容错" || bad "du 失败会让升级算术报错并中止"
+has tools/doctor.sh '_kb=0' \
+  && ok "doctor 数据量统计对 du 失败容错" || bad "du 失败会让巡检输出算术错误"
 has Makefile '^site-sync:' && ok "Makefile 提供 site-sync 目标" || bad "Makefile 缺 site-sync 目标"
 if out="$("$ROOT/site-sync.sh" --target=/etc/ssl 2>&1)"; then
   bad "site-sync 允许发布到系统子目录"

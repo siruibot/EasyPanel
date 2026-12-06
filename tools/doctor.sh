@@ -195,7 +195,12 @@ fi
 sec "磁盘余量"
 DATA_KB=0
 for d in data/kangle data/mysql data/homeftp data/acme; do
-  [[ -d "$d" ]] && DATA_KB=$((DATA_KB + $(du -sk "$d" | awk '{print $1}')))
+  [[ -d "$d" ]] || continue
+  # du 失败时输出为空，直接塞进算术会打印 "syntax error in expression"，
+  # 让只读巡检报告出现莫名其妙的报错；按 0 处理即可（余量检查会因此偏保守）。
+  _kb="$(du -sk "$d" 2>/dev/null | awk '{print $1}' || true)"
+  [[ "$_kb" =~ ^[0-9]+$ ]] || _kb=0
+  DATA_KB=$((DATA_KB + _kb))
 done
 AVAIL_KB="$(df -Pk . | awk 'NR==2{print $4}')"
 if [[ "$AVAIL_KB" =~ ^[0-9]+$ ]]; then

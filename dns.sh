@@ -382,8 +382,13 @@ do_restore() {
       && ok "已重启 systemd-resolved 使还原生效" \
       || warn "systemd-resolved 重启失败，请手动执行: systemctl restart systemd-resolved"
   fi
-  daemon_json_del "dns" >/dev/null 2>&1 || true
-  daemon_json_del "dns-opts" >/dev/null 2>&1 || true
+  # 注意：daemon.json 清理失败（缺 jq/python3 或写入失败）不能只是一带而过——
+  # 否则宿主 DNS 已还原，但之后新建的容器仍会继承被移除的 DNS 服务器。
+  _dns_cleanup_failed=0
+  daemon_json_del "dns" >/dev/null 2>&1 || _dns_cleanup_failed=1
+  daemon_json_del "dns-opts" >/dev/null 2>&1 || _dns_cleanup_failed=1
+  [[ "$_dns_cleanup_failed" -eq 0 ]] \
+    || warn "daemon.json 的 DNS 配置未能移除（缺少 jq/python3 或写入失败），请手动清理"
   rm -f "$STATE_FILE" 2>/dev/null || true
   [[ "$NO_RESTART" -eq 0 ]] && consume_restart_docker
   ok "还原完成"

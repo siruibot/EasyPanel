@@ -246,7 +246,12 @@ NEW_SHORT="$(git rev-parse --short HEAD)"
 if [[ "$DO_BACKUP" -eq 1 ]]; then
   DATA_KB=0
   for d in data/kangle data/mysql data/homeftp data/acme; do
-    [[ -d "$d" ]] && DATA_KB=$((DATA_KB + $(du -sk "$d" | awk '{print $1}')))
+    [[ -d "$d" ]] || continue
+    # du 失败（权限 / 挂载异常）时输出为空，直接参与算术会让 set -e 下的
+    # 升级以「syntax error in expression」中止；按 0 处理并交由后续磁盘检查兜底。
+    _kb="$(du -sk "$d" 2>/dev/null | awk '{print $1}' || true)"
+    [[ "$_kb" =~ ^[0-9]+$ ]] || _kb=0
+    DATA_KB=$((DATA_KB + _kb))
   done
   AVAIL_KB="$(df -Pk . | awk 'NR==2{print $4}')"
   NEED_KB=$((DATA_KB * 12 / 10))
