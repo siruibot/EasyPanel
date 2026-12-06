@@ -223,6 +223,12 @@
 - 固定基础镜像小版本：`centos:7.9.2009`、`mysql:8.0`。
 
 ### Fixed
+- 用户端布局 `top()` 直接读取 `$_SESSION['user'][$vhost]` / `quota`：用户直接打开
+  子页面（未先访问首页）时 PHP 8 会抛未定义下标告警；现缺失时回落到数据库 /
+  空数组，并对 `port` 判空。首页多余的 `quota` 会话读取一并移除。
+- 管理端节点检测接口把请求参数 `node` 原样拼进 XML 属性，含单引号即可截断
+  属性并注入；现用 `htmlspecialchars(ENT_QUOTES|ENT_XML1)` 转义，`whm/db/sqlsrv`
+  缺键按 0 处理。管理首页 `setup_wizard` 改为 `!empty` 读取，消除未定义键告警。
 - 防 SQL 注入页存在两个 `id='msg'`，备份页两个 `id='passwd'`（同一分支内同时
   渲染），属重复 ID；脚本只会命中第一个元素，已分别去重。
 - 后台首页 DNS 状态与服务状态共用 `#localhost`：`checkBind` 先写入 DNS 徽标，

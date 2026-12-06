@@ -444,6 +444,19 @@ grep -Fq 'FILTER_FLAG_IPV6' "$BANIP_CTL" \
 grep -Fq '0 < $expire ? $expire : 0' "$BANIP_CTL" \
   && ok "banip 永久封禁过期时间归一为 0" || bad "banip 过期时间仍可能为负"
 
+# ── 控制器会话 / 输出健壮性 ──────────────────────────────
+grep -Fq "!empty(\$_SESSION['setup_wizard'])" "$ROOT/data/kangle/nodewww/webftp/admin/control/index.ctl.php" \
+  && ok "安装向导状态读取不告警" || bad "安装向导状态可能未定义就读取"
+has data/kangle/nodewww/webftp/admin/control/nodes.ctl.php 'ENT_XML1' \
+  && ok "节点检测 XML 对节点名转义" || bad "节点名可能注入 XML 属性"
+if grep -Fq "\$quota = \$_SESSION['quota'][\$vhost];" "$ROOT/data/kangle/nodewww/webftp/vhost/control/index.ctl.php"; then
+  bad "用户首页仍直接读取未定义的 quota 会话键"
+else
+  ok "用户首页 quota 读取有兜底"
+fi
+grep -Fq "isset(\$_SESSION['user'][\$vhost])" "$ROOT/data/kangle/nodewww/webftp/vhost/control/index.ctl.php" \
+  && ok "用户布局对会话缺失有回落" || bad "用户布局会话缺失会告警"
+
 # ── 模板元素 ID 唯一性 ──────────────────────────────────
 if [[ "$(grep -c "id='msg'" "$ROOT/data/kangle/nodewww/webftp/vhost/view/default/antisql/antisqlfrom.html" 2>/dev/null || true)" -ne 1 ]]; then
   bad "防 SQL 注入页存在重复 #msg"

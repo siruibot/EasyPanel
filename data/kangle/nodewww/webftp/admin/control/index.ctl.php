@@ -91,7 +91,7 @@ class IndexControl extends Control
 
 	public function main()
 	{
-		if ($_SESSION['setup_wizard'] == 1) {
+		if (!empty($_SESSION['setup_wizard'])) {
 			header('Location: ?c=nodes&a=editForm&name=localhost');
 			exit();
 		}

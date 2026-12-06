@@ -92,10 +92,15 @@ class NodesControl extends Control
 		}
 
 		header('Content-Type: text/xml; charset=utf-8');
+		/* node 来自请求参数，必须转义后再拼进 XML 属性，避免引号截断 / XML 注入；
+		 * whm/db/sqlsrv 缺键时按 0 处理，避免 PHP 8 未定义键告警。 */
+		$node_xml = htmlspecialchars($node, ENT_QUOTES | ENT_XML1, 'UTF-8');
+		$whm = isset($result['whm']) ? intval($result['whm']) : 0;
+		$db = isset($result['db']) ? intval($result['db']) : 0;
+		$sqlsrv = isset($result['sqlsrv']) ? intval($result['sqlsrv']) : 0;
 		$str = '<?xml version="1.0" encoding="utf-8"?>';
-		$str .= '<result node=\'' . $node . '\' whm=\'';
-		$str .= $result['whm'];
-		$str .= '\' db=\'' . $result['db'] . '\' sqlsrv=\'' . $result['sqlsrv'] . '\'/>';
+		$str .= '<result node=\'' . $node_xml . '\' whm=\'' . $whm
+			. '\' db=\'' . $db . '\' sqlsrv=\'' . $sqlsrv . '\'/>';
 		return $str;
 	}
 

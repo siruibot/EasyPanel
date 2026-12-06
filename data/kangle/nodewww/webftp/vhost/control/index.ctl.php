@@ -111,15 +111,23 @@ class IndexControl extends Control
 	{
 		$vhost = getRole('vhost');
 		$this->assign('vhost', $vhost);
-		$user = $_SESSION['user'][$vhost];
-		$node = $user['node'];
-		$hasEnv = apicall('tplenv', 'hasEnv', array($user['templete'], $user['subtemplete']));
+		/* 用户可能直接打开子页面（未先经过首页），此时会话里还没有 user/quota，
+		 * 直接下标访问在 PHP 8 会告警；缺失时回落到数据库 / 空数组。 */
+		$user = isset($_SESSION['user'][$vhost]) && is_array($_SESSION['user'][$vhost])
+			? $_SESSION['user'][$vhost] : daocall('vhost', 'getVhost', array($vhost));
+
+		if (!is_array($user)) {
+			$user = array();
+		}
+
+		$node = isset($user['node']) ? $user['node'] : 'localhost';
+		$hasEnv = apicall('tplenv', 'hasEnv', array(isset($user['templete']) ? $user['templete'] : '', isset($user['subtemplete']) ? $user['subtemplete'] : ''));
 		$this->_tpl->assign('hasEnv', $hasEnv);
 		$webftp_url = '?c=index&a=webftp';
 		$this->assign('webftp_url', $webftp_url);
-		$quota = $_SESSION['quota'][$vhost];
+		$quota = isset($_SESSION['quota'][$vhost]) ? $_SESSION['quota'][$vhost] : array();
 		$ssl = 0;
-		if (strchr($user['port'], 's')) {
+		if (isset($user['port']) && strchr($user['port'], 's')) {
 			$ssl = 1;
 		}
 		$this->_tpl->assign('ssl', $ssl);
@@ -147,7 +155,7 @@ class IndexControl extends Control
 		$admin = getRole('admin');
 		$user = daocall('vhost', 'getVhost', array($vhost));
 		$vhost_domain = daocall('setting', 'get', array('vhost_domain'));
-		$quota = $_SESSION['quota'][$vhost];
+		$quota = array();
 
 		if ($vhost_domain) {
 			$this->_tpl->assign('vhost_domain', $vhost_domain);
