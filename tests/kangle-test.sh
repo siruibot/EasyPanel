@@ -1434,6 +1434,14 @@ grep -Fq '[ ! -x /root/.acme.sh/acme.sh ]' "$ROOT/kangle/entrypoint.sh" \
   && ok "入口脚本按可执行文件判定 acme 未装（可自愈半装状态）" \
   || bad "acme 半装（有目录无二进制）后永不重装，续期持续失败"
 
+grep -Fq '无法写入重置 SQL' "$ROOT/lib/mysql.sh" \
+  && ok "重置 SQL 写入失败会拉回常驻 MySQL" \
+  || bad "重置 SQL 写失败时 set -e 直接退出，数据库持续停机"
+
+grep -Fq '常驻 MySQL 容器未能启动，数据库当前不可用' "$ROOT/lib/mysql.sh" \
+  && ok "常驻 MySQL 启动失败不再误报口令问题" \
+  || bad "容器未启动仍报「口令仍无法连接」，误导排查方向"
+
 grep -Fq 'php simplexml extension unavailable' "$ROOT/kangle/healthcheck.sh" \
   && ok "健康检查区分 simplexml 缺失与 XML 损坏" \
   || bad "缺 simplexml 时误报 config.xml 损坏，触发无意义重启"

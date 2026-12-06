@@ -89,7 +89,9 @@ mysql_ensure_root_password() {
   # 文件 644：容器内 mysql 用户可读，同机普通用户又无法枚举到随机文件名。
   chmod 711 "$reset_dir" 2>/dev/null || true
   esc="$(sql_escape "$pass")"
-  cat >"$reset_sql" <<SQL
+  # 写失败（磁盘满/权限）时脚本处于 set -e，若不拦截会直接退出，
+  # 而此时常驻 mysql8 已被 stop —— 数据库会一直停机。必须清理并拉回常驻容器。
+  if ! cat >"$reset_sql" <<SQL
 ALTER USER 'root'@'localhost' IDENTIFIED WITH mysql_native_password BY '$esc';
 CREATE USER IF NOT EXISTS 'root'@'%' IDENTIFIED WITH mysql_native_password BY '$esc';
 GRANT ALL PRIVILEGES ON *.* TO 'root'@'%' WITH GRANT OPTION;
@@ -100,6 +102,12 @@ ALTER USER 'easypanel'@'%' IDENTIFIED WITH mysql_native_password BY '$esc';
 GRANT ALL PRIVILEGES ON *.* TO 'easypanel'@'%' WITH GRANT OPTION;
 FLUSH PRIVILEGES;
 SQL
+  then
+    rm -rf "$reset_dir" 2>/dev/null || true
+    warn "无法写入重置 SQL（磁盘空间不足或权限异常），已中止口令重置"
+    mysql_resume_resident
+    return 1
+  fi
   chmod 644 "$reset_sql" 2>/dev/null || true
 
   # 重置实例必须复用本项目编排里的 MySQL 镜像：本仓库 mysql 服务是本地构建的
@@ -143,7 +151,12 @@ SQL
   fi
 
   # 按 compose 定义重启常驻 mysql8（已带 --mysql-native-password=ON）
-  mysql_resume_resident
+  # 启动失败时不能继续等 120 秒再报「口令仍无法连接」：那是误导，
+  # 实际是容器没起来，排查方向完全不同。
+  if ! mysql_resume_resident; then
+    warn "口令已重置，但常驻 MySQL 容器未能启动，数据库当前不可用"
+    return 1
+  fi
   for i in $(seq 1 60); do
     if mysql_probe "$pass" mysql8; then
       ok "MySQL root 口令已重置为 .env 口令"

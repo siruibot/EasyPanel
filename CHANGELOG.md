@@ -12,6 +12,12 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
+- `lib/mysql.sh` 重置 SQL 写失败不再让数据库持续停机：写入临时 `reset.sql` 失败时
+  脚本处于 `set -e` 会直接退出，而常驻 `mysql8` 已被 stop；现捕获失败、清理临时目录
+  并调用 `mysql_resume_resident` 拉回常驻容器。
+- `lib/mysql.sh` 口令重置后常驻容器启动失败不再误报为口令问题：原实现忽略
+  `mysql_resume_resident` 返回值，空等 120 秒后提示「口令仍无法连接」；现直接
+  告警「容器未能启动，数据库当前不可用」。
 - `backup.api.php` 远程上传失败不再被当作成功：`remotePush()` 返回值原先被丢弃，
   `backup_save_place=r` 时远程是唯一副本，推送失败仍打印 `success`；现计入失败数。
 - `remotestorage.api.php` 远程备份 cron 校验 `fwrite` 写入字节数与 `fclose`：
