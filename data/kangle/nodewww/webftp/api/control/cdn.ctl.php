@@ -256,9 +256,15 @@ class CdnControl extends Control
 		$access = base64_decode($_REQUEST['access']);
 		$fp = fopen($acess_dir . $xmlfilename, 'wt');
 
-		if ($fp) {
-			fwrite($fp, $access);
-			fclose($fp);
+		if (!$fp) {
+			whm_return(500, array('error' => '无法写入 CDN 访问配置'));
+		}
+
+		// 磁盘满时 fwrite 只返回已写字节数；原实现忽略短写，残缺规则照样上线，
+		// 本函数继续建库并返回成功，CDN 会以错误策略对外服务。
+		if (fwrite($fp, $access) !== strlen($access) || !fclose($fp)) {
+			@unlink($acess_dir . $xmlfilename);
+			whm_return(500, array('error' => 'CDN 访问配置写入不完整'));
 		}
 
 		global $default_db;

@@ -313,17 +313,24 @@ class DnsControl extends Control
 					whm_return(500);
 				}
 
-				fwrite($fp, $info['ip']);
-				fclose($fp);
+				// 磁盘满时 fwrite 返回已写字节数而非 false；原实现忽略返回值，
+				// 残缺 IP 配置经 rename 上位后仍报同步成功，解析记录指向错误地址。
+				if (fwrite($fp, $info['ip']) !== strlen($info['ip']) || !fclose($fp)) {
+					@unlink($ip_tmp_file);
+					whm_return(500);
+				}
+
 				$check = apicall('bind', 'checkConf', array($ip_tmp_file));
 
 				if ($check !== true) {
+					@unlink($ip_tmp_file);
 					whm_return(500);
 				}
 
 				@unlink($this->ip_file);
 
 				if (!rename($ip_tmp_file, $this->ip_file)) {
+					@unlink($ip_tmp_file);
 					whm_return(500);
 				}
 			}
@@ -334,8 +341,11 @@ class DnsControl extends Control
 					whm_return(500);
 				}
 
-				fwrite($fp, $info['ip']);
-				fclose($fp);
+				// 同上：短写必须删掉残缺文件并如实返回失败，否则 bindInit 用坏配置报成功。
+				if (fwrite($fp, $info['ip']) !== strlen($info['ip']) || !fclose($fp)) {
+					@unlink($this->ip_file);
+					whm_return(500);
+				}
 			}
 		}
 

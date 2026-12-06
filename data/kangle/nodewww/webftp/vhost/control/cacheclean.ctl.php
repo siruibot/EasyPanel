@@ -5,10 +5,18 @@ class CachecleanControl extends Control
 	public function cachecleanFrom()
 	{
 		$list = daocall('vhostinfo', 'getDomain', array(getRole('vhost')));
-		foreach ($list as $domain) {
-			if(strpos($domain['name'],'.') && strpos($domain['name'],'*')===false)
-				$li[] = $domain['name'];
+		$li = array();
+
+		// getDomain 在无记录或查询失败时返回 false / null，直接 foreach 在 PHP 8
+		// 会告警，且未初始化的 $li 传给模板触发未定义变量。
+		if (is_array($list)) {
+			foreach ($list as $domain) {
+				if (strpos($domain['name'], '.') && strpos($domain['name'], '*') === false) {
+					$li[] = $domain['name'];
+				}
+			}
 		}
+
 		$this->_tpl->assign('list', $li);
 		return $this->_tpl->fetch('cacheclean/cachecleanfrom.html');
 	}

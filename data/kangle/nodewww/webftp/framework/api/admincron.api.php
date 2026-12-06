@@ -330,10 +330,14 @@ class AdmincronAPI extends API
 			$this->appendLog($logfile, "未知的任务类型，已跳过\n");
 		}
 
-		daocall('admincron', 'updateById', array($id, array(
+		// 状态写回失败不能静默：任务已实际执行，但面板「上次运行/状态」会永远停在
+		// 旧值，用户会误以为任务从未运行。写回失败至少要在任务日志里留痕。
+		if (!daocall('admincron', 'updateById', array($id, array(
 		'last_run' => time(),
 		'last_status' => $ok ? 1 : 2
-		)));
+		)))) {
+			$this->appendLog($logfile, '[' . date('Y-m-d H:i:s') . "] 执行状态写入数据库失败，面板显示的上次运行时间/状态可能不准\n");
+		}
 
 		if ($lock) {
 			flock($lock, LOCK_UN);

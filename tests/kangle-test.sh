@@ -1756,6 +1756,22 @@ grep -Fq 'PHP 版本已切换，但站点旧版 PHP 配置删除失败' "$ROOT/d
   && ok "切换 PHP 版本先改版本再清理旧 ini，并回读删除结果" \
   || bad "phpset.ctl.php change() 仍先删 ini 且忽略 unlink 失败"
 
+grep -Fq '残缺 IP 配置经 rename 上位后仍报同步成功' "$ROOT/data/kangle/nodewww/webftp/api/control/dns.ctl.php" \
+  && ok "IP 配置短写时不再上报 DNS 同步成功" \
+  || bad "dns sync_init 仍忽略 IP 文件短写"
+
+grep -Fq 'CDN 访问配置写入不完整' "$ROOT/data/kangle/nodewww/webftp/api/control/cdn.ctl.php" \
+  && ok "CDN 访问配置写入失败时返回错误而非继续同步" \
+  || bad "sync_vhost_cdn 仍忽略访问配置写入结果"
+
+grep -Fq '执行状态写入数据库失败' "$ROOT/data/kangle/nodewww/webftp/framework/api/admincron.api.php" \
+  && ok "计划任务执行状态写回失败会在任务日志留痕" \
+  || bad "admincron run() 仍忽略 updateById 结果"
+
+grep -Fq 'getDomain 在无记录或查询失败时返回 false / null' "$ROOT/data/kangle/nodewww/webftp/vhost/control/cacheclean.ctl.php" \
+  && ok "缓存清理域名列表为空时不再对 false 做 foreach" \
+  || bad "cachecleanFrom 仍直接 foreach 可能为 false 的返回值"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

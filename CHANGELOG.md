@@ -12,6 +12,19 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
+- `api/control/dns.ctl.php` DNS 同步写入 IP 配置校验长度：磁盘满时 `fwrite`
+  返回已写字节数而非 `false`，原实现直接 `fclose`，半截 `ip.conf`（临时文件
+  分支还会先经 `checkConf` 再 `rename` 上位）后仍返回同步成功，解析记录会指向
+  错误地址；现短写即删除残片并返回 500，`checkConf` / `rename` 失败也清理临时文件。
+- `api/control/cdn.ctl.php` CDN 同步写访问配置校验长度：`fopen` 失败原先被
+  `if ($fp)` 静默跳过，短写也照常继续建库并返回成功，CDN 会以残缺规则对外服务；
+  现打开失败 / 写入不完整均删除残片并返回 500。
+- `admincron.api.php` `run()` 检查执行状态写回结果：`updateById` 失败时原先
+  完全不感知，任务已执行但面板「上次运行 / 状态」永远停在旧值；现写回失败会在
+  任务日志追加「执行状态写入数据库失败」留痕。
+- `vhost/control/cacheclean.ctl.php` `cachecleanFrom()` 兼容空域名列表：
+  `getDomain` 在无记录或查询失败时返回 `false` / `null`，直接 `foreach` 在 PHP 8
+  会告警，且未初始化的 `$li` 传给模板触发未定义变量；现先判 `is_array` 并初始化。
 - `filemanager.api.php` 编辑器保存校验写入字节数：磁盘满 / 配额超限时
   `file_put_contents` 返回实际写入字节数而不是 `false`，原实现只判 `false`，
   截断文件仍提示「已保存」，随后面板读到残缺内容；现不完整即报错并回报字节数。
