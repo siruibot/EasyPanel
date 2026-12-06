@@ -21,6 +21,9 @@ class HealthControl extends Control
 		if (isset($_REQUEST['success']) && $_REQUEST['success'] == 1) {
 			$this->_tpl->assign('msg', '操作成功');
 		}
+		else if (isset($_REQUEST['error']) && $_REQUEST['error'] == 1) {
+			$this->_tpl->assign('msg', '保存失败：数据库写入异常，设置未生效');
+		}
 
 		$list = daocall('healthnode', 'listAll', array());
 		$events = daocall('healthnode', 'listEvents', array(30));
@@ -189,8 +192,15 @@ class HealthControl extends Control
 	{
 		$auto = isset($_REQUEST['auto_del']) && intval($_REQUEST['auto_del']) === 1 ? 1 : 0;
 		$notify = isset($_REQUEST['notify']) && intval($_REQUEST['notify']) === 0 ? 0 : 1;
-		daocall('setting', 'add', array('healthprobe_auto_del', $auto));
-		daocall('setting', 'add', array('healthprobe_notify', $notify));
+
+		// 原实现不检查写入结果，数据库异常时仍跳转 success=1，健康探测选项实际未保存。
+		if (!daocall('setting', 'add', array('healthprobe_auto_del', $auto))
+			|| !daocall('setting', 'add', array('healthprobe_notify', $notify))) {
+			audit('health', 'saveSettings', '-', 'error', array('auto_del' => $auto, 'notify' => $notify));
+			header('Location:?c=health&a=index&error=1');
+			exit();
+		}
+
 		audit('health', 'saveSettings', '-', 'success', array('auto_del' => $auto, 'notify' => $notify));
 		header('Location:?c=health&a=index&success=1');
 		exit();

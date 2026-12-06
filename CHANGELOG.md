@@ -12,6 +12,13 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
+- `admin/control/security.ctl.php` `add()` 逐项检查 6 个安全设置写入结果：原实现
+  全部忽略，数据库异常时仍提示「更新设置成功」，登录 IP 白名单 / 验证码设置实际
+  未生效；现失败返回具体设置名并提示。
+- `admin/control/health.ctl.php` `saveSettings()` 检查健康探测选项写入结果，失败
+  记录 error 审计并提示「设置未生效」，不再跳转成功页。
+- `admin/control/access.ctl.php` `emptyFilter()` 检查关键字清空结果：删除异常时
+  原实现仍卸载访问链并跳转，旧关键字下次会被重建；现如实报错（0 行不影响）。
 - `api/control/da.ctl.php` `CMD_API_ACCOUNT_USER()` 检查 `addVhost` 结果：原实现
   无条件返回 `error=0 created successfully`，建站失败（重名/库异常/磁盘满）时
   外部计费或迁移系统会误以为账号已创建；现返回 `error=1`。

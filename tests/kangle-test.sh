@@ -1879,6 +1879,18 @@ grep -Fq '创建站点失败' "$ROOT/data/kangle/nodewww/webftp/api/control/da.c
   && ok "DA 建站接口校验 addVhost 结果" \
   || bad "CMD_API_ACCOUNT_USER 仍无条件返回创建成功"
 
+grep -Fq '保存安全设置失败' "$ROOT/data/kangle/nodewww/webftp/admin/control/security.ctl.php" \
+  && ok "安全设置保存失败不再提示成功" \
+  || bad "security add 仍忽略 daocall 结果"
+
+grep -Fq '数据库写入异常，设置未生效' "$ROOT/data/kangle/nodewww/webftp/admin/control/health.ctl.php" \
+  && ok "健康探测选项保存失败会如实提示" \
+  || bad "health saveSettings 仍忽略写入结果"
+
+grep -Fq '清空失败：过滤关键字删除异常' "$ROOT/data/kangle/nodewww/webftp/admin/control/access.ctl.php" \
+  && ok "响应过滤清空失败不再静默跳转" \
+  || bad "emptyFilter 仍忽略 filter clear 结果"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

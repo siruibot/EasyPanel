@@ -10,6 +10,9 @@ class SecurityControl extends Control
 		if ($_REQUEST['success'] == 1) {
 			$this->_tpl->assign('msg', '更新设置成功');
 		}
+		else if (!empty($_REQUEST['error'])) {
+			$this->_tpl->assign('msg', '保存安全设置失败：' . htmlspecialchars(strval($_REQUEST['error'])) . '（数据库写入异常）');
+		}
 
 		if (!function_exists('imageCreate')) {
 			$this->_tpl->assign('msg', 'php的gd扩展未打开,不能使用图片码验证功能');
@@ -25,12 +28,24 @@ class SecurityControl extends Control
 	 */
 	public function add()
 	{
-		daocall('setting', 'add', array('allow_login_ip', trim($_REQUEST['allow_login_ip'])));
-		daocall('setting', 'add', array('allow_login_time', trim($_REQUEST['allow_login_time'])));
-		daocall('setting', 'add', array('admin_login_img', trim($_REQUEST['admin_login_img'])));
-		daocall('setting', 'add', array('admin_login_img_sum', trim($_REQUEST['admin_login_img_sum'])));
-		daocall('setting', 'add', array('vhost_login_img', trim($_REQUEST['vhost_login_img'])));
-		daocall('setting', 'add', array('vhost_login_img_sum', trim($_REQUEST['vhost_login_img_sum'])));
+		$settings = array(
+			'allow_login_ip' => trim($_REQUEST['allow_login_ip']),
+			'allow_login_time' => trim($_REQUEST['allow_login_time']),
+			'admin_login_img' => trim($_REQUEST['admin_login_img']),
+			'admin_login_img_sum' => trim($_REQUEST['admin_login_img_sum']),
+			'vhost_login_img' => trim($_REQUEST['vhost_login_img']),
+			'vhost_login_img_sum' => trim($_REQUEST['vhost_login_img_sum']),
+		);
+
+		// 逐项检查写入结果：原实现忽略全部 daocall 返回值，数据库异常时仍提示
+		// 「更新设置成功」，登录 IP 白名单 / 验证码等安全设置实际未生效。
+		foreach ($settings as $name => $value) {
+			if (!daocall('setting', 'add', array($name, $value))) {
+				header('Location:?c=security&a=addFrom&error=' . rawurlencode($name));
+				exit();
+			}
+		}
+
 		header('Location:?c=security&a=addFrom&success=1');
 		exit();
 	}

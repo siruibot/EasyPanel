@@ -52,7 +52,13 @@ class AccessControl extends Control
 
 	public function emptyFilter()
 	{
-		daocall('filter', 'clear');
+		// 清空关键字失败时原实现仍删除访问链并跳转，用户以为已清空，但旧关键字
+		// 仍在库中，下次编辑会重建过滤链；delData 返回 0 表示本来就没有记录，不算失败。
+		if (daocall('filter', 'clear') === false) {
+			$this->assign('msg', '清空失败：过滤关键字删除异常');
+			return $this->fetch('msg.html');
+		}
+
 		$access = new Access(null, 'response');
 		$access->emptyTable(BEGIN);
 		$access->emptyTable(DENY_FILTER_TABLE);
