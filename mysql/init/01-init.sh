@@ -5,9 +5,16 @@
 #       以兼容 kangle/easypanel 使用的旧版 PHP mysql 驱动。
 set -e
 
-PASS="${MYSQL_ROOT_PASSWORD:-kangle}"
-# SQL 字符串转义：口令可能含单引号，直接插值会破坏语句甚至造成注入
-PASS_SQL="${PASS//"'"/"''"}"
+# 官方镜像没有该变量时本就不会进入初始化阶段；这里显式失败，避免回落到
+# 弱口令 'kangle' 悄悄把 root 设成可猜测密码（自定义编排场景）。
+if [ -z "${MYSQL_ROOT_PASSWORD:-}" ]; then
+  echo "[init] MYSQL_ROOT_PASSWORD 未设置，拒绝以弱口令初始化 root" >&2
+  exit 1
+fi
+PASS="$MYSQL_ROOT_PASSWORD"
+# SQL 字符串转义：先处理反斜杠（MySQL 字面量里 \ 有转义语义），再把单引号翻倍
+PASS_SQL="${PASS//\\/\\\\}"
+PASS_SQL="${PASS_SQL//"'"/"''"}"
 
 MYSQL_PWD="$PASS" mysql -u root <<SQL
 -- root 本地与远程均改为 native 密码

@@ -120,6 +120,12 @@ has lib/bbr.sh 'MTU_PROBING=%s' \
   && ok "BBR 记录 mtu_probing 等附加键" || bad "BBR 回滚会残留优化参数"
 has lib/bbr.sh 'net.ipv4.tcp_slow_start_after_idle=$prev_ss' \
   && ok "BBR 回滚恢复 slow_start_after_idle" || bad "BBR 回滚未恢复 slow_start_after_idle"
+grep -Fq 'docker-compose.cdn.yml && -f install.sh && -f ep.sh' "$ROOT/install.sh" \
+  && ok "一键自举仅识别本仓库" || bad "自举会在其它项目目录误执行 install.sh"
+has mysql/init/01-init.sh 'MYSQL_ROOT_PASSWORD 未设置' \
+  && ok "MySQL 初始化不再回落弱口令" || bad "MySQL 初始化仍会写入弱口令 kangle"
+grep -Fq 'manual-backup-*.tar.gz' "$ROOT/Makefile" \
+  && ok "make backup 按 BACKUP_KEEP 轮转" || bad "make backup 会无限累积备份"
 
 # ── prune_backups：仅保留最近 N 份并清理 .sha256 ──
 bt="$(mktemp -d 2>/dev/null || echo /tmp/ep-prune-test)"

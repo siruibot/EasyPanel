@@ -86,12 +86,14 @@ REPO_URL="https://github.com/siruibot/EasyPanel.git"
 REPO_DIR="EasyPanel"
 
 _in_our_repo() {
-  [[ -f docker-compose.yml && -f install.sh ]] && return 0
+  # 仅凭 docker-compose.yml + install.sh 不足以证明是本仓库：在任意其它项目的
+  # 目录里运行官网一键命令时会误判「已在仓库内」，随后执行那个项目的 install.sh。
+  # 因此要求本仓库特有的文件组合（CDN 编排 + 统一控制面）同时存在。
+  [[ -f docker-compose.yml && -f docker-compose.cdn.yml && -f install.sh && -f ep.sh ]] && return 0
   git rev-parse --is-inside-work-tree >/dev/null 2>&1 || return 1
   local remote
   remote="$(git remote get-url origin 2>/dev/null || true)"
   if [[ "$remote" == *"siruibot/EasyPanel"* || "$remote" == *"kanglesoft/EasyPanel"* ]]; then return 0; fi
-  [[ -f docker-compose.yml && -f install.sh ]] && return 0
   return 1
 }
 

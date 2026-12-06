@@ -7,6 +7,14 @@
 ## [Unreleased]
 
 ### Fixed
+- `install.sh` 一键自举收紧仓库识别：原先只要当前目录同时有 `docker-compose.yml`
+  与 `install.sh` 就认定「已在本仓库」，在任意其它项目目录运行官网一键命令时会直接
+  `exec ./install.sh` 执行那个项目的安装脚本；现在要求本仓库特有的
+  `docker-compose.cdn.yml` + `ep.sh` 组合（或 origin 指向本仓库）。
+- `mysql/init/01-init.sh` 不再回落到弱口令 `kangle`：`MYSQL_ROOT_PASSWORD` 缺失时
+  显式失败；SQL 转义补上反斜杠处理，避免自定义口令中的 `\` 破坏字面量。
+- `make backup` 按 `BACKUP_KEEP` 轮转 `manual-backup-*`：原先手动备份只增不减，
+  长期定时执行会把磁盘占满，进而导致升级前备份失败。
 - `lib/bbr.sh` 回滚补全：优化时会写 `tcp_mtu_probing` / `tcp_slow_start_after_idle` /
   `tcp_notsent_lowat`，但 `--revert` 从未记录与恢复它们，回滚后仍残留优化值却提示
   「已回滚」；现在首次优化前一并保存，回滚时按数值恢复。

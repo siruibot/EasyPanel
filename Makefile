@@ -57,6 +57,13 @@ backup: ## 离线一致性备份（短暂停机 + 完整性校验）
 		else rm -f "$$f" "$$f.sha256"; echo "备份失败（未生成可用备份）"; rc=1; fi; \
 	fi; \
 	echo "恢复服务..."; $$dc $$files up -d || { echo "服务恢复失败，请手动执行: $$dc $$files up -d"; exit 1; }; \
+	if [ "$$rc" -eq 0 ]; then \
+		keep=$$(sed -n 's/^BACKUP_KEEP=//p' .env 2>/dev/null | tail -1 | tr -d '"' | tr -d '[:space:]'); \
+		case "$$keep" in ''|*[!0-9]*) keep=5;; esac; \
+		if [ "$$keep" -gt 0 ]; then \
+			ls -1t backups/manual-backup-*.tar.gz 2>/dev/null | tail -n +$$((keep + 1)) | while read -r old; do rm -f "$$old" "$$old.sha256"; done; \
+		fi; \
+	fi; \
 	if [ "$$rc" -ne 0 ]; then echo "make backup 失败：备份未完成，请检查磁盘空间与权限"; exit 1; fi
 
 lint: shellcheck php-lint php8-audit sql-audit exec-audit compose-config ## 全量静态校验
