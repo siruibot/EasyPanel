@@ -76,9 +76,9 @@ php-lint: ## 面板 PHP 语法检查
 
 compose-config: ## 校验两份 compose 编排可解析
 	@if command -v docker >/dev/null 2>&1 && docker compose version >/dev/null 2>&1; then \
-		[ -f .env ] || cp .env.example .env; \
-		docker compose -f docker-compose.yml config > /dev/null; \
-		docker compose -f docker-compose.cdn.yml config > /dev/null; \
+		envf=".env"; [ -f "$$envf" ] || envf=".env.example"; \
+		docker compose --env-file "$$envf" -f docker-compose.yml config > /dev/null; \
+		docker compose --env-file "$$envf" -f docker-compose.cdn.yml config > /dev/null; \
 		echo "compose 编排校验通过"; \
 	else echo "docker compose 不可用，已跳过"; fi
 

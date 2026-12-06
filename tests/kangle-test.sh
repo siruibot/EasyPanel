@@ -701,6 +701,14 @@ if [[ -n "$_ss" ]]; then
   rm -rf "$_ss"
 fi
 
+has install.sh '_reuse_pass_ok' \
+  && ok "重复安装拒绝沿用弱口令占位" || bad "重复安装可能沿用 .env.example 弱口令"
+grep -Fq 'cp .env.example .env' "$ROOT/Makefile" \
+  && bad "make compose-config 会生成 .env（弱口令占位）" \
+  || ok "make compose-config 不生成 .env"
+grep -Fq -- '--env-file "$$envf"' "$ROOT/Makefile" \
+  && ok "compose 校验使用 --env-file 不落地 .env" || bad "compose 校验未使用 --env-file"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

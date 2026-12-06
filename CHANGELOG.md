@@ -176,6 +176,10 @@
 - 固定基础镜像小版本：`centos:7.9.2009`、`mysql:8.0`。
 
 ### Fixed
+- `make lint` / `make test` 的 `compose-config` 目标会把 `.env.example` 复制成 `.env`
+  （口令占位 `kangle/kangle`）。与「重复安装沿用 .env」叠加后，在 CI / 开发机上跑过测试
+  再安装会直接把面板装成弱口令。现 compose 校验改用 `--env-file`、不再落地 `.env`；
+  `install.sh` 也只沿用长度 ≥8 且非示例占位的既有口令，弱口令会重新随机生成。
 - `site-sync.sh --check`（只读差异检查）也会被「目标非空且无 index.html 需 --force」拦截，
   与实际发布动作混在一起；现 `--force` 门槛只约束真正的发布，检查模式始终只读可用。
 - `mirror.sh` 对 RHEL 系换源失败用 `|| true` 吞掉（deb 系会告警），EOL 系统换源失败后

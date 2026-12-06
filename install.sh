@@ -180,6 +180,8 @@ SITE_SYNC_KEEP=3     # 站点发布备份保留份数
 
 # 记录「命令行是否显式指定」，供重复安装时决定是否沿用 .env 中的既有配置。
 INSTALL_MODE_SET=0
+KANGLE_PASS_SET=0
+MYSQL_PASS_SET=0
 AUTO_UPDATE_SET=0
 AUTO_UPDATE_TIME_SET=0
 BACKUP_KEEP_SET=0
@@ -195,8 +197,8 @@ while [[ $# -gt 0 ]]; do
     --security-firewall) SECURITY_APPLY=1; SECURITY_FIREWALL=1 ;;
     --no-fail2ban) SECURITY_FAIL2BAN=0 ;;
     --force-recreate) FORCE_RECREATE=1 ;;
-    --kangle-pass=*) KANGLE_PASS="${1#*=}" ;;
-    --mysql-pass=*)  MYSQL_PASS="${1#*=}" ;;
+    --kangle-pass=*) KANGLE_PASS="${1#*=}"; KANGLE_PASS_SET=1 ;;
+    --mysql-pass=*)  MYSQL_PASS="${1#*=}"; MYSQL_PASS_SET=1 ;;
     --easypanel-pass=*) EASYPANEL_PASS="${1#*=}" ;;
     --php-versions=*) PHP_VERSIONS="${1#*=}" ;;
     --mode=*) INSTALL_MODE="${1#*=}"; INSTALL_MODE_SET=1 ;;
@@ -229,8 +231,32 @@ if [[ -f "$PROJECT_DIR/.env" ]] && declare -F dotenv_get >/dev/null 2>&1; then
   ENV_EXISTING="$PROJECT_DIR/.env"
   log "检测到已有 .env：沿用现有口令与自动更新 / 站点发布配置（显式参数优先）"
 
-  [[ -n "$KANGLE_PASS" ]] || KANGLE_PASS="$(dotenv_get KANGLE_ADMIN_PASSWORD "$ENV_EXISTING" 2>/dev/null || true)"
-  [[ -n "$MYSQL_PASS" ]]  || MYSQL_PASS="$(dotenv_get MYSQL_ROOT_PASSWORD "$ENV_EXISTING" 2>/dev/null || true)"
+  # 只沿用看起来是真部署的强口令：历史上 `make lint` 的 compose-config 会把
+  # .env.example 复制成 .env（kangle/kangle 占位），若直接沿用会把面板装成弱口令。
+  _reuse_pass_ok() {
+    local p="$1"
+    [[ ${#p} -ge 8 ]] || return 1
+    case "$p" in
+      kangle|change-me|changeme|password|123456|admin) return 1 ;;
+    esac
+    return 0
+  }
+  if [[ "$KANGLE_PASS_SET" -eq 0 ]]; then
+    _reuse_p="$(dotenv_get KANGLE_ADMIN_PASSWORD "$ENV_EXISTING" 2>/dev/null || true)"
+    if [[ -n "$_reuse_p" ]] && _reuse_pass_ok "$_reuse_p"; then
+      KANGLE_PASS="$_reuse_p"
+    elif [[ -n "$_reuse_p" ]]; then
+      warn "已有 .env 中的面板口令过弱（示例占位或不足 8 位），将重新生成"
+    fi
+  fi
+  if [[ "$MYSQL_PASS_SET" -eq 0 ]]; then
+    _reuse_p="$(dotenv_get MYSQL_ROOT_PASSWORD "$ENV_EXISTING" 2>/dev/null || true)"
+    if [[ -n "$_reuse_p" ]] && _reuse_pass_ok "$_reuse_p"; then
+      MYSQL_PASS="$_reuse_p"
+    elif [[ -n "$_reuse_p" ]]; then
+      warn "已有 .env 中的 MySQL 口令过弱（示例占位或不足 8 位），将重新生成"
+    fi
+  fi
 
   if [[ "$INSTALL_MODE_SET" -eq 0 ]]; then
     _reuse_v="$(dotenv_get KANGLE_MODE "$ENV_EXISTING" 2>/dev/null || true)"
@@ -260,7 +286,7 @@ if [[ -f "$PROJECT_DIR/.env" ]] && declare -F dotenv_get >/dev/null 2>&1; then
     _reuse_v="$(dotenv_get SITE_SYNC_KEEP "$ENV_EXISTING" 2>/dev/null || true)"
     [[ "$_reuse_v" =~ ^[0-9]+$ ]] && SITE_SYNC_KEEP="$_reuse_v"
   fi
-  unset _reuse_v
+  unset _reuse_v _reuse_p
 fi
 
 # --mode 取值校验（越早失败越好，避免装到一半才发现模式非法）
