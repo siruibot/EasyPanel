@@ -101,10 +101,12 @@ fi
 # 非 root 时，systemd timer / cron 仍会残留并在卸载后继续拉代码、尝试重建容器。
 if command -v systemctl >/dev/null 2>&1; then
   systemctl disable --now easypanel-auto-update.timer >/dev/null 2>&1 || true
-  rm -f /etc/systemd/system/easypanel-auto-update.timer /etc/systemd/system/easypanel-auto-update.service
+  # /etc 只读时 rm 会失败：必须用 || true 兜底，否则 set -e 会直接中断整个卸载，
+  # 下面「回读并告警」的分支根本执行不到。
+  rm -f /etc/systemd/system/easypanel-auto-update.timer /etc/systemd/system/easypanel-auto-update.service 2>/dev/null || true
   systemctl daemon-reload >/dev/null 2>&1 || true
 fi
-rm -f /etc/cron.d/easypanel-auto-update
+rm -f /etc/cron.d/easypanel-auto-update 2>/dev/null || true
 # 回读调度文件删除结果：/etc/systemd 只读或权限异常时 rm 会静默失败，
 # 卸载后残留 timer / cron 仍会拉代码并尝试重建容器，而用户已看到「已移除自动更新」。
 UPDATE_SCHED_LEFT=0
@@ -166,7 +168,14 @@ else
 fi
 
 # ───────────────────────── 2) 停止并移除容器 / 网络 ─────────────────────────
-if [[ -n "$DC" ]]; then
+# Docker 守护进程未运行时，down / network ls / images 全部失败但退出码被兜底吞掉；
+# 若继续按「已移除」收尾，用户会以为容器与网络已清理，实际它们仍在（只是没启动）。
+DOCKER_DOWN=0
+if [[ -n "$DC" ]] && ! docker info >/dev/null 2>&1; then
+  DOCKER_DOWN=1
+  warn "Docker 守护进程未运行，跳过容器 / 网络 / 镜像清理（无法确认当前状态）；请启动 docker 后重试"
+fi
+if [[ -n "$DC" && "$DOCKER_DOWN" -eq 0 ]]; then
   log "停止并移除容器、网络（保留 bind 数据卷）..."
   $DC "${COMPOSE_ARGS[@]}" down --remove-orphans >/dev/null 2>&1 \
     || $DC down --remove-orphans >/dev/null 2>&1 \
@@ -342,13 +351,22 @@ echo
 echo "=================================================================="
 echo -e "  \033[1;32m卸载完成\033[0m"
 echo "=================================================================="
-echo "  容器 / 网络：$( [[ -n "$DC" ]] && echo '已移除' || echo '未清理（无 Docker）' )"
-# 镜像汇总必须反映真实结果：删除失败 / 无 Docker 时不能打印「已删除」。
+CONTAINER_SUMMARY="已移除"
+if [[ -z "$DC" ]]; then
+  CONTAINER_SUMMARY="未清理（无 Docker）"
+elif [[ "${DOCKER_DOWN:-0}" -eq 1 ]]; then
+  CONTAINER_SUMMARY="未清理（Docker 守护进程未运行）"
+  EXIT_CODE=1
+fi
+echo "  容器 / 网络：$CONTAINER_SUMMARY"
+# 镜像汇总必须反映真实结果：删除失败 / 无 Docker / Docker 未运行时不能打印「已删除」。
 IMAGE_SUMMARY="（已删除）"
 if [[ "$KEEP_IMAGES" -eq 1 ]]; then
   IMAGE_SUMMARY="（已保留）"
 elif [[ -z "$DC" ]]; then
   IMAGE_SUMMARY="（未清理：无 Docker）"
+elif [[ "${DOCKER_DOWN:-0}" -eq 1 ]]; then
+  IMAGE_SUMMARY="（未清理：Docker 守护进程未运行）"
 elif [[ "${IMAGE_DELETE_OK:-1}" -ne 1 ]]; then
   IMAGE_SUMMARY="（部分删除失败，请手动检查）"
 fi

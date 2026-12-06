@@ -23,11 +23,22 @@ _KANGLE_PANEL_LOADED=1
 # 不用 `tr | head`：pipefail 下 head 提前关闭会让 tr 收到 SIGPIPE（141），
 # 在不同 bash/发行版组合上偶发失败。这里分块读取并截断，行为稳定。
 genpass() {
-  local out="" chunk
+  local out="" chunk tries=0
   while (( ${#out} < 16 )); do
+    tries=$((tries + 1))
     chunk="$(LC_ALL=C tr -dc 'A-Za-z0-9' < /dev/urandom 2>/dev/null | head -c 32 || true)"
     out+="$chunk"
+    # /dev/urandom 不可读（只读设备 / 权限受限）时循环永远凑不满 16 位，
+    # 一键安装会直接卡死且没有任何输出；限制尝试次数后改用 openssl 兜底，
+    # 两者都不可用时 fail-closed，绝不返回空 / 弱口令。
+    if (( tries >= 10 )); then
+      break
+    fi
   done
+  if (( ${#out} < 16 )); then
+    out="$(openssl rand -hex 16 2>/dev/null || true)"
+    (( ${#out} >= 16 )) || die "无法生成随机口令（/dev/urandom 与 openssl 均不可用）"
+  fi
   printf '%s' "${out:0:16}"
 }
 

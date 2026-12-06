@@ -12,6 +12,12 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
+- `lib/panel.sh` 的 `genpass` 补尝试上限与 `openssl` 兜底：`/dev/urandom` 不可读时
+  原先会无限循环，一键安装直接卡死且无输出；两者都不可用时 fail-closed。
+- `uninstall.sh` 删除 systemd / cron 调度文件改为 `|| true` 兜底：`/etc` 只读时
+  原先 `set -e` 直接中断卸载，后面的「回读并告警」分支根本执行不到。
+- `uninstall.sh` 在 Docker 守护进程未运行时不再虚报「容器 / 网络已移除」：
+  原先 down / network ls 全失败但退出码被吞，汇总仍显示已清理并返回 0。
 - `lib/acme.sh` 续期任务注册回读容器 crontab：写入失败时原先仍打印「已就绪」，
   证书会在 90 天后静默过期；现在失败明确告警，`install.sh` 也不再被静默吞掉。
 - `lib/mysql.sh` 恢复常驻容器按真实状态上报：`up -d` / `docker start` 失败时

@@ -551,6 +551,12 @@ grep -Fq '常驻 MySQL 容器未能恢复运行' "$ROOT/lib/mysql.sh" \
 grep -Fq '文本降级不能只检查 kangle' "$ROOT/ep.sh" \
   && ok "缺 Python 时文本降级退出码含 MySQL 故障" \
   || bad "文本降级只看 kangle，MySQL 宕机仍返回 0"
+grep -Fq 'openssl rand -hex 16' "$ROOT/lib/panel.sh" \
+  && ok "genpass 在 /dev/urandom 不可用时不会死循环" \
+  || bad "urandom 不可读时生成口令可能无限循环"
+grep -Fq 'Docker 守护进程未运行，跳过容器 / 网络 / 镜像清理' "$ROOT/uninstall.sh" \
+  && ok "卸载在 Docker 未运行时不再虚报容器/网络已移除" \
+  || bad "docker-down 时仍报告容器与网络已移除"
 
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
