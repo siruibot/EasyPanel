@@ -178,6 +178,8 @@ has uninstall.sh 'docker.io' \
   && ok "purge-docker 覆盖发行版安装的 Docker" || bad "回退安装的 Docker 无法被卸载"
 has uninstall.sh '未完全卸载' \
   && ok "卸载结果按真实状态汇总" || bad "卸载汇总会虚报已卸载"
+grep -Fq "tr '[:upper:]' '[:lower:]'" "$ROOT/lib/common.sh" \
+  && ok "安装模式标记大小写不敏感" || bad "CDN 大写标记会回落 full 并拉起 MySQL"
 
 # ── prune_backups：仅保留最近 N 份并清理 .sha256 ──
 bt="$(mktemp -d 2>/dev/null || echo /tmp/ep-prune-test)"

@@ -526,10 +526,12 @@ MODE_FILE="${MODE_FILE:-.install_mode}"
 mode_detect() {
   local m=""
   if [[ -f "$MODE_FILE" ]]; then
-    m="$(tr -d '[:space:]' < "$MODE_FILE" 2>/dev/null || true)"
+    # 大小写归一：手工编辑 / Windows 编辑保留的 "CDN" 若按原样比较会回落 full，
+    # 升级时错误拉起 MySQL，属于数据可用性风险，故统一转小写。
+    m="$(tr -d '[:space:]' < "$MODE_FILE" 2>/dev/null | tr '[:upper:]' '[:lower:]' || true)"
   fi
   if [[ -z "$m" && -f .env ]]; then
-    m="$(dotenv_get KANGLE_MODE .env | tr -d '[:space:]')"
+    m="$(dotenv_get KANGLE_MODE .env | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')"
   fi
   case "$m" in
     full|cdn) printf '%s\n' "$m" ;;

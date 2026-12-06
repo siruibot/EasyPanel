@@ -36,7 +36,7 @@ backup: ## 离线一致性备份（短暂停机 + 完整性校验）
 	elif command -v docker-compose >/dev/null 2>&1; then dc="docker-compose"; \
 	else echo "未找到 docker compose"; exit 1; fi; \
 	co="docker-compose.yml"; \
-	if [ "$$(cat .install_mode 2>/dev/null | tr -d '[:space:]')" = "cdn" ]; then co="docker-compose.cdn.yml"; \
+	if [ "$$(cat .install_mode 2>/dev/null | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')" = "cdn" ]; then co="docker-compose.cdn.yml"; \
 	elif grep -qE '^[[:space:]]*KANGLE_MODE=cdn' .env 2>/dev/null; then co="docker-compose.cdn.yml"; fi; \
 	files="-f $$co"; \
 	if [ "$$co" = "docker-compose.yml" ] && [ -f docker-compose.override.yml ]; then files="$$files -f docker-compose.override.yml"; fi; \
