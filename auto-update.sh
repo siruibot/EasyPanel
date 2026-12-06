@@ -187,6 +187,10 @@ EOF
   else
     command -v crond >/dev/null 2>&1 || command -v cron >/dev/null 2>&1 \
       || warn "未检测到 cron，定时任务可能不会执行，请手动配置。"
+    # 部分最小化系统（容器 / 精简镜像）没有 /etc/cron.d，先补齐目录，
+    # 否则下面的重定向在 set -e 下直接失败，表现为「安装失败」却无明确原因。
+    [[ -d /etc/cron.d ]] || mkdir -p /etc/cron.d 2>/dev/null \
+      || die "无法创建 /etc/cron.d 目录"
     cat > "$CRON_FILE" <<EOF
 # EasyPanel 自动更新（由 auto-update.sh --install-schedule 生成）
 SHELL=/bin/sh

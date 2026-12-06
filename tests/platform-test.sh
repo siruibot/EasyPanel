@@ -65,6 +65,10 @@ rm -rf "$tmpd"
 has ep.sh 'autoupdate|auto-update)' && ok "ep.sh 提供 autoupdate 子命令" || bad "ep.sh 缺 autoupdate 子命令"
 has ep.sh 'dotenv_set AUTO_UPDATE 1' && ok "autoupdate on 持久化开关" || bad "autoupdate on 未写 .env"
 has ep.sh 'dotenv_set AUTO_UPDATE 0' && ok "autoupdate off 持久化开关" || bad "autoupdate off 未写 .env"
+has ep.sh 'AUTO_UPDATE=0，自动更新调度已移除' \
+  && ok "reconcile 关闭时移除调度" || bad "reconcile 关闭后仍保留调度"
+has auto-update.sh 'mkdir -p /etc/cron.d' \
+  && ok "cron.d 目录缺失时自动补齐" || bad "cron.d 缺失会安装失败"
 has lib/common.sh 'prune_backups()' && ok "common 提供备份保留原语" || bad "common 缺 prune_backups"
 has lib/common.sh 'git_fetch_timeout()' && ok "common 提供带超时 git fetch" || bad "common 缺 git_fetch_timeout"
 has auto-update.sh 'git_fetch_timeout --prune' && ok "auto-update 限制 fetch 时长" || bad "auto-update fetch 无超时"

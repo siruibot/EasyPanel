@@ -7,6 +7,11 @@
 ## [Unreleased]
 
 ### Fixed
+- `ep.sh reconcile` 在 `AUTO_UPDATE=0` 时会把已存在的自动更新调度一并移除：
+  此前只跳过安装，手动把 `.env` 改成 0 后定时任务仍会每天执行；现在关闭状态
+  同样收敛（非 root 场景安全跳过并提示）。
+- `auto-update.sh --install-schedule` 在 cron 模式先补齐 `/etc/cron.d`：精简镜像
+  缺少该目录时重定向写入会直接失败，现给出明确错误而不是静默安装失败。
 - Host 头注入加固：`SERVER_NAME` / `HTTP_HOST` 可被请求头影响，此前直接拼进
   phpMyAdmin / Kangle 后台链接、`gethostbyname()` 与域名解析提示。新增
   `ep_request_host()` 白名单过滤（常规域名 / IPv4 / `[IPv6]`），管理端、用户端

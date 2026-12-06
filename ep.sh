@@ -315,7 +315,18 @@ reconcile_cmd() {
       failed=$((failed + 1))
     fi
   else
-    ok "AUTO_UPDATE=0，跳过"
+    # 手动把 .env 改成 AUTO_UPDATE=0 后，reconcile 必须把已存在的调度移除，
+    # 否则「关了仍每天跑」；此前这里只跳过，未收敛到关闭状态。
+    if [[ "${EUID:-$(id -u)}" -eq 0 ]]; then
+      if "$ROOT/auto-update.sh" --remove-schedule >"$tmp/auto.log" 2>&1; then
+        ok "AUTO_UPDATE=0，自动更新调度已移除"
+      else
+        warn "自动更新调度移除失败，详见 $tmp/auto.log"
+        failed=$((failed + 1))
+      fi
+    else
+      ok "AUTO_UPDATE=0，跳过（非 root 无法移除系统调度）"
+    fi
   fi
 
   log "3/4 DNS 守护自愈（按历史配置重建）"
