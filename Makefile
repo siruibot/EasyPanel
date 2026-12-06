@@ -41,7 +41,13 @@ backup: ## 离线一致性备份（短暂停机 + 完整性校验）
 	files="-f $$co"; \
 	if [ "$$co" = "docker-compose.yml" ] && [ -f docker-compose.override.yml ]; then files="$$files -f docker-compose.override.yml"; fi; \
 	echo "短暂停机以获取一致性备份..."; \
-	$$dc $$files down --remove-orphans >/dev/null 2>&1 || true; \
+	if ! $$dc $$files down --remove-orphans >/dev/null 2>&1; then \
+		if [ -n "$$($$dc $$files ps -q 2>/dev/null)" ]; then \
+			echo "无法停止容器，已放弃备份（避免生成不一致快照）"; \
+			$$dc $$files up -d >/dev/null 2>&1 || true; \
+			exit 1; \
+		fi; \
+	fi; \
 	rc=0; \
 	targets=""; \
 	for d in data/kangle data/mysql data/homeftp data/acme; do \

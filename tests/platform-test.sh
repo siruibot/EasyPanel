@@ -193,6 +193,12 @@ if command -v python3 >/dev/null 2>&1; then
 fi
 
 # ── prune_backups：仅保留最近 N 份并清理 .sha256 ──
+has ep.sh '非 root 跳过调度安装' \
+  && ok "reconcile 非 root 不再把调度安装失败计入失败项" \
+  || bad "非 root reconcile 仍恒定报调度安装失败"
+has Makefile '避免生成不一致快照' \
+  && ok "make backup 停机失败时放弃快照" \
+  || bad "make backup 停机失败仍会产出不一致备份"
 bt="$(mktemp -d 2>/dev/null || echo /tmp/ep-prune-test)"
 mkdir -p "$bt"
 for i in 1 2 3; do

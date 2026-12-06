@@ -345,7 +345,12 @@ reconcile_cmd() {
 
   log "2/4 校准自动更新调度"
   if [[ "$(dotenv_get AUTO_UPDATE)" != "0" ]]; then
-    if "$ROOT/auto-update.sh" --install-schedule >"$tmp/auto.log" 2>&1; then
+    if [[ "${EUID:-$(id -u)}" -ne 0 ]]; then
+      # 非 root 无法写 /etc/systemd 或 /etc/cron.d；此前仍调用 --install-schedule，
+      # 必然失败并计入 failed，导致只读巡检类 reconcile 恒定返回失败。
+      # 与下一步 DNS 守护口径一致：明确跳过，不计失败。
+      ok "自动更新已开启，非 root 跳过调度安装（需 root）"
+    elif "$ROOT/auto-update.sh" --install-schedule >"$tmp/auto.log" 2>&1; then
       ok "自动更新定时任务已就绪"
     else
       warn "自动更新调度安装失败，详见 $tmp/auto.log"

@@ -12,6 +12,10 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
+- `make backup` 在 `docker compose down` 失败且容器仍在运行时，原先仍继续打包，
+  产出被标为「已校验」的不一致快照。现在检测到容器未停即放弃备份并恢复服务。
+- `ep.sh reconcile` 在非 root 下仍调用自动更新调度安装，必然失败并计入 failed，
+  使只读巡检恒定返回失败；现与 DNS 守护步骤一致，明确跳过且不计失败。
 - 安装模式识别改为大小写不敏感（`lib/common.sh` / `tools/doctor.sh` / `Makefile`）：
   手工或 Windows 编辑留下的 `CDN` 原样比较会回落 `full`，升级时错误拉起 MySQL；
   三处口径已统一为转小写后再判断。
