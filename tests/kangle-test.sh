@@ -1802,6 +1802,16 @@ grep -Fq 'writePermToken failed (disk/permission)' "$ROOT/data/kangle/nodewww/we
   && ok "续签 token 短写时删除残片并记日志" \
   || bad "writePermToken 仍忽略短写，残缺 token 留到续期才失败"
 
+for ctl in speed antisql anticc antiupload; do
+  grep -Fq "exit('设置失败')" "$ROOT/data/kangle/nodewww/webftp/vhost/control/$ctl.ctl.php" \
+    && ok "$ctl 开关链写入失败时不再提示成功" \
+    || bad "$ctl 开关仍忽略 addChain/delChain 结果"
+done
+
+grep -Fq '开关变成「点两次等于关闭」' "$ROOT/data/kangle/nodewww/webftp/vhost/control/antiupload.ctl.php" \
+  && ok "防上传开关补齐 break，重复开启不会反转" \
+  || bad "antiupload switch 仍缺 break 导致状态反转"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

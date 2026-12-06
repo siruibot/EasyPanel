@@ -131,22 +131,29 @@ class AntiuploadControl extends Control
 	{
 		$find_result = $this->access->findChain(BEGIN, UPLOAD_TABLE_NAME);
 		$status = intval($_REQUEST['status']);
+		$chain_ok = true;
 
+		// 原 case 0 缺少 break：已开启时再次调用会穿透到 case 1 把链删掉，
+		// 开关变成「点两次等于关闭」；同时 add/del 结果被忽略，失败仍提示成功。
 		switch ($status) {
 		case 0:
 			if ($find_result == false) {
-				$this->access->addChain(BEGIN, array('action' => ACTION, 'name' => UPLOAD_TABLE_NAME));
-				break;
+				$chain_ok = $this->access->addChain(BEGIN, array('action' => ACTION, 'name' => UPLOAD_TABLE_NAME));
 			}
+			break;
 
 		case 1:
 			if ($find_result != null) {
-				$this->access->delChainByName(BEGIN, UPLOAD_TABLE_NAME);
-				break;
+				$chain_ok = $this->access->delChainByName(BEGIN, UPLOAD_TABLE_NAME);
 			}
+			break;
 
 		default:
 			break;
+		}
+
+		if (!$chain_ok) {
+			exit('设置失败');
 		}
 
 		apicall('vhost', 'updateVhostSyncseq', array(getRole('vhost')));

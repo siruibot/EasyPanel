@@ -106,19 +106,25 @@ class AntisqlControl extends Control
 	public function antisqlCheckOn()
 	{
 		$status = intval($_REQUEST['status']);
+		$chain_ok = true;
 
 		switch ($status) {
 		case '1':
 			$arr = array('action' => ACTION, 'name' => SQL_TABLE_NAME);
-			$this->access->addChain(BEGIN, $arr);
+			// addChain 失败时原实现仍提示「成功」，防注入规则实际未生效。
+			$chain_ok = $this->access->addChain(BEGIN, $arr);
 			break;
 
 		case '2':
-			$this->access->delChainByName(BEGIN, SQL_TABLE_NAME);
+			$chain_ok = $this->access->delChainByName(BEGIN, SQL_TABLE_NAME);
 			break;
 
 		default:
 			break;
+		}
+
+		if (!$chain_ok) {
+			exit('设置失败');
 		}
 
 		apicall('vhost', 'updateVhostSyncseq', array(getRole('vhost')));

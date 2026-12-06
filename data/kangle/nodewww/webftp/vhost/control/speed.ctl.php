@@ -139,19 +139,25 @@ class SpeedControl extends Control
 	public function speedCheckOn()
 	{
 		$status = intval($_REQUEST['status']);
+		$chain_ok = true;
 
 		switch ($status) {
 		case '1':
 			$arr = array('action' => ACTION, 'name' => TABLENAME);
-			$this->access->addChain(BEGIN, $arr);
+			// addChain 失败时原实现仍提示「成功」，限速实际未启用。
+			$chain_ok = $this->access->addChain(BEGIN, $arr);
 			break;
 
 		case '2':
-			$this->access->delChainByName(BEGIN, TABLENAME);
+			$chain_ok = $this->access->delChainByName(BEGIN, TABLENAME);
 			break;
 
 		default:
 			break;
+		}
+
+		if (!$chain_ok) {
+			exit('设置失败');
 		}
 
 		apicall('vhost', 'updateVhostSyncseq', array(getRole('vhost')));

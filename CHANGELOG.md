@@ -12,6 +12,13 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
+- 安全功能开关检查链操作结果：`speed.ctl.php`（限速）、`antisql.ctl.php`（防注入）、
+  `anticc.ctl.php`（防 CC）、`antiupload.ctl.php`（防恶意上传）的开关原先忽略
+  `addChain` / `delChainByName` 返回值，链写入失败仍提示「成功」，防护实际未生效；
+  现失败返回「设置失败」。
+- `vhost/control/antiupload.ctl.php` `antiuploadStart()` 补齐 `switch` 的 `break`：
+  `case 0` 命中已开启分支时会穿透到 `case 1` 把链删掉，开关重复点击会反转状态；
+  现每个分支独立结束。
 - `api/control/cert.ctl.php` 部署证书校验 `ssl.crt` / `ssl.key` 写入长度：原实现只
   判 `file_put_contents === false`，磁盘满短写后仍更新 vhost 并返回成功，截断的
   证书让 443 TLS 握手失败；现长度不符即删除残片并如实失败。
