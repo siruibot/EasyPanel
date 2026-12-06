@@ -209,7 +209,12 @@ class ManynodeControl extends control
 	public function pageList()
 	{
 		if (isset($_REQUEST['local_cdn_name']) && is_scalar($_REQUEST['local_cdn_name']) && trim($_REQUEST['local_cdn_name']) !== '') {
-			daocall('setting', 'add', array('local_cdn_name', trim($_REQUEST['local_cdn_name'])));
+			// 原实现忽略写入结果：数据库异常时页面照常渲染列表，看起来已保存，
+			// 实际 local_cdn_name 仍是旧值，后续 add() 的「是否已设置主节点」判断
+			// 与同步标识都基于旧名称。
+			if (!daocall('setting', 'add', array('local_cdn_name', trim($_REQUEST['local_cdn_name'])))) {
+				$this->_tpl->assign('msg', '主节点名称保存失败（数据库写入异常），设置未生效。');
+			}
 		}
 
 		$local_cdn_name = daocall('setting', 'get', array('local_cdn_name'));
@@ -262,7 +267,14 @@ class ManynodeControl extends control
 			exit('参数错误');
 		}
 
-		daocall('setting', 'add', array('cdn_auto_sync', $status === 1 ? '1' : '0'));
+		// 开关持久化失败时不能继续装/卸 cron 并提示成功：容器重建后 cronresync
+		// 会按 setting 旧值恢复，开关看似生效、重启即回退（静默少跑同步）。
+		if (!daocall('setting', 'add', array('cdn_auto_sync', $status === 1 ? '1' : '0'))) {
+			audit('manynode', 'autoSync', $status === 1 ? 'on' : 'off', 'error');
+			$this->_tpl->assign('msg', '自动同步开关保存失败（数据库写入异常），设置未生效。');
+			return $this->pageList();
+		}
+
 		$ok = $status === 1
 			? apicall('cdnPrimary', 'install_cron', array())
 			: apicall('cdnPrimary', 'uninstall_cron', array());

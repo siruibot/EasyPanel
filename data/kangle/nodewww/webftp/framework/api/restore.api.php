@@ -135,7 +135,12 @@ class RestoreAPI extends API
 
 		if (!$this->vh) {
 			$this->showMsg("restore etc .........\n");
-			$this->restoreEtc();
+			// 原实现忽略 etc.7z 恢复结果：vhost/证书/kangle 配置解压失败时
+			// 仍继续逐站恢复并最终报成功，站点配置实际仍是旧值且无从察觉。
+			if (!$this->restoreEtc()) {
+				$this->showMsg("restore etc FAILED\n");
+				return false;
+			}
 			$this->showMsg("restore etc .........done\n");
 			$vhs = daocall('vhost', 'listVhost', array());
 
@@ -266,7 +271,10 @@ class RestoreAPI extends API
 		$i = 0;
 
 		while ($i < count($this->restore_dir)) {
+			// 'tmp' 是 Web 恢复使用的临时目录，不属于备份目录。原实现只 continue
+			// 未自增 $i，restore_dir 一旦包含 tmp 就会死循环卡住整个恢复流程。
 			if ($this->restore_dir[$i] == $this->z7outtmpdirname) {
+				++$i;
 				continue;
 			}
 

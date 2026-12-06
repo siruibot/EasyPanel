@@ -12,6 +12,20 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
+- `admin/control/manynode.ctl.php` `autoSync()` 检查 `cdn_auto_sync` 开关写入结果：
+  原实现忽略写库结果照常装/卸 cron 并提示成功，容器重建后 `cronresync` 会按旧
+  setting 恢复，自动同步开关静默回退；现写入失败如实提示。
+- `admin/control/manynode.ctl.php` `pageList()` 检查主节点名称写入结果：原实现
+  忽略写库结果继续渲染列表，页面看似已保存，实际 `local_cdn_name` 仍是旧值，
+  后续「是否已设置主节点」判断与同步标识都基于旧名称；现失败提示。
+- `framework/api/healthprobe.api.php` `setEnabled()` 检查总开关写入结果：原实现
+  数据库异常时仍装/删 cron 并返回成功，容器重建后按旧 setting 恢复导致总开关
+  静默回退；现写入失败返回错误并记录 last_error。
+- `framework/api/restore.api.php` `restore()` 检查 `restoreEtc()` 结果：原实现忽略
+  etc.7z 恢复结果，vhost/证书/kangle 配置解压失败仍继续逐站恢复并报成功；现中止
+  并明确输出 `restore etc FAILED`。
+- `framework/api/restore.api.php` `restoreMysql()` 遇到 `tmp` 目录先自增 `$i`：
+  原实现只 `continue` 未自增，`restore_dir` 含 tmp 时死循环卡住整个恢复流程。
 - `framework/api/domain.api.php` `domainAdd()` 检查域名入库结果，并在 zone 文件
   写入失败时回滚数据库记录：原实现忽略入库结果、zone 失败也返回成功，面板会
   出现无法管理或永不解析的域名。

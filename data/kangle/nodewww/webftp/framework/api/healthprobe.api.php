@@ -78,7 +78,13 @@ class HealthprobeApi extends API
 	public function setEnabled($on)
 	{
 		$on = $on ? 1 : 0;
-		daocall('setting', 'add', array('healthprobe_enabled', $on));
+		// 原实现忽略开关写入结果：数据库异常时 cron 仍会被装/删并返回成功，
+		// 但容器重建后 cronresync 按旧 setting 恢复，总开关静默回退。
+		if (!daocall('setting', 'add', array('healthprobe_enabled', $on))) {
+			setLastError('健康探测开关写入失败（数据库异常）');
+			return false;
+		}
+
 		return $this->install_cron($on === 1);
 	}
 

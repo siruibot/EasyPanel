@@ -1899,6 +1899,27 @@ grep -Fq '界面显示已保存但配置实际未变' "$ROOT/data/kangle/nodewww
   && ok "域名更新校验数据库写入结果" \
   || bad "domainUpdate 仍忽略写库结果并返回成功"
 
+grep -Fq '自动同步开关保存失败' "$ROOT/data/kangle/nodewww/webftp/admin/control/manynode.ctl.php" \
+  && ok "多节点自动同步开关写入失败会如实提示" \
+  || bad "manynode autoSync 仍忽略 setting 写入结果"
+
+grep -Fq '主节点名称保存失败' "$ROOT/data/kangle/nodewww/webftp/admin/control/manynode.ctl.php" \
+  && ok "多节点主节点名称保存失败会如实提示" \
+  || bad "manynode pageList 仍忽略 local_cdn_name 写入结果"
+
+grep -Fq '健康探测开关写入失败' "$ROOT/data/kangle/nodewww/webftp/framework/api/healthprobe.api.php" \
+  && ok "健康探测总开关写入失败会返回错误" \
+  || bad "healthprobe setEnabled 仍忽略 setting 写入结果"
+
+grep -Fq 'restore etc FAILED' "$ROOT/data/kangle/nodewww/webftp/framework/api/restore.api.php" \
+  && ok "etc 配置恢复失败会中止整个恢复" \
+  || bad "restore 仍忽略 restoreEtc 结果"
+
+grep -Fq '未自增 $i' "$ROOT/data/kangle/nodewww/webftp/framework/api/restore.api.php" \
+  && grep -Fq '++$i;' "$ROOT/data/kangle/nodewww/webftp/framework/api/restore.api.php" \
+  && ok "restoreMysql 遇到 tmp 目录不再死循环" \
+  || bad "restoreMysql 仍可能因 tmp 目录死循环"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1
