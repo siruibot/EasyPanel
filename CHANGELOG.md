@@ -7,6 +7,9 @@
 ## [Unreleased]
 
 ### Fixed
+- `add_php.sh` 替换 `docker-compose.override.yml` 前先用 compose 解析校验：
+  生成异常时原先会直接覆盖，写坏后 `up -d` 失败、已接入的 PHP 版本一起下线；
+  现在校验失败保留原配置并明确报错。
 - `lib/os.sh` `ensure_docker` 在 `SKIP_DOCKER_INSTALL=1` 时校验 docker 是否真实存在：
   原实现无条件返回成功，完全没有 Docker 的机器会一路跑到 compose 阶段才报错；
   现在缺命令直接失败并说明原因，守护进程未启动则明确告警。

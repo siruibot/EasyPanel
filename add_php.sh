@@ -166,6 +166,13 @@ EOF
     exit 1
   fi
 } > "$OVERRIDE.tmp"
+# 替换前先让 compose 真正解析一遍：生成异常（磁盘满 / 挂载缺失）时若直接覆盖，
+# 原本可用的 override 会被写坏，已接入的 PHP 版本随之下线。
+if ! $DC -f "$PROJECT_DIR/docker-compose.yml" -f "$OVERRIDE.tmp" config >/dev/null 2>&1; then
+  rm -f "$OVERRIDE.tmp"
+  echo "错误: 生成的 docker-compose.override.yml 无法被 compose 解析，已保留原配置" >&2
+  exit 1
+fi
 mv "$OVERRIDE.tmp" "$OVERRIDE"
 echo "    已重建 $OVERRIDE"
 

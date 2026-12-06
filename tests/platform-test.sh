@@ -154,6 +154,8 @@ has tools/doctor.sh 'docker daemon 未运行（容器检查将跳过' \
   && ok "doctor 区分 daemon 停机与容器缺失" || bad "doctor 会把 daemon 停机误报为容器缺失"
 has lib/os.sh '但未找到 docker 命令' \
   && ok "跳过安装 Docker 时校验真实可用性" || bad "SKIP_DOCKER_INSTALL 会无条件假装成功"
+has add_php.sh '无法被 compose 解析' \
+  && ok "add_php 覆盖 override 前先校验" || bad "add_php 可能写坏 override"
 
 # ── prune_backups：仅保留最近 N 份并清理 .sha256 ──
 bt="$(mktemp -d 2>/dev/null || echo /tmp/ep-prune-test)"
