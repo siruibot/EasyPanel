@@ -133,7 +133,7 @@ esac
 TARGET_DIR="$(cd "$TARGET_DIR" && pwd -P)"
 
 case "$TARGET_DIR" in
-  /|/root|/root/*|/etc|/etc/*|/usr|/usr/*|/bin|/bin/*|/sbin|/sbin/*|/lib|/lib/*|/lib64|/lib64/*|/boot|/boot/*|/dev|/dev/*|/proc|/proc/*|/sys|/sys/*|/var/lib|/var/lib/*|/var/log|/var/log/*|/var/run|/var/run/*|/var/spool|/var/spool/*)
+  /|/root|/root/*|/etc|/etc/*|/usr|/usr/*|/bin|/bin/*|/sbin|/sbin/*|/lib|/lib/*|/lib64|/lib64/*|/boot|/boot/*|/dev|/dev/*|/proc|/proc/*|/sys|/sys/*|/var/lib|/var/lib/*|/var/log|/var/log/*|/var/run|/var/run/*|/var/spool|/var/spool/*|/home|/home/ftp|/srv|/opt|/var|/tmp|/mnt|/media|/run)
     die "拒绝发布到系统目录：$TARGET_DIR" ;;
 esac
 [[ "$TARGET_DIR" != "$PROJECT_DIR" ]] || die "目标目录不能是项目根目录"

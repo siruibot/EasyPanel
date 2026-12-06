@@ -176,6 +176,15 @@
 - 固定基础镜像小版本：`centos:7.9.2009`、`mysql:8.0`。
 
 ### Fixed
+- `upgrade.sh --no-pull`（本地改码后仅重建）在停机备份失败等路径会直接
+  `git reset --hard`：此时基线就是当前 HEAD，会把用户未提交的修改一并丢弃。现恢复流程在
+  reset 前统一 stash 工作区改动，并提示可从 `git stash list` 找回。
+- 官网自动发布的目录保护只拦 `/var/lib`、`/var/log` 等，未拦 `/home`、`/home/ftp`、
+  `/srv`、`/opt`、`/var`、`/tmp` 等顶层目录：`rsync --delete` 一旦落到这些目录会清空
+  其他内容（如 `/home/ftp` 下的全部站点）。现一并拒绝，更深的合法目标
+  （`/home/ftp/<站点>/wwwroot`、`/var/www/...`）不受影响。
+- 非 root 运行 `site-sync.sh` / `ep.sh` 时状态目录兜底到项目内 `.state/`，此前未被忽略，
+  现加入 `.gitignore`，避免误提交运行期状态。
 - 重复执行 `install.sh`（修复 / 补组件 / 改配置）会重新随机生成 kangle 与 MySQL 口令并
   覆盖 `.env`：已有 `data/mysql` 里仍是旧口令、面板配置也是旧口令，重装后 phpMyAdmin /
   面板可能连库失败，用户已知的密码也被悄悄替换。现检测到 `.env` 即沿用其中口令、安装模式、

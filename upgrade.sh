@@ -142,6 +142,12 @@ COMPOSE_FILES=("${COMPOSE_ARGS[@]}")
 # 恢复函数：回退到升级前提交并重建容器（数据卷全程 bind 挂载，不受影响）
 restore_service() {
   warn "正在恢复到升级前状态（$BASE_SHORT）..."
+  # 保护工作区：--no-pull（本地改码后仅重建）时 BASE_HEAD 就是当前 HEAD，
+  # 但工作区可能带着用户未提交的修改；直接 reset --hard 会把它们丢掉。
+  # 停机备份失败等路径也走这里，因此必须在 reset 前统一 stash。
+  if ! git diff --quiet 2>/dev/null || ! git diff --cached --quiet 2>/dev/null; then
+    git stash push -m "pre-restore-$TS" >/dev/null 2>&1 || true
+  fi
   git reset --hard "$BASE_HEAD" >/dev/null 2>&1 || true
   if $DC "${COMPOSE_FILES[@]}" up -d --build >/dev/null 2>&1; then
     ok "已恢复到 $BASE_SHORT 并重建容器（数据卷自始至终未被改动）"

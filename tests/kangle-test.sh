@@ -669,6 +669,15 @@ grep -Fq 'tar -tzf "$BK_FILE"' "$ROOT/uninstall.sh" \
 grep -Fq 'read -r -p "$1 [y/N]: " ans || true' "$ROOT/uninstall.sh" \
   && ok "卸载确认在非交互下安全退出" || bad "卸载确认遇 EOF 可能异常退出"
 
+has upgrade.sh 'pre-restore-$TS' \
+  && ok "回滚/恢复前先 stash 本地改动" || bad "恢复流程可能丢弃未提交改动"
+has site-sync.sh '/home/ftp' \
+  && ok "站点同步拒绝发布到 /home 与站点根" || bad "站点同步缺少 /home 级保护"
+grep -Fq '/opt|/var|/tmp' "$ROOT/site-sync.sh" \
+  && ok "站点同步拒绝顶层系统目录" || bad "站点同步未拦截 /opt /var /tmp 等顶层目录"
+grep -Fq '.state/' "$ROOT/.gitignore" \
+  && ok "非 root 状态目录已忽略" || bad ".state 可能被误提交"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1
