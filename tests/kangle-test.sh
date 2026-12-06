@@ -224,6 +224,8 @@ has data/kangle/nodewww/webftp/vhost/control/indexfile.ctl.php '文件名不合�
 # ── entrypoint 关键结构 ─────────────────────────────────
 has kangle/entrypoint.sh 'trap .*TERM' && ok "entrypoint 注册 TERM trap" || bad "entrypoint 缺 TERM trap"
 has kangle/entrypoint.sh 'kangle_running' && ok "entrypoint 有进程看护" || bad "entrypoint 缺进程看护"
+has kangle/entrypoint.sh 'proc_running crond' && ok "entrypoint 看护 crond 并自动拉起" || bad "crond 崩溃后定时任务静默失效"
+has kangle/entrypoint.sh 'proc_running memcached' && ok "entrypoint 看护 memcached" || bad "memcached 崩溃无人发现"
 has kangle/entrypoint.sh 'validate_kangle_config' && ok "entrypoint 启动前校验 config.xml" || bad "缺 config.xml 校验"
 has kangle/entrypoint.sh 'getenv("MYSQL_PWD")' && ok "MySQL 口令不经 argv" || bad "MySQL 口令仍可能进 argv"
 has kangle/entrypoint.sh 'sqlite3 -bail' && ok "vhs.db 重建失败可回滚" || bad "vhs.db 重建未 fail-closed"

@@ -69,9 +69,14 @@ mysql_ensure_root_password() {
     || docker stop mysql8 >/dev/null 2>&1 || true
   docker rm -f mysql_reset_tmp >/dev/null 2>&1 || true
 
-  local reset_sql esc
-  reset_sql="$(mktemp "$PROJECT_DIR/data/.mysql-reset.XXXXXX.sql" 2>/dev/null)" \
-    || { warn "无法创建临时重置 SQL"; mysql_resume_resident; return 1; }
+  local reset_sql esc reset_dir reset_image
+  reset_dir="$(mktemp -d "$PROJECT_DIR/data/.mysql-reset.XXXXXX" 2>/dev/null)" \
+    || { warn "无法创建临时重置目录"; mysql_resume_resident; return 1; }
+  reset_sql="$reset_dir/reset.sql"
+  # mysqld 以镜像内的 mysql 用户运行（官方 entrypoint 会 gosu），0600 的 root 文件
+  # 它读不到 → --init-file 被拒绝、重置必然失败。目录 711（可进入、不可列目录）、
+  # 文件 644：容器内 mysql 用户可读，同机普通用户又无法枚举到随机文件名。
+  chmod 711 "$reset_dir" 2>/dev/null || true
   esc="$(sql_escape "$pass")"
   cat >"$reset_sql" <<SQL
 ALTER USER 'root'@'localhost' IDENTIFIED WITH mysql_native_password BY '$esc';
@@ -84,19 +89,25 @@ ALTER USER 'easypanel'@'%' IDENTIFIED WITH mysql_native_password BY '$esc';
 GRANT ALL PRIVILEGES ON *.* TO 'easypanel'@'%' WITH GRANT OPTION;
 FLUSH PRIVILEGES;
 SQL
-  chmod 600 "$reset_sql" 2>/dev/null || true
+  chmod 644 "$reset_sql" 2>/dev/null || true
+
+  # 重置实例必须复用本项目编排里的 MySQL 镜像：本仓库 mysql 服务是本地构建的
+  # <项目>-mysql（FROM mysql:8.0）。硬编码 mysql:8 在离线 / 精简主机上并不存在，
+  # docker run 直接失败，口令永远无法重置。
+  reset_image="$($DC ${COMPOSE_ARGS[@]+"${COMPOSE_ARGS[@]}"} config --images 2>/dev/null | grep -m1 'mysql' || true)"
+  [[ -n "$reset_image" ]] || reset_image="mysql:8.0"
 
   docker run --rm -d --name mysql_reset_tmp \
     -v "$PROJECT_DIR/data/mysql:/var/lib/mysql" \
     -v "$reset_sql:/reset.sql:ro" \
-    mysql:8 mysqld --mysql-native-password=ON --init-file=/reset.sql >/dev/null 2>&1 || true
+    "$reset_image" mysqld --mysql-native-password=ON --init-file=/reset.sql >/dev/null 2>&1 || true
 
   # 镜像缺失 / 数据目录被占用时 docker run 会立即失败；不提前退出会白等 80 秒，
   # 期间数据库一直停机。这里先探测临时容器是否真的创建成功，失败立刻恢复常驻容器。
   if ! docker inspect mysql_reset_tmp >/dev/null 2>&1; then
     warn "临时 MySQL 实例启动失败（镜像缺失或数据目录被占用），已恢复常驻容器"
     docker rm -f mysql_reset_tmp >/dev/null 2>&1 || true
-    rm -f "$reset_sql" 2>/dev/null || true
+    rm -rf "$reset_dir" 2>/dev/null || true
     mysql_resume_resident
     return 1
   fi
@@ -108,7 +119,7 @@ SQL
   done
   docker stop mysql_reset_tmp >/dev/null 2>&1 || true
   docker rm -f mysql_reset_tmp >/dev/null 2>&1 || true
-  rm -f "$reset_sql" 2>/dev/null || true
+  rm -rf "$reset_dir" 2>/dev/null || true
 
   if [[ "$reset_ok" -ne 1 ]]; then
     warn "MySQL 口令重置失败，请手动检查 ./data/mysql"

@@ -267,9 +267,15 @@ security_firewall_apply() {
   fi
 
   if command -v ufw >/dev/null 2>&1; then
+    local ufw_ok=1
     for port in $ports; do
-      ufw allow "${port}/tcp" >/dev/null 2>&1 || true
+      ufw allow "${port}/tcp" >/dev/null 2>&1 || ufw_ok=0
     done
+    # 逐条忽略错误会让「启用成功」掩盖部分端口没放行的事实（面板 / SSH 被挡）。
+    if [[ "$ufw_ok" -ne 1 ]]; then
+      warn "ufw 放行部分端口失败，请手动执行: ufw status numbered 检查后 ufw allow <端口>/tcp"
+      return 1
+    fi
     # ufw 可能因内核模块/容器环境启用失败；必须回读真实状态再报成功。
     if ufw --force enable >/dev/null 2>&1 && ufw status 2>/dev/null | grep -q 'Status: active'; then
       ok "ufw 已启用并放行: ${ports// /, }/tcp"

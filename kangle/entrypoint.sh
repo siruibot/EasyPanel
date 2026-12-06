@@ -530,14 +530,20 @@ fi
 # ── kangle 进程看护 ──
 # kangle 自身会 daemonize，脚本必须盯住它：进程意外退出时让容器退出，
 # 由 restart: unless-stopped 触发干净重启，而不是 tail 假活。
-kangle_running()
+# 用 /proc 扫描而不是 pgrep：精简镜像里未必有 procps，扫描零依赖且立即可用。
+proc_running()
 {
-    local f comm
+    local name="$1" f comm
     for f in /proc/[0-9]*/comm; do
         comm="$(cat "$f" 2>/dev/null)" || continue
-        [ "$comm" = "kangle" ] && return 0
+        [ "$comm" = "$name" ] && return 0
     done
     return 1
+}
+
+kangle_running()
+{
+    proc_running kangle
 }
 
 stop_stack()
@@ -564,12 +570,22 @@ if ! kangle_running; then
 fi
 log "kangle is running"
 
-# 主循环：每 10s 检查一次，kangle 掉了就让容器退出
+# 主循环：每 10s 检查一次，kangle 掉了就让容器退出。
+# crond / memcached 不是容器的 PID 1 职责，崩溃后容器本身不会退出；
+# 这里顺带拉起，否则定时任务（备份 / 同步 / 证书续期）与面板会话会静默失效。
 while true; do
     sleep 10
     if ! kangle_running; then
         warn "检测到 kangle 进程已退出"
         stop_stack
         exit 1
+    fi
+    if ! proc_running crond; then
+        warn "检测到 crond 已退出，尝试重新拉起"
+        /usr/sbin/crond 2>/dev/null || warn "crond 重新拉起失败，定时任务将暂停"
+    fi
+    if ! proc_running memcached; then
+        warn "检测到 memcached 已退出，尝试重新拉起"
+        memcached -u root -d -m 64 2>/dev/null || warn "memcached 重新拉起失败，面板会话可能异常"
     fi
 done

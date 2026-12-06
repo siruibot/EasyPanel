@@ -219,6 +219,12 @@ has uninstall.sh '容器未能停止，已中止卸载' \
 has site-sync.sh 'LOCK_DIR=' \
   && ok "site-sync 无 flock 时退回 mkdir 锁" \
   || bad "无 flock 时并发发布无互斥"
+has lib/mysql.sh 'config --images' \
+  && ok "MySQL 重置实例复用本项目镜像" \
+  || bad "MySQL 重置硬编码 mysql:8，离线主机必然失败"
+grep -Fq 'chmod 644 "$reset_sql"' "$ROOT/lib/mysql.sh" \
+  && ok "MySQL 重置 SQL 容器内可读" \
+  || bad "0600 重置 SQL 容器内 mysql 用户读不到"
 has upgrade.sh 'systemctl start docker' \
   && ok "upgrade 区分 Docker 停机与未安装" \
   || bad "Docker 停机仍被报成未安装"

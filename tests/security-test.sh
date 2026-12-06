@@ -197,6 +197,8 @@ grep -Fq 'ufw 启用失败' "$ROOT/lib/security.sh" \
   && ok "ufw 启用失败不再虚报成功" || bad "ufw 启用失败仍会报已启用"
 grep -Fq 'firewalld 放行部分端口失败' "$ROOT/lib/security.sh" \
   && ok "firewalld 放行失败不再虚报成功" || bad "firewalld 失败仍会报已放行"
+grep -Fq 'ufw 放行部分端口失败' "$ROOT/lib/security.sh" \
+  && ok "ufw 逐端口放行失败不再虚报成功" || bad "ufw 部分端口失败仍报已放行"
 
 # 监控契约：--check --json 必须是合法 JSON
 if command -v python3 >/dev/null 2>&1; then
