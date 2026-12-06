@@ -693,9 +693,15 @@ if [[ "$CHECK_ONLY" -eq 1 ]]; then
   log "检测结果"
   if is_eol; then echo "  EOL: 是（官方源可能已下线，建议换源）"; else echo "  EOL: 否"; fi
   echo "  家族: $FAMILY   包管理器: $PKG_MGR"
-  echo "  Docker 源推导: repo=$DOCKER_REPO releasever=$DOCKER_RELEASEVER"
-  dr="$(verify_docker_repo "$DOCKER_REPO" "$DOCKER_RELEASEVER" || true)"
-  if [[ -n "$dr" ]]; then echo "  Docker 源可用: 是 ($dr)"; else echo "  Docker 源可用: 否（需修正映射）"; fi
+  if [[ "$FAMILY" == "rhel" ]]; then
+    echo "  Docker 源推导: repo=$DOCKER_REPO releasever=$DOCKER_RELEASEVER"
+    dr="$(verify_docker_repo "$DOCKER_REPO" "$DOCKER_RELEASEVER" || true)"
+    if [[ -n "$dr" ]]; then echo "  Docker 源可用: 是 ($dr)"; else echo "  Docker 源可用: 否（需修正映射）"; fi
+  else
+    # deb / suse 等家族由 install_docker_* 使用各自官方仓库，
+    # 这里若照搬 centos 推导会打印「repo=centos releasever=24 / 不可用」的假故障。
+    echo "  Docker 源: $FAMILY 系使用官方仓库（无需推导 centos 路径）"
+  fi
   if [[ "$REGISTRY_SKIP" -eq 0 ]]; then
     rm_="$(select_registry_mirror || true)"
     echo "  registry 加速: ${rm_:-未找到可用站（将走官方）}"

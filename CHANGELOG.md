@@ -7,6 +7,9 @@
 ## [Unreleased]
 
 ### Fixed
+- `mirror.sh --check` 不再在 Debian / Ubuntu 上打印 centos 路径推导：原先固定套用
+  RHEL 的 `centos/$releasever` 校验，Ubuntu 24.04 会显示「repo=centos releasever=24 /
+  不可用（需修正映射）」的假故障；deb 系改用官方仓库说明。
 - `add_php.sh` 替换 `docker-compose.override.yml` 前先用 compose 解析校验：
   生成异常时原先会直接覆盖，写坏后 `up -d` 失败、已接入的 PHP 版本一起下线；
   现在校验失败保留原配置并明确报错。
