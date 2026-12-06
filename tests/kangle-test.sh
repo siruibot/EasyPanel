@@ -2029,6 +2029,19 @@ grep -Fq '设置证书文件权限失败' "$ROOT/data/kangle/nodewww/webftp/admi
   && ok "ACME 下发证书校验权限与写库结果" \
   || bad "acmessl deployCertToVhost 仍忽略失败"
 
+grep -Fq 'PDOException' "$ROOT/data/kangle/nodewww/webftp/framework/api/restore.api.php" \
+  && ok "restoreMysql 捕获连接异常不再致命中断" \
+  || bad "restoreMysql 仍裸 new PDO"
+
+grep -Fq 'restore mysql FAILED' "$ROOT/data/kangle/nodewww/webftp/framework/api/restore.api.php" \
+  && grep -Fq 'mysql restore failed' "$ROOT/data/kangle/nodewww/webftp/framework/api/restore.api.php" \
+  && ok "数据库恢复失败计入整体恢复结果" \
+  || bad "restore() 仍忽略 restoreMysql 结果"
+
+grep -Fq '缺失一段 binlog' "$ROOT/data/kangle/nodewww/webftp/framework/api/restore.api.php" \
+  && ok "binlog 回放失败不再虚报成功" \
+  || bad "restoreMysqlInc 仍继续并 return true"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

@@ -164,10 +164,20 @@ class RestoreAPI extends API
 			sleep(4);
 		}
 
+		// 数据库恢复失败必须计入整体结果，否则站点文件恢复成功即报「完成」，
+		// 用户拿到的是文件与数据版本不一致的站点。
+		$mysql_failed = false;
+
 		if (!$this->backup_mysql_single && $this->setting['backup_mysql'] == 1) {
 			$this->showMsg("restore mysql .........\n");
-			$this->restoreMysql();
-			$this->showMsg("restore mysql .........done\n");
+
+			if ($this->restoreMysql() === false) {
+				$this->showMsg("restore mysql FAILED\n");
+				$mysql_failed = true;
+			}
+			else {
+				$this->showMsg("restore mysql .........done\n");
+			}
 		}
 
 		$i = 0;
@@ -216,13 +226,20 @@ class RestoreAPI extends API
 		$this->restoreCompetence();
 		if ($this->backup_mysql_single && $this->setting['backup_mysql'] == 1) {
 			$this->showMsg("restore mysql .........\n");
-			$this->restoreMysql();
-			$this->showMsg("restore mysql .........done\n");
+
+			if ($this->restoreMysql() === false) {
+				$this->showMsg("restore mysql FAILED\n");
+				$mysql_failed = true;
+			}
+			else {
+				$this->showMsg("restore mysql .........done\n");
+			}
 		}
 
-		/* 有站点失败时不能静默收尾：cron/面板日志必须能看到失败数量。 */
-		if ($restore_failed > 0) {
-			$this->showMsg("restore finished, {$restore_failed} site(s) failed\n");
+		/* 有站点或数据库失败时不能静默收尾：cron/面板日志必须能看到失败。 */
+		if ($restore_failed > 0 || $mysql_failed) {
+			$this->showMsg("restore finished, {$restore_failed} site(s) failed"
+				. ($mysql_failed ? ', mysql restore failed' : '') . "\n");
 			return false;
 		}
 
@@ -246,15 +263,22 @@ class RestoreAPI extends API
 		}
 
 		$this->db_host = $G['db_host'] ? $G['db_host'] : 'localhost';
-		$this->pdo = new PDO('mysql:host=localhost;port=' . $this->db_port, $this->db_user, $this->db_passwd);
-
-		if (!$this->pdo) {
-			$this->showMsg("connect to mysql failed for restoremysql\n");
-			$this->showMsg('user=' . $this->db_user . '&passwd=***&port=' . $this->db_port);
+		// 原实现忽略 db_host 且未捕获连接异常：PHP 8 下 PDO 构造失败直接抛
+		// PDOException，cron 恢复进程致命中断，后面的「done」提示都不会出现。
+		try {
+			$this->pdo = new PDO('mysql:host=' . $this->db_host . ';port=' . $this->db_port, $this->db_user, $this->db_passwd);
+		}
+		catch (PDOException $e) {
+			$this->showMsg("connect to mysql failed for restoremysql: " . $e->getMessage() . "\n");
 			return false;
 		}
 
 		$result = $this->pdo->query('SHOW VARIABLES');
+
+		if ($result === false) {
+			$this->showMsg("query SHOW VARIABLES failed for restoremysql\n");
+			return false;
+		}
 
 		foreach ($result as $r) {
 			if ($r['Variable_name'] == 'basedir') {
@@ -269,6 +293,9 @@ class RestoreAPI extends API
 		}
 
 		$i = 0;
+		// 原实现丢弃每个分卷/增量的恢复结果并最终无返回值：任一目录恢复失败，
+		// 调用方仍会打印「restore mysql done」，数据库实际处于不一致状态。
+		$ok = true;
 
 		while ($i < count($this->restore_dir)) {
 			// 'tmp' 是 Web 恢复使用的临时目录，不属于备份目录。原实现只 continue
@@ -284,21 +311,31 @@ class RestoreAPI extends API
 				}
 
 				if ($this->backup_mysql_single) {
-					$this->restoreMysqlSingleFull($this->restore_dir[$i]);
+					if ($this->restoreMysqlSingleFull($this->restore_dir[$i]) === false) {
+						$ok = false;
+					}
 				}
 				else {
-					$this->restoreMysqlFull($this->restore_dir[$i]);
+					if ($this->restoreMysqlFull($this->restore_dir[$i]) === false) {
+						$ok = false;
+					}
 				}
 			}
 			else if ($this->backup_mysql_single) {
-				$this->restoreMysqlSingleInc($this->restore_dir[$i]);
+				if ($this->restoreMysqlSingleInc($this->restore_dir[$i]) === false) {
+					$ok = false;
+				}
 			}
 			else {
-				$this->restoreMysqlInc($this->restore_dir[$i]);
+				if ($this->restoreMysqlInc($this->restore_dir[$i]) === false) {
+					$ok = false;
+				}
 			}
 
 			++$i;
 		}
+
+		return $ok;
 	}
 
 	private function restoreMysqlInc($dir)
@@ -386,6 +423,8 @@ class RestoreAPI extends API
 			$logcmd .= '.exe';
 		}
 
+		$binlog_failed = false;
+
 		foreach ($files as $f) {
 			if ($f == '') {
 				continue;
@@ -401,6 +440,9 @@ class RestoreAPI extends API
 			if ($status != 0 && $status != 0 - 1) {
 				$this->showMsg('restor: ' . $f . " failed for restore restoremysqlinc\n");
 				$this->delLocalFile($this->backup_dir . $f);
+				// 原实现失败仅 continue，最终仍 return true：缺失一段 binlog 的
+				// 数据库被当作恢复成功，后续业务读到错误数据也无从告警。
+				$binlog_failed = true;
 				continue;
 			}
 
@@ -409,7 +451,7 @@ class RestoreAPI extends API
 
 		$this->delLocalFile($wget_file);
 		$this->delLocalFile($this->backup_dir . MYSQL_LIST_FILE);
-		return true;
+		return !$binlog_failed;
 	}
 
 	private function restoreMysqlFull($dir)

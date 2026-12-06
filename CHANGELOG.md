@@ -12,6 +12,12 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
+- `framework/api/restore.api.php` 数据库恢复链路补齐结果校验：
+  `restoreMysql()` 捕获 `PDOException`（原实现裸 `new PDO` 在数据库不可用时
+  致命中断）、使用配置的 `db_host`、校验 `SHOW VARIABLES`；
+  `restoreMysqlInc()` 任一 binlog 回放失败返回 `false`（原实现仅 `continue`
+  仍报成功，数据库停在缺失增量点）；`restore()` 将数据库失败计入整体结果，
+  不再固定打印「done」。
 - `vhost/control/ssl.ctl.php` `domainSslRewrite()` 同 `sslRewrite()` 的 switch 贯穿：
   单域名跳转链已存在时再次开启会落入 `case 2` 把链删掉；现分支无条件 `break`。
 - `admin/control/hostcdn.ctl.php` `hostcdn()` 校验 `listChain` 返回：失败时
