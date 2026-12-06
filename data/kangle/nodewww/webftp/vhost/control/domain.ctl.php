@@ -28,6 +28,12 @@ class DomainControl extends Control
 		$this->_tpl->assign('domain_note', $domain_note);
 		$list = daocall('vhostinfo', 'getDomain', array($vhost));
 
+		// getDomain 在没有任何绑定域名时返回空数组；若直接沿用可能得到 false，
+		// 后面的 count() 在 PHP 8 下会抛 TypeError，导致域名页白屏 500。
+		if (!is_array($list)) {
+			$list = array();
+		}
+
 		if ($user['cdn']) {
 			$domains = array();
 			$id = 0;
@@ -71,6 +77,7 @@ class DomainControl extends Control
 		}
 		else {
 			$id = 0;
+			$li = array();
 
 			foreach ($list as $domain) {
 				$domain['id'] = $id;

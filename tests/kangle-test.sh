@@ -157,6 +157,14 @@ has data/kangle/nodewww/webftp/admin/control/views.ctl.php 'public function view
 has data/kangle/nodewww/webftp/admin/control/views.ctl.php 'next_id' \
   && ok "viewsAdd 自行分配主键 id" || bad "viewsAdd 未分配 id（NOT NULL 约束会失败）"
 
+# ── 用户端健壮性：空列表 / 非法参数不得触发 PHP 8 致命错误 ──
+has data/kangle/nodewww/webftp/vhost/control/domain.ctl.php 'li = array()' \
+  && ok "域名页空列表不再触发 count(null)" || bad "域名页空列表会 count(null) 崩溃"
+has data/kangle/nodewww/webftp/vhost/control/domain.ctl.php 'is_array($list)' \
+  && ok "域名页对查询结果做数组兜底" || bad "域名页未兜底非数组结果"
+has data/kangle/nodewww/webftp/vhost/control/tplenv.ctl.php 'is_string($_REQUEST' \
+  && ok "环境变量保存拒绝数组形式 name" || bad "环境变量保存未校验 name 类型"
+
 # ── entrypoint 关键结构 ─────────────────────────────────
 has kangle/entrypoint.sh 'trap .*TERM' && ok "entrypoint 注册 TERM trap" || bad "entrypoint 缺 TERM trap"
 has kangle/entrypoint.sh 'kangle_running' && ok "entrypoint 有进程看护" || bad "entrypoint 缺进程看护"
