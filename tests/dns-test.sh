@@ -249,6 +249,10 @@ grep -Fq '备份 $DAEMON_JSON 失败（磁盘/权限），已中止' "$ROOT/dns.
   && ok "dns --set 在 daemon.json 备份失败时 fail-closed" \
   || bad "daemon.json 备份失败仍继续改 DNS，原自定义配置无法还原"
 
+grep -Fq '还原失败：/etc 不可写，无法创建临时文件' "$ROOT/lib/dns.sh" \
+  && ok "守护脚本在 /etc 不可写时记录还原失败" \
+  || bad "守护脚本 mktemp 失败静默退出，日志无法判断自愈是否生效"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

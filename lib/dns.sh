@@ -225,7 +225,12 @@ fi
 echo "[\$(date '+%F %T')] DNS 已变更: \${cur:-空}（期望: \$want）" >> "\$LOG" 2>/dev/null
 if [ "\$MODE" = "enforce" ]; then
   command -v chattr >/dev/null 2>&1 && chattr -i /etc/resolv.conf 2>/dev/null
-  tmp="\$(mktemp /etc/resolv.conf.kangle.XXXXXX 2>/dev/null)" || exit 0
+  tmp="\$(mktemp /etc/resolv.conf.kangle.XXXXXX 2>/dev/null)" || {
+    # /etc 只读或空间不足时无法创建临时文件：必须留痕，否则守护日志只有
+    # 「DNS 已变更」却没有任何还原失败的记录，运维无法判断自愈是否生效。
+    echo "[\$(date '+%F %T')] 还原失败：/etc 不可写，无法创建临时文件" >> "\$LOG" 2>/dev/null
+    exit 0
+  }
   {
     echo '# 由 kangle-dns-guard 还原'
     for s in "\${WANT[@]}"; do echo "nameserver \$s"; done

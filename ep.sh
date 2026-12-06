@@ -353,7 +353,11 @@ reconcile_cmd() {
   ensure_state_dir
   if need_cmd flock; then
     exec 9>"$STATE_DIR/platform.lock"
-    flock -n 9 || die "已有 reconcile / 升级任务在运行"
+    flock -n 9 || die "已有 reconcile 任务在运行"
+    # upgrade.sh / auto-update.sh 持有的是 upgrade.lock，与 platform.lock 不是同一把锁。
+    # 不探测它就会在容器重建期间执行 docker exec 健康检查，把「升级中」误报成故障。
+    exec 7>"$STATE_DIR/upgrade.lock"
+    flock -n 7 || die "已有升级任务在运行（upgrade.lock 被占用），请稍后重试"
   fi
 
   local failed=0 tmp

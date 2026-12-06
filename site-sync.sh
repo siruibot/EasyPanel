@@ -130,6 +130,10 @@ case "$SOURCE_DIR/" in
   "$PROJECT_DIR"/*) ;;
   *) die "源目录必须位于项目内：$SOURCE_DIR" ;;
 esac
+# 源等于项目根时会把 .env（含数据库口令）、backups/、data/ 等一并发布到站点根，
+# 等于把服务器凭据暴露到公网。默认源 official-web 不受影响，这里显式拒绝。
+[[ "$SOURCE_DIR" != "$PROJECT_DIR" ]] \
+  || die "源目录不能是项目根目录（会把 .env 等敏感文件发布到公网）"
 [[ -f "$SOURCE_DIR/index.html" ]] || die "源目录缺少 index.html：$SOURCE_DIR"
 
 # 目标目录：必须是已存在的绝对路径，并拒绝系统关键目录

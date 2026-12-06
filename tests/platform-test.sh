@@ -514,6 +514,13 @@ grep -Fq '已跳过写入以避免无法还原原配置' "$ROOT/lib/common.sh" \
   && ok "daemon.json 备份失败时跳过写入（可还原性优先）" \
   || bad "备份失败仍写 daemon.json，用户自定义配置可能丢失"
 
+grep -Fq '源目录不能是项目根目录（会把 .env 等敏感文件发布到公网）' "$ROOT/site-sync.sh" \
+  && ok "site-sync 拒绝把项目根（含 .env）发布到站点" \
+  || bad "site-sync 允许以项目根为源，.env 等敏感文件可能被发布"
+grep -Fq 'upgrade.lock 被占用' "$ROOT/ep.sh" \
+  && ok "reconcile 探测升级锁，避免升级中误报健康失败" \
+  || bad "reconcile 与 upgrade 使用不同锁文件，可能在容器重建期间误判故障"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1
