@@ -526,7 +526,9 @@ GUARD_MODE="alert"
 install_guard() {
   local mode="$1"
   # 原子写入：直接 `>` 在磁盘满 / 中断时会留下半截脚本，守护定时器随后执行损坏脚本。
-  if ! dns_render_guard "$VALID" "$mode" "$GUARD_LOG" | atomic_write "$GUARD_BIN" 0755; then
+  # 传入 SEARCH_DOMAINS：守护脚本 enforce 还原时必须一并写回 search，
+  # 否则 resolv.conf 被 DHCP/攻击者改写后，还原会丢掉内网搜索域，域名短名解析失效。
+  if ! dns_render_guard "$VALID" "$mode" "$GUARD_LOG" "$SEARCH_DOMAINS" | atomic_write "$GUARD_BIN" 0755; then
     warn "写入守护脚本 $GUARD_BIN 失败（磁盘/权限），跳过守护安装"
     return 1
   fi

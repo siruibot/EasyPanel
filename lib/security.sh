@@ -95,6 +95,23 @@ security_fail2ban_state() {
   fi
 }
 
+# 生成 sshd jail 配置。port 必须是 SSH 实际监听端口：写死 `port = ssh` 时，
+# 自定义端口的服务器会被 fail2ban 封禁 22 端口，真正的 SSH 端口完全不受保护。
+# $1=端口（默认读取 sshd 有效配置）
+security_fail2ban_body() {
+  local port="${1:-$(security_ssh_port)}"
+  cat <<EOF
+# 由 EasyPanel security.sh 生成
+[sshd]
+enabled = true
+port = ${port:-22}
+backend = auto
+maxretry = 5
+findtime = 10m
+bantime = 1h
+EOF
+}
+
 security_fail2ban_apply() {
   if ! command -v fail2ban-client >/dev/null 2>&1; then
     log "安装 fail2ban..."
@@ -105,14 +122,7 @@ security_fail2ban_apply() {
   fi
 
   local body
-  body='# 由 EasyPanel security.sh 生成
-[sshd]
-enabled = true
-port = ssh
-backend = auto
-maxretry = 5
-findtime = 10m
-bantime = 1h'
+  body="$(security_fail2ban_body)"
   printf '%s\n' "$body" | atomic_write "$SECURITY_FAIL2BAN_FILE" 0644 || {
     warn "写入 fail2ban jail 失败"
     return 1

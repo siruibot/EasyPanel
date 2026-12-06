@@ -998,6 +998,37 @@ else
   ok "dns.sh 守护脚本改为原子写入"
 fi
 
+# ── 容器启动日志 / 守护还原 / 平台健康 / SSH 封禁端口 ──
+# entrypoint 的 cronresync 日志在 mktemp 失败时不能回落到 /dev/null：
+# 结尾 rm -f 会删除 /dev/null 设备节点，容器内所有写 /dev/null 的进程都会失败。
+if grep -Fq 'CRONRESYNC_LOG=$(mktemp 2>/dev/null || echo /dev/null)' "$ROOT/kangle/entrypoint.sh"; then
+  bad "entrypoint cronresync 日志仍回落到 /dev/null（rm 会删掉设备节点）"
+else
+  ok "entrypoint cronresync 日志不再回落到 /dev/null"
+fi
+grep -Fq '[ -n "$CRONRESYNC_LOG" ] && rm -f "$CRONRESYNC_LOG"' "$ROOT/kangle/entrypoint.sh" \
+  && ok "entrypoint 仅在有日志文件时才删除" || bad "entrypoint 仍可能删除 /dev/null"
+
+# DNS 守护脚本 enforce 还原必须保留 search 域
+grep -Fq 'dns_render_guard "$VALID" "$mode" "$GUARD_LOG" "$SEARCH_DOMAINS"' "$ROOT/dns.sh" \
+  && ok "dns.sh 向守护脚本传递 search 域" || bad "dns.sh 守护脚本未接 search 域"
+grep -Fq 'echo "search \$SEARCH"' "$ROOT/lib/dns.sh" \
+  && ok "DNS 守护还原写回 search 域" || bad "DNS 守护还原会丢失 search 域"
+
+# platform_ctl health：cron / CDN 失败必须反映到退出码，供 ep.sh reconcile 判定
+_health_body="$(awk '/^function platform_health\(\)/,/^}/' "$ROOT/data/kangle/nodewww/webftp/crontab/platform_ctl.php")"
+if grep -Fq "status['cron']['failed']" <<<"$_health_body" && grep -Fq '$ok = false;' <<<"$_health_body"; then
+  ok "platform health 把 cron/CDN 失败计入整体健康"
+else
+  bad "platform health 忽略 cron/CDN 失败，reconcile 会误报健康"
+fi
+
+# fail2ban jail 端口来自 sshd 实际配置，而不是写死 ssh
+grep -Fq 'security_fail2ban_body' "$ROOT/lib/security.sh" \
+  && ok "security 提供 fail2ban jail 渲染函数" || bad "security 缺少 fail2ban jail 渲染函数"
+grep -Fq 'port = ${port:-22}' "$ROOT/lib/security.sh" \
+  && ok "fail2ban jail 使用 SSH 实际端口" || bad "fail2ban jail 仍写死端口"
+
 # 语法校验（宿主有 php 时）
 if command -v php >/dev/null 2>&1; then
   _php_bad=0

@@ -135,6 +135,17 @@ for mode in alert enforce; do
   rm -f "$guard"
 done
 
+# enforce 模式还原 resolv.conf 时必须写回 search 域：否则被 DHCP/攻击者改写后，
+# 守护脚本虽然恢复了 nameserver，却丢掉内网搜索域，短名解析（如 db、git）全部失效。
+guard="$(mktemp)"
+dns_render_guard '223.5.5.5' enforce '/tmp/kangle-guard.log' 'example.com bad$name corp.local' >"$guard"
+if bash -n "$guard" 2>/dev/null; then ok "guard(enforce+search) 语法通过"; else bad "guard(enforce+search) 语法错误"; fi
+grep -q 'SEARCH="example.com corp.local"' "$guard" \
+  && ok "guard 保留合法 search 并过滤非法字符" || bad "guard 未正确保留/过滤 search"
+grep -q 'echo "search \$SEARCH"' "$guard" \
+  && ok "guard(enforce) 还原时写回 search" || bad "guard(enforce) 还原丢失 search"
+rm -f "$guard"
+
 # ── search 提取夹具 ──────────────────────────────────────
 fixture="$(mktemp)"
 cat >"$fixture" <<'EOF'

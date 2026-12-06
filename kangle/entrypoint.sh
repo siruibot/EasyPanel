@@ -312,16 +312,24 @@ if [ -n "$PHP_BIN" ] && [ -f "$CRONRESYNC" ]; then
     # 不用 `php | sed`：管道退出码是 sed 的，php 的失败会被吞掉。
     # 日志仅用于本地排障：mktemp 失败时退回 /dev/null，绝不用固定 /tmp 路径
     # （固定名可被站点用户预置符号链接，root 的 `>` 重定向会覆盖容器内任意文件）。
-    CRONRESYNC_LOG=$(mktemp 2>/dev/null || echo /dev/null)
-    if "$PHP_BIN" "$CRONRESYNC" >"$CRONRESYNC_LOG" 2>&1; then
-        sed 's/^/[entrypoint][cronresync] /' "$CRONRESYNC_LOG"
+    # mktemp 失败时用空字符串表示「无日志文件」，绝不能回落到 /dev/null：
+    # 结尾的 rm -f 会删掉 /dev/null 这个字符设备节点（root 有权限），
+    # 之后容器内所有写 /dev/null 的进程（crond、PHP、脚本重定向）都会报错。
+    CRONRESYNC_LOG=$(mktemp 2>/dev/null || true)
+    if [ -n "$CRONRESYNC_LOG" ]; then
+        CRONRESYNC_DEST="$CRONRESYNC_LOG"
+    else
+        CRONRESYNC_DEST=/dev/null
+    fi
+    if "$PHP_BIN" "$CRONRESYNC" >"$CRONRESYNC_DEST" 2>&1; then
+        [ -n "$CRONRESYNC_LOG" ] && sed 's/^/[entrypoint][cronresync] /' "$CRONRESYNC_LOG"
         echo "[entrypoint] cronresync done"
     else
         CRONRESYNC_RC=$?
-        sed 's/^/[entrypoint][cronresync] /' "$CRONRESYNC_LOG"
+        [ -n "$CRONRESYNC_LOG" ] && sed 's/^/[entrypoint][cronresync] /' "$CRONRESYNC_LOG"
         echo "[entrypoint] WARN: cronresync exited rc=$CRONRESYNC_RC, system crons may be missing until next save"
     fi
-    rm -f "$CRONRESYNC_LOG" 2>/dev/null || true
+    [ -n "$CRONRESYNC_LOG" ] && rm -f "$CRONRESYNC_LOG" 2>/dev/null || true
 else
     echo "[entrypoint] WARN: skip cronresync (php bin or cronresync.php not found)"
 fi

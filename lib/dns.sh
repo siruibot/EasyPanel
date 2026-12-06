@@ -158,9 +158,17 @@ dns_render_resolved() {
 }
 
 # 生成守护脚本：完整比对 nameserver 集合 + rotate 选项，避免只校验首选
-# $1=servers $2=alert|enforce $3=日志路径
+# $1=servers $2=alert|enforce $3=日志路径 $4=search 域（可选，enforce 还原时必须保留）
 dns_render_guard() {
-  local servers="$1" mode="${2:-alert}" log="${3:-/var/log/kangle-dns-guard.log}" s
+  local servers="$1" mode="${2:-alert}" log="${3:-/var/log/kangle-dns-guard.log}" search="${4:-}" s d safe_search="" n=0
+  # search 会写进生成的脚本，只接受安全字符并限制数量，避免注入。
+  for d in $search; do
+    [[ "$d" =~ ^[A-Za-z0-9._-]+$ ]] || continue
+    n=$((n + 1))
+    (( n > 6 )) && break
+    safe_search="$safe_search $d"
+  done
+  safe_search="${safe_search# }"
   cat <<EOF
 #!/usr/bin/env bash
 # kangle-dns-guard — 由 dns.sh 生成（$(date '+%Y-%m-%d %H:%M:%S')）
@@ -168,6 +176,7 @@ dns_render_guard() {
 WANT=($servers)
 MODE="$mode"
 LOG="$log"
+SEARCH="$safe_search"
 cur="\$(awk '/^[[:space:]]*nameserver/{print \$2}' /etc/resolv.conf 2>/dev/null | sort | tr '\n' ' ')"
 want="\$(printf '%s\n' "\${WANT[@]}" | sort | tr '\n' ' ')"
 if [ "\$cur" = "\$want" ] && grep -q 'rotate' /etc/resolv.conf 2>/dev/null; then
@@ -180,6 +189,7 @@ if [ "\$MODE" = "enforce" ]; then
   {
     echo '# 由 kangle-dns-guard 还原'
     for s in "\${WANT[@]}"; do echo "nameserver \$s"; done
+    [ -n "\$SEARCH" ] && echo "search \$SEARCH"
     echo 'options timeout:2 attempts:2 rotate'
   } > "\$tmp" 2>/dev/null || { rm -f "\$tmp"; exit 0; }
   chmod 644 "\$tmp" 2>/dev/null

@@ -89,6 +89,17 @@ for needle in "net.ipv4.tcp_syncookies = 1" "net.ipv4.conf.all.rp_filter = 2" \
 done
 [[ "$sec" == *"rp_filter = 2"* ]] && ok "rp_filter 使用宽松模式，兼容多线/CDN" || bad "rp_filter 可能误杀非对称路由"
 
+# fail2ban jail 必须使用 SSH 实际端口：写死 `port = ssh` 时自定义端口不受保护，
+# 反而封禁 22 端口。这里直接调用渲染函数验证端口被写入。
+f2b_body="$(security_fail2ban_body 2222)"
+[[ "$f2b_body" == *"port = 2222"* ]] \
+  && ok "fail2ban jail 使用自定义 SSH 端口" || bad "fail2ban jail 未写入实际 SSH 端口"
+if [[ "$f2b_body" == *"port = ssh"* ]]; then
+  bad "fail2ban jail 仍写死 port = ssh（自定义端口不受保护）"
+else
+  ok "fail2ban jail 不再写死 ssh 服务名"
+fi
+
 # ── status 只读 & JSON 结构 ───────────────────────────────
 out="$("$ROOT/security.sh" --check --json 2>/dev/null)"
 if [[ -n "$out" ]] && grep -q '"warnings"' <<<"$out"; then

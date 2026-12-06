@@ -199,6 +199,14 @@ function platform_health()
 	$status = platform_status();
 	$checks['cron_failed'] = $status['cron']['failed'];
 	$checks['cdn_nodes_failed'] = $status['cdn']['nodes_failed'];
+
+	// 计划任务执行失败、CDN 辅节点同步失败都属于「有失败项」，必须反映到退出码。
+	// 历史实现只把数据库与目录可写计入 ok，导致 ep.sh reconcile 在 cron 已损坏时
+	// 仍报告「面板健康」，故障被长期掩盖。
+	if ($status['cron']['failed'] > 0 || $status['cdn']['nodes_failed'] > 0) {
+		$ok = false;
+	}
+
 	$checks['ok'] = $ok;
 
 	return $checks;

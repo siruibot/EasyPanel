@@ -176,6 +176,20 @@
 - 固定基础镜像小版本：`centos:7.9.2009`、`mysql:8.0`。
 
 ### Fixed
+- `kangle/entrypoint.sh` 上一版把 cronresync 日志在 `mktemp` 失败时回落到 `/dev/null`，
+  而结尾无条件 `rm -f "$CRONRESYNC_LOG"` 会删除 `/dev/null` 字符设备节点（root 有权限）。
+  之后容器内 crond、PHP 及所有 `>/dev/null` 重定向都会失败。现用空字符串区分「无日志」，
+  回落到 `/dev/null` 仅用于重定向，且只在确有日志文件时才删除。
+- `lib/dns.sh` 生成的守护脚本在 enforce 模式还原 `/etc/resolv.conf` 时只写回 nameserver
+  与 options，丢掉原 `search` 域。DHCP/攻击者改写 resolv.conf 后，守护虽恢复 DNS 服务器，
+  内网短名（如 `db`、`git`）解析却全部失效。现渲染时携带经白名单过滤的 search，
+  并在还原时写回。
+- `lib/security.sh` 的 fail2ban sshd jail 写死 `port = ssh`（即 22）。SSH 使用自定义端口时，
+  fail2ban 封禁的是 22 端口，真正的 SSH 端口完全不受保护。现从 `sshd -T` 读取实际端口
+  写入 jail（提取为 `security_fail2ban_body`，便于测试）。
+- `crontab/platform_ctl.php` 的 `health` 只把数据库连接与目录可写计入 `ok`，
+  忽略 `cron_failed` / `cdn_nodes_failed`。计划任务已损坏或 CDN 节点同步失败时，
+  `ep.sh reconcile` 仍报告「面板健康」，故障被长期掩盖。现两类失败都会让 health 返回非零。
 - `lib/common.sh` 文档声明提供 `restore_latest`，但实际未实现；`mirror.sh` 在
   `apt-get update` 失败后调用它回滚 `/etc/apt/sources.list` 时是 127 空操作（被 `|| true`
   吞掉），系统源会停留在不可用的镜像源上。现实现该原语：取最早备份、先临时复制再替换。
