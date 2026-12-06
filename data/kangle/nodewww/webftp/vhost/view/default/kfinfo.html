@@ -252,14 +252,6 @@ if (webmit > 0) {
         </a>
         {{/if}}
 
-        {{if $ssl}}
-        <a class="ep-big-card" href='/admin/?c=acmessl&amp;a=applyForm' target='_blank'>
-          <div class="ep-big-icon"><i data-lucide="shield"></i></div>
-          <div class="ep-big-label">免费 SSL</div>
-          <div class="ep-big-hint">acme.sh 申请</div>
-        </a>
-        {{/if}}
-
         {{if $user.htaccess}}
         <a class="ep-big-card" href='?c=rewrites&amp;a=show'>
           <div class="ep-big-icon"><i data-lucide="file-code"></i></div>

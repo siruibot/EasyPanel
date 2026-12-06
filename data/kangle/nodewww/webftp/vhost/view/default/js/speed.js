@@ -6,30 +6,20 @@ function speed_checkon(val)
 function speed_add()
 {
 	var mode = $("#mode").val();
-	var limit = $("#limit").val();
-	if (limit == "") {
-		return alert("带宽值不能为空");
+	var limit = $.trim($("#limit").val());
+	if (limit == "" || isNaN(limit) || parseInt(limit, 10) <= 0) {
+		return alert("带宽值必须是大于 0 的数字");
 	}
-	var path = $("#path").val();
-	if (path == document.getElementById("path").defaultValue) {
-		path = "";
-	}
+	var path = $.trim($("#path").val());
 	if (mode == 'gspeed_limit' && path == "") {
 		return alert("该模式目录不能为空!");
 	}
-	//var min_size = $("#min_size").val();
-	var data = 'mode=' + mode + '&limit=' + limit;
-	if (path != "") {
-		data += '&path=' + path;
-	}
-//	if (min_size != "") {
-//		data += '&min_size=' + min_size;
-//	}
-	var url = '?c=speed&a=speedAdd';
+	// 以对象形式提交，由 jQuery 负责 URL 编码；此前手工拼接字符串会让
+	// 含 & # + 等字符的目录被截断，把限速规则挂到错误路径上。
 	$.ajax({
 		   type: "POST",
-		   url: url,
-		   data: data ,
+		   url: '?c=speed&a=speedAdd',
+		   data: { mode: mode, limit: limit, path: path },
 		   success: function(msg){
 			   if (msg != "成功"){
 			     alert(msg);
@@ -58,17 +48,14 @@ function piao_msg(mode)
 	var ddlog = art.dialog({id:'id22',content:msg,icon: 'face-smile',left:'50%',top:'20%'});
 	switch (mode) {
 		case 'speed_limit':
-			//document.getElementById('size').style.display = '';
 			ddlog.content("该模式可以将某个目录的<b id='red'>每次请求</b>进行带宽限制<br>");
 			break;
 		case 'ip_speed_limit':
-			//document.getElementById('size').style.display='none';
-			document.getElementById("path").value = document.getElementById("path").defaultValue;
 			ddlog.content("该模式可以将<b id='red'>每个IP</b>的连接带宽进行限制<br>");
 			break;
 		case 'gspeed_limit':
-			//document.getElementById('size').style.display='none';
-			document.getElementById("path").value='';
+			// 分组限制必须指定目录，清空避免沿用上一次的输入
+			$("#path").val('');
 			ddlog.content("该模式可以将某个目录的<b id='red'>所有请求</b>分为一组，对这一组的总连接带宽进行限制<br>");
 			break;
 		default:
@@ -97,35 +84,3 @@ function speed_del(id)
 		}
 	});
 }
-function check_onfocus_value(id)
-{
-	document.from.path.style.color="#000000"
-	document.getElementById(id).value = "";
-}
-function check_onblur_value(id)
-{
-	if (document.getElementById(id).value == "" ) {
-		document.from.path.style.color="#999999"
-		document.getElementById(id).value = document.getElementById(id).defaultValue;
-	}
-}
-$(document).ready(function(){
-//	var min = document.getElementById("min_size");
-//	min.onfocus = function(){
-//		min.value = '';
-//	}
-//	min.onblur = function(){
-//		if (min.value == "") {
-//			min.value = min.defaultValue;
-//		}
-//	}
-
-	var limit = document.getElementById("limit");
-	limit.onblur = function(){
-		if (isNaN(limit.value)) {//是字符串
-			alert("输入错误，输入值必需是数字");
-		}
-		
-	}
-		
-});

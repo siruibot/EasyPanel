@@ -153,6 +153,23 @@ grep -q '<style>' "$WEB/vhost/view/default/kfinfo.html" \
 grep -q 'background:#fff' "$WEB/admin/view/default/filemanager/ls.html" \
   && bad "文件编辑弹层仍硬编码白色背景" || ok "文件编辑弹层适配深色模式"
 
+# ── 用户端功能入口 / 带宽限制 ──────────────────────────
+if grep -q "/admin/?c=acmessl" "$WEB/vhost/view/default/kfinfo.html"; then
+  bad "用户首页仍跳转管理端 ACME（需管理员登录）"
+else
+  ok "用户首页无跨角色死链"
+fi
+has vhost/view/default/speed/speedfrom.html "placeholder='留空表示全站'" \
+  && ok "带宽目录使用占位提示" || bad "带宽目录仍用默认值伪造输入"
+not_has vhost/view/default/speed/speedfrom.html "value='可为空'" \
+  && ok "带宽目录不再写入伪值" || bad "带宽目录仍可能提交「可为空」"
+has vhost/view/default/js/speed.js 'data: { mode: mode, limit: limit, path: path }' \
+  && ok "带宽提交由 jQuery 编码参数" || bad "带宽参数仍手工拼接"
+has vhost/view/default/js/speed.js 'parseInt(limit, 10) <= 0' \
+  && ok "带宽值前端拒绝非正数" || bad "带宽值前端未校验正数"
+has vhost/control/speed.ctl.php '$limit <= 0' \
+  && ok "带宽值服务端拒绝 0 与负数" || bad "带宽值服务端仍允许 0"
+
 # ── 移动端侧栏无障碍 ────────────────────────────────────
 has admin/view/default/common/head.html 'aria-expanded' \
   && ok "菜单按钮同步 aria-expanded" || bad "菜单按钮缺少 aria-expanded"

@@ -73,8 +73,10 @@ class SpeedControl extends Control
 		$path = filterParam($_REQUEST['path'], 'dir');
 		$limit = intval($_REQUEST['limit']);
 
-		if ($limit < 0) {
-			exit('参数错误');
+		// 0 或负数会被写进 kangle 形成「0 KB/s」限速，可能直接掐断站点；
+		// 前端虽已校验，服务端仍需拦截直接构造的请求。
+		if ($limit <= 0) {
+			exit('带宽值必须是大于 0 的数字');
 		}
 
 		$limit *= 1024;
