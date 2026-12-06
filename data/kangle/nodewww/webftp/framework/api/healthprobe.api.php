@@ -137,7 +137,9 @@ class HealthprobeApi extends API
 
 		$tmp = self::CRON_FILE . '.tmp.' . getmypid();
 
-		if (@file_put_contents($tmp, $msg) === false) {
+		// 磁盘满时 file_put_contents 返回已写入字节数而非 false，残缺 cron 行
+		// 会被 cron 静默忽略；原实现只判 false，随后 rename 仍把残片发布出去。
+		if (@file_put_contents($tmp, $msg) !== strlen($msg)) {
 			@unlink($tmp);
 			setLastError('无法写入 ' . self::CRON_FILE);
 			return false;

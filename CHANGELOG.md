@@ -71,6 +71,17 @@
 - `admin/control/manynode.ctl.php` 增删 / 停用节点不再忽略 `install_cron` 结果：
   `/etc/cron.d` 不可写时自动同步任务装不上或回收不掉，原实现只写审计日志，
   页面无任何提示；现通过 `$msg` 展示失败，并在 `manynode/pagelist.html` 渲染提示。
+- `framework/api/nodes.api.php` 节点初始化写入配置文件校验完整：`vh_db.xml`、
+  `templete.xml`、`linxftp.conf`、`db_config.php`、PureFTPd 启动脚本原先都忽略
+  `fwrite` 结果，短写或只读时 `init()` 仍返回成功，管理端显示初始化完成，后续
+  站点与数据库连接才以奇怪方式失败；现统一走 `writeCfgFile()` 并失败上报。
+- `framework/api/restore.api.php` 恢复时本地拷贝备份失败即中止：`wgetFtpfile()`
+  忽略 `copy()` 结果仍返回目标路径，后续解压拿到不存在或半截的备份文件，报错与
+  真实原因无关。
+- `framework/api/healthprobe.api.php` 安装健康探测 cron 校验写入长度：短写的残缺
+  cron 行会被 cron 静默忽略，面板却显示已安装。
+- `framework/api/admincron.api.php` 写系统计划任务文件校验写入长度：短写残片仍会
+  被 `rename` 发布，cron 静默忽略后任务永不执行。
 - `kangle/entrypoint.sh` 的 sed 兜底注入不再虚报「已注入」：PHP 不可用或无匹配时
   调用 sed，`sed` 在字段缺失 / 双引号属性下不替换仍返回 0，原实现无条件 `return 0`；
   现回读确认新口令确实出现在文件中，否则告警并返回失败。

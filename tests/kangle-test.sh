@@ -1573,6 +1573,23 @@ grep -Fq '自动同步计划任务安装失败（/etc/cron.d 不可写）' "$ROO
   && ok "多节点增删失败提示可展示" \
   || bad "install_cron 失败被静默忽略，页面无任何提示"
 
+grep -Fq 'private function writeCfgFile' "$ROOT/data/kangle/nodewww/webftp/framework/api/nodes.api.php" \
+  && grep -Fq 'write node config files' "$ROOT/data/kangle/nodewww/webftp/framework/api/nodes.api.php" \
+  && ok "节点配置文件写入校验完整并失败上报" \
+  || bad "节点配置短写/失败仍报初始化成功"
+
+grep -Fq 'copy backup file' "$ROOT/data/kangle/nodewww/webftp/framework/api/restore.api.php" \
+  && ok "恢复时本地拷贝备份失败即中止" \
+  || bad "拷贝失败仍返回目标路径，解压错误与真实原因无关"
+
+grep -Fq '!== strlen($msg)' "$ROOT/data/kangle/nodewww/webftp/framework/api/healthprobe.api.php" \
+  && ok "健康探测 cron 校验写入长度" \
+  || bad "ep_health cron 短写残片仍被发布"
+
+grep -Fq '!== strlen($content)' "$ROOT/data/kangle/nodewww/webftp/framework/api/admincron.api.php" \
+  && ok "系统计划任务 cron 校验写入长度" \
+  || bad "系统 cron 短写残片仍被 rename 发布"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

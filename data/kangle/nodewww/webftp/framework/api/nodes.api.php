@@ -254,6 +254,9 @@ class NodesAPI extends API
 		$node_cfg = $GLOBALS['node_cfg'][$node];
 		$whm = $this->makeWhm($node);
 		$result = true;
+		// 生成的关键配置文件（vh_db / 模板 / 数据库连接 / FTP 启动脚本）
+		// 写失败时不能继续宣称节点初始化成功。
+		$cfg_ok = true;
 
 		if ($config_flag == 1) {
 			$driver = 'bin/vhs_';
@@ -325,21 +328,17 @@ class NodesAPI extends API
 			$tpl->assign('dev', $node_cfg['dev']);
 			$content = $tpl->fetch('vh_db.xml');
 			$filename = $GLOBALS['safe_dir'] . 'vh_db.xml';
-			$fp = fopen($filename, 'wb');
 
-			if ($fp) {
-				fwrite($fp, $content);
-				fclose($fp);
+			if (!$this->writeCfgFile($filename, $content)) {
+				$cfg_ok = false;
 			}
 
 			$tpl->assign('php_extend', $php_extend);
 			$content = $tpl->fetch('templete.xml');
 			$filename = $GLOBALS['safe_dir'] . '../ext/templete.xml';
-			$fp = fopen($filename, 'wb');
 
-			if ($fp) {
-				fwrite($fp, $content);
-				fclose($fp);
+			if (!$this->writeCfgFile($filename, $content)) {
+				$cfg_ok = false;
 			}
 
 			if (is_win()) {
@@ -357,11 +356,9 @@ class NodesAPI extends API
 				$tpl->assign('ftp_configs', $ftp_configs);
 				$content = $tpl->fetch('linxftp.conf');
 				$filename = $GLOBALS['safe_dir'] . 'linxftp.conf';
-				$fp = fopen($filename, 'wb');
 
-				if ($fp) {
-					fwrite($fp, $content);
-					fclose($fp);
+				if (!$this->writeCfgFile($filename, $content)) {
+					$cfg_ok = false;
 				}
 
 				$whmCall = new WhmCall('vhost.whm', 'reboot_ftp');
@@ -379,22 +376,20 @@ class NodesAPI extends API
 
 				$tpl->assign('ftp_configs', $ftp_configs);
 				$content = $tpl->fetch('pureftpd');
-				$fp = fopen('/etc/init.d/pureftpd', 'wb');
 
-				if ($fp) {
-					fwrite($fp, $content);
-					fclose($fp);
+				if ($this->writeCfgFile('/etc/init.d/pureftpd', $content)) {
 					exec('/etc/init.d/pureftpd restart');
+				}
+				else {
+					$cfg_ok = false;
 				}
 			}
 
 			$content = $tpl->fetch('db_config.conf');
 			$filename = $GLOBALS['safe_dir'] . 'db_config.php';
-			$fp = fopen($filename, 'wb');
 
-			if ($fp) {
-				fwrite($fp, $content);
-				fclose($fp);
+			if (!$this->writeCfgFile($filename, $content)) {
+				$cfg_ok = false;
 			}
 		}
 
@@ -413,7 +408,33 @@ class NodesAPI extends API
 			return false;
 		}
 
+		// 配置文件短写/写不进去时，节点实际未初始化完成；原先仍返回 true，
+		// 管理端显示成功，后续站点与数据库连接才会以奇怪方式失败。
+		if (!$cfg_ok) {
+			trigger_error('cann\'t write node config files');
+			return false;
+		}
+
 		return true;
+	}
+
+	/**
+	 * 写节点配置文件并校验完整写入（磁盘满/只读时返回 false）
+	 *
+	 * @param string $filename
+	 * @param string $content
+	 * @return bool
+	 */
+	private function writeCfgFile($filename, $content)
+	{
+		$fp = @fopen($filename, 'wb');
+
+		if (!$fp) {
+			return false;
+		}
+
+		$ok = (@fwrite($fp, $content) === strlen($content));
+		return @fclose($fp) && $ok;
 	}
 
 	/**

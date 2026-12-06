@@ -971,7 +971,13 @@ class RestoreAPI extends API
 	private function wgetFtpfile($file, $dir)
 	{
 		if ($this->setting['backup_save_place'] != 'r') {
-			copy($this->setting['backup_dir'] . $dir . '/' . $file, $this->setting['backup_dir'] . '/' . $file);
+			// 本地目录拷贝失败（磁盘满/权限）时原先仍返回目标路径，后续解压
+			// 拿到的是不存在或半截的备份文件，错误信息与真实原因无关。
+			if (!@copy($this->setting['backup_dir'] . $dir . '/' . $file, $this->setting['backup_dir'] . '/' . $file)) {
+				$this->showMsg('cann\'t copy backup file ' . $file . "\n");
+				return false;
+			}
+
 			return $this->setting['backup_dir'] . '/' . $file;
 		}
 

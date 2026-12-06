@@ -212,7 +212,10 @@ class AdmincronAPI extends API
 		$header = "SHELL=/bin/bash\nPATH=/sbin:/bin:/usr/sbin:/usr/bin\nHOME=/\nMAILTO=\"\"\n\n";
 		$tmp = $file . '.tmp.' . getmypid();
 
-		if (@file_put_contents($tmp, $header . $lines) === false) {
+		// 短写会让发布出去的 cron 行残缺并被 cron 静默忽略，原实现只判 false。
+		$content = $header . $lines;
+
+		if (@file_put_contents($tmp, $content) !== strlen($content)) {
 			@unlink($tmp);
 			setLastError('无法写入系统计划任务文件，请检查 /etc/cron.d 权限');
 			return false;
