@@ -11,9 +11,9 @@ class ViewsControl extends Control
 	// 手工新增需自行分配一个未占用的 id，否则 SQLite 会因 NOT NULL 拒绝写入。
 	public function viewsAdd()
 	{
-		$name = isset($_REQUEST['name']) && is_scalar($_REQUEST['name']) ? trim(strval($_REQUEST['name'])) : '';
-		$desc = isset($_REQUEST['desc']) && is_scalar($_REQUEST['desc']) ? trim(strval($_REQUEST['desc'])) : '';
-		$key = isset($_REQUEST['key']) && is_scalar($_REQUEST['key']) ? trim(strval($_REQUEST['key'])) : '';
+		$name = ep_request_str('name');
+		$desc = ep_request_str('desc');
+		$key = ep_request_str('key');
 
 		if ($name === '' || !preg_match('/^[A-Za-z0-9_]{1,64}$/', $name)) {
 			exit('线路名称只能包含字母、数字或下划线');

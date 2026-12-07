@@ -71,7 +71,7 @@ class CacheControl extends Control
 		$this->require_post();
 		$mode = $_REQUEST['mode'];
 		// trim() 参数加 is_scalar 守卫：PHP 8 下 $_* 可能为数组，trim(array) 抛 TypeError，未定义或数组时降级为空串。
-		$cache_value = trim((isset($_REQUEST['cache_value']) && is_scalar($_REQUEST['cache_value'])) ? strval($_REQUEST['cache_value']) : '');
+		$cache_value = ep_request_str('cache_value');
 
 		if ($cache_value == '') {
 			exit('值不能为空');
@@ -97,7 +97,7 @@ class CacheControl extends Control
 			exit('error');
 		}
 
-		$max_age = trim((isset($_REQUEST['max_age']) && is_scalar($_REQUEST['max_age'])) ? strval($_REQUEST['max_age']) : '');
+		$max_age = ep_request_str('max_age');
 		$arr['action'] = 'continue';
 		$modeles['acl_' . $mode] = $acl_mode;
 		$modeles['mark_cache_control'] = array('max_age' => $max_age, 'static' => $_REQUEST['static']);

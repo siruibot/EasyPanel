@@ -81,7 +81,14 @@ for ctl in admin/control/nodes.ctl.php admin/control/acmessl.ctl.php api/control
            admin/control/vhostproduct.ctl.php admin/control/vhost.ctl.php \
            admin/control/servers.ctl.php admin/control/security.ctl.php \
            admin/control/manynode.ctl.php vhost/control/domain.ctl.php \
-           vhost/control/ssl.ctl.php; do
+           vhost/control/ssl.ctl.php api/index.php vhost/index.php \
+           admin/control/backupremote.ctl.php admin/control/sso.ctl.php \
+           vhost/control/webapp.ctl.php vhost/control/sso.ctl.php \
+           vhost/control/index.ctl.php vhost/control/antiupload.ctl.php \
+           vhost/control/rewrites.ctl.php vhost/control/phpset.ctl.php \
+           vhost/control/anticc.ctl.php vhost/control/speed.ctl.php \
+           vhost/control/cacheclean.ctl.php vhost/control/shell.ctl.php \
+           modules/php/php.php; do
   if grep -q "is_scalar(\$_REQUEST\['" "$ROOT/data/kangle/nodewww/webftp/$ctl"; then
     bad "$ctl 仍有重复 is_scalar 读取"
   else
@@ -368,8 +375,8 @@ for fn in CMD_API_MODIFY_USER CMD_API_MANAGE_RESELLER_PACKAGES CMD_ACCOUNT_RESEL
     bad "$fn 缺少 checkAuth"
   fi
 done
-if grep -Fq "is_scalar(\$_REQUEST['username'])" "$ROOT/data/kangle/nodewww/webftp/api/control/da.ctl.php" \
-   && grep -Fq "is_scalar(\$_REQUEST['package'])" "$ROOT/data/kangle/nodewww/webftp/api/control/da.ctl.php"; then
+if grep -Fq "ep_request_str('username', '', null, false)" "$ROOT/data/kangle/nodewww/webftp/api/control/da.ctl.php" \
+   && grep -Fq "intval(ep_request_str('package'))" "$ROOT/data/kangle/nodewww/webftp/api/control/da.ctl.php"; then
   ok "DA API 关键参数标量校验"
 else
   bad "DA API 关键参数未做标量校验"
@@ -545,7 +552,7 @@ fi
 # ── 管理端 ACL / 站点入口 / 应用安装校验 ────────────────
 grep -Fq 'validIpOrCidr' "$ROOT/data/kangle/nodewww/webftp/admin/control/access.ctl.php" \
   && ok "封禁 IP 校验 IP/CIDR" || bad "封禁 IP 未校验格式"
-grep -Fq "is_scalar(\$_REQUEST['c'])" "$ROOT/data/kangle/nodewww/webftp/vhost/index.php" \
+grep -Fq "ep_request_str('c', '', null, false)" "$ROOT/data/kangle/nodewww/webftp/vhost/index.php" \
   && ok "站点入口对 c/a 做标量兜底" || bad "站点入口直接读取 c/a"
 grep -Fq 'xmlAttr' "$ROOT/data/kangle/nodewww/webftp/vhost/control/webapp.ctl.php" \
   && grep -Fq "path_has_traversal" "$ROOT/data/kangle/nodewww/webftp/vhost/control/webapp.ctl.php" \

@@ -7,8 +7,8 @@ define('VHOST_PATH', 1);
 include SYS_ROOT . '/runtime.php';
 // 直接使用 dispatch() 而不走 __dispatch_init()，这里需自行兜底默认值与类型，
 // 否则缺省 c/a 或传入数组会在 PHP 8 下产生未定义索引告警并导致控制器解析异常。
-$c = (isset($_REQUEST['c']) && is_scalar($_REQUEST['c'])) ? strval($_REQUEST['c']) : '';
-$a = (isset($_REQUEST['a']) && is_scalar($_REQUEST['a'])) ? strval($_REQUEST['a']) : '';
+$c = ep_request_str('c', '', null, false);
+$a = ep_request_str('a', '', null, false);
 
 if ($c == '') {
 	$_REQUEST['c'] = $c = 'index';

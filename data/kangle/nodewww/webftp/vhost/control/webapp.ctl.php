@@ -261,7 +261,7 @@ class WebappControl extends Control
 		$node_name = apicall('vhost', 'getNode', array(getRole('vhost')));
 		$whm = apicall('nodes', 'makeWhm', array($node_name));
 		$op = isset($_REQUEST['op']) && $_REQUEST['op'] === 'install' ? 'install' : 'uninstall';
-		$phy_dir = isset($_REQUEST['phy_dir']) && is_scalar($_REQUEST['phy_dir']) ? strval($_REQUEST['phy_dir']) : '';
+		$phy_dir = ep_request_str('phy_dir', '', null, false);
 		$whmcall = new WhmCall('webapp.whm', $op == 'install' ? 'query_install' : 'query_uninstall');
 		$whmcall->addParam('vh', getRole('vhost'));
 		$whmcall->addParam('phy_dir', $phy_dir);

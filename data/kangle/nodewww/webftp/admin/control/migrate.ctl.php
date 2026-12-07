@@ -128,8 +128,7 @@ class MigrateControl extends Control
 
 		$_SESSION['migrate_host'] = $migrate_host;
 		$_SESSION['migrate_port'] = $migrate_port;
-		$migrate_skey = isset($_REQUEST['migrate_skey']) && is_scalar($_REQUEST['migrate_skey'])
-			? trim(strval($_REQUEST['migrate_skey'])) : '';
+		$migrate_skey = ep_request_str('migrate_skey');
 
 		if (!$migrate_skey) {
 			exit('目标服务器安全码未设置');
@@ -460,7 +459,7 @@ class MigrateControl extends Control
 	public function whmQuery()
 	{
 		// trim() 参数加 is_scalar 守卫：PHP 8 下 $_* 可能为数组，trim(array) 抛 TypeError，未定义或数组时降级为空串。
-		$arr['session'] = $session = trim((isset($_REQUEST['session']) && is_scalar($_REQUEST['session'])) ? strval($_REQUEST['session']) : '');
+		$arr['session'] = $session = ep_request_str('session');
 		/* B5（上游 :375 对齐）：$vh 进 callWhm 参数与 shell query，白名单化 */
 		$arr['vh'] = $vh = $this->_safeMigrateName($_REQUEST['vh']);
 		$step = $_REQUEST['step'];
@@ -559,7 +558,7 @@ class MigrateControl extends Control
 	public function migrateProduct()
 	{
 		$this->require_post();
-		$arr['id'] = trim((isset($_REQUEST['id']) && is_scalar($_REQUEST['id'])) ? strval($_REQUEST['id']) : '');
+		$arr['id'] = ep_request_str('id');
 
 		if (!$arr['id']) {
 			$this->migrate_result(500, '产品ID不能为空');

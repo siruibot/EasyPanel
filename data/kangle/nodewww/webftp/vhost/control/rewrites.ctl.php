@@ -154,7 +154,7 @@ class RewritesControl extends Control
 	public function getRule()
 	{
 		// trim() 参数加 is_scalar 守卫：PHP 8 下 $_* 可能为数组，trim(array) 抛 TypeError，未定义或数组时降级为空串。
-		$name = trim((isset($_REQUEST['name']) && is_scalar($_REQUEST['name'])) ? strval($_REQUEST['name']) : '');
+		$name = ep_request_str('name');
 		if($name == '0')exit('{"code":-1}');
 
 		if (!preg_match('/^[a-zA-Z0-9]+$/',$name)) exit('{"code":-1}');

@@ -1,9 +1,9 @@
 <?php
 function verificationSkey()
 {
-	$r = (isset($_REQUEST['r']) && is_scalar($_REQUEST['r'])) ? strval($_REQUEST['r']) : '';
-	$a = (isset($_REQUEST['a']) && is_scalar($_REQUEST['a'])) ? strval($_REQUEST['a']) : '';
-	$s = (isset($_REQUEST['s']) && is_scalar($_REQUEST['s'])) ? strval($_REQUEST['s']) : '';
+	$r = ep_request_str('r', '', null, false);
+	$a = ep_request_str('a', '', null, false);
+	$s = ep_request_str('s', '', null, false);
 
 	if ($r === '' || $a === '' || $s === '') {
 		return false;
@@ -63,8 +63,7 @@ function whm_dump($ret)
 
 function whm_return($status, $ret = null)
 {
-	$json_mode = (isset($_REQUEST['json']) && is_scalar($_REQUEST['json']) && strval($_REQUEST['json']) === '1')
-		|| (isset($_REQUEST['fmt']) && is_scalar($_REQUEST['fmt']) && strval($_REQUEST['fmt']) === 'json');
+	$json_mode = ep_request_str('json') === '1' || ep_request_str('fmt') === 'json';
 
 	if ($json_mode) {
 		$json['result'] = $status;
@@ -85,7 +84,7 @@ function whm_return($status, $ret = null)
 
 	header('Content-Type: text/xml; charset=utf-8');
 	$str = '<?xml version="1.0" encoding="utf-8"?>';
-	$whm_call = (isset($_REQUEST['a']) && is_scalar($_REQUEST['a'])) ? strval($_REQUEST['a']) : '';
+	$whm_call = ep_request_str('a', '', null, false);
 	$str .= '<' . $whm_call . ' whm_version="1.0">';
 	$str .= '<result status=\'' . $status . '\'>';
 

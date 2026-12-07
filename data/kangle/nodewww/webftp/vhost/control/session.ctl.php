@@ -27,8 +27,8 @@ class SessionControl extends Control
 		$name = getRole('vhost');
 
 		if ($name) {
-			$r = isset($_REQUEST['r']) && is_scalar($_REQUEST['r']) ? (string) $_REQUEST['r'] : '';
-			$raw = isset($_REQUEST['url']) && is_scalar($_REQUEST['url']) ? trim((string) $_REQUEST['url']) : '';
+			$r = ep_request_str('r', '', null, false);
+			$raw = ep_request_str('url');
 
 			/* 目标地址来自查询串：必须限定为同源相对路径或 setting sso_allowed_hosts
 			 * 配置的受信主机。原实现只校验「是 http(s) 绝对地址」，任意主机都能通过，
@@ -117,7 +117,7 @@ class SessionControl extends Control
 
 		if ($setting['vhost_login_img']) {
 			/* 严格字符串比较：避免 "0123" == "123" 的数值比较与数组入参告警。 */
-			$img_input = (isset($_REQUEST['imgnumber']) && is_scalar($_REQUEST['imgnumber'])) ? (string) $_REQUEST['imgnumber'] : '';
+			$img_input = ep_request_str('imgnumber', '', null, false);
 			$img_expected = isset($_SESSION['vhost_img_number']) ? (string) $_SESSION['vhost_img_number'] : '';
 			/* 一次性使用：无论校验成败都作废，避免解出一次验证码后被反复重放。 */
 			unset($_SESSION['vhost_img_number']);

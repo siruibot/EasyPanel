@@ -40,7 +40,7 @@ class SsoControl extends Control
 
 		/* 仅强转标量、不 trim：admin 端历史上签名用原始 $_REQUEST['name']，
 		 * 保持签名语义不变（vhost 端本就 trim，维持其原语义） */
-		$name = is_scalar($_REQUEST['name']) ? strval($_REQUEST['name']) : '';
+		$name = ep_request_str('name', '', null, false);
 		$skey = daocall('setting', 'get', array('skey'));
 
 		if (!$skey) {

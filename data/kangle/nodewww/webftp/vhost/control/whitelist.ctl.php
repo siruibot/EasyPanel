@@ -183,7 +183,7 @@ class WhitelistControl extends Control
 	public function addBanip()
 	{
 		$this->require_post();
-		$ip = (isset($_REQUEST['ip']) && is_scalar($_REQUEST['ip'])) ? trim(strval($_REQUEST['ip'])) : '';
+		$ip = ep_request_str('ip');
 
 		if (!$ip) {
 			exit('IP地址不能为空');
@@ -232,7 +232,7 @@ class WhitelistControl extends Control
 	public function addBanipBatch()
 	{
 		$this->require_post();
-		$raw = (isset($_REQUEST['ips']) && is_scalar($_REQUEST['ips'])) ? strval($_REQUEST['ips']) : '';
+		$raw = ep_request_str('ips', '', null, false);
 		$items = preg_split('/[\s,;]+/', trim($raw), -1, PREG_SPLIT_NO_EMPTY);
 
 		if (empty($items)) {
@@ -361,8 +361,8 @@ class WhitelistControl extends Control
 	{
 		$this->require_post();
 		// trim() 参数加 is_scalar 守卫：PHP 8 下 $_* 可能为数组，trim(array) 抛 TypeError，未定义或数组时降级为空串。
-		$url = trim((isset($_REQUEST['url']) && is_scalar($_REQUEST['url'])) ? strval($_REQUEST['url']) : '');
-		$meth = trim((isset($_REQUEST['meth']) && is_scalar($_REQUEST['meth'])) ? strval($_REQUEST['meth']) : '');
+		$url = ep_request_str('url');
+		$meth = ep_request_str('meth');
 
 		if (!$url) {
 			exit('URL不能为空');

@@ -98,8 +98,8 @@ class SettingControl extends Control
 	public function add()
 	{
 		$this->require_post();
-		$name = isset($_REQUEST['name']) && is_scalar($_REQUEST['name']) ? strval($_REQUEST['name']) : '';
-		$value = isset($_REQUEST['value']) && is_scalar($_REQUEST['value']) ? strval($_REQUEST['value']) : '';
+		$name = ep_request_str('name', '', null, false);
+		$value = ep_request_str('value', '', null, false);
 
 		if ($name === '') {
 			return;

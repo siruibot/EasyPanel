@@ -20,7 +20,7 @@ class DockerControl extends Control
 	{
 		$this->require_post();
 		// trim() 参数加 is_scalar 守卫：PHP 8 下 $_* 可能为数组，trim(array) 抛 TypeError，未定义或数组时降级为空串。
-		$id = trim((isset($_REQUEST['id']) && is_scalar($_REQUEST['id'])) ? strval($_REQUEST['id']) : '');
+		$id = ep_request_str('id');
 		$r = apicall('docker', 'startContainer', array($id));
 		exit(json_encode($r));
 	}
@@ -31,7 +31,7 @@ class DockerControl extends Control
 	public function stop()
 	{
 		$this->require_post();
-		$id = trim((isset($_REQUEST['id']) && is_scalar($_REQUEST['id'])) ? strval($_REQUEST['id']) : '');
+		$id = ep_request_str('id');
 		$r = apicall('docker', 'stopContainer', array($id));
 		exit(json_encode($r));
 	}
@@ -46,7 +46,7 @@ class DockerControl extends Control
 	public function restart()
 	{
 		$this->require_post();
-		$id = isset($_REQUEST['id']) ? trim((isset($_REQUEST['id']) && is_scalar($_REQUEST['id'])) ? strval($_REQUEST['id']) : '') : '';
+		$id = ep_request_str('id');
 		$r = apicall('docker', 'restartContainer', array($id));
 		exit(json_encode($r));
 	}

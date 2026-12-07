@@ -35,10 +35,13 @@
   `backup.ctl.php`、`slave.ctl.php`、`api/control/cdn.ctl.php`、`vhost/control/record.ctl.php`、
   `admin/control/dnsdomain.ctl.php`、`vhostproduct.ctl.php`、`vhost.ctl.php`、
   `servers.ctl.php`、`security.ctl.php`、`manynode.ctl.php`、`vhost/control/domain.ctl.php`、
-  `vhost/control/ssl.ctl.php` 的 160 余处 `isset + is_scalar + trim(strval())` 全部改为
-  `ep_request_str()`（`dir` 保留默认 `/`，证书/私钥关闭 trim 以保留 PEM 原文），
+  `vhost/control/ssl.ctl.php`、`api/index.php`、`vhost/index.php`、各 `session.ctl.php`、
+  `whitelist/banip`、`da/whm/cdn` 等入口与控制器共 200 余处
+  `isset + is_scalar + trim(strval())` 全部改为 `ep_request_str()`
+  （`dir` 保留默认 `/`，证书/私钥关闭 trim 以保留 PEM 原文，批量 IP 列表保留换行），
   数组入参与未定义索引告警一并消除；`dnsconfigSave` 的 `fields`、批量删除的 `names`
   与上传内容 `content` 仍按原始类型处理，备份恢复的 `vhost` 继续走白名单正则。
+  至此全仓库该重复模式清零，`tests/kangle-test.sh` 对 30 个入口/控制器做回归断言。
 - 性能：`runtime.php::__load_core()` 增加「tag + 目录 + 文件」到绝对路径的一次性缓存，
   同一请求内重复加载不再反复 `file_exists`；未命中不缓存，运行期新增的模块仍可发现。
   `tpl.php` 两处 Smarty 实例关闭 `compile_check`：模板随版本发布，缓存由 `upgrade.sh`

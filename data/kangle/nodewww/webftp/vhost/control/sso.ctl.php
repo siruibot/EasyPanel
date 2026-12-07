@@ -40,7 +40,7 @@ class SsoControl extends Control
 			exit('error,sess_key is empty');
 		}
 
-		$name = is_scalar($_REQUEST['name']) ? trim(strval($_REQUEST['name'])) : '';
+		$name = ep_request_str('name');
 
 		if ($name === '') {
 			exit('param error');

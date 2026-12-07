@@ -40,7 +40,7 @@ class ProductControl extends Control
 		$this->_tpl->assign('products', $products);
 		/* target 会被原样拼成 `{{$target}}.window.location=...` 的 JS 前缀，
 		   只允许固定的窗口引用，杜绝 ?target=alert(1); 这类反射型 JS 注入。 */
-		$target = (isset($_REQUEST['target']) && is_scalar($_REQUEST['target'])) ? strval($_REQUEST['target']) : 'self';
+		$target = ep_request_str('target') ?: 'self';
 
 		if (!in_array($target, array('self', 'top', 'parent', 'window', 'window.self', 'window.top', 'window.parent'), true)) {
 			$target = 'self';
@@ -86,7 +86,7 @@ class ProductControl extends Control
 	{
 		$product_type = $_REQUEST['product_type'];
 		// trim() 参数加 is_scalar 守卫：PHP 8 下 $_* 可能为数组，trim(array) 抛 TypeError，未定义或数组时降级为空串。
-		$name = trim((isset($_REQUEST['name']) && is_scalar($_REQUEST['name'])) ? strval($_REQUEST['name']) : '');
+		$name = ep_request_str('name');
 		$this->_tpl->assign('product_type', $product_type);
 		$this->_tpl->assign('param', $name);
 
@@ -113,7 +113,7 @@ class ProductControl extends Control
 	{
 		$this->require_post();
 		$_REQUEST['double_name_as_error'] = 1;
-		$name = trim((isset($_REQUEST['name']) && is_scalar($_REQUEST['name'])) ? strval($_REQUEST['name']) : '');
+		$name = ep_request_str('name');
 
 		if (!$name) {
 			return $this->displayMyMsg('账号不能为空');

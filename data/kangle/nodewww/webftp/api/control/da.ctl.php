@@ -48,8 +48,8 @@ class DaControl extends Control
 			exit('登录错误：尝试过于频繁，请 ' . $guard_wait . ' 秒后再试');
 		}
 
-		$username = (isset($_REQUEST['username']) && is_scalar($_REQUEST['username'])) ? strval($_REQUEST['username']) : '';
-		$password = (isset($_REQUEST['password']) && is_scalar($_REQUEST['password'])) ? strval($_REQUEST['password']) : '';
+		$username = ep_request_str('username', '', null, false);
+		$password = ep_request_str('password', '', null, false);
 		$user = apicall('vhost', 'checkPassword', array(filterParam($username), filterParam($password)));
 
 		if (!$user) {
@@ -169,14 +169,14 @@ class DaControl extends Control
 	public function CMD_API_MODIFY_USER()
 	{
 		$this->checkAuth();
-		$product_name = (isset($_REQUEST['package']) && is_scalar($_REQUEST['package'])) ? intval($_REQUEST['package']) : 0;
+		$product_name = intval(ep_request_str('package'));
 		$product_info = daocall('product', 'getProductByName', array($product_name));
 
 		if (!$product_info) {
 			exit('product not found');
 		}
 
-		$vhost = (isset($_REQUEST['user']) && is_scalar($_REQUEST['user'])) ? trim(strval($_REQUEST['user'])) : '';
+		$vhost = ep_request_str('user');
 
 		if (!$vhost) {
 			exit('param error');

@@ -25,7 +25,7 @@ class ShellControl extends Control
 
 		/* filename 会拼成站点内的落盘路径：必须限制为单段文件名，
 		 * 否则 ../ 可让站点用户把下载内容写到站点目录之外。 */
-		$filename = (isset($_REQUEST['filename']) && is_scalar($_REQUEST['filename'])) ? trim(strval($_REQUEST['filename'])) : '';
+		$filename = ep_request_str('filename');
 
 		if ($filename === '') {
 			exit('请输入存放文件名');
