@@ -994,11 +994,17 @@ fi
 if [[ "$INSTALL_MODE" != "cdn" ]]; then
   echo -e "  MySQL root 密码:                          \033[1;33m$MYSQL_PASS\033[0m"
 fi
+# phpMyAdmin 仅在 full 模式且组件实体确实存在时才提示地址/列为已安装，
+# 否则会出现「组件没装却给地址」——用户打开 3313 只能看到空白页或别的服务。
+PHPMYADMIN_OK=0
+if [[ "$INSTALL_MODE" != "cdn" ]] && [[ -f "$PROJECT_DIR/data/kangle/nodewww/dbadmin/mysql/index.php" ]]; then
+  PHPMYADMIN_OK=1
+fi
 echo
 echo "  访问地址："
 echo "    kangle 管理:  http://<服务器IP>:3311/   (admin / 上述密码)"
 echo "    easypanel 后台: http://<服务器IP>:3312/admin/  (admin / 上述密码，用户中心为 :3312/vhost/)"
-if [[ "$INSTALL_MODE" != "cdn" ]]; then
+if [[ "$PHPMYADMIN_OK" -eq 1 ]]; then
   echo "    phpMyAdmin:    http://<服务器IP>:3313/   (BasicAuth: 同 MySQL root)"
 fi
 echo
@@ -1006,7 +1012,7 @@ echo "  已安装组件："
 echo "    - kangle + easypanel（内置 PHP 7.4，含 CDN 反向代理与缓存）"
 if [[ "$INSTALL_MODE" != "cdn" ]]; then
   echo "    - MySQL 8（mysql_native_password）"
-  echo "    - phpMyAdmin（3313）"
+  [[ "$PHPMYADMIN_OK" -eq 1 ]] && echo "    - phpMyAdmin（3313）"
 fi
 [[ ${#EXTRA_PHP[@]} -gt 0 ]] && echo "    - 额外 PHP 版本: $(IFS=,; echo "${EXTRA_PHP[*]}")"
 [[ ${#EXTRA_PHP[@]} -eq 0 ]] && echo "    - 未安装额外 PHP 版本"

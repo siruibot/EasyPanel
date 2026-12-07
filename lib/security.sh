@@ -248,7 +248,12 @@ security_firewall_apply() {
   mode="$(mode_detect 2>/dev/null || echo full)"
   ssh_port="$(security_ssh_port)"
   ports="${ssh_port:-22} 80 443 3311 3312"
-  [[ "$mode" != "cdn" ]] && ports="$ports 3313"
+  # 3313 仅在非 CDN 模式且 phpMyAdmin 实体确实存在时放行：组件没装却开端口
+  # 属于无谓暴露（用户打开也只是一个空的/无服务的端口）。
+  if [[ "$mode" != "cdn" ]] && [[ -n "${ROOT:-}" ]] \
+     && [[ -f "$ROOT/data/kangle/nodewww/dbadmin/mysql/index.php" ]]; then
+    ports="$ports 3313"
+  fi
 
   if command -v firewall-cmd >/dev/null 2>&1 && firewall-cmd --state >/dev/null 2>&1; then
     local fw_ok=1

@@ -1177,25 +1177,26 @@ function csrf_enforce_level($c, $a)
  *
  * @param string $c 控制器名
  * @param string $a action 名
- * @return string 'enforce' | 'observe'
+ * @return string 'enforce' | 'observe' | 'skip'
  */
 function csrf_policy($c, $a)
 {
 	/*
-	 * 空间用户侧（vhost/index.php 定义 VHOST_PATH）：本轮从 skip 切到 observe。
+	 * 空间用户侧（vhost/index.php 定义 VHOST_PATH）：所有写请求一律 enforce token。
 	 *
-	 * 为什么不是直接 enforce：共享的 csrf_enforce_level() 强制清单是按管理端语义
-	 * 建的——例如 session.changePassword 被标为 CSRF_REAUTH_STRICT，要求提交管理员
-	 * 旧口令（oldpasswd），但站点用户改密根本不收旧口令、也不知道管理员口令，
-	 * 直接 enforce 会把 vhost 改密功能整体打挂。因此 vhost 先统一 observe：
-	 *   - 每个页面都生成 token（csrf_token()），视图输出 <meta name="csrf-token">；
-	 *   - style/csrf.js 给所有 $.ajax / 原生 POST 表单注入 token，让真实流量先带上；
-	 *   - 守卫只审计缺失 token 的请求（响应头 X-EP-CSRF: observe），不阻断，据此量化覆盖率；
-	 *   - 待 observe 审计确认前端无遗漏后，再为 vhost 单独建 enforce 清单（排除
-	 *     changePassword 等无旧口令的 action）翻转为强制校验。
+	 * 前端覆盖：vhost 每个页面（含 common/head.html）都输出 <meta name="csrf-token">
+	 * 并加载 style/csrf.js，$.ajaxPrefilter + submit 捕获给所有 $.ajax 与原生 POST
+	 * 表单注入 _csrf；登录页虽不加载 csrf.js，但 login.html 已内置 {{$csrf_field}}。
+	 *
+	 * 唯一豁免 sso 控制器：vhost/sso/login 是跨站免密登录入口，浏览器不持有本面板
+	 * token，它用 md5(r.name.sess_key.skey) + hash_equals 做恒定时间签名校验
+	 * （强度等价于共享密钥 HMAC，高于 CSRF token），与 api 入口的处理同理。
+	 *
+	 * 二次密码确认（reauth）不适用于 vhost：见 csrf_reauth_level() 的 VHOST 特例——
+	 * 站点用户改密不收集管理员旧口令，若沿用共享清单的 STRICT 档会直接 403。
 	 */
 	if (defined('VHOST_PATH')) {
-		return 'observe';
+		return strtolower($c) === 'sso' ? 'skip' : 'enforce';
 	}
 
 	return csrf_enforce_level($c, $a) === null ? 'observe' : 'enforce';
@@ -1210,6 +1211,11 @@ function csrf_policy($c, $a)
  */
 function csrf_need_reauth($c, $a)
 {
+	// vhost 不做二次密码确认（站点用户改密不收集管理员旧口令）
+	if (defined('VHOST_PATH')) {
+		return false;
+	}
+
 	$level = csrf_enforce_level($c, $a);
 	return $level !== null && $level > CSRF_REAUTH_NONE;
 }
@@ -1223,6 +1229,13 @@ function csrf_need_reauth($c, $a)
  */
 function csrf_reauth_level($c, $a)
 {
+	// vhost 一律不做二次密码确认：站点用户改密表单只有 passwd，没有管理员旧口令；
+	// 若沿用共享强制清单里 session.changePassword 的 STRICT 档，会把 vhost 改密 403。
+	// 写请求的 CSRF token 仍由 csrf_policy() 的 enforce 档保证，防护不打折。
+	if (defined('VHOST_PATH')) {
+		return CSRF_REAUTH_NONE;
+	}
+
 	$level = csrf_enforce_level($c, $a);
 	return $level === null ? CSRF_REAUTH_NONE : $level;
 }
@@ -1326,7 +1339,7 @@ function csrf_audit_result($result, $detail = array())
  *
  * 执行顺序（2.3.3）：
  *   1. 非 HTTP（CLI / 守护进程）→ SKIP
- *   2. 空间用户侧 VHOST_PATH → observe（生成 token + 审计缺失 token 的 POST，不阻断）
+ *   2. 空间用户侧 VHOST_PATH → enforce token（sso 控制器因自带签名校验而豁免）
  *   3. 非 POST → 只确保 token 已生成（供视图输出 meta），放行
  *   4. 查策略表：enforce → 校验失败 403 + 审计 deny；observe → 审计 + 响应头，放行
  *   5. 需要二次密码确认 → 按强度档位校验
@@ -1350,8 +1363,8 @@ function csrf_guard()
 		return;
 	}
 
-	// 2) 空间用户侧（VHOST_PATH）不再早退：走 csrf_policy() 的 observe 档，
-	//    生成 token 并审计缺失 token 的 POST，不阻断（见 csrf_policy 注释）。
+	// 2) 空间用户侧（VHOST_PATH）不再早退：走 csrf_policy() 的 enforce 档，
+	//    校验 token（sso 控制器自带签名校验而豁免；二次密码确认对 vhost 关闭）。
 
 	/*
 	 * 3) 机器对机器通道（webftp/api/index.php、webftp/api/da.php）跳过。

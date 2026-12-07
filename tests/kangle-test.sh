@@ -2363,7 +2363,7 @@ else
   ok "php 不可用，跳过 path_test.php 运行（Makefile php-test 同口径）"
 fi
 
-# ── 站点用户端 CSRF：从 skip 切到 observe + 前端 token 注入 ────
+# ── 站点用户端 CSRF：enforce token + 前端注入 + sso 豁免 ────
 need_file data/kangle/nodewww/webftp/style/csrf.js \
   && ok "vhost /style/csrf.js 存在（复用管理端全局注入脚本）" || bad "缺 style/csrf.js"
 grep -Fq 'name="csrf-token"' "$ROOT/data/kangle/nodewww/webftp/vhost/view/default/common/head.html" \
@@ -2373,11 +2373,14 @@ grep -Fq '/style/csrf.js' "$ROOT/data/kangle/nodewww/webftp/vhost/view/default/c
 if grep -Fq '空间用户侧本轮不动' "$ROOT/data/kangle/nodewww/webftp/framework/runtime.php"; then
   bad "csrf 仍对 vhost 早退 skip"
 else
-  ok "csrf 已移除 vhost skip 早退（走 observe）"
+  ok "csrf 已移除 vhost skip 早退"
 fi
-grep -Fq '从 skip 切到 observe' "$ROOT/data/kangle/nodewww/webftp/framework/runtime.php" \
-  && grep -Fq "return 'observe';" "$ROOT/data/kangle/nodewww/webftp/framework/runtime.php" \
-  && ok "csrf_policy 对 vhost 返回 observe（生成 token + 审计，不阻断）" || bad "csrf_policy 未对 vhost 返回 observe"
+grep -Fq "return strtolower(\$c) === 'sso' ? 'skip' : 'enforce';" "$ROOT/data/kangle/nodewww/webftp/framework/runtime.php" \
+  && ok "csrf_policy 对 vhost 写请求 enforce token（sso 签名入口豁免）" \
+  || bad "csrf_policy 未对 vhost enforce"
+grep -Fq 'vhost 一律不做二次密码确认' "$ROOT/data/kangle/nodewww/webftp/framework/runtime.php" \
+  && ok "csrf_reauth_level 对 vhost 关闭二次密码确认（改密不被 403）" \
+  || bad "csrf_reauth_level 未对 vhost 关闭二次确认"
 
 # ── 3313 端口注释与实际组件一致（phpMyAdmin 仍在 full 模式运行）────
 # 取证：config.xml 监听 3313、dbadmin/mysql 内置 PMA、admin 链接 :3313、
@@ -2387,6 +2390,11 @@ grep -Fq '3313:3313' "$ROOT/docker-compose.yml" \
   && ! grep -Fq '已排除该组件' "$ROOT/docker-compose.yml" \
   && grep -Fq 'phpMyAdmin' "$ROOT/docker-compose.yml" \
   && ok "docker-compose 3313 注释如实标注 phpMyAdmin（full 模式）" || bad "docker-compose 3313 注释仍误导（称已排除组件）"
+grep -Fq 'PHPMYADMIN_OK' "$ROOT/install.sh" \
+  && grep -Fq 'dbadmin/mysql/index.php' "$ROOT/install.sh" \
+  && ok "install 提示按 phpMyAdmin 实体存在与否决定（组件缺失不再误报地址）" || bad "install 仍无条件提示 phpMyAdmin"
+grep -Fq 'dbadmin/mysql/index.php' "$ROOT/lib/security.sh" \
+  && ok "security 仅在 phpMyAdmin 实体存在时放行 3313" || bad "security 无条件放行 3313"
 
 # ── acme 续期 cron 注册并发锁（防容器并发启动重复写行）────
 grep -Fq 'flock -n 9' "$ROOT/kangle/entrypoint.sh" \

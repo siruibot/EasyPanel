@@ -19,16 +19,20 @@
 ### Fixed
 - `data/kangle/nodewww/webftp/framework/runtime.php`、`vhost/view/default/common/head.html`、
   `style/csrf.js`：站点用户端（vhost）此前 `csrf_policy()` 遇 `VHOST_PATH` 直接 `skip`，
-  等于完全无 CSRF 防护。本轮改为 `observe`：每个页面生成 token，`head.html` 输出
+  等于完全无 CSRF 防护。本轮改为 **enforce token**：vhost 每个页面输出
   `<meta name="csrf-token">` 并加载 `style/csrf.js`（复用管理端全局注入脚本）给所有
-  `$.ajax` / 原生 POST 表单携带 token，守卫只审计缺失 token 的请求（响应头
-  `X-EP-CSRF: observe`）不阻断，先量化前端覆盖率；待 observe 审计确认无遗漏后再为
-  vhost 单独建 enforce 清单（共享 enforce 清单里 `session.changePassword` 要求管理员旧
-  口令，vhost 改密不收旧口令，直接 enforce 会打挂改密，故暂不翻 enforce）。
-- `docker-compose.yml`：`3313` 端口注释谎称「已排除该组件」，与实际不符——full 模式下
-  `config.xml` 监听 3313、`dbadmin/mysql` 内置 phpMyAdmin、管理端链接 `:3313/?pma_admin=1`、
-  `install.sh` 提示、`security.sh` 对非 cdn 放行均一致，端口与提示本身正确；仅修正误导
-  注释，避免运维据此白开或错关端口。
+  `$.ajax` / 原生 POST 表单注入 `_csrf`，登录页由 `login.html` 内置 `{{$csrf_field}}`；
+  写请求缺 token 一律 403。`sso` 控制器豁免（`vhost/sso/login` 是跨站免密登录入口，
+  自带 `md5(r.name.sess_key.skey)+hash_equals` 签名校验，等价/强于 CSRF token）。
+  同时 `csrf_need_reauth()` / `csrf_reauth_level()` 对 vhost 关闭二次密码确认——
+  站点用户改密不收集管理员旧口令，沿用共享清单的 STRICT 档会把改密打成 403；
+  token 校验仍由 enforce 档保证，防护不打折。
+- `docker-compose.yml`、`install.sh`、`lib/security.sh`：`3313` 旧注释谎称「已排除该组件」，
+  与实际不符——full 模式下 `config.xml` 监听 3313、`dbadmin/mysql` 内置 phpMyAdmin、
+  管理端链接 `:3313/?pma_admin=1`，组件确实在运行，故端口与提示本身正确；修正误导注释。
+  并让提示与防火墙按「phpMyAdmin 实体是否存在」决定：`install.sh` 仅在组件实体存在时
+  打印地址/列为已安装，`lib/security.sh` 仅在组件实体存在时放行 3313，避免组件缺失时
+  仍给出无效地址或无谓开放端口。
 - `kangle/entrypoint.sh`：acme.sh 续期 cron 注册的「读 crontab → 过滤 → 写回」临界区
   无锁，entrypoint 每次容器启动都调用，并发启动（recreate 重叠 / 多副本）时两个进程都
   判「任务不存在」各写一行 → 重复注册、一天续两次证书。用 `flock` 串行化临界区
