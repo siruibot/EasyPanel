@@ -129,7 +129,13 @@ class WebappControl extends Control
 			$appinfo = apicall('webapp', 'getInfo', array($appid));
 
 			if (!$appinfo) {
-				exit('不能得到程序信息，请联系管理员.' . $appinfo->err_msg);
+				exit('不能得到程序信息，请联系管理员。');
+			}
+
+			// 下载 URL 来自远程应用商店：被篡改时可能指向内网或 file://，
+			// 必须在转发给节点前收敛为公网 http(s)。
+			if (!ep_is_public_http_url(isset($appinfo['url']) ? $appinfo['url'] : '')) {
+				exit('程序下载地址不合法，请联系管理员。');
 			}
 
 			$whm = apicall('nodes', 'makeWhm', array($node_name));

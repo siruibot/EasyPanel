@@ -19,7 +19,7 @@ class ShellControl extends Control
 		$this->require_post();
 		$arr['url'] = filterParam(ep_request_str('url', '', null, false), 'url');
 
-		if ($arr['url'] === '' || !$this->isSafeDownloadUrl($arr['url'])) {
+		if ($arr['url'] === '' || !ep_is_public_http_url($arr['url'])) {
 			exit('请输入合法的 http/https 下载地址');
 		}
 
@@ -48,70 +48,6 @@ class ShellControl extends Control
 		}
 
 		return $this->whmshell('wget', $arr);
-	}
-
-	/**
-	 * 下载地址白名单：仅 http/https，且主机解析结果不得落在内网/保留网段。
-	 *
-	 * 为什么必须修：wget 由节点执行，面板只做参数转发。原实现依赖
-	 * FILTER_VALIDATE_URL，它接受 file:// 等非 HTTP 协议；站点用户可借此
-	 * 让节点读取本地文件或访问 169.254.169.254 / 127.0.0.1 等内部服务（SSRF）。
-	 *
-	 * @param string $url
-	 * @return bool
-	 */
-	private function isSafeDownloadUrl($url)
-	{
-		$parts = @parse_url($url);
-
-		if (!is_array($parts) || !isset($parts['scheme'], $parts['host'])) {
-			return false;
-		}
-
-		if (!in_array(strtolower($parts['scheme']), array('http', 'https'), true)) {
-			return false;
-		}
-
-		// user:pass@host 常用于混淆真实主机，下载场景无此需求。
-		if (isset($parts['user']) || isset($parts['pass'])) {
-			return false;
-		}
-
-		$ips = array();
-
-		if (filter_var($parts['host'], FILTER_VALIDATE_IP)) {
-			$ips[] = $parts['host'];
-		}
-		else {
-			$resolved = @gethostbynamel($parts['host']);
-
-			if (is_array($resolved)) {
-				$ips = $resolved;
-			}
-		}
-
-		if (empty($ips)) {
-			return false;
-		}
-
-		foreach ($ips as $ip) {
-			if (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
-				return false;
-			}
-
-			$long = ip2long($ip);
-
-			if ($long === false) {
-				return false;
-			}
-
-			// 100.64.0.0/10（运营商级 NAT）与 0.0.0.0/8 不在 PHP 的私有/保留段判定内。
-			if (($long & 0xFFC00000) === 0x64400000 || ($long & 0xFF000000) === 0) {
-				return false;
-			}
-		}
-
-		return true;
 	}
 
 	/**

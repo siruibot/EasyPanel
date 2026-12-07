@@ -59,10 +59,11 @@
 ### Fixed
 - 站点端「URL 下载」SSRF / 本地文件读取：`vhost/control/shell.ctl.php::wget()` 仅用
   `FILTER_VALIDATE_URL` 过滤，接受 `file://` 等非 HTTP 协议，也不限制内网地址；而下载
-  由节点 `wget` 执行。现新增 `isSafeDownloadUrl()`：只允许 http/https、拒绝 `user:pass@`
-  混淆、解析域名并拒绝私有/保留/回环/链路本地/运营商级 NAT 网段，堵住访问
-  `169.254.169.254`、`127.0.0.1` 等内部服务；同时把 `bakupweb/restoreweb/query` 里
-  未加保护的 `$_REQUEST` 读取改为 `ep_request_str()`。
+  由节点 `wget` 执行。现新增 `runtime.php::ep_is_public_http_url()`：只允许 http/https、
+  拒绝 `user:pass@` 混淆、解析域名并拒绝私有/保留/回环/链路本地/运营商级 NAT 网段，
+  堵住访问 `169.254.169.254`、`127.0.0.1` 等内部服务；`shell.ctl.php` 与
+  `webapp.ctl.php`（应用商店返回的下载地址）统一调用该函数。同时把
+  `bakupweb/restoreweb/query` 里未加保护的 `$_REQUEST` 读取改为 `ep_request_str()`。
 - DNS 域名口令校验 `domain.api.php::checkPasswd()` 使用 `!= md5()` 松散比较：逐字节短路
   存在时序侧信道，且 `0e…` 魔术哈希可能绕过；改为 `hash_equals()` 并对空哈希直接拒绝，
   与站点端口令校验口径一致。

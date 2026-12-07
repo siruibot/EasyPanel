@@ -441,10 +441,14 @@ has data/kangle/nodewww/webftp/framework/api/vhost.api.php 'hash_equals($stored'
 # DNS 域名的口令校验同样必须恒定时间，且不能走 `!=` 松散比较
 grep -Fq 'hash_equals($stored, md5((string) $passwd))' "$ROOT/data/kangle/nodewww/webftp/framework/api/domain.api.php" \
   && ok "DNS 域口令恒定时间比较" || bad "DNS 域口令仍用松散比较"
-# 站点下载地址只允许 http/https，且拒绝内网/保留网段（面板转发给节点 wget，防 SSRF）
-grep -Fq 'FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE' "$ROOT/data/kangle/nodewww/webftp/vhost/control/shell.ctl.php" \
-  && grep -Fq "array('http', 'https')" "$ROOT/data/kangle/nodewww/webftp/vhost/control/shell.ctl.php" \
+# 远程下载地址只允许 http/https，且拒绝内网/保留网段（面板转发给节点执行，防 SSRF）
+grep -Fq 'function ep_is_public_http_url' "$ROOT/data/kangle/nodewww/webftp/framework/runtime.php" \
+  && grep -Fq 'FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE' "$ROOT/data/kangle/nodewww/webftp/framework/runtime.php" \
+  && grep -Fq "array('http', 'https')" "$ROOT/data/kangle/nodewww/webftp/framework/runtime.php" \
   && ok "下载地址限定 http(s) 并拒绝内网" || bad "下载地址仍可 SSRF / 读取本地文件"
+grep -Fq 'ep_is_public_http_url($arr' "$ROOT/data/kangle/nodewww/webftp/vhost/control/shell.ctl.php" \
+  && grep -Fq "ep_is_public_http_url(isset(\$appinfo['url'])" "$ROOT/data/kangle/nodewww/webftp/vhost/control/webapp.ctl.php" \
+  && ok "站点下载与应用安装均校验下载地址" || bad "仍有下载入口未校验地址"
 # PHP 模块创建后置钩子必须用真实 doc_root：vhost API 没有 getDocRoot 方法
 grep -Fq "isset(\$params['doc_root'])" "$ROOT/data/kangle/nodewww/webftp/modules/php/php.php" \
   && ok "PHP 模块使用真实站点根目录" || bad "PHP 模块取不到站点根目录"
