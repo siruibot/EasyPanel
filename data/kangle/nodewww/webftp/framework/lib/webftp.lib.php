@@ -212,6 +212,8 @@ function mycopydir($src, $dst, &$count)
 		return false;
 	}
 
+	$ok = true;
+
 	while (($file = readdir($rd)) !== false) {
 		if ($file == '.' || $file == '..') {
 			continue;
@@ -226,18 +228,36 @@ function mycopydir($src, $dst, &$count)
 		}
 
 		if (is_dir($src_file)) {
-			@mkdir($dst . '/' . $file);
-			mycopydir($src_file, $dst . '/' . $file, $count);
+			$dst_dir = $dst . '/' . $file;
+
+			// mkdir 失败（权限/磁盘）时继续递归只会让所有子项都失败，
+			// 原实现忽略返回值并最终仍报告复制成功。
+			if (!is_dir($dst_dir) && !@mkdir($dst_dir) && !is_dir($dst_dir)) {
+				$ok = false;
+				continue;
+			}
+
+			if (!mycopydir($src_file, $dst_dir, $count)) {
+				$ok = false;
+			}
 		}
 		else {
-			++$count;
-			copy($src_file, $dst . '/' . $file);
+			if (@copy($src_file, $dst . '/' . $file)) {
+				++$count;
+			}
+			else {
+				$ok = false;
+			}
 		}
 	}
 
 	closedir($rd);
-	++$count;
-	return true;
+
+	if ($ok) {
+		++$count;
+	}
+
+	return $ok;
 }
 
 function myrmdir($dir, &$count)

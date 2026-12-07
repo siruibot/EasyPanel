@@ -835,6 +835,12 @@ grep -Fq 'if (is_link($src_file)) {' "$WEBFTP_LIB" \
   && ok "mycopydir 跳过符号链接" || bad "mycopydir 仍跟随符号链接"
 grep -Fq 'if (!myrmdir($file, $count))' "$WEBFTP_LIB" \
   && ok "myrmdir 向上传播子目录删除失败" || bad "myrmdir 子目录失败仍返回成功"
+grep -Fq 'if (!mycopydir($src_file, $dst_dir, $count))' "$WEBFTP_LIB" \
+  && ok "mycopydir 向上传播子目录复制失败" || bad "mycopydir 子目录失败仍返回成功"
+grep -Fq '请检查目标目录权限与磁盘空间' "$ROOT/data/kangle/nodewww/webftp/vhost/control/webftp.ctl.php" \
+  && ok "站点端复制/剪切失败会明确提示" || bad "站点端复制失败仍只显示成功数"
+grep -Fq '只复制了一部分' "$ROOT/data/kangle/nodewww/webftp/framework/api/filemanager.api.php" \
+  && ok "后台复制失败会清理半成品目录" || bad "后台复制失败残留部分目录"
 grep -Fq '失败:' "$ROOT/data/kangle/nodewww/webftp/vhost/control/webftp.ctl.php" \
   && ok "站点端删除失败会明确提示" || bad "站点端删除失败仍只显示成功数"
 

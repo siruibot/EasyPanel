@@ -104,6 +104,10 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- 递归复制函数 `mycopydir()` 忽略 `mkdir` / `copy` 返回值并无条件返回 `true`：
+  目标目录创建失败或磁盘满时只复制了部分文件，站点端仍显示「复制了 N 个」，
+  后台也报成功。现逐项记录失败并向上传播；后台复制失败时删除已建好的半成品
+  目录，站点端输出失败数量与权限/磁盘提示。
 - 文件下载在 `guardRead()` 与 `filesize()` 之间文件被删除/替换时（站点用户可写
   自己的目录），`filesize` 返回 `false`，`$size - 1` 变成 -1，先发出错误的
   `Content-Length: 0` 再尝试读取。现在读取失败直接返回明确错误。

@@ -730,6 +730,7 @@ class WebftpControl extends Control
 
 		$op = $clip['op'];
 		$success_count = 0;
+		$failed = 0;
 
 		foreach ((array) $clip['files'] as $file) {
 			if (!is_string($file) || $file === '') {
@@ -746,6 +747,9 @@ class WebftpControl extends Control
 				if (rename($oldfile, $newfile)) {
 					++$success_count;
 				}
+				else {
+					++$failed;
+				}
 
 				break;
 
@@ -761,18 +765,29 @@ class WebftpControl extends Control
 				}
 
 				if (is_dir($oldfile)) {
-					@mkdir($newfile);
-					mycopydir($oldfile, $newfile, $success_count);
+					if ((!is_dir($newfile) && !@mkdir($newfile) && !is_dir($newfile))
+						|| !mycopydir($oldfile, $newfile, $success_count)) {
+						++$failed;
+					}
 				}
 				else {
-					if (copy($oldfile, $newfile)) {
+					if (@copy($oldfile, $newfile)) {
 						++$success_count;
+					}
+					else {
+						++$failed;
 					}
 				}
 			}
 		}
 
-		$this->assign('msg', '成功' . ($op == 'cut' ? '剪切' : '复制') . '了' . $success_count . '个文件或目录');
+		$msg = '成功' . ($op == 'cut' ? '剪切' : '复制') . '了' . $success_count . '个文件或目录';
+
+		if ($failed > 0) {
+			$msg .= '，失败:' . $failed . '（请检查目标目录权限与磁盘空间）';
+		}
+
+		$this->assign('msg', $msg);
 		return $this->index();
 	}
 

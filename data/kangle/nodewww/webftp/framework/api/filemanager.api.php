@@ -1005,6 +1005,13 @@ class FilemanagerApi extends API
 		}
 
 		if (!$ok) {
+			// 复制目录中途失败时目标目录已建好、只复制了一部分；清理掉，
+			// 避免用户看到「复制失败」但目录里留下难以辨认的半成品。
+			if (is_dir($dst) && function_exists('myrmdir')) {
+				$cleaned = 0;
+				@myrmdir($dst, $cleaned);
+			}
+
 			return $this->fail('复制失败：' . $this->lastError());
 		}
 
