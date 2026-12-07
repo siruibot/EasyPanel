@@ -31,10 +31,11 @@
   统一处理「缺失 / 数组 / 对象」入参，口令等机密字段可关闭 trim；`nodes.ctl.php` 的
   20 余处 `isset + is_scalar + trim(strval())` 与 `notify.ctl.php::param()` 全部改为调用
   该函数，删除重复三元表达式，未定义索引与数组 TypeError 告警一并消除。
-- 请求层读取收敛（续）：`admin/control/acmessl.ctl.php`、`api/control/dns.ctl.php` 与
-  `admin/control/filemanager.ctl.php` 的 60 余处 `isset + is_scalar + trim(strval())`
-  全部改为 `ep_request_str()`（`dir` 保留默认 `/`），数组入参与未定义索引告警一并消除；
-  `dnsconfigSave` 的 `fields`、批量删除的 `names` 与上传内容 `content` 仍按原始类型处理。
+- 请求层读取收敛（续）：`admin/control/acmessl.ctl.php`、`api/control/dns.ctl.php`、
+  `admin/control/filemanager.ctl.php` 与 `admin/control/backup.ctl.php` 的 80 余处
+  `isset + is_scalar + trim(strval())` 全部改为 `ep_request_str()`（`dir` 保留默认 `/`），
+  数组入参与未定义索引告警一并消除；`dnsconfigSave` 的 `fields`、批量删除的 `names`
+  与上传内容 `content` 仍按原始类型处理，备份恢复的 `vhost` 继续走白名单正则。
 - 性能：`runtime.php::__load_core()` 增加「tag + 目录 + 文件」到绝对路径的一次性缓存，
   同一请求内重复加载不再反复 `file_exists`；未命中不缓存，运行期新增的模块仍可发现。
   `tpl.php` 两处 Smarty 实例关闭 `compile_check`：模板随版本发布，缓存由 `upgrade.sh`

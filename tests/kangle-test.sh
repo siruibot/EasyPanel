@@ -74,7 +74,8 @@ has data/kangle/nodewww/webftp/framework/runtime.php 'chmod($file, 0600)' && ok 
 # ── 请求参数读取收敛 ───────────────────────────────────
 has data/kangle/nodewww/webftp/framework/runtime.php 'function ep_request_str' \
   && ok "提供统一请求参数读取函数" || bad "缺少 ep_request_str"
-for ctl in admin/control/nodes.ctl.php admin/control/acmessl.ctl.php api/control/dns.ctl.php admin/control/filemanager.ctl.php; do
+for ctl in admin/control/nodes.ctl.php admin/control/acmessl.ctl.php api/control/dns.ctl.php \
+           admin/control/filemanager.ctl.php admin/control/backup.ctl.php; do
   if grep -q "is_scalar(\$_REQUEST\['" "$ROOT/data/kangle/nodewww/webftp/$ctl"; then
     bad "$ctl 仍有重复 is_scalar 读取"
   else
