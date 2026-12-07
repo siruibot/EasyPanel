@@ -123,7 +123,22 @@ class WebftpControl extends Control
 		$content = unescape($content);
 
 		if (strcasecmp($charset, 'UTF-8') != 0) {
-			$content = mb_convert_encoding($content, $charset, 'UTF-8');
+			/* 编码值来自 hidden 字段，可被篡改。mb_convert_encoding 对未知编码返回
+			 * false，fwrite(false) 写入 0 字节且 strlen(false)===0，会被误判为
+			 * 「写入完整」而把文件清空。编辑器只会回传读取时给出的 UTF-8 / GBK。 */
+			$allowed = array('GBK', 'GB2312', 'BIG5');
+
+			if (!in_array(strtoupper($charset), $allowed, true)) {
+				exit('编辑失败:不支持的字符集');
+			}
+
+			$converted = @mb_convert_encoding($content, $charset, 'UTF-8');
+
+			if (!is_string($converted)) {
+				exit('编辑失败:字符集转换失败');
+			}
+
+			$content = $converted;
 		}
 
 		$file = $this->getphyfile($filename);

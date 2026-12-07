@@ -91,6 +91,10 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- 在线编辑的 `charset` 来自 hidden 字段可被篡改：未知编码下 `mb_convert_encoding()`
+  返回 `false`，`fwrite(false)` 写 0 字节且 `strlen(false) === 0`，会被误判为写入
+  完整而把原文件清空。现仅接受读取时可能返回的 `UTF-8` / `GBK` / `GB2312` / `BIG5`，
+  并校验转换结果为字符串，否则明确失败。
 - 文件管理「复制/剪切」判断目标是否等于源时使用裸前缀比较
   `strncmp($oldfile, $newfile, strlen($oldfile))`：把文件 `/a` 复制到相邻目录
   `/ab` 会被误判为「复制到自身」而静默跳过。现按路径分隔符边界判断，只跳过

@@ -352,6 +352,9 @@ grep -Fq '凭据字段只接受字符串标量' "$ROOT/data/kangle/nodewww/webft
 grep -Fq 'Trying to access array offset on null' "$ROOT/data/kangle/nodewww/webftp/framework/dao/setting.dao.php" \
   && ok "设置表为空时 getAll 返回空数组" \
   || bad "getAll 可能返回 null 导致入口告警"
+grep -Fq '编辑失败:不支持的字符集' "$ROOT/data/kangle/nodewww/webftp/vhost/control/webftp.ctl.php" \
+  && ok "在线编辑拒绝未知字符集" \
+  || bad "未知字符集可能把文件写成空"
 if grep -Fq 'tempnam($dir' "$ROOT/data/kangle/nodewww/webftp/vhost/control/webftp.ctl.php" \
    && grep -Fq '@rename($tmp, $file)' "$ROOT/data/kangle/nodewww/webftp/vhost/control/webftp.ctl.php"; then
   ok "文件编辑走临时文件原子替换"
