@@ -44,12 +44,12 @@
           <tbody>
             {{foreach from=$extlist key=key item=row}}
             <tr>
-              <td><strong>{{$row.name}}</strong></td>
+              <td><strong>{{$row.name|escape}}</strong></td>
               <td>
                 <label><input name='ext[{{$key}}]' type='radio' value='0' {{if $row.value==0}}checked{{/if}}/> 关闭</label>
                 <label><input name='ext[{{$key}}]' type='radio' value='1' {{if $row.value==1}}checked{{/if}}/> 开启</label>
               </td>
-              <td><span class="help-text">{{$row.description}}</span></td>
+              <td><span class="help-text">{{$row.description|escape}}</span></td>
             </tr>
             {{/foreach}}
           </tbody>
@@ -73,14 +73,14 @@
                 <label><input name='config[{{$key}}]' type='radio' value='0' {{if $row.value==0}}checked{{/if}}/> 关闭</label>
                 <label><input name='config[{{$key}}]' type='radio' value='1' {{if $row.value==1}}checked{{/if}}/> 开启</label>
                 {{elseif $row.type=='number'}}
-                <input name="config[{{$key}}]" type='number' class="wid_tpl" value="{{$row.value}}" {{if $row.maxlimit>0}}max="{{$row.maxlimit}}"{{/if}} {{if $row.minlimit>0}}min="{{$row.minlimit}}"{{/if}}>
+                <input name="config[{{$key}}]" type='number' class="wid_tpl" value="{{$row.value|escape}}" {{if $row.maxlimit>0}}max="{{$row.maxlimit}}"{{/if}} {{if $row.minlimit>0}}min="{{$row.minlimit}}"{{/if}}>
                 {{elseif $row.type=='number-M'}}
-                <input name="config[{{$key}}]" type='number' class="wid_tpl" value="{{$row.value}}" {{if $row.maxlimit>0}}max="{{$row.maxlimit}}"{{/if}} {{if $row.minlimit>0}}min="{{$row.minlimit}}"{{/if}}>M
+                <input name="config[{{$key}}]" type='number' class="wid_tpl" value="{{$row.value|escape}}" {{if $row.maxlimit>0}}max="{{$row.maxlimit}}"{{/if}} {{if $row.minlimit>0}}min="{{$row.minlimit}}"{{/if}}>M
                 {{else}}
                 不支持的参数设置
                 {{/if}}
               </td>
-              <td><span class="help-text">{{$row.description}}</span></td>
+              <td><span class="help-text">{{$row.description|escape}}</span></td>
             </tr>
             {{/foreach}}
           </tbody>

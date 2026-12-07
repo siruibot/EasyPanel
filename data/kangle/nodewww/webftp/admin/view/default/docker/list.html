@@ -32,7 +32,7 @@
             </tr>
           {{/foreach}}
           {{else}}
-            <tr><td colspan="5" style="color:var(--color-danger);">{{$docker.msg|default:'获取容器列表失败'}}</td></tr>
+            <tr><td colspan="5" style="color:var(--color-danger);">{{$docker.msg|escape|default:'获取容器列表失败'}}</td></tr>
           {{/if}}
           </tbody>
         </table>

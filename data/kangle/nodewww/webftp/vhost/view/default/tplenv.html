@@ -22,12 +22,12 @@
           <tr>
             <td>{{$lang[$e.name]}}</td>
             <td>
-              <input type='hidden' name='name' value='{{$e.name}}'/>
+              <input type='hidden' name='name' value='{{$e.name|escape}}'/>
               {{if $e.value.0=='TEXT'}}
-              <input type='text' name='{{$e.name}}' value='{{if !$e.password}}{{$val[$e.name]}}{{/if}}'>
+              <input type='text' name='{{$e.name|escape}}' value='{{if !$e.password}}{{$val[$e.name]|escape}}{{/if}}'>
               {{else if $e.value.0=='RADIO'}}
               {{foreach item=v from=$e.value.1}}
-              <label><input type='radio' name='{{$e.name}}' {{if $val[$e.name]==$v.1}}checked{{/if}} value='{{$v.1}}'> {{$lang[$v.0]}}</label>
+              <label><input type='radio' name='{{$e.name|escape}}' {{if $val[$e.name]==$v.1}}checked{{/if}} value='{{$v.1|escape}}'> {{$lang[$v.0]}}</label>
               {{/foreach}}
               {{else if $e.value.0=='CHECKBOX'}}
               CHECKBOX

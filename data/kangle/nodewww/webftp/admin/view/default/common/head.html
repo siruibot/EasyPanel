@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 {{* CSRF token：由 Control::fetch() 统一 assign，csrf.js 读取后全局注入所有 POST（AD-4） *}}
 <meta name="csrf-token" content="{{$csrf_token|default:''}}">
-<title>{{$title|default:'EasyPanel 管理后台'}}</title>
+<title>{{$title|escape|default:'EasyPanel 管理后台'}}</title>
 {{if $ep_theme_url}}<link rel="stylesheet" href="{{$ep_theme_url}}">{{/if}}
 <script>
 (function(){
@@ -147,7 +147,7 @@ document.addEventListener('DOMContentLoaded', function(){
   <div class="ep-main" style="margin-left:0;">
     <header class="ep-header">
       <div class="ep-breadcrumb">
-        <span class="current">{{$breadcrumb|default:'安装向导'}}</span>
+        <span class="current">{{$breadcrumb|escape|default:'安装向导'}}</span>
       </div>
     </header>
 {{else}}
@@ -215,9 +215,9 @@ document.addEventListener('DOMContentLoaded', function(){
     </nav>
     <div class="ep-sidebar-footer">
       <div class="ep-sidebar-user">
-        <div class="ep-avatar">{{if $role.admin}}{{$role.admin|substr:0:1|upper}}{{else}}A{{/if}}</div>
+        <div class="ep-avatar">{{if $role.admin}}{{$role.admin|substr:0:1|upper|escape}}{{else}}A{{/if}}</div>
         <div>
-          <div class="user-name">{{$role.admin|default:'管理员'}}</div>
+          <div class="user-name">{{$role.admin|escape|default:'管理员'}}</div>
           <div class="user-role">Administrator</div>
         </div>
       </div>
@@ -229,7 +229,7 @@ document.addEventListener('DOMContentLoaded', function(){
         <button type="button" class="menu-toggle" aria-label="切换菜单" aria-expanded="false" aria-controls="epSidebar"><i data-lucide="menu"></i></button>
         <a href="?c=index&amp;a=main">首页</a>
         <span class="sep">/</span>
-        <span class="current">{{$breadcrumb|default:'当前页面'}}</span>
+        <span class="current">{{$breadcrumb|escape|default:'当前页面'}}</span>
       </div>
       <div class="ep-header-actions">
         <button type="button" id="epThemeToggle" class="btn btn-sm btn-secondary" title="切换主题（自动 / 明亮 / 暗黑）" aria-label="切换主题">

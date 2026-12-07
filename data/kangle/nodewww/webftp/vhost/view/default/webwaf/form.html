@@ -40,7 +40,7 @@
       </div>
       {{else}}
       <div class="ep-alert ep-alert-info ep-justify-center">
-        本节点暂无法开启 Web 安全防护：{{$reason}}。<br />
+        本节点暂无法开启 Web 安全防护：{{$reason|escape}}。<br />
         待雷池部署就绪后点击“重新检测”，即可出现防护开关。
       </div>
       <div class="form-group">

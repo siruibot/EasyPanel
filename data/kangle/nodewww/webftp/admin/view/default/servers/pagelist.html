@@ -70,26 +70,26 @@ function check_slave(server,slave) {
             <tr>
               <td>
                 <div class="btn-group">
-                  <a href="javascript:server_del('{{$row.server}}')" class="btn btn-sm btn-danger"><i data-lucide="trash"></i> 删除</a>
-                  <a href="javascript:piao_server_update('{{$row.server}}','{{$row.ns}}')" class="btn btn-sm"><i data-lucide="edit"></i> 修改</a>
-                  <a href="javascript:piao_slave_add('{{$row.server}}');" class="btn btn-sm"><i data-lucide="plus"></i> 添加辅服务器</a>
-                  <a href="?c=servers&a=tools&server={{$row.server}}" class="btn btn-sm">调试工具</a>
+                  <a href="javascript:server_del('{{$row.server|escape:'javascript'}}')" class="btn btn-sm btn-danger"><i data-lucide="trash"></i> 删除</a>
+                  <a href="javascript:piao_server_update('{{$row.server|escape:'javascript'}}','{{$row.ns|escape:'javascript'}}')" class="btn btn-sm"><i data-lucide="edit"></i> 修改</a>
+                  <a href="javascript:piao_slave_add('{{$row.server|escape:'javascript'}}');" class="btn btn-sm"><i data-lucide="plus"></i> 添加辅服务器</a>
+                  <a href="?c=servers&a=tools&server={{$row.server|escape:'url'}}" class="btn btn-sm">调试工具</a>
                 </div>
               </td>
-              <td>{{$row.server}}</td>
-              <td>{{$row.ns}}</td>
+              <td>{{$row.server|escape}}</td>
+              <td>{{$row.ns|escape}}</td>
               <td>
                 <table class="table" cellpadding="0" cellspacing="1">
                   {{for $i=0;$i< count($row.slaves);$i++}}
                   <tr>
                     <td>
                       <div class="btn-group">
-                        <a href="#" onclick="slave_del('{{$row.slaves[$i].server}}','{{$row.slaves[$i].slave}}')" class="btn btn-sm btn-danger"><i data-lucide="trash"></i> 删除</a>
-                        <a href="#" onclick="piao_slave_update('{{$row.slaves[$i].server}}','{{$row.slaves[$i].slave}}','{{$row.slaves[$i].ns}}','{{$row.slaves[$i].skey}}')" class="btn btn-sm"><i data-lucide="edit"></i> 修改</a>
+                        <a href="#" onclick="slave_del('{{$row.slaves[$i].server|escape:'javascript'}}','{{$row.slaves[$i].slave|escape:'javascript'}}')" class="btn btn-sm btn-danger"><i data-lucide="trash"></i> 删除</a>
+                        <a href="#" onclick="piao_slave_update('{{$row.slaves[$i].server|escape:'javascript'}}','{{$row.slaves[$i].slave|escape:'javascript'}}','{{$row.slaves[$i].ns|escape:'javascript'}}','{{$row.slaves[$i].skey|escape:'javascript'}}')" class="btn btn-sm"><i data-lucide="edit"></i> 修改</a>
                       </div>
                     </td>
-                    <td>{{$row.slaves[$i].slave}}</td>
-                    <td>{{$row.slaves[$i].ns}}</td>
+                    <td>{{$row.slaves[$i].slave|escape}}</td>
+                    <td>{{$row.slaves[$i].ns|escape}}</td>
                     <td id='{{substr(md5($row.slaves[$i].slave),0,6)}}'></td>
                   </tr>
                   {{/for}}

@@ -17,6 +17,22 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
+- 存储型 XSS：`admin/view/default` 与 `vhost/view/default` 下 30+ 个列表/详情模板，
+  数据库中的自由文本字段（DNS 记录值、健康探测错误、白名单/黑名单 URL、证书 SAN/备注、
+  站点目录、SSI 规则、错误页、MIME、Rewrite、PHP 设置说明、主机名、用户名、FTP 文件名等）
+  原先直接 `{{$row.xxx}}` 输出。本轮按上下文统一转义：HTML 文本/属性用 `|escape`，
+  `javascript:`/onclick 等 JS 字符串用 `|escape:'javascript'`（单引号 HTML 属性内再叠加
+  `|escape` 防止反斜杠转义被 HTML 解析器提前截断），URL 查询参数用 `|escape:'url'`。
+- `framework/runtime.php`：`needRole()` 的登录页豁免原用
+  `$_SERVER['QUERY_STRING'] == 'c=session&a=loginForm'` 全等判断，登录页只要带任意附加参数
+  就不再命中，未登录访问会无限自我跳转、表单永远打不开；改为按解析后的 `$_REQUEST['c']/['a']`
+  判断。
+- `framework/smarty/sysplugins/smartycompilerexception.php`、`smarty_internal_templatecompilerbase.php`：
+  vendored Smarty 在异常类里重声明了 `public $line = null`，PHP 8 下与 `Exception::$line`
+  （int 类型）冲突，模板编译一旦出错直接触发“Type of …::$line must be int”致命错误，
+  真正原因被吞掉。改用独立属性 `template_line` 保存模板行号，编译错误恢复正常可见。
+- `vhost/control/index.ctl.php`：`listSubTemplete` 节点调用失败返回 `null` 时，kfinfo 模板
+  `count($subtempletes)` 在 PHP 8 抛 `TypeError` 导致主机信息页 500；统一降级为空数组。
 - `data/kangle/nodewww/webftp/vhost/control/session.ctl.php`、`framework/runtime.php`：
   `session.sso()` 的跳转目标取自查询串 `url`，原实现只校验「是 http(s) 绝对地址」，
   任意主机都能通过 → 开放重定向，且会把带签名（`md5(name.r.skey)`）的登录参数

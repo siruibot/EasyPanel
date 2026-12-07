@@ -23,7 +23,7 @@
           {{foreach from=$ips item=row}}
           <tr>
             <td><a href="javascript:epPost('?c=banip&a=delBanip&id={{$row.id}}')">删除</a></td>
-            <td>{{$row.ip}}</td>
+            <td>{{$row.ip|escape}}</td>
             <td>{{if $row.expire==0}}永久{{else}}{{ceil(($row.expire-time())/60)}}分钟{{/if}}</td>
           </tr>
           {{/foreach}}

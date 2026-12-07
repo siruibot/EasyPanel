@@ -1,6 +1,6 @@
 {{include file='common/head.html'}}
 <script>
-var session='{{$session}}';
+var session='{{$session|escape:'javascript'}}';
 function ReplaceAll(strOrg,strFind,strReplace)
 {
         var index = 0;
@@ -45,7 +45,7 @@ $(document).ready(function(){
   <div class="ep-card">
     <div class="ep-card-header"><h3>命令执行结果</h3></div>
     <div class="ep-card-body">
-      <div id='out' class="ep-mono ep-p-3 ep-terminal">{{$out}}</div>
+      <div id='out' class="ep-mono ep-p-3 ep-terminal">{{$out|escape}}</div>
       <div id='status' class="ep-mt-3"></div>
       <div id='toolbox'></div>
     </div>

@@ -52,12 +52,12 @@ jQuery(document).ready(function(){
                 </div>
               </td>
               <td>{{$row.id}}</td>
-              <td>{{$row.product_name}}</td>
+              <td>{{$row.product_name|escape}}</td>
               <td>{{$row.web_quota}}</td>
               <td>{{$row.db_quota}}</td>
               <td>{{if $row.max_connect==0}}不限{{else}}{{$row.max_connect}}{{/if}}</td>
-              <td>{{if $row.domain==-1}}不限{{else}}{{$row.domain}}{{/if}}</td>
-              <td>{{if $row.module}}{{$row.module}}{{else}}{{$row.templete}}{{if $row.subtemplete!=""}}:{{$row.subtemplete}}{{/if}}{{/if}}</td>
+              <td>{{if $row.domain==-1}}不限{{else}}{{$row.domain|escape}}{{/if}}</td>
+              <td>{{if $row.module}}{{$row.module|escape}}{{else}}{{$row.templete|escape}}{{if $row.subtemplete!=""}}:{{$row.subtemplete|escape}}{{/if}}{{/if}}</td>
               <td>{{if $row.ftp==1}}是{{else}}否{{/if}}</td>
               <td>{{if $row.speed_limit==0}}不限{{else}}{{$row.speed_limit/1024}}KB/S{{/if}}</td>
             </tr>

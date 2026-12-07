@@ -210,6 +210,9 @@ class IndexControl extends Control
 			$flow = apicall('flow', 'getCurrentMonthFlow', array($vhost));
 			$this->_tpl->assign('flow', $flow);
 			$subtempletes = apicall('nodes', 'listSubTemplete', array($user['node'], $user['templete']));
+			// 节点调用失败会返回 null；模板里 count($subtempletes) 在 PHP 8 下会抛
+			// TypeError 导致主机信息页 500，这里统一降级为空数组。
+			$subtempletes = is_array($subtempletes) ? $subtempletes : array();
 			$this->_tpl->assign('subtempletes', $subtempletes);
 			$ssl = 0;
 

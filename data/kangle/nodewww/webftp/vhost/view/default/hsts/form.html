@@ -126,16 +126,16 @@
         <tbody>
           {{foreach from=$rows item=row}}
           <tr>
-            <td>{{$row.domain}}</td>
+            <td>{{$row.domain|escape}}</td>
             <td>
               {{if $row.enabled}}<span class="ep-text-success">已开启</span>{{else}}<span class="ep-text-muted">已关闭</span>{{/if}}
             </td>
-            <td>{{if $row.value}}{{$row.value}}{{else}}-{{/if}}</td>
+            <td>{{if $row.value}}{{$row.value|escape}}{{else}}-{{/if}}</td>
             <td>
               {{if $row.enabled==0}}
-              <a href="javascript:hsts_domain_toggle('{{$row.domain}}',1);" class="btn btn-sm">开启</a>
+              <a href="javascript:hsts_domain_toggle('{{$row.domain|escape:'javascript'}}',1);" class="btn btn-sm">开启</a>
               {{else}}
-              <a href="javascript:hsts_domain_toggle('{{$row.domain}}',0);" class="ep-text-danger">关闭</a>
+              <a href="javascript:hsts_domain_toggle('{{$row.domain|escape:'javascript'}}',0);" class="ep-text-danger">关闭</a>
               {{/if}}
             </td>
           </tr>

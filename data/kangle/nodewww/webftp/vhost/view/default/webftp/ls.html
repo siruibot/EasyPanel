@@ -1,7 +1,7 @@
 {{include file='common/head.html'}}
 <script src='/style/common.js'></script>
 <script>
-var cwd = '{{$cwd}}';
+var cwd = '{{$cwd|escape:'javascript'}}';
 var dflog = null;
 var left = null;
 </script>
@@ -47,13 +47,13 @@ var left = null;
   <div>[<a href='javascript:refresh()'>刷新</a>]</div><br>
   <div>[<a href='javascript:reversSelectAll()'>反选</a>]</div><br>
   <div>[<a href='javascript:upload()'>上传文件</a>]</div><br>
-  <div>[<a href='javascript:addwget("{{$wgetdir}}")'>远程下载</a>]</div><br>
+  <div>[<a href='javascript:addwget("{{$wgetdir|escape:'javascript'|escape}}")'>远程下载</a>]</div><br>
   <div>[<a href='javascript:mkdir()'>新建目录</a>]</div><br>
   <div>[<a href='javascript:rmall()'>删除</a>]</div><br>
   <div>[<a href='javascript:cutall()'>剪切</a>]</div><br>
   <div>[<a href='javascript:copyall()'>复制</a>]</div><br>
   <div>[<a href='?c=webftp&a=parse'>粘贴</a>]</div><br>
-  <div>[<a href='javascript:compress("{{basename($cwd)}}")'>压缩</a>]</div><br>
+  <div>[<a href='javascript:compress("{{basename($cwd)|escape:'javascript'|escape}}")'>压缩</a>]</div><br>
   <div>[<a href='javascript:readonly(1)'>只读</a>]</div><br>
   <div>[<a href='javascript:readonly(0)'>可写</a>]</div><br>
   <div>[<a href='?c=webftp&a=syncaccess'>重建属性</a>]</div>
@@ -68,7 +68,7 @@ var left = null;
         {{foreach from=$cwds item=row}}
         {{append var='dir' value=$row}}
         {{append var='dir' value='/'}}
-        <a href='?c=webftp&a=cd&file=%2f{{urlencode(implode($dir))}}'>{{$row}}</a> /
+        <a href='?c=webftp&a=cd&file=%2f{{urlencode(implode($dir))}}'>{{$row|escape}}</a> /
         {{/foreach}}
       </div>
 
@@ -81,10 +81,10 @@ var left = null;
         <a href="javascript:cutall()" class="btn btn-sm btn-secondary"><i data-lucide="scissors"></i> 剪切</a>
         <a href="javascript:copyall()" class="btn btn-sm btn-secondary"><i data-lucide="copy"></i> 复制</a>
         <a href="?c=webftp&a=parse" class="btn btn-sm btn-secondary"><i data-lucide="clipboard-paste"></i> 粘贴</a>
-        <a href="javascript:compress('{{basename($cwd)}}')" class="btn btn-sm btn-secondary"><i data-lucide="file-archive"></i> 压缩</a>
+        <a href="javascript:compress('{{basename($cwd)|escape:'javascript'}}')" class="btn btn-sm btn-secondary"><i data-lucide="file-archive"></i> 压缩</a>
         <a href="javascript:readonly(1)" class="btn btn-sm btn-secondary"><i data-lucide="eye-off"></i> 只读</a>
         <a href="javascript:readonly(0)" class="btn btn-sm btn-secondary"><i data-lucide="pencil"></i> 可写</a>
-        <a href="javascript:addwget('{{$wgetdir}}')" class="btn btn-sm btn-secondary"><i data-lucide="download-cloud"></i> 远程下载</a>
+        <a href="javascript:addwget('{{$wgetdir|escape:'javascript'|escape}}')" class="btn btn-sm btn-secondary"><i data-lucide="download-cloud"></i> 远程下载</a>
       </div>
 
       <div class="ep-table-responsive"><table class="table">
@@ -108,17 +108,17 @@ var left = null;
           {{foreach from=$files item=file}} {{$tr=$tr+1}}
           <tr id='tr{{$tr}}' onMouseOver="setbgcolor('tr{{$tr}}','var(--color-bg-hover)')" onMouseOut="setbgcolor('tr{{$tr}}','transparent')">
             <td>
-              <input name='files[]' type='checkbox' value='{{$cwd}}/{{$file.filename}}'>
-              <span class="badge badge-info">{{$file.type}}</span>
-              <a href="javascript:getfile('{{$cwd}}/{{$file.filename}}',{{$file.dir}})">{{$file.filename}}</a>
+              <input name='files[]' type='checkbox' value='{{$cwd|escape}}/{{$file.filename|escape}}'>
+              <span class="badge badge-info">{{$file.type|escape}}</span>
+              <a href="javascript:getfile('{{$cwd|escape:'javascript'}}/{{$file.filename|escape:'javascript'}}',{{$file.dir}})">{{$file.filename|escape}}</a>
               {{if $file.type=='zip'}}
-              <a href="javascript:decompress('{{$cwd}}/{{$file.filename}}')">解压</a>
+              <a href="javascript:decompress('{{$cwd|escape:'javascript'}}/{{$file.filename|escape:'javascript'}}')">解压</a>
               {{/if}}
               {{if substr($file.filename,-7)=='.sql.7z' || substr($file.filename,-4)=='.sql'}}
-              <a href="javascript:mysqldumpin('{{$cwd}}/{{$file.filename}}')">导入</a>
+              <a href="javascript:mysqldumpin('{{$cwd|escape:'javascript'}}/{{$file.filename|escape:'javascript'}}')">导入</a>
               {{/if}}
               {{if substr($file.filename,-7)=='.web.7z'}}
-              <a href="javascript:restoreweb('{{$cwd}}/{{$file.filename}}')">恢复</a>
+              <a href="javascript:restoreweb('{{$cwd|escape:'javascript'}}/{{$file.filename|escape:'javascript'}}')">恢复</a>
               {{/if}}
             </td>
             <td>
@@ -129,7 +129,7 @@ var left = null;
               {{/if}}
             </td>
             <td>
-              [<a href="javascript:file_access('{{$cwd}}/{{$file.filename}}',{{$file.dir}},'{{$file.propty}}')">属性</a>]
+              [<a href="javascript:file_access('{{$cwd|escape:'javascript'}}/{{$file.filename|escape:'javascript'}}',{{$file.dir}},'{{$file.propty|escape:'javascript'}}')">属性</a>]
               {{if $file.propty=='deny'}}
               <span class="badge badge-danger">锁定</span>
               {{/if}}
@@ -144,10 +144,10 @@ var left = null;
               {{/if}}
             </td>
             <td>
-              [<a href="javascript:rmfile('{{$cwd}}/{{$file.filename}}')">删除</a>]
-              [<a href="javascript:rename('{{$cwd}}/{{$file.filename}}')">改名</a>]
+              [<a href="javascript:rmfile('{{$cwd|escape:'javascript'}}/{{$file.filename|escape:'javascript'}}')">删除</a>]
+              [<a href="javascript:rename('{{$cwd|escape:'javascript'}}/{{$file.filename|escape:'javascript'}}')">改名</a>]
               {{if !$file.dir}}
-              [<a href="javascript:editfrom('{{$cwd}}/{{$file.filename}}')">编辑</a>]
+              [<a href="javascript:editfrom('{{$cwd|escape:'javascript'}}/{{$file.filename|escape:'javascript'}}')">编辑</a>]
               {{/if}}
             </td>
             <td>

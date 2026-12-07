@@ -24,7 +24,7 @@
           <tbody>
             {{foreach from=$flows item=row}}
             <tr>
-              <td><a href="?c=vhost&a=impLogin&name={{$row.name}}">{{$row.name}}</a></td>
+              <td><a href="?c=vhost&a=impLogin&name={{$row.name|escape:'url'}}">{{$row.name|escape}}</a></td>
               <td>{{number_format($row.flow/1024,2)}}M</td>
               <td>{{number_format($row.flow_cache/1024,2)}}M</td>
               <td>{{if $row.flow>0}}{{number_format($row.flow_cache*100/$row.flow,2)}}%{{else}}0%{{/if}}</td>

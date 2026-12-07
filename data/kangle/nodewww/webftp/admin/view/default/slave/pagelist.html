@@ -99,11 +99,11 @@ function slave_del(s,sl)
           <tbody>
             {{foreach from=$list item=row}}
             <tr>
-              <td><div class="btn-group"><a href="javascript:slave_del('{{$row.server}}','{{$row.slave}}')" class="btn btn-sm btn-danger"><i data-lucide="trash"></i> 删除</a></div></td>
-              <td>{{$row.server}}</td>
-              <td>{{$row.slave}}</td>
-              <td>{{$row.ns}}</td>
-              <td>{{$row.skey}}</td>
+              <td><div class="btn-group"><a href="javascript:slave_del('{{$row.server|escape:'javascript'}}','{{$row.slave|escape:'javascript'}}')" class="btn btn-sm btn-danger"><i data-lucide="trash"></i> 删除</a></div></td>
+              <td>{{$row.server|escape}}</td>
+              <td>{{$row.slave|escape}}</td>
+              <td>{{$row.ns|escape}}</td>
+              <td>{{$row.skey|escape}}</td>
             </tr>
             {{foreachelse}}
             <tr>

@@ -16,12 +16,12 @@
         <tbody>
           {{foreach from=$list item=row}}
           <tr id='{{$row.id}}t'>
-            <td>[<a href="javascript:domain_del('{{$row.name}}',{{$row.id}})">删除</a>]{{if $user.cdn && $ssl}}&nbsp;[<a href="?c=ssl&a=domainSslForm&domain={{$row.name}}">SSL证书</a>]{{/if}}</td>
+            <td>[<a href="javascript:domain_del('{{$row.name|escape:'javascript'}}',{{$row.id}})">删除</a>]{{if $user.cdn && $ssl}}&nbsp;[<a href="?c=ssl&a=domainSslForm&domain={{$row.name|escape:'url'}}">SSL证书</a>]{{/if}}</td>
             <td>
               {{if $row.ssl>0}}<i data-lucide="lock" style="width:16px;height:16px;margin-left:4px;vertical-align:middle;color:var(--color-success);"></i>{{/if}}
-              <a href='http://{{$row.name}}' target='_blank'>{{$row.name}}</a>
+              <a href='http://{{$row.name|escape}}' target='_blank'>{{$row.name|escape}}</a>
             </td>
-            <td>{{$row.value}}{{if $row.proto}}&nbsp;({{$row.proto}}){{/if}}&nbsp;[<a href="javascript:domain_edit('{{$row.name}}')">修改</a>]</td>
+            <td>{{$row.value|escape}}{{if $row.proto}}&nbsp;({{$row.proto|escape}}){{/if}}&nbsp;[<a href="javascript:domain_edit('{{$row.name|escape:'javascript'}}')">修改</a>]</td>
           </tr>
           {{/foreach}}
         </tbody>

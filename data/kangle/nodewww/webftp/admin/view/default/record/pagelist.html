@@ -27,13 +27,13 @@
           <tbody>
             {{foreach from=$list item=row}}
             <tr>
-              <td><div class="btn-group"><a href="javascript:record_del('{{$row.id}}','{{$row.domain}}','{{$row.name}}')" class="btn btn-sm btn-danger"><i data-lucide="trash"></i> 删除</a></div></td>
+              <td><div class="btn-group"><a href="javascript:record_del('{{$row.id}}','{{$row.domain|escape:'javascript'}}','{{$row.name|escape:'javascript'}}')" class="btn btn-sm btn-danger"><i data-lucide="trash"></i> 删除</a></div></td>
               <td>{{$row.id}}</td>
-              <td>{{$row.name}}&nbsp;{{if $row.type=='MX'}}{{$row.prio}}{{/if}}</td>
-              <td>{{$row.domain}}</td>
-              <td>{{$row.type}}</td>
-              <td>{{$row.value}}</td>
-              <td>{{$row.view}}</td>
+              <td>{{$row.name|escape}}&nbsp;{{if $row.type=='MX'}}{{$row.prio}}{{/if}}</td>
+              <td>{{$row.domain|escape}}</td>
+              <td>{{$row.type|escape}}</td>
+              <td>{{$row.value|escape}}</td>
+              <td>{{$row.view|escape}}</td>
               <td>{{$row.ttl}}</td>
               <td>{{$row.status}}</td>
             </tr>

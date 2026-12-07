@@ -58,9 +58,9 @@
           <tr>
             <td><a href="javascript:rewrite_del('{{$row.id}}')">删除</a></td>
             <td>{{$row.id}}</td>
-            <td>{{$row.host}}</td>
-            <td>{{$row.dst}}</td>
-            <td>{{$row.code}}</td>
+            <td>{{$row.host|escape}}</td>
+            <td>{{$row.dst|escape}}</td>
+            <td>{{$row.code|escape}}</td>
           </tr>
           {{/foreach}}
         </tbody>

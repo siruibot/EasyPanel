@@ -26,11 +26,11 @@
     <div class="ep-card-header">
       <h3>产品信息</h3>
       <div class="actions">
-        [<a href='javascript:if(confirm("真的要删除空间吗,为将导致数据无法恢复,如果你想关闭空间，可以把该空间的状态改为非0")){ epPost("?c=vhost&a=del&name={{$row.name}}");}'>删除空间</a>]
-        [<a href='?c={{$smarty.request.c}}&a=resync&name={{$row.name}}'>重建空间</a>]
-        [<a href='javascript:if(confirm("真的要重设用户密码吗")){ epPost("?c={{$smarty.request.c}}&a=randPassword&name={{$row.name}}");}'>重设FTP密码</a>]
-        [<a href='javascript:if(confirm("真的要重设数据库密码吗")){ epPost("?c={{$smarty.request.c}}&a=randDbPassword&name={{$row.name}}");}'>重设数据库密码</a>]
-        [<a href='?c={{$smarty.request.c}}&a=impLogin&name={{$row.name}}'>控制面板</a>]
+        [<a href='javascript:if(confirm("真的要删除空间吗,为将导致数据无法恢复,如果你想关闭空间，可以把该空间的状态改为非0")){ epPost("?c=vhost&a=del&name={{$row.name|escape:'javascript'|escape}}");}'>删除空间</a>]
+        [<a href='?c={{$smarty.request.c|escape:'url'}}&a=resync&name={{$row.name|escape:'url'}}'>重建空间</a>]
+        [<a href='javascript:if(confirm("真的要重设用户密码吗")){ epPost("?c={{$smarty.request.c|escape:'javascript'|escape}}&a=randPassword&name={{$row.name|escape:'javascript'|escape}}");}'>重设FTP密码</a>]
+        [<a href='javascript:if(confirm("真的要重设数据库密码吗")){ epPost("?c={{$smarty.request.c|escape:'javascript'|escape}}&a=randDbPassword&name={{$row.name|escape:'javascript'|escape}}");}'>重设数据库密码</a>]
+        [<a href='?c={{$smarty.request.c|escape:'url'}}&a=impLogin&name={{$row.name|escape:'url'}}'>控制面板</a>]
       </div>
     </div>
     <div class="ep-card-body">
@@ -38,12 +38,12 @@
         <tbody>
           <tr><td style="width:200px;font-weight:500;">UID：</td><td>{{$row.uid}}</td></tr>
           <tr><td style="width:200px;font-weight:500;">服务器IP</td><td>{{gethostbyname($smarty.server.SERVER_NAME)}}</td></tr>
-          <tr><td style="width:200px;font-weight:500;">模板</td><td>{{$row.templete}}:{{$row.subtemplete}}</td></tr>
-          <tr><td style="width:200px;font-weight:500;">服务器路径</td><td>{{$row.doc_root}}</td></tr>
+          <tr><td style="width:200px;font-weight:500;">模板</td><td>{{$row.templete|escape}}:{{$row.subtemplete|escape}}</td></tr>
+          <tr><td style="width:200px;font-weight:500;">服务器路径</td><td>{{$row.doc_root|escape}}</td></tr>
           <tr><td style="width:200px;font-weight:500;">创建时间</td><td>{{date("Y-m-d H:i:s",$row.create_time)}}</td></tr>
           <tr><td style="width:200px;font-weight:500;">状态</td>
             <td>
-              <form action='?c={{$smarty.request.c}}&a=setStatus&name={{$row.name}}' method='post' name='status_form' class="ep-form">
+              <form action='?c={{$smarty.request.c|escape:'url'}}&a=setStatus&name={{$row.name|escape:'url'}}' method='post' name='status_form' class="ep-form">
                 <select name='status' onChange="javascript:status_form.submit()" style="width:auto;">
                   {{for $i=0; $i<2; $i++}}
                   <option value='{{$i}}' {{if $i==$row.status}} selected {{/if}}>
@@ -59,7 +59,7 @@
     </div>
   </div>
 
-  <!-- DT04: 资源使用情况（只读 table，使用率单元格换进度条，语义色由 {{if}} 判断） -->
+  <!-- DT04: 资源使用情况（只读 table，使用率单元格换进度条，语义色由条件判断） -->
   <div class="ep-card">
     <div class="ep-card-header"><h3>资源使用情况</h3></div>
     <div class="ep-card-body">
@@ -107,7 +107,7 @@
         </thead>
         <tbody>
           {{foreach from=$list item=row}}
-          <tr><td>{{$row.name}}</td><td>{{$row.value}}</td></tr>
+          <tr><td>{{$row.name|escape}}</td><td>{{$row.value|escape}}</td></tr>
           {{/foreach}}
         </tbody>
       </table>

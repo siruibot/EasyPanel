@@ -5,7 +5,7 @@ var xmlhttp2=new Array();
 var checkDownInterval = 0;
 var checkInstallInterval = 0;
 var phy_dir = null;
-var uninstall_url = '{{$appinfo.uninstall}}';
+var uninstall_url = '{{$appinfo.uninstall|escape:'javascript'}}';
 function checkUnstallResult() {
   var msg='';
   if (xmlhttp2.readyState==4) {
@@ -35,7 +35,7 @@ function checkUnstallResult() {
   }
 }
 function checkUninstall() {
-  var url = '?c=webapp&a=ajaxCheckAppinstall&op=uninstall&appid={{$app.appid}}&phy_dir={{$app.phy_dir}}';
+  var url = '?c=webapp&a=ajaxCheckAppinstall&op=uninstall&appid={{$app.appid|escape:'javascript'}}&phy_dir={{$app.phy_dir|escape:'javascript'}}';
   var node = 'msg';
   xmlhttp2 = create_xmlhttp();
   xmlhttp2.open("GET",url,true);

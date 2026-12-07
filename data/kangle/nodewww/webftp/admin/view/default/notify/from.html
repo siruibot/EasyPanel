@@ -93,7 +93,7 @@
                 <input type="text" name="smtp_host" value="{{$channel.cfg.host|default:''|escape}}" placeholder="smtp.qq.com">
               </span>
               <span class="inline-item" style="width:110px;">
-                <input type="text" name="smtp_port" value="{{$channel.cfg.port|default:587}}" placeholder="587">
+                <input type="text" name="smtp_port" value="{{$channel.cfg.port|escape|default:587}}" placeholder="587">
               </span>
               <span class="inline-item" style="width:190px;">
                 <select name="smtp_secure">
@@ -154,7 +154,7 @@
                 <input type="text" name="tg_chat_id" value="{{$channel.cfg.chat_id|default:''|escape}}" placeholder="-1001234567890 或 @my_channel" required>
               </span>
               <span class="inline-item" style="flex:1;">
-                <input type="text" name="tg_thread_id" value="{{$channel.cfg.thread_id|default:''}}" placeholder="话题 / 主题 ID（普通会话留空）">
+                <input type="text" name="tg_thread_id" value="{{$channel.cfg.thread_id|escape|default:''}}" placeholder="话题 / 主题 ID（普通会话留空）">
               </span>
             </div>
             <span class="help-text">私聊为正数，群组 / 超级群组为负数，频道为 <code>@频道名</code>。开启 Topics 的群可填 message_thread_id。</span>
@@ -180,7 +180,7 @@
         <div class="form-group">
           <label>单次发送超时（秒）:</label>
           <div class="controls">
-            <input type="text" name="timeout" value="{{$channel.cfg.timeout|default:10}}" style="width:120px;">
+            <input type="text" name="timeout" value="{{$channel.cfg.timeout|escape|default:10}}" style="width:120px;">
             <span class="help-text">1~30 秒，留空或超范围按 10 秒。一次事件向多个渠道投递时各自独立计时。</span>
           </div>
         </div>

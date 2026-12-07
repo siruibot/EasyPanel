@@ -18,11 +18,11 @@
         {{/if}}
         <div class="form-group">
           <label>SSL证书内容</label>
-    <div class="controls"><textarea name='certificate' cols=80 rows=8 class="span7">{{$certificate}}</textarea></div>
+    <div class="controls"><textarea name='certificate' cols=80 rows=8 class="span7">{{$certificate|escape}}</textarea></div>
   </div>
         <div class="form-group">
           <label>SSL证书密钥内容</label>
-    <div class="controls"><textarea name='certificate_key' cols=80 rows=8 class="span7">{{$certificate_key}}</textarea></div>
+    <div class="controls"><textarea name='certificate_key' cols=80 rows=8 class="span7">{{$certificate_key|escape}}</textarea></div>
   </div>
         <div class="form-group">
           <label></label>

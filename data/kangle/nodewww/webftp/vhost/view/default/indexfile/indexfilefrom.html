@@ -29,9 +29,9 @@
         <tbody>
           {{foreach from=$in item=row}}
           <tr>
-            <td><a href="javascript:indexfile_del('{{$row.name}}')">删除</a></td>
-            <td>{{$row.name}}</td>
-            <td>{{$row.value}}</td>
+            <td><a href="javascript:indexfile_del('{{$row.name|escape:'javascript'}}')">删除</a></td>
+            <td>{{$row.name|escape}}</td>
+            <td>{{$row.value|escape}}</td>
           </tr>
           {{/foreach}}
         </tbody>

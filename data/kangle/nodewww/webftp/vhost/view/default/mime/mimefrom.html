@@ -33,9 +33,9 @@
         <tbody>
           {{foreach from=$mime item=row}}
           <tr>
-            <td><a href="javascript:del_mime('{{$row.file_ext}}')">删除</a></td>
-            <td>{{$row.file_ext}}</td>
-            <td>{{$row.mime_type}}</td>
+            <td><a href="javascript:del_mime('{{$row.file_ext|escape:'javascript'}}')">删除</a></td>
+            <td>{{$row.file_ext|escape}}</td>
+            <td>{{$row.mime_type|escape}}</td>
             <td>{{$row.cache_time}} 秒</td>
             <td>{{if $row.gzip==1}}<span class="badge badge-success">是</span>{{else}}<span class="badge">否</span>{{/if}}</td>
           </tr>

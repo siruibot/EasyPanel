@@ -51,8 +51,8 @@
           {{foreach from=$sql item=row}}
           <tr>
             <td><a href="javascript:antisql_del({{$row.id}})">删除</a></td>
-            <td>{{$row.value}}</td>
-            <td>{{$row.charset}}</td>
+            <td>{{$row.value|escape}}</td>
+            <td>{{$row.charset|escape}}</td>
             <td>{{if $row.get==1}}get&nbsp;{{/if}}{{if $row.post==1}}post{{/if}}</td>
           </tr>
           {{/foreach}}

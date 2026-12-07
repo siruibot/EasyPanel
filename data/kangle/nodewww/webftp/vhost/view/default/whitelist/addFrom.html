@@ -54,7 +54,7 @@
           {{foreach from=$ips item=row}}
           <tr>
             <td><a href="javascript:wl_ip_del({{$row.id}})">删除</a></td>
-            <td>{{$row.ip}}</td>
+            <td>{{$row.ip|escape}}</td>
             <td>{{if $row.expire==0}}永久{{else}}{{ceil(($row.expire-time())/60)}}分钟{{/if}}</td>
           </tr>
           {{/foreach}}
@@ -120,8 +120,8 @@
           {{foreach from=$urls item=row}}
           <tr>
             <td><a href="javascript:wl_url_del({{$row.id}})">删除</a></td>
-            <td>{{$row.meth}}</td>
-            <td>{{$row.url}}</td>
+            <td>{{$row.meth|escape}}</td>
+            <td>{{$row.url|escape}}</td>
           </tr>
           {{/foreach}}
         </tbody>

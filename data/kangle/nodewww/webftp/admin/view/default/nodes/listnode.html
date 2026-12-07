@@ -47,7 +47,7 @@ function checkNode(node)
 function checkAllNode()
 {
 	  {{foreach from=$list item=row}}
-	  checkNode('{{$row.name}}');
+	  checkNode('{{$row.name|escape:'javascript'}}');
 	  {{/foreach}}
 }
 </script>
@@ -88,19 +88,19 @@ function checkAllNode()
             <tr>
               <td>
                 <div class="btn-group">
-                  <a href="javascript:if(confirm('确定删除{{$row.name}}?')){location='?c=nodes&a=del&name={{$row.name}}';}" class="btn btn-sm btn-danger" title="删除主机">删除</a>
-                  <a href='?c=nodes&a=initForm&name={{$row.name}}' class="btn btn-sm">初始化</a>
-                  <a href="?c=nodes&a=editForm&name={{$row.name}}" class="btn btn-sm" title="更改信息">修改</a>
+                  <a href="javascript:if(confirm('确定删除{{$row.name|escape:'javascript'}}?')){location='?c=nodes&a=del&name={{$row.name|escape:'javascript'}}';}" class="btn btn-sm btn-danger" title="删除主机">删除</a>
+                  <a href='?c=nodes&a=initForm&name={{$row.name|escape:'url'}}' class="btn btn-sm">初始化</a>
+                  <a href="?c=nodes&a=editForm&name={{$row.name|escape:'url'}}" class="btn btn-sm" title="更改信息">修改</a>
                 </div>
-                <a href="?c=vhostproduct&a=exportConfig&name={{$row.name}}"></a>
+                <a href="?c=vhostproduct&a=exportConfig&name={{$row.name|escape:'url'}}"></a>
               </td>
-              <td><a href='http://{{$row.host}}:{{$row.port}}/' target=_blank'>{{$row.name}}</a></td>
-              <td><div id='{{$row.name}}'><a href="javascript:checkNode('{{$row.name}}')">查询</a></div></td>
-              <td>{{$row.host}}</td>
-              <td>{{$row.port}}</td>
-              <td>{{$row.user}}</td>
-              <td>{{$row.db_user}}</td>
-              <td>{{$row.dev}}</td>
+              <td><a href='http://{{$row.host|escape}}:{{$row.port|escape}}/' target=_blank'>{{$row.name|escape}}</a></td>
+              <td><div id='{{$row.name|escape}}'><a href="javascript:checkNode('{{$row.name|escape:'javascript'}}')">查询</a></div></td>
+              <td>{{$row.host|escape}}</td>
+              <td>{{$row.port|escape}}</td>
+              <td>{{$row.user|escape}}</td>
+              <td>{{$row.db_user|escape}}</td>
+              <td>{{$row.dev|escape}}</td>
             </tr>
             {{foreachelse}}
             <tr>

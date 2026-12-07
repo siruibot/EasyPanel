@@ -18,8 +18,8 @@
           <tbody>
             {{foreach from=$list item=row}}
             <tr>
-              <td>{{$row.name}}</td>
-              <td>{{$row.desc}}</td>
+              <td>{{$row.name|escape}}</td>
+              <td>{{$row.desc|escape}}</td>
               <td>{{substr($row.key,0,6)}}**********</td>
             </tr>
             {{foreachelse}}

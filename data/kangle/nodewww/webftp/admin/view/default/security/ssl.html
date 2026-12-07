@@ -62,12 +62,12 @@
             {{if is_array($list)}}
             {{foreach from=$list item=row}}
             <tr>
-              <td>{{$row.domain}}</td>
-              <td>{{$row.issuer}}</td>
-              <td>{{$row.expire}}</td>
+              <td>{{$row.domain|escape}}</td>
+              <td>{{$row.issuer|escape}}</td>
+              <td>{{$row.expire|escape}}</td>
               <td>
                 <span class="btn-group">
-                  <button type="button" class="btn btn-sm" onclick="showCert('{{$row.domain|default:'证书'}}')">详情</button>
+                  <button type="button" class="btn btn-sm" onclick="showCert('{{$row.domain|escape:'javascript'|default:'证书'}}')">详情</button>
                 </span>
               </td>
             </tr>

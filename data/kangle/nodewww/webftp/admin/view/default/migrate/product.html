@@ -35,7 +35,7 @@ function migrate_product()
       <div class="ep-table-responsive">
         <table class="table" style="margin-bottom:16px;">
         {{foreach from=$products item=row}}
-        <tr><td><input name='vh' type='checkbox' value="{{$row.id}}">{{$row.product_name}}</td></tr>
+        <tr><td><input name='vh' type='checkbox' value="{{$row.id}}">{{$row.product_name|escape}}</td></tr>
         {{foreachelse}}
         <tr><td>
           <div class="ep-empty">

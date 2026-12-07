@@ -131,7 +131,7 @@ if (webmit > 0) {
         </a>
 
         {{if $webftp_url}}
-        <a class="ep-big-card" href='{{$webftp_url}}'>
+        <a class="ep-big-card" href='{{$webftp_url|escape}}'>
           <div class="ep-big-icon"><i data-lucide="folder"></i></div>
           <div class="ep-big-label">在线文件</div>
           <div class="ep-big-hint">WebFTP</div>
@@ -306,13 +306,13 @@ if (webmit > 0) {
       <div class="ep-table-responsive">
         <table class="table">
           <tbody>
-            <tr><td style="width:180px;">用户名</td><td>{{$user.name}}</td></tr>
+            <tr><td style="width:180px;">用户名</td><td>{{$user.name|escape}}</td></tr>
             <tr><td>创建时间</td><td>{{date("Y-m-d H:i:s",$user.create_time)}}</td></tr>
             {{if $user.expire_time2 !=0}}
             <tr><td>到期时间</td><td>{{date("Y-m-d H:i:s",$user.expire_time2)}}</td></tr>
             {{/if}}
             {{if $user.cdn==0}}{{if $admin}}
-            <tr><td>网站目录</td><td>{{$user.doc_root}}</td></tr>
+            <tr><td>网站目录</td><td>{{$user.doc_root|escape}}</td></tr>
             {{/if}}{{/if}}
             <tr>
               <td>主机状态</td>
@@ -324,7 +324,7 @@ if (webmit > 0) {
               </td>
             </tr>
             {{if $user.cdn==0}}
-            <tr><td>ftp 账号</td><td>{{$user.name}}</td></tr>
+            <tr><td>ftp 账号</td><td>{{$user.name|escape}}</td></tr>
             <tr><td>ftp 密码</td><td>和网站密码同步</td></tr>
             <tr><td class="ep-quota-webdd">网页空间：<span class="badge badge-info">计算中...</span></td><td></td></tr>
             {{if $quota.db_limit}}
@@ -333,8 +333,8 @@ if (webmit > 0) {
             <tr><td>数据库地址</td><td>{{$node.db_host}}</td></tr>
             <tr><td>数据库端口</td><td>{{$node.db_port}}</td></tr>
             {{/if}}
-            <tr><td>数据库名</td><td>{{$user.db_name}}</td></tr>
-            <tr><td>数据库用户名</td><td>{{$user.db_name}}</td></tr>
+            <tr><td>数据库名</td><td>{{$user.db_name|escape}}</td></tr>
+            <tr><td>数据库用户名</td><td>{{$user.db_name|escape}}</td></tr>
             {{/if}}
             {{/if}}
             <tr><td>绑定域名限制</td><td>{{if $user.domain==-1}}不限{{else}}{{$user.domain}}个{{/if}}</td></tr>

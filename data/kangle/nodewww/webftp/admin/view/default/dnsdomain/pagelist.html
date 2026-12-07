@@ -29,14 +29,14 @@
             <tr>
               <td>
                 <div class="btn-group">
-                  <a href="javascript:domain_del('{{$row.name}}')" class="btn btn-sm btn-danger"><i data-lucide="trash"></i> 删除</a>
-                  <a href="javascript:domain_init('{{$row.name}}');" class="btn btn-sm">重建解析</a>
-                  <a href="?c=dnsdomain&a=imLoginDomain&domain={{$row.name}}" target=_blank class="btn btn-sm"><i data-lucide="log-in"></i> 登录</a>
+                  <a href="javascript:domain_del('{{$row.name|escape:'javascript'}}')" class="btn btn-sm btn-danger"><i data-lucide="trash"></i> 删除</a>
+                  <a href="javascript:domain_init('{{$row.name|escape:'javascript'}}');" class="btn btn-sm">重建解析</a>
+                  <a href="?c=dnsdomain&a=imLoginDomain&domain={{$row.name|escape:'url'}}" target=_blank class="btn btn-sm"><i data-lucide="log-in"></i> 登录</a>
                 </div>
               </td>
-              <td>{{$row.name}}</td>
+              <td>{{$row.name|escape}}</td>
               <td>{{$row.max_record}}</td>
-              <td>{{$row.server}}</td>
+              <td>{{$row.server|escape}}</td>
               <td>{{if $row.status==0}}<span class="badge badge-success">正常</span>{{else}}<span class="badge badge-warning">暂停</span>{{/if}}</td>
             </tr>
             {{foreachelse}}

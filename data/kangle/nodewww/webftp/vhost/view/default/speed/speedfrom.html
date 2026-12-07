@@ -60,7 +60,7 @@
             <td><a href="javascript:speed_del({{$row.id}})">删除</a></td>
             <td>{{if $row.mode=='s'}}每个请求限制{{elseif $row.mode=='i'}}每IP限制{{else}}分组限制{{/if}}</td>
             <td>{{$row.limit/1024}}KB/秒</td>
-            <td>{{$row.path}}</td>
+            <td>{{$row.path|escape}}</td>
           </tr>
           {{/foreach}}
         </tbody>

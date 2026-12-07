@@ -5,7 +5,7 @@
       <div class="ep-alert ep-alert-info" style="justify-content:center;">
         {{$msg|escape}}
       </div>
-      <a href="{{$jump_url|default:'?c=index&amp;a=main'}}" class="btn" style="margin-top:24px;"><i data-lucide="arrow-left"></i> {{$button_text|default:'返回'}}</a>
+      <a href="{{$jump_url|escape|default:'?c=index&amp;a=main'}}" class="btn" style="margin-top:24px;"><i data-lucide="arrow-left"></i> {{$button_text|escape|default:'返回'}}</a>
     </div>
   </div>
 </div>

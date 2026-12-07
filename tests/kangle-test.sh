@@ -2544,6 +2544,34 @@ grep -Fq 'flock -n 9' "$ROOT/kangle/entrypoint.sh" \
   && ok "entrypoint 续期 cron 用 flock 串行化（并发不重复写、拿不到锁不阻断启动）" \
   || bad "entrypoint 续期 cron 注册无并发锁"
 
+# ── 存储型 XSS：列表页数据库字段按上下文转义 ──
+grep -Fq '{{$row.value|escape}}' "$ROOT/data/kangle/nodewww/webftp/admin/view/default/record/pagelist.html" \
+  && grep -Fq '{{$row.lasterr|escape}}' "$ROOT/data/kangle/nodewww/webftp/admin/view/default/health/list.html" \
+  && grep -Fq '{{$row.url|escape}}' "$ROOT/data/kangle/nodewww/webftp/vhost/view/default/whitelist/addFrom.html" \
+  && grep -Fq '{{$row.sans|escape}}' "$ROOT/data/kangle/nodewww/webftp/vhost/view/default/certledger/list.html" \
+  && ok "列表页自由文本字段已按 HTML 上下文转义" || bad "仍有数据库字段原样输出到 HTML"
+grep -Fq '{{$row.domain|escape:'"'"'javascript'"'"'}}' "$ROOT/data/kangle/nodewww/webftp/admin/view/default/record/pagelist.html" \
+  && grep -Fq '{{$row.name|escape:'"'"'javascript'"'"'}}' "$ROOT/data/kangle/nodewww/webftp/vhost/view/default/info/showErrorPage.html" \
+  && grep -Fq '{{$file.filename|escape}}' "$ROOT/data/kangle/nodewww/webftp/vhost/view/default/webftp/ls.html" \
+  && ok "列表页 JS 字符串与文件名按上下文转义" || bad "JS 上下文中的数据库字段仍可能闭合字符串"
+
+# ── 登录页豁免按解析后的 c/a 判定，附加参数不再导致无限跳转 ──
+grep -Fq "isset(\$_REQUEST['c'])" "$RT" \
+  && grep -Fq "\$req_c === 'session'" "$RT" \
+  && ok "needRole 登录页豁免按 c/a 解析判定（带附加参数不再死循环）" \
+  || bad "needRole 仍用 QUERY_STRING 全等判断登录页"
+
+# ── vendored Smarty 的 PHP 8 兼容：异常类不得重声明 Exception::$line ──
+grep -Fq 'public $template_line' "$ROOT/data/kangle/nodewww/webftp/framework/smarty/sysplugins/smartycompilerexception.php" \
+  && ! grep -Fq 'public $line = null' "$ROOT/data/kangle/nodewww/webftp/framework/smarty/sysplugins/smartycompilerexception.php" \
+  && ok "Smarty 编译异常类兼容 PHP 8（不再重声明 Exception::\$line）" \
+  || bad "Smarty 编译异常类在 PHP 8 下会触发类型致命错误"
+
+# ── 模板 count() 入参在 PHP 8 下必须是数组 ──
+grep -Fq 'is_array($subtempletes) ? $subtempletes : array()' "$ROOT/data/kangle/nodewww/webftp/vhost/control/index.ctl.php" \
+  && ok "kfinfo 的 subtempletes 在节点调用失败时降级为空数组" \
+  || bad "kfinfo 模板 count(null) 在 PHP 8 下会 500"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

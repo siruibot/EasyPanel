@@ -49,11 +49,11 @@ tr.ep-expired td { color: var(--color-danger); font-weight: 600; }
         <tbody>
           {{foreach from=$rows item=row}}
           <tr{{if $row.expired}} class="ep-expired"{{/if}}>
-            <td>{{$row.domain}}</td>
-            <td>{{$row.brand}}</td>
-            <td style="max-width:320px;word-break:break-all;">{{$row.sans}}</td>
-            <td>{{$row.not_before_text}}</td>
-            <td>{{$row.not_after_text}}</td>
+            <td>{{$row.domain|escape}}</td>
+            <td>{{$row.brand|escape}}</td>
+            <td style="max-width:320px;word-break:break-all;">{{$row.sans|escape}}</td>
+            <td>{{$row.not_before_text|escape}}</td>
+            <td>{{$row.not_after_text|escape}}</td>
             <td>{{if $row.days_left < 0}}-{{else}}{{$row.days_left}} 天{{/if}}</td>
             <td>
               {{if $row.status == 'expired'}}<span class="badge badge-danger">已过期</span>
@@ -62,8 +62,8 @@ tr.ep-expired td { color: var(--color-danger); font-weight: 600; }
               {{elseif $row.status == 'unknown'}}<span class="badge badge-info">未知</span>
               {{else}}<span class="badge badge-success">正常</span>{{/if}}
             </td>
-            <td>{{$row.source_label}}</td>
-            <td>{{$row.note}}</td>
+            <td>{{$row.source_label|escape}}</td>
+            <td>{{$row.note|escape}}</td>
             <td><a href="javascript:certledger_del({{$row.id}})">删除</a></td>
           </tr>
           {{/foreach}}

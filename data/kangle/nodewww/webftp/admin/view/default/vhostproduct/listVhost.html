@@ -88,23 +88,23 @@
             <tr>
               <td>
                 <div class="btn-group">
-                  <a href="?c=product&a=sellForm&name={{$row.name}}&product=vhost&edit=1" class="btn btn-sm"><i data-lucide="settings"></i> 修改</a>
-                  <a href='javascript:changePw("{{$row.name}}")' class="btn btn-sm"><i data-lucide="key"></i> 密码</a>
-                  <a href='javascript:addMonth("{{$row.name}}")' class="btn btn-sm"><i data-lucide="clock"></i> 延时</a>
+                  <a href="?c=product&a=sellForm&name={{$row.name|escape:'url'}}&product=vhost&edit=1" class="btn btn-sm"><i data-lucide="settings"></i> 修改</a>
+                  <a href='javascript:changePw("{{$row.name|escape:'javascript'|escape}}")' class="btn btn-sm"><i data-lucide="key"></i> 密码</a>
+                  <a href='javascript:addMonth("{{$row.name|escape:'javascript'|escape}}")' class="btn btn-sm"><i data-lucide="clock"></i> 延时</a>
                 </div>
               </td>
-              <td><input type='checkbox' value='{{$row.name}}'></td>
-              <td><a href='?c=vhost&a=impLogin&name={{$row.name}}'>{{$row.name}}</a></td>
+              <td><input type='checkbox' value='{{$row.name|escape}}'></td>
+              <td><a href='?c=vhost&a=impLogin&name={{$row.name|escape:'url'}}'>{{$row.name|escape}}</a></td>
               <td>{{$row.uid}}</td>
               <td>{{$row.web_quota}}</td>
               <td>{{$row.db_quota}}</td>
               <td>{{if $row.max_connect==0}}无限{{else}}{{$row.max_connect}}{{/if}}</td>
-              <td>{{if $row.module}}{{$row.module}}{{else}}{{$row.templete}}{{if $row.subtemplete!=""}}:{{$row.subtemplete}}{{/if}}{{/if}}</td>
+              <td>{{if $row.module}}{{$row.module|escape}}{{else}}{{$row.templete|escape}}{{if $row.subtemplete!=""}}:{{$row.subtemplete|escape}}{{/if}}{{/if}}</td>
               <td title="{{date('Y-m-d H:i:s',$row.create_time)}}">{{date("Y-m-d",$row.create_time)}}</td>
               <td title="{{if $row.expire_time2 > 0}}{{date('Y-m-d H:i:s',$row.expire_time2)}}{{else}}不限{{/if}}">{{if $row.expire_time2 > 0}}{{date("Y-m-d",$row.expire_time2)}}{{else}}不限{{/if}}</td>
               <td>{{if $row.product_id == '0' || $row.product_id==0}}自由类型{{else}}{{$product[$row.product_id]['product_name']}}{{/if}}</td>
               <td>
-                <select id='{{$row.uid}}' onChange="javascript:setStatus('{{$row.name}}',this.value)" style="width:auto;">
+                <select id='{{$row.uid}}' onChange="javascript:setStatus('{{$row.name|escape:'javascript'}}',this.value)" style="width:auto;">
                   {{for $i=0; $i<4; $i++}}
                   <option value='{{$i}}' {{if $i==$row.status}}selected{{/if}}>
                     {{if $i==3}}超数据库{{elseif $i==1}}暂停{{elseif $i==2}}超流量{{else}}正常{{/if}}</option>

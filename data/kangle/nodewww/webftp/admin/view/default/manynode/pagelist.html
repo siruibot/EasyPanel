@@ -59,20 +59,20 @@
             <tr>
               <td>
                 <div class="btn-group">
-                  <form action="?c=manynode&a=del" method="post" style="display:inline;" onsubmit="return confirm('确定删除辅节点 「{{$row.name}}」？此操作不可撤销。');">
+                  <form action="?c=manynode&a=del" method="post" style="display:inline;" onsubmit="return confirm('确定删除辅节点 「{{$row.name|escape:'javascript'}}」？此操作不可撤销。');">
                     <button type="submit" class="btn btn-sm btn-danger"><i data-lucide="trash"></i> 删除</button>
                   </form>
-                  <a href="?c=manynode&a=addFrom&name={{$row.name}}" class="btn btn-sm"><i data-lucide="edit"></i> 修改</a>
-                  <a href="javascript:epPost('?c=manynode&a=sync&name={{$row.name}}')" class="btn btn-sm"><i data-lucide="refresh-cw"></i> 同步</a>
+                  <a href="?c=manynode&a=addFrom&name={{$row.name|escape:'url'}}" class="btn btn-sm"><i data-lucide="edit"></i> 修改</a>
+                  <a href="javascript:epPost('?c=manynode&a=sync&name={{$row.name|escape:'javascript'}}')" class="btn btn-sm"><i data-lucide="refresh-cw"></i> 同步</a>
                 </div>
               </td>
-              <td>{{$row.name}}</td>
-              <td>{{$row.host}}:{{$row.port}}</td>
-              <td>{{$row.skey}}</td>
-              <td>{{$row.mem}}</td>
+              <td>{{$row.name|escape}}</td>
+              <td>{{$row.host|escape}}:{{$row.port|escape}}</td>
+              <td>{{$row.skey|escape}}</td>
+              <td>{{$row.mem|escape}}</td>
               <td>{{if $row.synctime}}{{date('Y-m-d H:i:s',$row.synctime)}}{{/if}}</td>
               <td>{{if $row.syncstatus==1}}<span class="badge badge-success">成功</span>{{elseif $row.syncstatus==0}}<span class="badge badge-warning">等待同步</span>{{else}}<span class="badge badge-danger">失败</span>{{/if}}</td>
-              <td id='tr{{$row.name}}'><a href="javascript:check_node('{{$row.name}}')">查询状态</a></td>
+              <td id='tr{{$row.name|escape}}'><a href="javascript:check_node('{{$row.name|escape:'javascript'}}')">查询状态</a></td>
             </tr>
             {{foreachelse}}
             <tr>

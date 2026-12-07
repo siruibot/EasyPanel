@@ -25,16 +25,16 @@
         <tbody>
           {{foreach from=$path_map item=row}}
           <tr>
-            <td>[<a href="javascript:ssi_del('0,{{$row.name}}')">删除</a>]</td>
+            <td>[<a href="javascript:ssi_del('0,{{$row.name|escape:'javascript'}}')">删除</a>]</td>
             <td>{{$row.id}}</td>
-            <td>路径：{{$row.rawname}}</td>
+            <td>路径：{{$row.rawname|escape}}</td>
           </tr>
           {{/foreach}}
           {{foreach from=$file_map item=row}}
           <tr>
-            <td>[<a href="javascript:ssi_del('1,{{$row.name}}')">删除</a>]</td>
+            <td>[<a href="javascript:ssi_del('1,{{$row.name|escape:'javascript'}}')">删除</a>]</td>
             <td>{{$row.id}}</td>
-            <td>扩展名：{{$row.rawname}}</td>
+            <td>扩展名：{{$row.rawname|escape}}</td>
           </tr>
           {{/foreach}}
         </tbody>

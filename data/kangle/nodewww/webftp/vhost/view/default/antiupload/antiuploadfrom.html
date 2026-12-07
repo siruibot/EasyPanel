@@ -42,7 +42,7 @@
           {{foreach from=$filenames item=row}}
           <tr>
             <td><a href="javascript:antiupload_del({{$row.id}})">删除</a></td>
-            <td>{{$row.filename}}</td>
+            <td>{{$row.filename|escape}}</td>
           </tr>
           {{/foreach}}
         </tbody>

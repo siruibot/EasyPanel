@@ -700,7 +700,14 @@ function isAjaxRequest()
 function needRole($role)
 {
 	if (!isrole($role)) {
-		if ($_SERVER['QUERY_STRING'] == 'c=session&a=loginForm') {
+		/* 登录页豁免：按解析后的 c/a 判定，而不是整串 QUERY_STRING 全等。
+		   原实现要求 QUERY_STRING 一字不差等于 'c=session&a=loginForm'，
+		   登录页只要带上任何附加参数（?c=session&a=loginForm&from=...），
+		   就不命中豁免，未登录访问会不断自我跳转，登录表单永远打不开。 */
+		$req_c = isset($_REQUEST['c']) && is_string($_REQUEST['c']) ? strtolower($_REQUEST['c']) : '';
+		$req_a = isset($_REQUEST['a']) && is_string($_REQUEST['a']) ? strtolower($_REQUEST['a']) : '';
+
+		if ($req_c === 'session' && $req_a === 'loginform') {
 			exit('');
 		}
 
