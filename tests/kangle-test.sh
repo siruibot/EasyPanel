@@ -696,6 +696,8 @@ fi
 grep -Fq '!preg_match('"'"'/^[A-Za-z0-9_.\-]+$/'"'"', $name)' "$WHM_CTL" \
   && grep -Fq '!is_scalar($value)' "$WHM_CTL" \
   && ok "whm proxy 转发过滤参数名与数组值" || bad "whm proxy 未过滤参数名/数组值"
+grep -Fq '!is_scalar($value)' "$ROOT/data/kangle/nodewww/webftp/framework/lib/whm.lib.php" \
+  && ok "WhmCall 参数统一降级非标量" || bad "WhmCall 仍可能把数组送进 urlencode"
 
 # ── 站点 IP 黑名单：IP/CIDR 校验与过期时间 ────────────────
 BANIP_CTL="$ROOT/data/kangle/nodewww/webftp/vhost/control/banip.ctl.php"

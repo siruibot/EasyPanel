@@ -16,6 +16,13 @@ class WhmCall
 
 	public function addParam($name, $value)
 	{
+		/* 参数最终会经 urlencode() 拼进请求体：数组/对象在 PHP 8 会抛
+		 * TypeError。这里统一把非标量降级为空串，让所有调用方都不会因
+		 * 误传数组而 500（调用方仍需自行决定是否跳过该参数）。 */
+		if (!is_scalar($value)) {
+			$value = '';
+		}
+
 		if ($name == 'c') {
 			$this->c = true;
 		}

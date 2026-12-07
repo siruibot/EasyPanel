@@ -108,7 +108,8 @@
   `WhmCall::addParam()`，参数名不编码就拼进发往 kangle 的表单体（键名经 `%26`
   解码后可注入 `x&whm_call=...` 额外参数），而数组值（`files[]` / `fields[]` /
   `name[]` 等）会让 `urlencode()` 在 PHP 8 抛 `TypeError` 返回 500。现只转发
-  `[A-Za-z0-9_.-]` 构成的键名与标量值，其余跳过。
+  `[A-Za-z0-9_.-]` 构成的键名与标量值，其余跳过；`WhmCall::addParam()` 本身也
+  统一把非标量降级为空串，避免新增调用方再次把数组送进 `urlencode()`。
 - 上传入口未防数组型文件字段：把表单字段构造成 `file[]` / `upfile[]` / `myfile[]`
   时，`$_FILES[...]['tmp_name']` 变成数组，`is_uploaded_file()` / `fopen()` /
   `move_uploaded_file()` 在 PHP 8 直接抛 `TypeError` 返回 500。后台文件管理、
