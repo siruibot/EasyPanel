@@ -104,6 +104,10 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- `Process::result()` 只在 `$stdout` / `$stderr` 为真时才读取对应管道：恢复流程
+  以 `null` 传入 stdout 后，子进程输出（7z 解出的 SQL）很快写满约 64KB 的管道
+  缓冲区而阻塞，`proc_close()` 永久等待，大数据库恢复直接卡死；stdin 无内容时
+  也不关闭，长期运行会泄漏 fd。现无条件排空并关闭三个管道。
 - `Process::result()` 读取子进程管道时把 `$stdout` 误写成 `run()` 的
   `$stdout_file`（本方法内不存在），且两处 `fread()` 未传长度。PHP 5 下只是
   警告并读到空串，PHP 8 直接抛 `ArgumentCountError`——恢复流程调用

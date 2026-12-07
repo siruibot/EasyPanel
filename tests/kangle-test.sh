@@ -233,6 +233,15 @@ if grep -Fq '$stdout_file == "-"' "$ROOT/data/kangle/nodewww/webftp/framework/li
 else
   ok "Process::result 使用正确的 \$stdout 变量"
 fi
+# 管道必须无条件排空关闭：否则大输出写满管道后 proc_close 死锁
+if grep -Fq 'if ($stdout && is_resource($pipes[1]))' "$ROOT/data/kangle/nodewww/webftp/framework/lib/process.lib.php" \
+  || grep -Fq 'if ($stderr && is_resource($pipes[2]))' "$ROOT/data/kangle/nodewww/webftp/framework/lib/process.lib.php"; then
+  bad "Process::result 仍按需跳过管道读取（可能死锁）"
+else
+  grep -Fq 'if (is_resource($pipes[1]))' "$ROOT/data/kangle/nodewww/webftp/framework/lib/process.lib.php" \
+    && grep -Fq 'if (is_resource($pipes[2]))' "$ROOT/data/kangle/nodewww/webftp/framework/lib/process.lib.php" \
+    && ok "Process::result 无条件排空 stdout/stderr" || bad "Process::result 管道排空逻辑缺失"
+fi
 # ── 远程备份：WebDAV TLS 默认校验证书（自签需显式开关）──
 if grep -q 'CURLOPT_SSL_VERIFYPEER, false' "$ROOT/data/kangle/nodewww/webftp/framework/api/remotestorage.api.php"; then
   bad "WebDAV 仍无条件关闭证书校验"

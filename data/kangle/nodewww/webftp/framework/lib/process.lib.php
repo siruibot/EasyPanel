@@ -40,16 +40,19 @@ class Process
 	public function result($rs, &$pipes, $stdin = null, $stdout = "-", $stderr = "-", &$err)
 	{
 		if (is_resource($rs)) {
-			if ($stdin && is_resource($pipes[0])) {
-				if (0 < strlen($stdin)) {
+			/* stdin 即使没有内容也要关闭：rdonly 管道长期不关闭会让子进程
+			 * 误以为还有输入，同时每次调用泄漏一个 fd。 */
+			if (is_resource($pipes[0])) {
+				if ($stdin && 0 < strlen($stdin)) {
 					fwrite($pipes[0], $stdin);
 				}
 				fclose($pipes[0]);
 			}
-			if ($stdout && is_resource($pipes[1])) {
-				/* `-` 表示边读边回显。原实现误用了 run() 的 $stdout_file 变量
-				 * （本方法内不存在），且 fread() 未传长度：PHP 8 下 fread()
-				 * 缺参直接抛 ArgumentCountError，恢复流程会致命中断。 */
+			/* 无论调用方是否需要输出，都必须把 stdout/stderr 读空并关闭：
+			 * 若 $stdout 传 null 就跳过读取，子进程输出超过管道缓冲区（约
+			 * 64KB）时会阻塞在 write，proc_close() 永久等待，恢复大数据库
+			 * 时直接卡死。`-` 表示边读边回显，其余情况读入变量（可选）。 */
+			if (is_resource($pipes[1])) {
 				if ($stdout == "-") {
 					while (true) {
 						$msg = fread($pipes[1], 8192);
@@ -59,11 +62,16 @@ class Process
 						echo $msg;
 					}
 				} else {
-					$stdout = stream_get_contents($pipes[1]);
+					$out = stream_get_contents($pipes[1]);
+
+					if ($stdout) {
+						$stdout = $out;
+					}
 				}
+
 				fclose($pipes[1]);
 			}
-			if ($stderr && is_resource($pipes[2])) {
+			if (is_resource($pipes[2])) {
 				if ($stderr == "-") {
 					while (true) {
 						$msg = fread($pipes[2], 8192);
@@ -73,8 +81,13 @@ class Process
 						echo $msg;
 					}
 				} else {
-					$err = $stderr = stream_get_contents($pipes[2]);
+					$e = stream_get_contents($pipes[2]);
+
+					if ($stderr) {
+						$err = $stderr = $e;
+					}
 				}
+
 				fclose($pipes[2]);
 			}
 			$status = proc_get_status($rs);
