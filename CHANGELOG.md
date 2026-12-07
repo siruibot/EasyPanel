@@ -104,6 +104,10 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- CDN 辅节点同步载荷的 `ip` / `port` 未限定标量：主节点下发 `ip` 为数组时会拼进
+  回源 URL 并写入站点表（`Array to string conversion`，部分 DAO 路径还会
+  `TypeError`）。现 `ip` 只接受单行标量（含空白/路径分隔符时回退到连接来源地址），
+  `port` 统一 `intval`，并回写 `$arr` 后再入库。
 - 节点编辑页枚举视图目录时 `$view_dir` 未初始化、`opendir()` 失败后仍 `readdir(false)`，
   且兜底条件写成 `count(...) < 0`（永远不成立）：目录不存在/不可读时 PHP 8 直接
   `TypeError`/`count(null)` 500。现预置空数组、`opendir` 失败回退、空目录补 `default`，

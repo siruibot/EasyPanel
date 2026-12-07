@@ -2647,6 +2647,10 @@ grep -Fq 'basename() 已折叠为单段，精确匹配' "$ROOT/data/kangle/nodew
 grep -Fq '下方扩展名白名单已限定单段文件名' "$ROOT/data/kangle/nodewww/webftp/framework/api/cdnSlave.api.php" \
   && ok "cdnSlave safe_filename 不再用 strpos 误伤 a..b.xml" \
   || bad "cdnSlave safe_filename 仍用 strpos 子串匹配 .."
+grep -Fq 'ip 只接受单行标量' "$ROOT/data/kangle/nodewww/webftp/framework/api/cdnSlave.api.php" \
+  && grep -Fq "\$arr['port'] = intval(" "$ROOT/data/kangle/nodewww/webftp/framework/api/cdnSlave.api.php" \
+  && ok "cdnSlave 载荷 ip/port 做标量收敛" \
+  || bad "cdnSlave 仍可能把数组 ip/port 拼进 URL/写库"
 grep -Fq '导致用户无法设置含两个点的合法 ftp 子目录' "$ROOT/data/kangle/nodewww/webftp/vhost/control/index.ctl.php" \
   && ok "index.ctl ftp 子目录按段拒绝 ..（不误伤 .../..x）" \
   || bad "index.ctl ftp 仍用 strstr 子串匹配 ..，误伤合法目录名"

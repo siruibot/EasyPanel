@@ -206,11 +206,26 @@ class CdnSlaveAPI extends API
 		$arr['certificate'] = $certificate_file;
 		$arr['certificate_key'] = $certificate_key_file;
 
-		$ip = isset($arr['ip']) && $arr['ip'] ? $arr['ip'] : $_SERVER['REMOTE_ADDR'];
+		/* 主节点下发的载荷经 json_decode 得到，ip/port 若被构造成数组，
+		 * 拼 URL / 写库时会触发 Array to string conversion 甚至 TypeError。
+		 * ip 只接受单行标量，含空白或路径分隔符时回退到连接来源地址。 */
+		$ip = '';
 
-		if (!$ip) {
+		if (isset($arr['ip']) && is_scalar($arr['ip'])) {
+			$ip = trim(strval($arr['ip']));
+		}
+
+		if ($ip === '' || preg_match('/[\x00-\x20\x7F\/\\\\]/', $ip)) {
+			$ip = (isset($_SERVER['REMOTE_ADDR']) && is_string($_SERVER['REMOTE_ADDR']))
+				? $_SERVER['REMOTE_ADDR'] : '';
+		}
+
+		if ($ip === '') {
 			$ip = '127.0.0.1';
 		}
+
+		$arr['ip'] = $ip;
+		$arr['port'] = intval(isset($arr['port']) ? $arr['port'] : 0);
 
 		$names .= $vh_name . ',';
 		daocall('vhost', 'insertVhost', array($arr));
