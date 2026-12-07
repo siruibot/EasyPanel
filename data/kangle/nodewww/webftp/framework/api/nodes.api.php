@@ -25,6 +25,11 @@ class NodesAPI extends API
 	public function delMysqlTestDatabase($node)
 	{
 		$db = $this->makeDbProduct($node, 'mysql');
+
+		if (!$db) {
+			return false;
+		}
+
 		return $db->delTestDatabase();
 	}
 
@@ -176,14 +181,14 @@ class NodesAPI extends API
 		}
 
 		$whmCall = new WhmCall('core.whm', 'info');
-		return $whm->call($whmCall, 'info');
+		return $whm->call($whmCall, 10);
 	}
 
 	public function getWhmInfo($user, $passwd)
 	{
 		$whm = $this->makeLocalWhm($user, $passwd);
 		$whmCall = new WhmCall('core.whm', 'info');
-		return $whm->call($whmCall, 'info');
+		return $whm->call($whmCall, 10);
 	}
 
 	public function makeDbProduct($node, $db_type = 'mysql')

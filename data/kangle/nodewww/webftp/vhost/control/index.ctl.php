@@ -413,6 +413,11 @@ class IndexControl extends Control
 		if($user['status']!=3 || $user['db_quota']==0) exit('无需刷新');
 
 		$db = apicall('nodes', 'makeDbProduct', array('localhost'));
+
+		if (!$db) {
+			exit('数据库连接失败，请稍后重试');
+		}
+
 		$db_used = $db->used($vhost, true);
 
 		if($db_used!==false){

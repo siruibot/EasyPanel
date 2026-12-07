@@ -1029,6 +1029,24 @@ grep -Fq '迁移流程中断且前端只得到空的 500' "$ROOT/data/kangle/nod
   && ok "迁移取模板校验 call 返回值" || bad "list_gtvh 失败仍 ->getAll()"
 grep -Fq '代理接口直接 500' "$ROOT/data/kangle/nodewww/webftp/api/control/whm.ctl.php" \
   && ok "WHM 代理校验 makeWhm 返回值" || bad "proxy_call 仍直接调用 makeWhm 结果"
+grep -Fq 'if (!$db) {' "$NODES_API" \
+  && ok "删除测试库前校验数据库连接" || bad "delMysqlTestDatabase 仍直接解引用 false"
+if grep -Fq "call(\$whmCall, 'info')" "$NODES_API"; then
+  bad "节点信息请求仍把 info 当作超时秒数"
+else
+  ok "节点信息请求使用数值超时"
+fi
+grep -Fq 'if (!$db) {' "$WHM_CTL" \
+  && ok "WHM 数据库用量查询校验连接结果" || bad "getDbUsed 仍直接解引用 false"
+if grep -Fq 'whm_return2(500)' "$WHM_CTL"; then
+  bad "migrate_complete 仍把整数当 WhmResult 解引用"
+else
+  ok "migrate_complete 参数错误直接返回 500"
+fi
+grep -Fq '$v = array();' "$WHM_CTL" \
+  && ok "空站点列表返回空 JSON 数组" || bad "list_vhost 仍读取未初始化变量"
+grep -Fq "exit('数据库连接失败，请稍后重试');" "$ROOT/data/kangle/nodewww/webftp/vhost/control/index.ctl.php" \
+  && ok "站点刷新数据库用量前校验连接结果" || bad "refreshDbUsed 仍直接解引用 false"
 
 if command -v php >/dev/null 2>&1; then
   d=$(mktemp -d 2>/dev/null)

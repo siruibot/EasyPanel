@@ -153,6 +153,11 @@ class WhmControl extends Control
 	{
 		$name = ep_request_str('name');
 		$db = apicall('nodes', 'makeDbProduct', array('localhost'));
+
+		if (!$db) {
+			whm_return(500);
+		}
+
 		$db_used = $db->used($name, true);
 
 		if ($db_used !== false) {
@@ -205,6 +210,8 @@ class WhmControl extends Control
 		if (!is_array($vhs)) {
 			whm_return(500);
 		}
+
+		$v = array();
 
 		foreach ($vhs as $vh) {
 			$v[] = $vh['name'];
@@ -280,7 +287,7 @@ class WhmControl extends Control
 		$vh = whm_safe_vhost_name(isset($_REQUEST['vh']) ? $_REQUEST['vh'] : '');
 
 		if (!$vh) {
-			whm_return2(500);
+			whm_return(500);
 		}
 
 		$result = apicall('migrate', 'migrateComplete', array($vh, TMP_FILE_DIR));

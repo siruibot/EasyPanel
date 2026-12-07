@@ -104,6 +104,18 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- 数据库连接失败时，WHM `getDbUsed()`、站点 `refreshDbUsed()` 与节点
+  `delMysqlTestDatabase()` 仍直接调用 `false->used()` / `false->delTestDatabase()`，
+  PHP 8 抛致命错误，容量查询、解封刷新和测试库清理只得到截断响应。现统一先校验
+  连接结果，分别返回 WHM 500、可读失败提示或 `false`。
+- 迁移完成接口在站点名缺失或非法时调用 `whm_return2(500)`；该函数只接受布尔值或
+  `WhmResult`，整数会落入对象分支并解引用 `$whmResult->status`，原本的参数错误响应
+  反而变成 PHP 8 致命错误。现改用 `whm_return(500)`。
+- `getKangleInfo()` / `getWhmInfo()` 把字符串 `info` 误传为 WHM 超时秒数；PHP 8 与
+  PHP 7 对数值和非数值字符串的比较结果不同，还会把非数值写入流超时配置。现统一
+  使用 10 秒数值超时。
+- WHM `list_vhost()` 在没有任何站点时读取未初始化的 `$v`，产生未定义变量告警并返回
+  JSON `null`，调用方按数组解析会失败。现初始化为空数组，空结果稳定返回 `[]`。
 - 节点缺配置时 `NodesAPI::makeWhm()` 返回 `false`，`reboot()`、`init()` 与 WHM 代理
   `proxy_call()` 仍直接 `->call()`，PHP 8 抛「Call to a member function call() on
   bool」，重启/初始化/代理接口直接 500。现统一判空并返回失败。
