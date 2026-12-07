@@ -75,6 +75,7 @@ class ServersControl extends Control
 
 	public function serverUpdate()
 	{
+		$this->require_post();
 		$arr['ns'] = trim((isset($_REQUEST['ns']) && is_scalar($_REQUEST['ns'])) ? strval($_REQUEST['ns']) : '');
 		$oldserver = trim((isset($_REQUEST['oldserver']) && is_scalar($_REQUEST['oldserver'])) ? strval($_REQUEST['oldserver']) : '');
 

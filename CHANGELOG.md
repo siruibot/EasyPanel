@@ -50,6 +50,11 @@
 - API 防重放跨机生效：`ep_api_nonce_consume()` 增加共享业务库判重（`ep_api_nonce` 表，
   唯一键原子插入 + 过期清理），多台面板共用一套数据时同一请求 ID 也只能消费一次；
   数据库不可用（只读 / 无 DDL 权限）时自动回退本机文件缓存，不牺牲可用性。
+- 旧版配置类写操作强制 POST：admin 端 bind 安装、保留域名增删、记录删除、服务器更新、
+  辅节点增删改；站点端 AntiCC / AntiSQL / 上传防护 / 缓存 / 默认首页 / MIME / 记录 /
+  伪静态 / 限速 / WebWAF 开关共 32 个动作补 `require_post()`。前端对应入口同步改为 POST
+  （保留域名删除改原生表单，辅节点添加与 AntiCC 删除由 GET 改 POST）；
+  `index.phpset` 的版本切换分支同样要求 POST，仅查看页面仍允许 GET。
 - 站点端（vhost）文件与备份写操作：`vhost/control/webftp.ctl.php` 的
   editsave/upsave/readonly/rm/mkdir/copy/cut/rename/parse/compress/decompress/fileaccess/syncaccess
   与 `vhost/control/shell.ctl.php` 的 wget/mysqldumpout/remotemysqldumpin/mysqldumpin/bakupweb/restoreweb

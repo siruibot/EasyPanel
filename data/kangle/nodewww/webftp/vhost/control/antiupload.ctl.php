@@ -69,6 +69,7 @@ class AntiuploadControl extends Control
 
 	public function antiuploadAdd()
 	{
+		$this->require_post();
 		// trim() 参数加 is_scalar 守卫：PHP 8 下 $_* 可能为数组，trim(array) 抛 TypeError，未定义或数组时降级为空串。
 		$filename_str = trim((isset($_REQUEST['filename']) && is_scalar($_REQUEST['filename'])) ? strval($_REQUEST['filename']) : '');
 
@@ -106,6 +107,7 @@ class AntiuploadControl extends Control
 
 	public function antiuploadDel()
 	{
+		$this->require_post();
 		$id = intval($_REQUEST['id']);
 
 		if ($this->access->delChain(UPLOAD_TABLE_NAME, $id)) {
@@ -117,6 +119,7 @@ class AntiuploadControl extends Control
 
 	public function antiuploadEmpty()
 	{
+		$this->require_post();
 		$find_result = $this->access->findChain(BEGIN, UPLOAD_TABLE_NAME);
 
 		if ($find_result) {
@@ -135,6 +138,7 @@ class AntiuploadControl extends Control
 
 	public function antiuploadStart()
 	{
+		$this->require_post();
 		$find_result = $this->access->findChain(BEGIN, UPLOAD_TABLE_NAME);
 		$status = intval($_REQUEST['status']);
 		$chain_ok = true;

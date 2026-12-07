@@ -2678,6 +2678,18 @@ grep -A2 'public function addBanip()' "$WEBROOT/vhost/control/banip.ctl.php" | g
   && grep -A2 'public function add()' "$WEBROOT/vhost/control/domain.ctl.php" | grep -Fq '$this->require_post();' \
   && grep -A2 'public function save()' "$WEBROOT/vhost/control/realip.ctl.php" | grep -Fq '$this->require_post();' \
   && ok "站点端防护/域名/真实IP写操作强制 POST" || bad "站点端仍有写操作可经 GET 触发"
+grep -A2 'public function anticcDel()' "$WEBROOT/vhost/control/anticc.ctl.php" | grep -Fq '$this->require_post();' \
+  && grep -A2 'public function cacheAdd()' "$WEBROOT/vhost/control/cache.ctl.php" | grep -Fq '$this->require_post();' \
+  && grep -A2 'public function mimeUpdate()' "$WEBROOT/vhost/control/mime.ctl.php" | grep -Fq '$this->require_post();' \
+  && grep -A2 'public function antiuploadStart()' "$WEBROOT/vhost/control/antiupload.ctl.php" | grep -Fq '$this->require_post();' \
+  && grep -A2 'public function slaveAdd()' "$WEBROOT/admin/control/slave.ctl.php" | grep -Fq '$this->require_post();' \
+  && grep -A2 'public function bindInstall()' "$WEBROOT/admin/control/bind.ctl.php" | grep -Fq '$this->require_post();' \
+  && grep -A3 "op'] == 'change'" "$WEBROOT/vhost/control/index.ctl.php" | grep -Fq 'require_post();' \
+  && grep -Fq "a=domainDel' method='post'" "$WEBROOT/admin/view/default/domain/domainfrom.html" \
+  && grep -Fq "type:'POST'" "$WEBROOT/vhost/view/default/js/anticc.js" \
+  && grep -B2 'a=slaveAdd' "$WEBROOT/admin/view/default/slave/pagelist.html" | grep -Fq "type:'post'" \
+  && ok "旧版配置类写操作与保留域名/辅节点增删全部强制 POST" \
+  || bad "仍有旧版写操作可经 GET 触发"
 ! grep -Eq "type:\s*'get'" "$WEBROOT/vhost/view/default/js/banip.js" \
   && ! grep -Eq "type:\s*'get'" "$WEBROOT/vhost/view/default/js/whitelist.js" \
   && ! grep -Eq "type:\s*'get'" "$WEBROOT/vhost/view/default/js/domain.js" \

@@ -47,6 +47,7 @@ class SlaveControl extends Control
 
 	public function slaveAdd()
 	{
+		$this->require_post();
 		$arr['server'] = trim((isset($_REQUEST['server']) && is_scalar($_REQUEST['server'])) ? strval($_REQUEST['server']) : '');
 		$arr['slave'] = trim((isset($_REQUEST['slave']) && is_scalar($_REQUEST['slave'])) ? strval($_REQUEST['slave']) : '');
 		$arr['ns'] = trim((isset($_REQUEST['ns']) && is_scalar($_REQUEST['ns'])) ? strval($_REQUEST['ns']) : '');
@@ -105,6 +106,7 @@ class SlaveControl extends Control
 
 	public function slaveDel()
 	{
+		$this->require_post();
 		$server = trim((isset($_REQUEST['server']) && is_scalar($_REQUEST['server'])) ? strval($_REQUEST['server']) : '');
 		$slave = trim((isset($_REQUEST['slave']) && is_scalar($_REQUEST['slave'])) ? strval($_REQUEST['slave']) : '');
 		if ($server == '' || $slave == '') {
@@ -120,6 +122,7 @@ class SlaveControl extends Control
 
 	public function slaveUpdate()
 	{
+		$this->require_post();
 		$arr['server'] = trim((isset($_REQUEST['server']) && is_scalar($_REQUEST['server'])) ? strval($_REQUEST['server']) : '');
 		$arr['slave'] = trim((isset($_REQUEST['slave']) && is_scalar($_REQUEST['slave'])) ? strval($_REQUEST['slave']) : '');
 		$arr['ns'] = trim((isset($_REQUEST['ns']) && is_scalar($_REQUEST['ns'])) ? strval($_REQUEST['ns']) : '');

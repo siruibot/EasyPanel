@@ -60,6 +60,7 @@ class RewriteControl extends Control
 
 	public function rewriteAdd()
 	{
+		$this->require_post();
 		// trim() 参数加 is_scalar 守卫：PHP 8 下 $_* 可能为数组，trim(array) 抛 TypeError，未定义或数组时降级为空串。
 		$src_host = trim((isset($_POST['host']) && is_scalar($_POST['host'])) ? strval($_POST['host']) : '');
 		$dst_host = trim((isset($_POST['dst']) && is_scalar($_POST['dst'])) ? strval($_POST['dst']) : '');
@@ -112,6 +113,7 @@ class RewriteControl extends Control
 
 	public function rewriteDel()
 	{
+		$this->require_post();
 		$id = intval($_REQUEST['id']);
 
 		if ($this->access->delChain(TABLENAME, $id)) {

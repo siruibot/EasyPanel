@@ -41,6 +41,7 @@ class DomainControl extends Control
 
 	public function domainAdd()
 	{
+		$this->require_post();
 		// trim() 参数加 is_scalar 守卫：PHP 8 下 $_* 可能为数组，trim(array) 抛 TypeError，未定义或数组时降级为空串。
 		$domain_name = trim((isset($_REQUEST['domain_name']) && is_scalar($_REQUEST['domain_name'])) ? strval($_REQUEST['domain_name']) : '');
 
@@ -58,6 +59,7 @@ class DomainControl extends Control
 
 	public function domainDel()
 	{
+		$this->require_post();
 		$del_domain_name = trim((isset($_REQUEST['domain_name']) && is_scalar($_REQUEST['domain_name'])) ? strval($_REQUEST['domain_name']) : '');
 
 		if (!$this->persistDomains(array_unique($GLOBALS['reserv_domain']), $del_domain_name)) {

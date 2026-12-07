@@ -70,6 +70,7 @@ class SpeedControl extends Control
 
 	public function speedAdd()
 	{
+		$this->require_post();
 		$path = filterParam($_REQUEST['path'], 'dir');
 		$limit = intval($_REQUEST['limit']);
 
@@ -127,6 +128,7 @@ class SpeedControl extends Control
 
 	public function speedDel()
 	{
+		$this->require_post();
 		$id = intval($_REQUEST['id']);
 
 		if ($this->access->delChain(TABLENAME, $id)) {

@@ -24,6 +24,7 @@ class IndexfileControl extends Control
 	 */
 	public function indexfileAdd()
 	{
+		$this->require_post();
 		$id = intval(isset($_REQUEST['id']) ? $_REQUEST['id'] : 0);
 		$file = filterParam(isset($_REQUEST['file']) ? $_REQUEST['file'] : '', 'dir');
 
@@ -45,6 +46,7 @@ class IndexfileControl extends Control
 
 	public function indexfileDel()
 	{
+		$this->require_post();
 		$file = filterParam(isset($_REQUEST['file']) ? $_REQUEST['file'] : '', 'dir');
 
 		if ($file == '' || strpos($file, '/') !== false || strpos($file, '\\') !== false) {

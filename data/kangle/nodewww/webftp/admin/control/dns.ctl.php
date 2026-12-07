@@ -4,6 +4,7 @@ class DnsControl extends Control
 {
 	public function domainAdd()
 	{
+		$this->require_post();
 		$records = daocall('records', 'recordList', array());
 
 		// DAO 失败返回 false；且原实现把整行记录数组传给 domainAdd(string)，

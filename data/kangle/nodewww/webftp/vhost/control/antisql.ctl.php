@@ -42,6 +42,7 @@ class AntisqlControl extends Control
 
 	public function antisqlAdd()
 	{
+		$this->require_post();
 		$check_result = apicall('access', 'checkAccess', array('free', '2.9.6'));
 
 		if ($check_result !== true) {
@@ -90,6 +91,7 @@ class AntisqlControl extends Control
 	 */
 	public function antisqlDel()
 	{
+		$this->require_post();
 		$id = intval($_REQUEST['id']);
 
 		if ($this->access->delChain(SQL_TABLE_NAME, $id)) {

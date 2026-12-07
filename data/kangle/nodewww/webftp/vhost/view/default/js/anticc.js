@@ -46,7 +46,7 @@ function anticc_del()
 		return;
 	}
 	$.ajax({
-		type:'GET',
+		type:'POST',
 		url:'?c=anticc&a=anticcDel',
 		success:function(msg) {
 			if (msg != "成功") {

@@ -94,6 +94,7 @@ class WebwafControl extends Control
 	 */
 	public function webwafSwitch()
 	{
+		$this->require_post();
 		$vhost = getRole('vhost');
 
 		if (apicall('access', 'checkAccess', array()) !== true) {

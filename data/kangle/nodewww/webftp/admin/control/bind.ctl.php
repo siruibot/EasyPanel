@@ -37,6 +37,7 @@ class BindControl extends Control
 
 	public function bindInstall()
 	{
+		$this->require_post();
 		// 原实现执行后不检查退出码、也不输出结果，安装失败时前端只能看到空白，
 		// 用户误以为已开始安装；这里等脚本结束并明确返回成败。
 		$out = array();

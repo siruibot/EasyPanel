@@ -25,7 +25,7 @@ function slave_add()
 	var i = $("#slave").val();
 	var n = $("#ns").val();
 	$.ajax({
-		type:'get',
+		type:'post',
 		url:'?c=slave&a=slaveAdd',
 		data:'server=' + s +'&slave=' + i + '&ns=' + n + '&skey=' + sk,
 		success:function(msg) {

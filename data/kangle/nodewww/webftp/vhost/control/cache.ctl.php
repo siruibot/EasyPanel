@@ -68,6 +68,7 @@ class CacheControl extends Control
 	 */
 	public function cacheAdd()
 	{
+		$this->require_post();
 		$mode = $_REQUEST['mode'];
 		// trim() 参数加 is_scalar 守卫：PHP 8 下 $_* 可能为数组，trim(array) 抛 TypeError，未定义或数组时降级为空串。
 		$cache_value = trim((isset($_REQUEST['cache_value']) && is_scalar($_REQUEST['cache_value'])) ? strval($_REQUEST['cache_value']) : '');
@@ -136,6 +137,7 @@ class CacheControl extends Control
 
 	public function cacheDel()
 	{
+		$this->require_post();
 		$id = intval($_REQUEST['id']);
 
 		if ($this->access->delChain(CACHE_TABLE, $id)) {

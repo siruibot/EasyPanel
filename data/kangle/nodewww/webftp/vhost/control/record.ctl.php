@@ -32,6 +32,7 @@ class RecordControl extends Control
 
 	public function recordAdd()
 	{
+		$this->require_post();
 		$domain = trim((isset($_REQUEST['domain']) && is_scalar($_REQUEST['domain'])) ? strval($_REQUEST['domain']) : '');
 		$name = trim((isset($_REQUEST['name']) && is_scalar($_REQUEST['name'])) ? strval($_REQUEST['name']) : '');
 
@@ -47,10 +48,12 @@ class RecordControl extends Control
 
 	public function recordDel()
 	{
+		$this->require_post();
 	}
 
 	public function recordUpdate()
 	{
+		$this->require_post();
 	}
 }
 ?>

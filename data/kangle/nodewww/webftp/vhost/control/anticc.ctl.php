@@ -105,6 +105,7 @@ class AnticcControl extends Control
 
 	public function anticcAdd()
 	{
+		$this->require_post();
 		$check_result = apicall('access', 'checkAccess', array('ent'));
 
 		if ($check_result !== true) {
@@ -207,6 +208,7 @@ class AnticcControl extends Control
 
 	public function anticcDel()
 	{
+		$this->require_post();
 		if ($this->access->delChainByName(TABLENAME, TABLENAME)) {
 			apicall('vhost', 'updateVhostSyncseq', array(getRole('vhost')));
 			exit('成功');

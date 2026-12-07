@@ -4,6 +4,7 @@ class RecordControl extends Control
 {
 	public function recordDel()
 	{
+		$this->require_post();
 		$arr['id'] = intval(filterParam(isset($_REQUEST['id']) ? $_REQUEST['id'] : '', 'int'));
 		$arr['domain'] = filterParam(isset($_REQUEST['domain']) ? $_REQUEST['domain'] : '', 'param');
 		$arr['name'] = filterParam(isset($_REQUEST['name']) ? $_REQUEST['name'] : '', 'param');

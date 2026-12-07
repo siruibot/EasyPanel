@@ -25,6 +25,7 @@ class MimeControl extends Control
 	 */
 	public function mimeAdd()
 	{
+		$this->require_post();
 		$file_ext = filterParam($_REQUEST['file_ext']);
 
 		if (12 < strlen($file_ext)) {
@@ -56,6 +57,7 @@ class MimeControl extends Control
 
 	public function mimeDel()
 	{
+		$this->require_post();
 		$vhost = getRole('vhost');
 		$type = 5;
 		$file_ext = filterParam($_REQUEST['file_ext']);
@@ -73,6 +75,7 @@ class MimeControl extends Control
 
 	public function mimeUpdate()
 	{
+		$this->require_post();
 		$type = 5;
 		$file_ext = filterParam($_REQUEST['file_ext']);
 		$mime_type = filterParam($_REQUEST['mime_type'], 'mime');
