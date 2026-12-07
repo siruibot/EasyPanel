@@ -30,7 +30,9 @@ class MigrateControl extends control
 	{
 		exit('ccc.com=>wwwroot');
 
-		if (!$vh = $_REQUEST['vh']) {
+		$vh = ep_request_str('vh');
+
+		if ($vh === '') {
 			return false;
 		}
 
@@ -51,7 +53,7 @@ class MigrateControl extends control
 
 	public function migrate_hello_vh_web()
 	{
-		$vh = $_REQUEST['vh'];
+		$vh = ep_request_str('vh');
 		$nolog = intval(ep_request_str('nolog'));
 		$save_dir = $GLOBALS['safe_dir'] . '../nodewww/webftp/';
 
@@ -64,7 +66,7 @@ class MigrateControl extends control
 
 	public function migrate_hello_vh_sql()
 	{
-		$vh = $_REQUEST['vh'];
+		$vh = ep_request_str('vh');
 		$save_dir = $GLOBALS['safe_dir'] . '../nodewww/webftp/';
 
 		if ($session = apicall('migrate', 'zipVhSql', array($vh, $save_dir))) {

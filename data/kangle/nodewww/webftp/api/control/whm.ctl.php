@@ -23,7 +23,7 @@ function whm_return2($whmResult, $info = null)
 
 function proxy_call($whm_package = 'core.whm', $info = null)
 {
-	$whm_call = $_REQUEST['a'];
+	$whm_call = ep_request_str('a');
 	$whm = apicall('nodes', 'makeWhm', array('localhost'));
 	$whmCall = new WhmCall($whm_package, $whm_call);
 
@@ -54,13 +54,13 @@ class WhmControl extends Control
 {
 	public function change_password()
 	{
-		$result = apicall('vhost', 'changePassword', array('localhost', $_REQUEST['name'], $_REQUEST['passwd']));
+		$result = apicall('vhost', 'changePassword', array('localhost', ep_request_str('name'), ep_request_str('passwd', '', null, false)));
 		whm_return($result ? 200 : 500);
 	}
 
 	public function update_vh()
 	{
-		$result = apicall('vhost', 'changeStatus', array('localhost', $_REQUEST['name'], $_REQUEST['status']));
+		$result = apicall('vhost', 'changeStatus', array('localhost', ep_request_str('name'), intval(ep_request_str('status'))));
 		whm_return($result ? 200 : 500);
 	}
 
@@ -82,13 +82,13 @@ class WhmControl extends Control
 
 	public function is_name()
 	{
-		$name = daocall('vhost', 'getVhost', array($_REQUEST['name']));
+		$name = daocall('vhost', 'getVhost', array(ep_request_str('name')));
 		whm_return($name ? 200 : 500);
 	}
 
 	public function getVh()
 	{
-		$vh = daocall('vhost', 'getVhost', array($_REQUEST['name']));
+		$vh = daocall('vhost', 'getVhost', array(ep_request_str('name')));
 
 		if ($vh) {
 			if (empty($_REQUEST['showpasswd'])) {
@@ -137,7 +137,7 @@ class WhmControl extends Control
 
 	public function getDbUsed()
 	{
-		$name = $_REQUEST['name'];
+		$name = ep_request_str('name');
 		$db = apicall('nodes', 'makeDbProduct', array('localhost'));
 		$db_used = $db->used($name, true);
 
@@ -207,7 +207,7 @@ class WhmControl extends Control
 		}
 
 		$ret = array();
-		$vh_info = daocall('vhost', 'getVhost', array(whm_safe_vhost_name($_REQUEST['vh'])));
+		$vh_info = daocall('vhost', 'getVhost', array(whm_safe_vhost_name(ep_request_str('vh'))));
 
 		if (!$vh_info) {
 			whm_return(400);
@@ -223,7 +223,7 @@ class WhmControl extends Control
 		}
 
 		$ret['vh'] = $vh_info;
-		$info = daocall('vhostinfo', 'getInfo', array(whm_safe_vhost_name($_REQUEST['vh'])));
+		$info = daocall('vhostinfo', 'getInfo', array(whm_safe_vhost_name(ep_request_str('vh'))));
 		$ret['info'] = $info;
 		$ret = base64_encode(json_encode($ret));
 		whm_return(200, array('vh' => $ret));

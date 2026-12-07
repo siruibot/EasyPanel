@@ -81,6 +81,11 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- API 入口剩余裸读取收口：`api/control/da.ctl.php`（产品/站点增改、批量暂停删除）、
+  `api/control/whm.ctl.php`（改密、启停、查询、数据库用量、迁移导出）、
+  `api/control/migrate.ctl.php`（打包站点 Web/SQL）中未加保护的 `$_REQUEST[...]`
+  改为 `ep_request_str()`；批量操作对 `select*` 值增加标量判断，嵌套数组直接跳过，
+  避免把数组传进 `changeStatus/del`。口令字段保持不 trim。
 - 控制器「比较式」请求读取收口：`admin/control/product.ctl.php`（删除已被安全白名单
   取代的死默认赋值、`edit` 判定、CDN 通知）、`admin/control/security.ctl.php`、
   `vhost/control/protection.ctl.php`（Referer/跳转写规则）、`vhost/control/index.ctl.php`

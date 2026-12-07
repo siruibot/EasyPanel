@@ -69,8 +69,10 @@ class DaControl extends Control
 	{
 		$this->checkAuth();
 
-		if ($_REQUEST['delete']) {
-			$product = daocall('product', 'getProductByName', array($_REQUEST['delete1']));
+		$delete = ep_request_str('delete');
+
+		if ($delete !== '') {
+			$product = daocall('product', 'getProductByName', array(ep_request_str('delete1')));
 
 			if (!$product) {
 				exit('delect product failed product not found');
@@ -84,15 +86,15 @@ class DaControl extends Control
 		}
 
 		$arr['product_name'] = ep_request_str('packagename');
-		$arr['web_quota'] = $_REQUEST['quota'];
-		$arr['domain'] = $_REQUEST['nsubdomains'];
+		$arr['web_quota'] = ep_request_str('quota');
+		$arr['domain'] = ep_request_str('nsubdomains');
 
-		if (0 < $_REQUEST['mysql']) {
+		if (0 < intval(ep_request_str('mysql'))) {
 			$arr['db_type'] = 'mysql';
-			$arr['db_quota'] = $_REQUEST['quota'];
+			$arr['db_quota'] = ep_request_str('quota');
 		}
 
-		$arr['ftp'] = $_REQUEST['ftp'];
+		$arr['ftp'] = ep_request_str('ftp');
 
 		if (ep_request_str('php') === 'ON') {
 			$arr['templete'] = 'php';
@@ -117,15 +119,15 @@ class DaControl extends Control
 	{
 		$this->checkAuth();
 		$arr = $_REQUEST;
-		$package = $_REQUEST['package'];
+		$package = ep_request_str('package');
 
-		if ($package == '') {
-			$package = $_REQUEST['quota'];
+		if ($package === '') {
+			$package = ep_request_str('quota');
 		}
 
 		$arr['product_name'] = $package;
-		$arr['name'] = $_REQUEST['username'];
-		$arr['vhost_domains'] = $_REQUEST['domain'];
+		$arr['name'] = ep_request_str('username');
+		$arr['vhost_domains'] = ep_request_str('domain');
 
 		// 原实现忽略建站结果，外部计费/迁移系统会收到「创建成功」但站点实际不存在。
 		if (!apicall('vhost', 'addVhost', array($arr))) {
@@ -139,7 +141,7 @@ class DaControl extends Control
 	{
 		$this->checkAuth();
 
-		if (apicall('vhost', 'changePassword', array('localhost', $_REQUEST['username'], $_REQUEST['passwd']))) {
+		if (apicall('vhost', 'changePassword', array('localhost', ep_request_str('username'), ep_request_str('passwd', '', null, false)))) {
 			exit('error=0 Password Changed');
 		}
 
@@ -224,12 +226,19 @@ class DaControl extends Control
 
 		foreach ($_REQUEST as $k => $v) {
 			if (strncasecmp($k, 'select', 6) == 0) {
+				/* 站点名必须是标量；select0[]=x 这类嵌套数组直接跳过，
+				 * 避免把数组传进 changeStatus/del。 */
+				if (!is_scalar($v)) {
+					continue;
+				}
+
+				$v = strval($v);
 				$ok = true;
 
-				if ($_REQUEST['dounsuspend']) {
+				if (ep_request_str('dounsuspend') !== '') {
 					$ok = apicall('vhost', 'changeStatus', array('localhost', $v, 0));
 				}
-				else if ($_REQUEST['dosuspend']) {
+				else if (ep_request_str('dosuspend') !== '') {
 					$ok = apicall('vhost', 'changeStatus', array('localhost', $v, 1));
 				}
 				else {
