@@ -29,7 +29,7 @@ function copyText(id, btn){
 <div class="ep-content">
   <div class="ep-card">
     <div class="ep-card-header">
-      <h3><i data-lucide="shield"></i> 证书详情：{{$domain}}</h3>
+      <h3><i data-lucide="shield"></i> 证书详情：{{$domain|escape}}</h3>
       <div class="actions">
         <a href="?c=acmessl&amp;a=index" class="btn btn-sm btn-secondary">返回列表</a>
       </div>
@@ -62,7 +62,7 @@ function copyText(id, btn){
       <div class="form-section" id="apply">
         <div class="form-section-title">应用到已有网站</div>
         <form action="?c=acmessl&amp;a=applyToVhost" method="post" class="ep-form">
-          <input type="hidden" name="domain" value="{{$domain}}">
+          <input type="hidden" name="domain" value="{{$domain|escape}}">
           <div class="form-group">
             <label>选择要应用证书的网站</label>
             <div class="controls">

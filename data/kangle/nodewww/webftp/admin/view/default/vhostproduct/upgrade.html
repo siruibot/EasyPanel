@@ -16,9 +16,9 @@ function changeProduct()
 </script>
 <div class="ep-content">
   <div class="ep-card">
-    <div class="ep-card-header"><h3>升级虚拟主机 {{$name}}</h3></div>
+    <div class="ep-card-header"><h3>升级虚拟主机 {{$name|escape}}</h3></div>
     <div class="ep-card-body">
-      <form name='upgrade' action="?c=product&a=upgrade&name={{$name}}&product_type=vhost" method="post" class="ep-form">
+      <form name='upgrade' action="?c=product&a=upgrade&name={{$name|escape}}&product_type=vhost" method="post" class="ep-form">
         <div class="form-group">
           <label>升级到产品</label>
     <div class="controls">

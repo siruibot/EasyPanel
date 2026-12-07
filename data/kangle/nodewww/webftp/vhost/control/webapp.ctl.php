@@ -50,7 +50,7 @@ class WebappControl extends Control
 	public function install()
 	{
 		$step = intval($_REQUEST['step']);
-		$this->_tpl->assign('id', filterParam($_REQUEST['id']));
+		$this->_tpl->assign('id', filterParam(isset($_REQUEST['id']) ? $_REQUEST['id'] : '', 'int'));
 
 		/* 这些值会回显到模板的 HTML 属性与 JS 字符串里；先剥离引号/尖括号/
 		   反斜杠/控制字符，避免 ?appname=';alert(1)// 之类的反射型 XSS。 */
@@ -143,7 +143,7 @@ class WebappControl extends Control
 	public function uninstall()
 	{
 		$this->require_post();
-		$id = $_REQUEST['id'];
+		$id = filterParam(isset($_REQUEST['id']) ? $_REQUEST['id'] : '', 'int');
 		$app = daocall('vhostwebapp', 'getapp', array($id, getRole('vhost')));
 
 		if (!$app) {

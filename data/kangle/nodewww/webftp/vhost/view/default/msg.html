@@ -3,7 +3,7 @@
   <div class="ep-card">
     <div class="ep-card-body ep-text-center ep-p-6">
       <div class="ep-alert ep-alert-info ep-justify-center">
-        {{$msg}}
+        {{$msg|escape}}
       </div>
       <a href="{{$jump_url|default:'?c=index&amp;a=main'}}" class="btn ep-mt-6"><i data-lucide="arrow-left"></i> {{$button_text|default:'返回'}}</a>
     </div>

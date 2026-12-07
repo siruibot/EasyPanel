@@ -1,6 +1,6 @@
 {{include file='common/head.html'}}
 <script language='javascript'>
-	var msg = "{{$msg}}";
+	var msg = "{{$msg|escape:'javascript'}}";
 	$(document).ready(function() {
 		if (msg != '') {
 			art.dialog({content : msg,top : '10%',title:"",lock:true});

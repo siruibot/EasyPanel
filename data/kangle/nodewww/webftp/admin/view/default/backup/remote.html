@@ -110,7 +110,7 @@ function backup_now_remote()
       </div>
     </div>
     <div class="ep-card-body">
-      {{if $msg}}<div class="ep-alert ep-alert-success">{{$msg}}</div>{{/if}}
+      {{if $msg}}<div class="ep-alert ep-alert-success">{{$msg|escape}}</div>{{/if}}
       <div class="form-hint" style="margin-bottom:12px;">
         远程类型对「备份恢复」页中保存位置为 <b>远程 / 本地和远程</b> 时生效；FTP 账号配置仍由「备份恢复」页维护，本页只做类型选择、SFTP/WebDAV/S3 凭据与连通测试。
         容器内访问宿主自建靶服务请使用 <code>http://host.docker.internal:端口</code>。

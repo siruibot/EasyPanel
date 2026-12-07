@@ -9,7 +9,7 @@ function rand_skey(passwd_id) {
     }
     return true;
 }
-var msg = "{{$msg}}";
+var msg = "{{$msg|escape:'javascript'}}";
 $(document).ready(function(){
 	if (msg != '') {
 		art.dialog({id:'id22',content:msg,icon: 'face-smile',left:'50%',top:'20%'});

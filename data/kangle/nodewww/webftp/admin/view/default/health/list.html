@@ -1,7 +1,7 @@
 {{include file='common/head.html'}}
 <div class="ep-content">
   {{if $msg}}
-  <div class="ep-alert ep-alert-success" style="margin-bottom:12px;">{{$msg}}</div>
+  <div class="ep-alert ep-alert-success" style="margin-bottom:12px;">{{$msg|escape}}</div>
   {{/if}}
   <div class="ep-card" style="margin-bottom:16px;">
     <div class="ep-card-header">

@@ -4,7 +4,7 @@ function piao_slave_add()
 {
 	$("#msg").html("");
 	var msg = "<form name='slave' action='javascript:slave_add();' method='post' class='ep-form'>";
-		msg += "<div class='form-group'><label>服务器名称:</label><div class='controls'><input id='server' name='server' value='{{$server}}'></div></div>";
+		msg += "<div class='form-group'><label>服务器名称:</label><div class='controls'><input id='server' name='server' value='{{$server|escape}}'></div></div>";
 		msg += "<div class='form-group'><label>服务器IP:</label><div class='controls'><input name='slave' id='slave'></div></div>";
 		msg += "<div class='form-group'><label>NS:</label><div class='controls'><input id='ns' name='ns'></div></div>";
 		msg += "<div class='form-group'><label>安全码:</label><div class='controls'><input id='skey' name='skey'></div></div>";

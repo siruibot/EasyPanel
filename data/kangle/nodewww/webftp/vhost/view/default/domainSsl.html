@@ -11,9 +11,9 @@
     </div>
     <div class="ep-card-body">
       <form action='?c=ssl&a=domainSsl' method='post' class="ep-form">
-        <input type="hidden" name="domain" id="domain" value="{{$domain}}">
+        <input type="hidden" name="domain" id="domain" value="{{$domain|escape}}">
         <div class="ep-alert ep-alert-info ep-mb-4">
-          此处是域名<strong>{{$domain}}</strong>的SSL证书设置
+          此处是域名<strong>{{$domain|escape}}</strong>的SSL证书设置
         </div>
         <div class="form-group">
           <label>SSL证书内容</label>

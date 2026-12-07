@@ -7,7 +7,7 @@
       <div class="ep-flex ep-justify-between ep-items-center ep-gap-2 ep-mb-4" style="flex-wrap:wrap;">
         <form name='form1' action='#' method='post' class="ep-search-form">
           <label>域名查询:</label>
-          <input type='text' name='name' value='{{$name}}' placeholder="输入域名">
+          <input type='text' name='name' value='{{$name|escape}}' placeholder="输入域名">
           <button type='submit' class="btn btn-sm"><i data-lucide="search"></i> 搜索</button>
         </form>
         <div class="toolbar-pager">

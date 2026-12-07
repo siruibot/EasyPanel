@@ -55,7 +55,7 @@ function checkAllNode()
   {{if $msg}}
   <div class="ep-card">
     <div class="ep-card-body" style="text-align:center;">
-      <span style="color:var(--color-danger);">{{$msg}}</span>
+      <span style="color:var(--color-danger);">{{$msg|escape}}</span>
     </div>
   </div>
   {{/if}}

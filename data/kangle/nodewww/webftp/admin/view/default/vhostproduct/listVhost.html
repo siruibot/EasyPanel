@@ -26,7 +26,7 @@
         <div class="ep-flex ep-items-center ep-gap-2" style="flex-wrap:wrap;">
           <form name='form1' action='?c=vhost&a=pageVhost' method='post' class="ep-search-form">
             <label>用户名或域名:</label>
-            <input name='name' value='{{$name}}' placeholder="输入用户名或域名">
+            <input name='name' value='{{$name|escape}}' placeholder="输入用户名或域名">
             <button type='submit' class="btn btn-sm"><i data-lucide="search"></i> 搜索</button>
           </form>
           <div class="ep-search-form">

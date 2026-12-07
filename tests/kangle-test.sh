@@ -2506,6 +2506,17 @@ grep -Fq '{{$msg|escape}}' "$ROOT/data/kangle/nodewww/webftp/admin/view/default/
   && grep -Fq '{{$name|escape}}' "$ROOT/data/kangle/nodewww/webftp/admin/view/default/nodes/init.html" \
   && ok "关键回显模板已按上下文转义" || bad "仍有模板原样输出请求参数"
 
+# ── 回显转义纵深：模板里不再有裸 {{$msg}}/$name/$server/$domain ──
+if grep -Rq '{{\$msg}}' "$ROOT/data/kangle/nodewww/webftp/admin/view" "$ROOT/data/kangle/nodewww/webftp/vhost/view"; then
+  bad "仍有模板原样输出 msg"
+else
+  ok "msg 回显已统一转义（HTML / JS 上下文分开处理）"
+fi
+grep -Fq "escape:'javascript'" "$ROOT/data/kangle/nodewww/webftp/admin/view/default/security/ssl.html" \
+  && grep -Fq '{{$domain|escape}}' "$ROOT/data/kangle/nodewww/webftp/admin/view/default/acmessl/view.html" \
+  && grep -Fq '{{$server|escape}}' "$ROOT/data/kangle/nodewww/webftp/admin/view/default/slave/pagelist.html" \
+  && ok "JS 字符串与属性上下文按各自规则转义" || bad "部分上下文未按规则转义"
+
 # ── 3313 端口注释与实际组件一致（phpMyAdmin 仍在 full 模式运行）────
 # 取证：config.xml 监听 3313、dbadmin/mysql 内置 PMA、admin 链接 :3313、
 # install.sh 在 full 模式提示、security.sh 对非 cdn 放行——故端口/提示/防火墙均正确，

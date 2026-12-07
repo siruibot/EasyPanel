@@ -70,6 +70,11 @@
   等反射型 XSS。
 - 模板 `servers/tools.html`、`nodes/init.html`、`vhostproduct/showVhost.html`、
   `vhostproduct/pageListProduct.html` 按上下文增加 `|escape` / `|escape:'javascript'`。
+- `admin/view/default` 与 `vhost/view/default` 下 `msg/security/health/setting/manynode/
+  nodes/backup/dns/vhostproduct/acmessl/slave/record/domainSsl/kfinfo/tplenv/webftp`
+  等模板：对 `{{$msg}}`、`{{$name}}`、`{{$server}}`、`{{$domain}}` 统一按上下文加
+  `|escape` / `|escape:'javascript'`，作为反射型 XSS 的纵深兜底；slave 分页的 server
+  在控制器侧先行剥离危险字符，webapp 的 `id` 收紧为整数。
 - `data/kangle/nodewww/webftp/framework/control.php`、`vhost/control/{ssi,response,phpset,info,index,banip}.ctl.php`、
   `vhost/view/default/{ssi.html,response/gzip.html,phpset.html,kfinfo.html,info/showErrorPage.html,cdn/addFrom.html}`：
   同类「GET 型 CSRF」的剩余入口——SSI 规则删除、自定义错误页删除、Gzip 开关、PHP 环境重置、

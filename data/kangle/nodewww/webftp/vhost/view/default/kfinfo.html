@@ -1,6 +1,6 @@
 {{include file='common/head.html'}}
 <script type='text/javascript'>
-var msg = '{{$msg}}';
+var msg = '{{$msg|escape}}';
 function changePassword() {}
 function rebootProcess()
 {

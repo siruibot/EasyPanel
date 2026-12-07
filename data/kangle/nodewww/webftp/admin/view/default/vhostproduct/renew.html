@@ -13,11 +13,11 @@ function check_user()
   <div class="ep-card">
     <div class="ep-card-header"><h3>购买虚拟主机产品</h3></div>
     <div class="ep-card-body">
-      <form name='vhostform' action="?c=product&a=renew&product_id={{$product.id}}&product_type=vhost&name={{$name}}" method="post" class="ep-form">
+      <form name='vhostform' action="?c=product&a=renew&product_id={{$product.id}}&product_type=vhost&name={{$name|escape}}" method="post" class="ep-form">
         <div class="form-group">
           <label>用户名</label>
     <div class="controls">
-      {{$name}}
+      {{$name|escape}}
     </div>
   </div>
         <div class="form-group">

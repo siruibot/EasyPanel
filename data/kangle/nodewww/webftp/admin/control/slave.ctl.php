@@ -76,7 +76,7 @@ class SlaveControl extends Control
 
 		$page_count = 20;
 		$count = 0;
-		$server = filterParam(isset($_REQUEST['server']) ? $_REQUEST['server'] : '', 'param');
+		$server = ep_strip_html_chars(filterParam(isset($_REQUEST['server']) ? $_REQUEST['server'] : '', 'param'));
 
 		if ($server === '') {
 			exit('请先添加主服务器');

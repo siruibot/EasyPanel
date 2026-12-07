@@ -5,11 +5,11 @@
     <div class="ep-card-header"><h3>添加解析记录</h3></div>
     <div class="ep-card-body">
       <form action="?c=record&a=recordAdd" method="post" class="ep-form">
-        <input type="hidden" name="domain" value="{{$domain}}">
+        <input type="hidden" name="domain" value="{{$domain|escape}}">
         <div class="form-group">
           <label>域名</label>
           <div class="controls">
-            <input type="text" name="domain_show" id="domain_show" value="{{$domain}}" readonly>
+            <input type="text" name="domain_show" id="domain_show" value="{{$domain|escape}}" readonly>
           </div>
         </div>
         <div class="form-group">

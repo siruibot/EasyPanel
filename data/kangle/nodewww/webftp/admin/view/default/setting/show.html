@@ -3,7 +3,7 @@
   {{if $msg}}
   <div class="ep-alert ep-alert-danger">
     <i data-lucide="alert-circle"></i>
-    <span>{{$msg}}</span>
+    <span>{{$msg|escape}}</span>
   </div>
   {{/if}}
 

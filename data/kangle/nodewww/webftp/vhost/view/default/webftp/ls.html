@@ -11,7 +11,7 @@ var left = null;
     document.getElementById(id).style.backgroundColor = color;
   }
   var jq = jQuery.noConflict();
-  var msg = '{{$msg}}';
+  var msg = '{{$msg|escape}}';
   var defaulttop = '252px';
   jq(document).ready(function(){
     if (msg != '') {

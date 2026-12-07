@@ -2,7 +2,7 @@
 
 <div class="ep-content">
   {{if $msg}}
-  <div class="ep-alert ep-alert-danger ep-mb-4">{{$msg}}</div>
+  <div class="ep-alert ep-alert-danger ep-mb-4">{{$msg|escape}}</div>
   {{/if}}
 
   <div class="ep-card">
