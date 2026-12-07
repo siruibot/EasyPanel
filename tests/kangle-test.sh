@@ -2842,6 +2842,13 @@ grep -Fq 'private function validUser' "$WEBROOT/vhost/control/httpauth.ctl.php" 
   && ok "HTTP 认证用户名白名单（拒绝 : / # 破坏 htpasswd 字段）" \
   || bad "HTTP 认证用户名仍可注入 htpasswd 字段"
 
+# 绑定域名的子目录会拼进 doc_root：copyIndexForUser 复制、伪静态 .htaccess 读写删。
+grep -Fq 'path_has_traversal($subdir)' "$WEBROOT/vhost/control/domain.ctl.php" \
+  && grep -Fq 'path_has_traversal($dir)' "$WEBROOT/framework/api/vhost.api.php" \
+  && grep -Fq 'path_has_traversal($value)' "$WEBROOT/vhost/control/rewrites.ctl.php" \
+  && ok "绑定子目录拒绝 ..（覆盖复制 index 与 .htaccess 读写删）" \
+  || bad "子目录仍可借 .. 把文件落点带出站点目录"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

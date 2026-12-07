@@ -28,6 +28,10 @@
 - HTTP 认证用户名按 `user:hash` 写入 htpasswd，原实现允许 `:`（改字段）与 `#`（整行变
   注释）；`vhost/control/httpauth.ctl.php` 新增 `validUser()` 白名单（字母/数字/`_ . @ -`，
   1~32 位），并限制密码长度，新增/改密/删除统一走该校验。
+- 绑定域名的子目录原先只校验数量，`..` 可让 `copyIndexForUser()` 复制 index、伪静态
+  `.htaccess` 的读写删落到站点目录外。`domain.ctl.php` 入库前拒绝穿越/反斜杠/绝对 URL，
+  `vhost.api.php::copyIndexForUser()` 与 `rewrites.ctl.php::getPathList()` 对历史脏数据
+  二次兜底。
 - 同步 `admin/control/notify.ctl.php` 头部注释：`testSend` 已改为仅接受 POST，删除
   「同时接受 GET」的过期说明。
 - 越权 / GET 型 CSRF：`vhost/control/phpset.ctl.php` 的 `change()`、`edit()` 原未强制 POST，
