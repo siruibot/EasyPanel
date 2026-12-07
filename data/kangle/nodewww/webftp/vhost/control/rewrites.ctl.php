@@ -21,11 +21,10 @@ class RewritesControl extends Control
 		$paths = array();
 		foreach ($list as $domain) {
 			$value = (is_array($domain) && isset($domain['value']) && is_scalar($domain['value'])) ? strval($domain['value']) : '';
-			$value = str_replace('\\', '/', $value);
 
 			// 子目录直接拼到 doc_root 后读写 .htaccess：历史脏数据若含 `..`
 			// 会把落点带出站点目录，这里跳过这类记录（与绑定时的校验同口径）。
-			if (path_has_traversal($value) || strpos($value, '://') !== false) {
+			if (!path_is_safe_subpath($value)) {
 				continue;
 			}
 

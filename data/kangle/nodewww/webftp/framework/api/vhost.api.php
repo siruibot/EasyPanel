@@ -628,9 +628,7 @@ class VhostAPI extends API
 
 		// $dir 来自绑定域名时的子目录（历史数据可能已含 `..`），落点必须留在
 		// docroot 内，否则会以站点用户身份往站点外复制 index.html。
-		$dir = is_scalar($dir) ? str_replace('\\', '/', strval($dir)) : '';
-
-		if (path_has_traversal($dir) || strpos($dir, '://') !== false) {
+		if (!path_is_safe_subpath($dir)) {
 			return false;
 		}
 

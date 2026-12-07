@@ -352,13 +352,9 @@ class DomainControl extends Control
 
 		/* 非 CDN 站点的子目录会参与 doc_root 拼接（copyIndexForUser、伪静态
 		 * .htaccess 的读写删）。此前只校验数量，`..` 可把落点带出站点根目录；
-		 * 这里在入库前统一拒绝穿越、反斜杠与绝对 URL。 */
-		if (!$user['cdn']) {
-			$subdir = str_replace('\\', '/', strval($subdir));
-
-			if (path_has_traversal($subdir) || strpos($subdir, '://') !== false) {
-				exit('子目录不合法');
-			}
+		 * 统一走 path_is_safe_subpath() 收敛。 */
+		if (!$user['cdn'] && !path_is_safe_subpath(strval($subdir))) {
+			exit('子目录不合法');
 		}
 
 		if (!$isreplace) {

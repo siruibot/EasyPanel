@@ -63,7 +63,10 @@ function whm_dump($ret)
 
 function whm_return($status, $ret = null)
 {
-	if ($_REQUEST['json'] == 1 || $_REQUEST['fmt'] == 'json') {
+	$json_mode = (isset($_REQUEST['json']) && is_scalar($_REQUEST['json']) && strval($_REQUEST['json']) === '1')
+		|| (isset($_REQUEST['fmt']) && is_scalar($_REQUEST['fmt']) && strval($_REQUEST['fmt']) === 'json');
+
+	if ($json_mode) {
 		$json['result'] = $status;
 
 		if ($ret) {
@@ -82,7 +85,7 @@ function whm_return($status, $ret = null)
 
 	header('Content-Type: text/xml; charset=utf-8');
 	$str = '<?xml version="1.0" encoding="utf-8"?>';
-	$whm_call = $_REQUEST['a'];
+	$whm_call = (isset($_REQUEST['a']) && is_scalar($_REQUEST['a'])) ? strval($_REQUEST['a']) : '';
 	$str .= '<' . $whm_call . ' whm_version="1.0">';
 	$str .= '<result status=\'' . $status . '\'>';
 

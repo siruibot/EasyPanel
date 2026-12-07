@@ -38,24 +38,28 @@ class MigrateAPI extends API
 
 	public function zipVh($vh, $save_dir)
 	{
+		// 迁移导出暂未启用（历史实现保留空返回）；以下语句不可达，已删除。
 		return true;
-		$this->delLocalZipFile($vh);
-		return false;
 	}
 
 	public function migrateComplete($vh, $save_dir)
 	{
+		// $vh 会拼进临时目录后 unlink，拒绝空值与穿越，避免删到站点目录外的文件。
+		if (!path_is_safe_subpath($vh) || $vh === '') {
+			return false;
+		}
+
 		@unlink($save_dir . $vh . MYSQL_FILE_EXT);
 		@unlink($save_dir . $vh . WEB_FILE_EXT);
 		return true;
 	}
 
-	private function delLocalZipFile($vh)
-	{
-	}
-
 	public function zipVhWeb($vh, $save_dir, $nolog = 1)
 	{
+		if (!path_is_safe_subpath($vh) || $vh === '') {
+			return false;
+		}
+
 		$attr['file'] = $save_dir . $vh . WEB_FILE_EXT;
 
 		if ($nolog == 1) {
@@ -68,6 +72,10 @@ class MigrateAPI extends API
 
 	public function zipVhSql($vh, $save_dir)
 	{
+		if (!path_is_safe_subpath($vh) || $vh === '') {
+			return false;
+		}
+
 		$G = $GLOBALS['node_cfg']['localhost'];
 		$attr['passwd'] = $G['db_passwd'];
 		$attr['dbname'] = $vh;

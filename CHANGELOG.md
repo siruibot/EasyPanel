@@ -16,6 +16,18 @@
   `ep.sh status --json` 的输出必须能被 JSON 解析器接受（`ep.sh` 与外部监控直接
   消费这些接口，格式损坏会导致采集失败）。
 
+### Changed
+- 路径安全原语收敛：`framework/lib/pathguard.php` 新增 `path_is_safe_subpath()`（NUL /
+  反斜杠 / `scheme://` / `..` 整段判定，允许空串与首尾斜杠），`domain.ctl.php`、
+  `rewrites.ctl.php`、`vhost.api.php::copyIndexForUser()` 改为统一调用，删除三处重复
+  内联判断；`tests/php/path_test.php` 增加对应单测。
+- 删除 `api/control/migrate.ctl.php` 中整段复制的 `verificationSkey()`：该文件由
+  `dispatch` 加载时会与 `api/index.php` 的同名函数冲突，直接 `Cannot redeclare` fatal，
+  迁移 API 必 500；现只保留入口处单一实现。
+- `api/index.php` 的 `whm_return()` / `$whm_call` 改为 `isset + is_scalar` 读取，数组或
+  缺失参数不再产生 PHP 8 告警；`migrate.api.php` 清理 `zipVh()` 的不可达语句与空方法，
+  并给 `vh` 参数补 `path_is_safe_subpath()` 校验（拼接临时目录后 `unlink`）。
+
 ### Fixed
 - 站点端路径穿越：`vhost/control/domain.ctl.php` 的 `del()` 把原始 `domain` 参数拼进
   `doc_root/<domain>.crt|.key` 后 `unlink()`，CDN 站点用户可传 `../../…` 删除站点目录外

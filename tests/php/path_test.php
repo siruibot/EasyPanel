@@ -75,6 +75,18 @@ foreach (array('', '.', '..', '../', './x', 'a..b', '...', '..x', 'a/../b', 'a\\
 	check("splitdir('$p') === path_segments('$p')", splitdir($p), path_segments($p));
 }
 
+/* ── path_is_safe_subpath：可拼进 doc_root 的子路径 ─────────── */
+// 合法：空串、首尾斜杠、普通相对目录、含 .. 但不是独立段的名字
+foreach (array('', '/', '/wwwroot', 'wwwroot/', 'a/b', 'a/b.c', '.hidden', 'a..b', '..x', '中文/子目录') as $p) {
+	check("path_is_safe_subpath('$p') === true", path_is_safe_subpath($p), true);
+}
+// 非法：穿越段、反斜杠、协议、NUL
+foreach (array('..', '../', 'a/../b', 'a\\b', '..\\x', 'http://x/y', "a\0b") as $p) {
+	check("path_is_safe_subpath(" . var_export($p, true) . ") === false", path_is_safe_subpath($p), false);
+}
+check('path_is_safe_subpath(null) === false', path_is_safe_subpath(null), false);
+check('path_is_safe_subpath(array()) === false', path_is_safe_subpath(array()), false);
+
 /* ── 汇总 ─────────────────────────────────────────────────── */
 printf("\n----------------------------------------------\n");
 printf("PHP path_test: PASS=%d FAIL=%d\n", $pass, $fail);

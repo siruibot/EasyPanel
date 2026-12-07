@@ -322,7 +322,7 @@ if grep -Fq "is_scalar(\$_REQUEST['username'])" "$ROOT/data/kangle/nodewww/webft
 else
   bad "DA API 关键参数未做标量校验"
 fi
-for f in api/index.php api/control/migrate.ctl.php; do
+for f in api/index.php; do
   if grep -Fq 'hash_equals(md5($urls), $s)' "$ROOT/data/kangle/nodewww/webftp/$f" \
      && ! grep -Fq 'md5($urls) ==' "$ROOT/data/kangle/nodewww/webftp/$f"; then
     ok "$f skey 恒定时间比较"
@@ -2843,11 +2843,22 @@ grep -Fq 'private function validUser' "$WEBROOT/vhost/control/httpauth.ctl.php" 
   || bad "HTTP 认证用户名仍可注入 htpasswd 字段"
 
 # 绑定域名的子目录会拼进 doc_root：copyIndexForUser 复制、伪静态 .htaccess 读写删。
-grep -Fq 'path_has_traversal($subdir)' "$WEBROOT/vhost/control/domain.ctl.php" \
-  && grep -Fq 'path_has_traversal($dir)' "$WEBROOT/framework/api/vhost.api.php" \
-  && grep -Fq 'path_has_traversal($value)' "$WEBROOT/vhost/control/rewrites.ctl.php" \
+grep -Fq 'path_is_safe_subpath(strval($subdir))' "$WEBROOT/vhost/control/domain.ctl.php" \
+  && grep -Fq 'path_is_safe_subpath($dir)' "$WEBROOT/framework/api/vhost.api.php" \
+  && grep -Fq 'path_is_safe_subpath($value)' "$WEBROOT/vhost/control/rewrites.ctl.php" \
   && ok "绑定子目录拒绝 ..（覆盖复制 index 与 .htaccess 读写删）" \
   || bad "子目录仍可借 .. 把文件落点带出站点目录"
+
+# verificationSkey 只允许定义一次：api/control/migrate.ctl.php 曾整段复制该函数，
+# dispatch 加载时触发 Cannot redeclare，迁移 API 直接 fatal。
+[ "$(grep -rl '^function verificationSkey' "$WEBROOT/api" 2>/dev/null | wc -l)" -eq 1 ] \
+  && ok "API 验签函数单一实现（无重复声明 fatal）" \
+  || bad "verificationSkey 存在重复定义，API 加载会 fatal"
+
+# 迁移导出/清理把 vh 拼进临时目录后 unlink，必须拒绝穿越与空值。
+grep -Fq 'path_is_safe_subpath($vh)' "$WEBROOT/framework/api/migrate.api.php" \
+  && ok "迁移导出/清理的 vh 参数拒绝目录穿越" \
+  || bad "migrate 仍可借 vh 删除临时目录外文件"
 
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"

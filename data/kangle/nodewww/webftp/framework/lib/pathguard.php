@@ -65,3 +65,42 @@ function path_has_traversal($path)
 
 	return false;
 }
+
+/**
+ * 站点内「子路径」是否可安全拼接（伪静态目录、域名绑定子目录、复制落点等）。
+ *
+ * 与 path_has_traversal() 的区别：这是面向「会拼进 doc_root 的相对片段」的
+ * 组合校验，额外拒绝 NUL、反斜杠与绝对 URL（`scheme://`）。允许空串与首尾
+ * 斜杠（`/`、`/wwwroot`、`wwwroot/` 都是历史合法写法），但仍按整段判定
+ * `..`，不误伤 `a..b` / `..x` 这类合法目录名。
+ *
+ * 注意：本函数只做「词法层」收敛，不解析软链；最终读写前仍需结合
+ * realpath / 逐段 is_link 校验（见 webftp 的 getphyfile）。
+ *
+ * @param mixed $path
+ * @return bool
+ */
+function path_is_safe_subpath($path)
+{
+	if (!is_string($path)) {
+		return false;
+	}
+
+	if (strpos($path, "\0") !== false) {
+		return false;
+	}
+
+	// 统一要求 POSIX 风格分隔符：反斜杠在 Linux 是普通字符，在 Windows 是分隔符，
+	// 放行会让同一字符串在不同平台指向不同层级。
+	if (strpos($path, '\\') !== false) {
+		return false;
+	}
+
+	// 子路径不应携带协议：`http://host/x` 拼进 doc_root 会得到无意义路径，
+	// 也常用于绕过只查 `..` 的旧校验。
+	if (strpos($path, '://') !== false) {
+		return false;
+	}
+
+	return !path_has_traversal($path);
+}
