@@ -91,6 +91,9 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- `renew_ssl.sh` 在 `mktemp` 失败时回落到 `/tmp` 下以进程号命名的可预测路径：
+  站点用户可预置同名符号链接，root 的 shell 重定向会跟随链接写入任意文件。
+  现仅使用 `mktemp`（O_EXCL、0600）；不可用时直接让 acme 输出到 cron 日志。
 - CDN 同步失败路径 `sync_cdn()` 对 `getWhmUrl()` 的 `false` 返回值执行 `implode()`，
   PHP 8 下直接 TypeError；且 makeEpanelWhm 失败信息里拼接了节点 `skey`，可能经日志/
   页面泄露辅节点密钥。现改为固定文本并把 `$result` 统一转换为可安全拼接的字符串。
