@@ -31,6 +31,10 @@
   统一处理「缺失 / 数组 / 对象」入参，口令等机密字段可关闭 trim；`nodes.ctl.php` 的
   20 余处 `isset + is_scalar + trim(strval())` 与 `notify.ctl.php::param()` 全部改为调用
   该函数，删除重复三元表达式，未定义索引与数组 TypeError 告警一并消除。
+- 性能：`runtime.php::__load_core()` 增加「tag + 目录 + 文件」到绝对路径的一次性缓存，
+  同一请求内重复加载不再反复 `file_exists`；未命中不缓存，运行期新增的模块仍可发现。
+  `tpl.php` 两处 Smarty 实例关闭 `compile_check`：模板随版本发布，缓存由 `upgrade.sh`
+  与面板「清理模板缓存」统一失效，省去每个模板每次请求的 mtime stat。
 - 模板回显转义：为 ACME 站点/域名、健康节点、产品名、站点名、备份 FTP 配置、节点主机端口、
   错误页 name/value、域名编辑框等来自数据库/请求的字符串补 `|escape`（Smarty 的 escape
   使用 `ENT_QUOTES`，单双引号属性上下文均安全），涉及 admin/vhost 共 15 个模板。

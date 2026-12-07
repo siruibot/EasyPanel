@@ -10,6 +10,9 @@ class TPL
 		$tpl = new Smarty();
 		$tpl->compile_dir = SYS_ROOT . '/templates_c/';
 		$tpl->caching = false;
+		// 模板随版本发布，编译缓存由 upgrade.sh / 面板「清理模板缓存」统一失效；
+		// 关闭每次请求的模板 mtime 校验，省去大量 stat。
+		$tpl->compile_check = false;
 		$tpl->left_delimiter = '{{';
 		$tpl->right_delimiter = '}}';
 		$tpl->template_dir = $dir;
@@ -75,6 +78,8 @@ class TPL
 			self::$instance->assign('role', getRoles());
 			self::$instance->left_delimiter = '{{';
 			self::$instance->right_delimiter = '}}';
+			// 同 template_config()：模板变更由升级流程/手动清缓存触发重编译。
+			self::$instance->compile_check = false;
 
 			// 主题只保留一份：webftp/style/ep-theme.css。
 			// admin / vhost 共用，避免两份 58KB CSS 漂移；自定义视图仍可放

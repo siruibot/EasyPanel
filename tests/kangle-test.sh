@@ -109,6 +109,11 @@ if grep -rq "getRole(" "$ROOT/data/kangle/nodewww/webftp/admin/view" "$ROOT/data
 else
   ok "模板统一使用 \$role 变量"
 fi
+# ── 性能：加载路径缓存与模板编译缓存 ─────────────────────
+has data/kangle/nodewww/webftp/framework/runtime.php 'static $resolved' \
+  && ok "核心加载路径按请求缓存" || bad "核心加载仍重复 file_exists"
+has data/kangle/nodewww/webftp/framework/tpl.php 'compile_check = false' \
+  && ok "关闭模板 mtime 校验" || bad "模板仍逐次校验 mtime"
 # ── 调度 / 模板框架加固 ────────────────────────────────
 has data/kangle/nodewww/webftp/framework/dispatch.php "is_callable(array(\$inst" \
   && ok "动作派发只允许公开方法" || bad "动作派发仍可命中私有方法"

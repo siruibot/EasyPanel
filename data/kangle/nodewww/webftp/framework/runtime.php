@@ -301,6 +301,8 @@ function setLastError($errormsg)
 function __load_core($file, $dir = '', $return = false)
 {
 	global $__core_env;
+	static $resolved = array();
+
 	$tag = '';
 	$pos = strpos($file, ':');
 
@@ -309,48 +311,60 @@ function __load_core($file, $dir = '', $return = false)
 		$file = substr($file, $pos + 1);
 	}
 
-	if (!preg_match('/^[A-Za-z0-9_.-]+$/', $file, $ret)) {
-		exit('incorrect file include');
+	/* 一次请求内 load_lib/load_dao/load_ctl 会反复解析同一批文件，原实现每次
+	 * 都做一次 file_exists 系统调用。这里按「tag + 目录 + 文件」缓存已确认存在
+	 * 的绝对路径；未命中（文件不存在）不缓存，运行期新增的模块仍可被发现。 */
+	$cache_key = $tag . ':' . $dir . ':' . $file;
+
+	if (isset($resolved[$cache_key])) {
+		$target = $resolved[$cache_key];
 	}
-
-	if (!in_array(substr($file, 0, 1), array('/', '\\'))) {
-		$file = '/' . $file;
-	}
-
-	$file = $dir . $file . '.php';
-
-	if (substr($file, 0, 1) == '/') {
-		$file = substr($file, 1);
-	}
-
-	switch ($tag) {
-	case 'core':
-		$file = SYS_ROOT . '/' . $file;
-		break;
-
-	case 'pub':
-		$file = SYS_ROOT . '/' . $file;
-		break;
-
-	case 'app':
-	default:
-		$file = APPLICATON_ROOT . '/' . $file;
-		break;
-	}
-
-	$__core_env['last_load_file'] = $file;
-
-	if (file_exists($file)) {
-		if ($return) {
-			return $file;
+	else {
+		if (!preg_match('/^[A-Za-z0-9_.-]+$/', $file, $ret)) {
+			exit('incorrect file include');
 		}
 
-		include_once $file;
-		return true;
+		if (!in_array(substr($file, 0, 1), array('/', '\\'))) {
+			$file = '/' . $file;
+		}
+
+		$target = $dir . $file . '.php';
+
+		if (substr($target, 0, 1) == '/') {
+			$target = substr($target, 1);
+		}
+
+		switch ($tag) {
+		case 'core':
+			$target = SYS_ROOT . '/' . $target;
+			break;
+
+		case 'pub':
+			$target = SYS_ROOT . '/' . $target;
+			break;
+
+		case 'app':
+		default:
+			$target = APPLICATON_ROOT . '/' . $target;
+			break;
+		}
+
+		if (!file_exists($target)) {
+			trigger_error('文件不存在: ' . $target, E_USER_WARNING);
+			return false;
+		}
+
+		$resolved[$cache_key] = $target;
 	}
 
-	trigger_error('文件不存在: ' . $file, E_USER_WARNING);
-	return false;
+	$__core_env['last_load_file'] = $target;
+
+	if ($return) {
+		return $target;
+	}
+
+	include_once $target;
+	return true;
 }
 
 function change_to_super()
