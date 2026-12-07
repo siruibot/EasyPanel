@@ -47,9 +47,12 @@ class Process
 				fclose($pipes[0]);
 			}
 			if ($stdout && is_resource($pipes[1])) {
-				if ($stdout_file == "-") {
+				/* `-` 表示边读边回显。原实现误用了 run() 的 $stdout_file 变量
+				 * （本方法内不存在），且 fread() 未传长度：PHP 8 下 fread()
+				 * 缺参直接抛 ArgumentCountError，恢复流程会致命中断。 */
+				if ($stdout == "-") {
 					while (true) {
-						$msg = fread($pipes[1]);
+						$msg = fread($pipes[1], 8192);
 						if ($msg === FALSE || strlen($msg) == 0) {
 							break;
 						}
@@ -63,7 +66,7 @@ class Process
 			if ($stderr && is_resource($pipes[2])) {
 				if ($stderr == "-") {
 					while (true) {
-						$msg = fread($pipes[2]);
+						$msg = fread($pipes[2], 8192);
 						if ($msg === FALSE || strlen($msg) == 0) {
 							break;
 						}

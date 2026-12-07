@@ -104,6 +104,11 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- `Process::result()` 读取子进程管道时把 `$stdout` 误写成 `run()` 的
+  `$stdout_file`（本方法内不存在），且两处 `fread()` 未传长度。PHP 5 下只是
+  警告并读到空串，PHP 8 直接抛 `ArgumentCountError`——恢复流程调用
+  `result(..., '-', $stderr)` 会致命中断。现改为判断 `$stdout` 并显式传
+  `8192` 长度。
 - 远程恢复的分卷下载 `wgetFtpfile()` 忽略 `ftp_chdir()` 返回值：切目录失败时
   `ftp_get()` 会从 FTP 登录根目录取同名文件（可能取到无关内容）或失败；失败时
   还会把 0 字节/半截文件留在本地，后续 7z 会把它当有效分卷。现 chdir 失败立即
