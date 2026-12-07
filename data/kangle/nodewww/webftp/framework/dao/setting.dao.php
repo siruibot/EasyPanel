@@ -54,12 +54,14 @@ class SettingDAO extends DAO
 	public function getAll()
 	{
 		$list = $this->getData();
-
-		if (!$list) {
-			return null;
-		}
-
 		$arr = array();
+
+		/* 设置表为空（全新安装、升级首次请求）时返回空数组而不是 null：
+		 * 29 处调用方都直接 $setting['x'] 取值，null 会在 PHP 8 触发
+		 * "Trying to access array offset on null"，登录页/备份页等入口白屏告警。 */
+		if (!$list) {
+			return $arr;
+		}
 
 		foreach ($list as $item) {
 			$arr[$item['name']] = $item['value'];

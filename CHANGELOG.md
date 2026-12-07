@@ -21,6 +21,9 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Changed
+- `SettingDAO::getAll()` 在设置表为空时返回 `null`，而 29 处调用方都直接按数组取值；
+  全新安装或升级后首次请求会在 PHP 8 触发 “Trying to access array offset on null”。
+  现统一返回空数组，入口不再产生告警。
 - 剩余数值型入参收口：`notify`、`servers`、`backup`、`flow`、`product`、`security`、
   `rewrite`、`cdn`、`webapp`、`domain`、`antisql`、`antiupload`、`whitelist`、`banip`、
   `anticc`、`ssl`、`protection`、`speed`、`cache`、`record`、`shell`、`api/control/cert`、

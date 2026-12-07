@@ -349,6 +349,9 @@ fi
 grep -Fq '凭据字段只接受字符串标量' "$ROOT/data/kangle/nodewww/webftp/framework/api/dnsapi.api.php" \
   && ok "DNS 凭据字段拒绝嵌套数组" \
   || bad "DNS 凭据字段仍可能对数组 trim()"
+grep -Fq 'Trying to access array offset on null' "$ROOT/data/kangle/nodewww/webftp/framework/dao/setting.dao.php" \
+  && ok "设置表为空时 getAll 返回空数组" \
+  || bad "getAll 可能返回 null 导致入口告警"
 if [[ ! -x "$ROOT/data/kangle/etc/config.xml" ]]; then
   ok "仓库 config.xml 无可执行位"
 else
