@@ -1232,6 +1232,8 @@ if grep -Fq "filename = 'cdn.xml'" "$ROOT/data/kangle/nodewww/webftp/crontab/syn
 else
   ok "sync_cdn 已移除未使用的 filename 解析"
 fi
+grep -A4 "PHP_SAPI !== 'cli'" "$ROOT/data/kangle/nodewww/webftp/crontab/sync_cdn.php" | grep -Fq 'http_response_code(403)' \
+  && ok "sync_cdn 拒绝 Web SAPI" || bad "sync_cdn 仍可被 Web 触发"
 grep -Fq 'exit($ok ? 0 : 1)' "$ROOT/data/kangle/nodewww/webftp/crontab/sync_cdn.php" \
   && ok "sync_cdn 同步失败返回非零退出码" \
   || bad "sync_cdn 未按同步结果返回退出码"

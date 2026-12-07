@@ -1,4 +1,11 @@
 <?php
+/* 与 framework/crontab.php 一致：先按 SAPI 拒绝 Web，再保留历史 argv 兜底，
+ * 不依赖 register_argc_argv / $_REQUEST 的具体取值。 */
+if (PHP_SAPI !== 'cli') {
+	http_response_code(403);
+	exit('crontab cann\'t run in web model.please run in cli.');
+}
+
 if ($_SERVER['argv'] == null || $_REQUEST != null) {
 	exit('crontab cann\'t run in web model.please run in cli.');
 }

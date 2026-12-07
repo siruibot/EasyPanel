@@ -106,6 +106,9 @@
   （PHP 版本切换）、`modules/php/php.php`、`api/control/da.ctl.php`、`api/control/whm.ctl.php`
   中直接参与 `== / !=` 的 `$_REQUEST[...]` 改为 `ep_request_str()` 取值后再判定，
   消除缺参时的未定义索引告警，同时保持原有开关语义。
+- `crontab/sync_cdn.php` 仅靠 `$_SERVER['argv'] == null || $_REQUEST != null` 判断运行环境，
+  未像其他 CLI 入口一样先看 SAPI：在 `register_argc_argv=On` 的 Web 环境下可能被引导执行。
+  现前置 `PHP_SAPI !== 'cli'` 直接 403，再保留原 argv 兜底。
 - 管理端与站点端登录入口 `session.ctl.php::login()` 未限制请求方法：GET 携带账号口令会被
   写入访问日志/浏览器历史，也可被跨站 GET 触发登录（登录 CSRF）。现统一要求 POST
   （表单本就以 POST 提交，行为不变）。
