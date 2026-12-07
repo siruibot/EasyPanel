@@ -88,6 +88,10 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- 文件管理「复制/剪切」判断目标是否等于源时使用裸前缀比较
+  `strncmp($oldfile, $newfile, strlen($oldfile))`：把文件 `/a` 复制到相邻目录
+  `/ab` 会被误判为「复制到自身」而静默跳过。现按路径分隔符边界判断，只跳过
+  真正相同的路径或源目录的子目录。
 - 恢复流程 Windows 分支的命令拼接只给参数包了一层双引号：`cmd.exe` 内 `"` 无法用
   反斜杠转义、`%VAR%` 仍会展开，备份元数据/站点名若含这些字符即可注入额外命令。
   现新增 `winQuote()`，含 `"`、`%`、CR/LF、NUL 的参数直接拒绝并让恢复失败，不再尝试拼接。

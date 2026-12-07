@@ -689,7 +689,13 @@ class WebftpControl extends Control
 				break;
 
 			case 'copy':
-				if (strncmp($oldfile, $newfile, strlen($oldfile)) == 0) {
+				/* 只跳过「复制到自身」与「复制进自己的子目录」。
+				 * 原实现用 strncmp($oldfile, $newfile, strlen($oldfile))，
+				 * 会把 /a 复制到 /ab 这类相邻同前缀目录误判为自身而静默跳过。 */
+				$old_prefix = rtrim($oldfile, '/\\') . DIRECTORY_SEPARATOR;
+
+				if ($oldfile === $newfile
+					|| strncmp($newfile, $old_prefix, strlen($old_prefix)) === 0) {
 					break;
 				}
 

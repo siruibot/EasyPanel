@@ -352,6 +352,9 @@ grep -Fq '凭据字段只接受字符串标量' "$ROOT/data/kangle/nodewww/webft
 grep -Fq 'Trying to access array offset on null' "$ROOT/data/kangle/nodewww/webftp/framework/dao/setting.dao.php" \
   && ok "设置表为空时 getAll 返回空数组" \
   || bad "getAll 可能返回 null 导致入口告警"
+grep -Fq 'old_prefix = rtrim($oldfile' "$ROOT/data/kangle/nodewww/webftp/vhost/control/webftp.ctl.php" \
+  && ok "文件复制按路径边界判断自身/子目录" \
+  || bad "复制仍用裸前缀匹配，可能误跳过相邻目录"
 if grep -Fq 'self::$all_cache = null' "$ROOT/data/kangle/nodewww/webftp/framework/dao/setting.dao.php" \
    && grep -Fq 'self::$all_cache = $arr' "$ROOT/data/kangle/nodewww/webftp/framework/dao/setting.dao.php"; then
   ok "设置读取有请求级缓存且写入后失效"
