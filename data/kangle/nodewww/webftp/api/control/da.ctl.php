@@ -94,7 +94,7 @@ class DaControl extends Control
 
 		$arr['ftp'] = $_REQUEST['ftp'];
 
-		if ($_REQUEST['php'] == 'ON') {
+		if (ep_request_str('php') === 'ON') {
 			$arr['templete'] = 'php';
 		}
 		else {
@@ -233,7 +233,7 @@ class DaControl extends Control
 					$ok = apicall('vhost', 'changeStatus', array('localhost', $v, 1));
 				}
 				else {
-					if ($_REQUEST['delete'] == 'yes') {
+					if (ep_request_str('delete') === 'yes') {
 						$ok = apicall('vhost', 'del', array('localhost', $v));
 						apicall('cdn', 'del_cdn', array($v));
 					}

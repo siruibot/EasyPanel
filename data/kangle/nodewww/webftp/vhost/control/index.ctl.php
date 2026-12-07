@@ -59,7 +59,7 @@ class IndexControl extends Control
 	{
 		$vhost = getRole('vhost');
 		$versions = modcall('php', 'php_get_version');
-		if ($_REQUEST['op'] == 'change') {
+		if (ep_request_str('op') === 'change') {
 			// 页面本身允许 GET 打开，但切换版本是写操作，必须走 POST。
 			$this->require_post();
 			// trim() 参数加 is_scalar 守卫：PHP 8 下 $_* 可能为数组，trim(array) 抛 TypeError，未定义或数组时降级为空串。

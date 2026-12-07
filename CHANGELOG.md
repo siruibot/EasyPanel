@@ -81,6 +81,12 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- 控制器「比较式」请求读取收口：`admin/control/product.ctl.php`（删除已被安全白名单
+  取代的死默认赋值、`edit` 判定、CDN 通知）、`admin/control/security.ctl.php`、
+  `vhost/control/protection.ctl.php`（Referer/跳转写规则）、`vhost/control/index.ctl.php`
+  （PHP 版本切换）、`modules/php/php.php`、`api/control/da.ctl.php`、`api/control/whm.ctl.php`
+  中直接参与 `== / !=` 的 `$_REQUEST[...]` 改为 `ep_request_str()` 取值后再判定，
+  消除缺参时的未定义索引告警，同时保持原有开关语义。
 - 管理端登录 `admin/control/session.ctl.php` 仍在预认证路径直接使用
   `$_REQUEST['username'] / ['passwd']`，且与 `node.cfg.php` 中的账号口令用 `!=` 松散比较：
   两个形如 `0e…` 的字符串会被当作数字相等，存在类型混淆（魔术哈希）绕过风险，数组入参

@@ -96,15 +96,19 @@ class ProtectionControl extends Control
 
 		$models['acl_reg_path'] = array('path' => $path);
 
-		if ($_REQUEST['referer'] == '') {
+		$referer = ep_request_str('referer');
+
+		if ($referer === '') {
 			$models['acl_referer'] = array('referer' => 'EqHost', 'revers' => 1);
 		}
 		else {
-			$models['acl_header'] = array('header' => 'Referer', 'val' => $_REQUEST['referer'], 'regex' => 1, 'revers' => 1);
+			$models['acl_header'] = array('header' => 'Referer', 'val' => $referer, 'regex' => 1, 'revers' => 1);
 		}
 
-		if ($_REQUEST['redirect']) {
-			$models['mark_redirect'] = array('dst' => $_REQUEST['redirect'], 'internal' => 0, 'code' => 302);
+		$redirect = ep_request_str('redirect');
+
+		if ($redirect !== '') {
+			$models['mark_redirect'] = array('dst' => $redirect, 'internal' => 0, 'code' => 302);
 		}
 
 		$arr['action'] = 'deny';

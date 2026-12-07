@@ -177,9 +177,9 @@ class WhmControl extends Control
 		}
 
 		unset($_REQUEST['doc_root']);
-		$_REQUEST['htaccess'] = $_REQUEST['htaccess'] == 1 ? '.htaccess' : null;
-		$_REQUEST['access'] = $_REQUEST['access'] == 1 ? 'access.xml' : null;
-		$_REQUEST['log_file'] = $_REQUEST['log_file'] == 1 ? 'logs/access.log' : null;
+		$_REQUEST['htaccess'] = intval(ep_request_str('htaccess')) === 1 ? '.htaccess' : null;
+		$_REQUEST['access'] = intval(ep_request_str('access')) === 1 ? 'access.xml' : null;
+		$_REQUEST['log_file'] = intval(ep_request_str('log_file')) === 1 ? 'logs/access.log' : null;
 		$result = apicall('vhost', 'addVhost', array($_REQUEST));
 		whm_return($result ? 200 : 500);
 	}

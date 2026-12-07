@@ -7,7 +7,7 @@ class SecurityControl extends Control
 	 */
 	public function addFrom()
 	{
-		if ($_REQUEST['success'] == 1) {
+		if (ep_request_str('success') === '1') {
 			$this->_tpl->assign('msg', '更新设置成功');
 		}
 		else if (!empty($_REQUEST['error'])) {

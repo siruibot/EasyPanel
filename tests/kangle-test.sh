@@ -2856,7 +2856,7 @@ grep -A2 'public function anticcDel()' "$WEBROOT/vhost/control/anticc.ctl.php" |
   && grep -A2 'public function antiuploadStart()' "$WEBROOT/vhost/control/antiupload.ctl.php" | grep -Fq '$this->require_post();' \
   && grep -A2 'public function slaveAdd()' "$WEBROOT/admin/control/slave.ctl.php" | grep -Fq '$this->require_post();' \
   && grep -A2 'public function bindInstall()' "$WEBROOT/admin/control/bind.ctl.php" | grep -Fq '$this->require_post();' \
-  && grep -A3 "op'] == 'change'" "$WEBROOT/vhost/control/index.ctl.php" | grep -Fq 'require_post();' \
+  && grep -A3 "ep_request_str('op') === 'change'" "$WEBROOT/vhost/control/index.ctl.php" | grep -Fq 'require_post();' \
   && grep -Fq "a=domainDel' method='post'" "$WEBROOT/admin/view/default/domain/domainfrom.html" \
   && grep -Fq "type:'POST'" "$WEBROOT/vhost/view/default/js/anticc.js" \
   && grep -B2 'a=slaveAdd' "$WEBROOT/admin/view/default/slave/pagelist.html" | grep -Fq "type:'post'" \

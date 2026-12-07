@@ -19,10 +19,6 @@ class ProductControl extends Control
 
 	public function productList()
 	{
-		if ($_REQUEST['target'] == '') {
-			$_REQUEST['target'] = 'self';
-		}
-
 		try {
 			$products = apicall('product', 'getProducts', null);
 		} catch (\Throwable $e) {
@@ -131,7 +127,7 @@ class ProductControl extends Control
 		else {
 			$msg = '创建网站';
 
-			if ($_REQUEST['edit'] == 1) {
+			if (intval(ep_request_str('edit')) === 1) {
 				$msg = '修改网站';
 			}
 
@@ -144,7 +140,7 @@ class ProductControl extends Control
 	public function syncCdn()
 	{
 		$this->require_post();
-		notice_cdn_changed($_REQUEST['name']);
+		notice_cdn_changed(ep_request_str('name'));
 	}
 
 	private function displayMyMsg($msg)
