@@ -446,9 +446,11 @@ has data/kangle/nodewww/webftp/framework/api/vhost.api.php 'hash_equals($stored'
 grep -Fq 'hash_equals($stored, md5((string) $passwd))' "$ROOT/data/kangle/nodewww/webftp/framework/api/domain.api.php" \
   && ok "DNS 域口令恒定时间比较" || bad "DNS 域口令仍用松散比较"
 # 远程下载地址只允许 http/https，且拒绝内网/保留网段（面板转发给节点执行，防 SSRF）
-grep -Fq 'function ep_is_public_http_url' "$ROOT/data/kangle/nodewww/webftp/framework/runtime.php" \
-  && grep -Fq 'FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE' "$ROOT/data/kangle/nodewww/webftp/framework/runtime.php" \
-  && grep -Fq "array('http', 'https')" "$ROOT/data/kangle/nodewww/webftp/framework/runtime.php" \
+# 纯函数已抽到零依赖 urlguard.php，由 tests/php/url_test.php 直接执行覆盖语义。
+grep -Fq 'function ep_is_public_http_url' "$ROOT/data/kangle/nodewww/webftp/framework/lib/urlguard.php" \
+  && grep -Fq 'FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE' "$ROOT/data/kangle/nodewww/webftp/framework/lib/urlguard.php" \
+  && grep -Fq "array('http', 'https')" "$ROOT/data/kangle/nodewww/webftp/framework/lib/urlguard.php" \
+  && grep -Fq "require_once __DIR__ . '/lib/urlguard.php'" "$ROOT/data/kangle/nodewww/webftp/framework/runtime.php" \
   && ok "下载地址限定 http(s) 并拒绝内网" || bad "下载地址仍可 SSRF / 读取本地文件"
 # Host 头不可信：授权校验与对外链接统一使用过滤后的主机名
 grep -Fq 'ep_request_host()' "$ROOT/data/kangle/nodewww/webftp/framework/api/access.api.php" \

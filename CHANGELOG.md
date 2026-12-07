@@ -12,6 +12,10 @@
   `a\..\b` 及空串、非字符串输入的行为，并断言 `splitdir()` 与 `path_segments()` 一致。
   仓库原有测试全是 Shell 静态断言，路径处理这层此前无单测、易回归；Makefile 新增
   `php-test` 目标并接入 `make test`，`php-lint` 同步覆盖 `tests/php/`。
+- 新增 `tests/php/url_test.php`：直接执行 `ep_is_public_http_url()`，覆盖 `file://` /
+  `ftp://` / `user:pass@` 混淆、回环 / 私有 / 链路本地 / CGNAT / `0.0.0.0/8` 全部拒绝，
+  以及公网 IP 字面量放行；用例不依赖 DNS，断言 SSRF 判定语义不被回退。
+  `make php-test` 同时运行 pathguard 与 urlguard 两组单测。
 - 新增监控契约回归：`dns.sh --status --json`、`security.sh --check --json`、
   `ep.sh status --json` 的输出必须能被 JSON 解析器接受（`ep.sh` 与外部监控直接
   消费这些接口，格式损坏会导致采集失败）。
@@ -34,6 +38,9 @@
   `filterParam($_REQUEST[...])` / `intval($_REQUEST[...])` / 裸赋值全部改走
   `ep_request_str()`；口令与多行白名单保留原文（关闭 trim），未定义索引告警清零。
   `tests/kangle-test.sh` 的请求层回归清单扩展到 39 个入口/控制器。
+- SSRF 判定原语收敛：`ep_is_public_http_url()` 从 `framework/runtime.php` 迁到零依赖的
+  `framework/lib/urlguard.php`，`runtime.php` 统一 require；行为不变，便于单测直接加载，
+  也避免运行时文件继续膨胀。`tests/kangle-test.sh` 的对应断言同步指向新文件。
 - 路径安全原语收敛：`framework/lib/pathguard.php` 新增 `path_is_safe_subpath()`（NUL /
   反斜杠 / `scheme://` / `..` 整段判定，允许空串与首尾斜杠），`domain.ctl.php`、
   `rewrites.ctl.php`、`vhost.api.php::copyIndexForUser()` 改为统一调用，删除三处重复

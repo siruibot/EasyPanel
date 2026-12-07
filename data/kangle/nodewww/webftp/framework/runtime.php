@@ -2,6 +2,9 @@
 // 路径段安全解析：全站 require，零依赖纯函数，统一收敛 '..' 穿越判定，
 // 供 PHP 单元测试直接覆盖（见 tests/php/path_test.php）。
 require_once __DIR__ . '/lib/pathguard.php';
+// 远程 URL 安全校验：零依赖纯函数，统一收敛 SSRF 判定，
+// 供 PHP 单元测试直接覆盖（见 tests/php/url_test.php）。
+require_once __DIR__ . '/lib/urlguard.php';
 
 function get_number_version()
 {
@@ -208,78 +211,6 @@ function ep_request_str($key, $default = '', $src = null, $trim = true)
 	$value = strval($src[$key]);
 
 	return $trim ? trim($value) : $value;
-}
-
-/**
- * 远程下载地址白名单：仅 http/https，且主机解析结果不得落在内网/保留网段。
- *
- * 为什么需要：站点下载与应用安装都由节点执行真实的网络请求，面板只做参数
- * 转发。仅靠 FILTER_VALIDATE_URL 会接受 `file://` 等非 HTTP 协议，也不限制
- * 内网地址，站点用户可借此读取节点本地文件或访问 169.254.169.254、
- * 127.0.0.1 等内部服务（SSRF）。这里在转发前统一收敛。
- *
- * 注意：本函数只做「发起前」校验，不防 DNS 重绑定与目标站点的重定向；对
- * 不可信来源仍应在节点侧限制协议与出口网络。
- *
- * @param mixed $url
- * @return bool
- */
-function ep_is_public_http_url($url)
-{
-	if (!is_string($url) || $url === '') {
-		return false;
-	}
-
-	$parts = @parse_url($url);
-
-	if (!is_array($parts) || !isset($parts['scheme'], $parts['host'])) {
-		return false;
-	}
-
-	if (!in_array(strtolower($parts['scheme']), array('http', 'https'), true)) {
-		return false;
-	}
-
-	// user:pass@host 常用于混淆真实主机，下载场景无此需求。
-	if (isset($parts['user']) || isset($parts['pass'])) {
-		return false;
-	}
-
-	$ips = array();
-
-	if (filter_var($parts['host'], FILTER_VALIDATE_IP)) {
-		$ips[] = $parts['host'];
-	}
-	else {
-		$resolved = @gethostbynamel($parts['host']);
-
-		if (is_array($resolved)) {
-			$ips = $resolved;
-		}
-	}
-
-	if (empty($ips)) {
-		return false;
-	}
-
-	foreach ($ips as $ip) {
-		if (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
-			return false;
-		}
-
-		$long = ip2long($ip);
-
-		if ($long === false) {
-			return false;
-		}
-
-		// 100.64.0.0/10（运营商级 NAT）与 0.0.0.0/8 不在 PHP 的私有/保留段判定内。
-		if (($long & 0xFFC00000) === 0x64400000 || ($long & 0xFF000000) === 0) {
-			return false;
-		}
-	}
-
-	return true;
 }
 
 function filterParam($param, $type = 'param')
