@@ -4,7 +4,9 @@
     if (confirm("确认删除吗？") == false) {
       return;
     }
-    window.location = "?c=ssi&a=del&name=" + name;
+    // 删除会改站点配置：必须 POST（epPost 动态表单，csrf.js 自动带 _csrf），
+    // 否则 <img src="…&a=del…"> 即可借受害者会话删除规则。
+    epPost("?c=ssi&a=del&name=" + name);
   }
 </script>
 

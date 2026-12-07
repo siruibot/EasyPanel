@@ -5,9 +5,9 @@
     <div class="ep-card-body">
       <div class="ep-flex ep-flex-wrap ep-gap-2 ep-mb-4">
         {{if $at==0}}
-        <a href="?c=banip&a=switchIp&status=1" class="btn"><i data-lucide="power"></i> 开启IP禁止功能</a>
+        <a href="javascript:epPost('?c=banip&a=switchIp&status=1')" class="btn"><i data-lucide="power"></i> 开启IP禁止功能</a>
         {{else}}
-        <a href="?c=banip&a=switchIp&status=2" class="btn btn-danger"><i data-lucide="power-off"></i> 关闭IP禁止功能</a>
+        <a href="javascript:epPost('?c=banip&a=switchIp&status=2')" class="btn btn-danger"><i data-lucide="power-off"></i> 关闭IP禁止功能</a>
         {{/if}}
       </div>
 
@@ -22,7 +22,7 @@
         <tbody>
           {{foreach from=$ips item=row}}
           <tr>
-            <td><a href="?c=banip&a=delBanip&id={{$row.id}}">删除</a></td>
+            <td><a href="javascript:epPost('?c=banip&a=delBanip&id={{$row.id}}')">删除</a></td>
             <td>{{$row.ip}}</td>
             <td>{{if $row.expire==0}}永久{{else}}{{ceil(($row.expire-time())/60)}}分钟{{/if}}</td>
           </tr>

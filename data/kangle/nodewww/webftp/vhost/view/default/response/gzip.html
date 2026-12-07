@@ -2,14 +2,14 @@
 <script type="text/javascript">
   function submit() {
     var gzip = $("#gzip").val();
-    $.get("?c=response&a=addGzip&gzip=" + gzip, function(data) {
+    $.post("?c=response&a=addGzip", {gzip: gzip}, function(data) {
       alert(data);
     });
   }
   function del() {
     var r = confirm("确认删除该项设置？");
     if (r == false) return;
-    $.get("?c=response&a=delGzip", function(data) {
+    $.post("?c=response&a=delGzip", function(data) {
       alert(data);
     });
   }

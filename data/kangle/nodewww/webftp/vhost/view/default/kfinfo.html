@@ -5,7 +5,7 @@ function changePassword() {}
 function rebootProcess()
 {
 	if (confirm("确定要重启吗？这将对你现在运行中的网站中断请求！")) {
-		$.get("?c=index&a=rebootProcess", function(data) {
+		$.post("?c=index&a=rebootProcess", function(data) {
 			alert(data);
 		});
 	}

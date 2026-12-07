@@ -31,6 +31,12 @@
   改为服务端 `require_post()` 强制 POST，前端入口改用 `epPost()` 表单提交（csrf.js 自动注入
   `_csrf`）；`ajaxInstall` 的原生 XHR 改为 POST 并手动携带 `X-CSRF-Token`（原生 XHR 不被
   `$.ajaxPrefilter` 覆盖）。`install` step=0 仅渲染域名选择表单，仍允许 GET。
+- `data/kangle/nodewww/webftp/framework/control.php`、`vhost/control/{ssi,response,phpset,info,index,banip}.ctl.php`、
+  `vhost/view/default/{ssi.html,response/gzip.html,phpset.html,kfinfo.html,info/showErrorPage.html,cdn/addFrom.html}`：
+  同类「GET 型 CSRF」的剩余入口——SSI 规则删除、自定义错误页删除、Gzip 开关、PHP 环境重置、
+  站点进程重启、禁止 IP 开关/删除，原本用 `location=` / `window.location` / `$.get` / `<a href>` 触发，
+  可被 `<img src="…&a=del…">` 借受害者会话执行。统一下沉 `Control::require_post()` 守卫，
+  前端改用 `$.post` / `epPost()`；其余经 `functoin_checkon`（本就 POST）的开关无需改动。
 - `data/kangle/nodewww/webftp/framework/runtime.php`、`vhost/view/default/common/head.html`、
   `style/csrf.js`：站点用户端（vhost）此前 `csrf_policy()` 遇 `VHOST_PATH` 直接 `skip`，
   等于完全无 CSRF 防护。本轮改为 **enforce token**：vhost 每个页面输出

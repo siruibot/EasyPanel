@@ -56,6 +56,22 @@ class Control
 		global $__core_env;
 	}
 
+	/**
+	 * 写操作强制 POST。
+	 *
+	 * 为什么：CSRF 守卫只校验 POST，若删除/重置/重启等有副作用的操作仍可由 GET
+	 * 触发，攻击者用 `<img src="…&a=del…">` 就能借受害者会话执行。逐个控制器
+	 * 声明比在守卫里猜“哪些 action 会写”更准确，也不会误伤只读 action。
+	 */
+	protected function require_post()
+	{
+		$method = isset($_SERVER['REQUEST_METHOD']) ? strtoupper($_SERVER['REQUEST_METHOD']) : '';
+
+		if ($method !== 'POST') {
+			exit('请求方式错误：该操作必须使用 POST');
+		}
+	}
+
 	public function assign($tpl_var, $value = null, $nocache = false)
 	{
 		return $this->_tpl->assign($tpl_var, $value, $nocache);

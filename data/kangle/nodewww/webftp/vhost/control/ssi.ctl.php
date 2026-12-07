@@ -12,6 +12,7 @@ class SsiControl extends Control
 
 	public function del()
 	{
+		$this->require_post();
 		apicall('vhost', 'delInfo', array(getRole('vhost'), filterParam($_REQUEST['name']), 3));
 		return $this->show();
 	}

@@ -126,7 +126,7 @@ function edit_submit(){
 }
 function reset_ini() {
   if (!confirm("确定重置PHP环境设置吗?"))return;
-  $.get('?c=phpset&a=reset', function(msg){
+  $.post('?c=phpset&a=reset', function(msg){
     if (msg != "重置成功") {
       return alert(msg);
     }

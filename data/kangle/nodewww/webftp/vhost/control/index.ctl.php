@@ -92,6 +92,7 @@ class IndexControl extends Control
 
 	public function rebootProcess()
 	{
+		$this->require_post();
 		$vh = getRole('vhost');
 		$result = apicall('vhost', 'rebootProcess', array($vh));
 

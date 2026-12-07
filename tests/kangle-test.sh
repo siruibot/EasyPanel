@@ -2394,7 +2394,7 @@ grep -Fq 'ep_sso_safe_redirect($raw)' "$ROOT/data/kangle/nodewww/webftp/vhost/co
 
 # ── 用户端程序管理：GET 写操作改为 POST + CSRF token（阻断 <img> 型 CSRF）──
 WAPP="$ROOT/data/kangle/nodewww/webftp/vhost/control/webapp.ctl.php"
-grep -Fq 'private function require_post()' "$WAPP" \
+grep -Fq 'protected function require_post()' "$ROOT/data/kangle/nodewww/webftp/framework/control.php" \
   && [ "$(grep -c '\$this->require_post();' "$WAPP")" -ge 5 ] \
   && ok "程序安装/卸载/完成写操作强制 POST（GET 不再能改状态）" \
   || bad "程序管理写操作仍可经 GET 触发（CSRF）"
@@ -2406,6 +2406,36 @@ grep -Fq 'open("POST",url,true)' "$ROOT/data/kangle/nodewww/webftp/vhost/view/de
   && grep -Fq 'X-CSRF-Token' "$ROOT/data/kangle/nodewww/webftp/vhost/view/default/webapp/downinstall.html" \
   && ok "ajaxInstall 改 POST 并手动携带 X-CSRF-Token（原生 XHR 不被 csrf.js 覆盖）" \
   || bad "ajaxInstall 仍以 GET 写文件（CSRF）"
+
+# ── 其余写操作同样强制 POST（删除 / 开关 / 重置 / 重启）──
+CTRL="$ROOT/data/kangle/nodewww/webftp/framework/control.php"
+VCTL="$ROOT/data/kangle/nodewww/webftp/vhost/control"
+grep -Fq 'protected function require_post()' "$CTRL" \
+  && ok "Control 基类提供 require_post 统一写操作守卫" || bad "Control 缺 require_post 守卫"
+miss=""
+for spec in "ssi.ctl.php:del" "response.ctl.php:addGzip" "response.ctl.php:delGzip" \
+            "phpset.ctl.php:reset" "info.ctl.php:delErrorPage" "index.ctl.php:rebootProcess" \
+            "banip.ctl.php:delBanip" "banip.ctl.php:switchIp"; do
+  f="${spec%%:*}"; a="${spec##*:}"
+  grep -A3 "function $a()" "$VCTL/$f" | grep -Fq '$this->require_post();' || miss="$miss $f:$a"
+done
+[ -z "$miss" ] && ok "删除/开关/重置/重启等写操作均要求 POST（GET 型 CSRF 已封堵）" \
+  || bad "以下写操作仍允许 GET:$miss"
+VDIR="$ROOT/data/kangle/nodewww/webftp/vhost/view/default"
+! grep -Fq '$.get("?c=response&a=addGzip' "$VDIR/response/gzip.html" \
+  && ! grep -Fq '$.get("?c=response&a=delGzip' "$VDIR/response/gzip.html" \
+  && grep -Fq '$.post("?c=response&a=addGzip"' "$VDIR/response/gzip.html" \
+  && grep -Fq '$.post("?c=response&a=delGzip"' "$VDIR/response/gzip.html" \
+  && ok "gzip 开关改用 POST（不再 GET 写配置）" || bad "gzip 开关仍走 GET"
+grep -Fq "\$.post('?c=phpset&a=reset'" "$VDIR/phpset.html" \
+  && grep -Fq '$.post("?c=index&a=rebootProcess"' "$VDIR/kfinfo.html" \
+  && ok "phpset 重置 / 站点重启改用 POST" || bad "phpset 重置或站点重启仍走 GET"
+grep -Fq 'epPost("?c=ssi&a=del' "$VDIR/ssi.html" \
+  && grep -Fq "epPost('?c=info&a=delErrorPage" "$VDIR/info/showErrorPage.html" \
+  && grep -Fq "epPost('?c=banip&a=delBanip" "$VDIR/cdn/addFrom.html" \
+  && grep -Fq "epPost('?c=banip&a=switchIp" "$VDIR/cdn/addFrom.html" \
+  && ok "SSI 删除 / 错误页删除 / 禁 IP 开关与删除改用 POST 表单" \
+  || bad "仍有删除/开关入口走 GET"
 
 # ── 3313 端口注释与实际组件一致（phpMyAdmin 仍在 full 模式运行）────
 # 取证：config.xml 监听 3313、dbadmin/mysql 内置 PMA、admin 链接 :3313、

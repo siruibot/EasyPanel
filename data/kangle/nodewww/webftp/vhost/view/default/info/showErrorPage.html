@@ -15,7 +15,7 @@
         <tbody>
           {{foreach from=$list item=row}}
           <tr>
-            <td>[<a href="javascript:if(confirm('确定删除{{$row.name}}？')){location='?c=info&a=delErrorPage&name={{$row.name}}';}" title="删除域名">删除</a>]</td>
+            <td>[<a href="javascript:if(confirm('确定删除{{$row.name}}？')){epPost('?c=info&a=delErrorPage&name={{$row.name}}');}" title="删除域名">删除</a>]</td>
             <td>{{$row.name}}</td>
             <td>{{$row.value}}</td>
           </tr>

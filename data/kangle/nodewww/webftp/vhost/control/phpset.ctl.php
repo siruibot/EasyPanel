@@ -657,6 +657,7 @@ class PhpsetControl extends Control
 
 	public function reset()
 	{
+		$this->require_post();
 		$vhost = $this->currentVhost();
 		$ini_file = $this->ini_dir.'/php-'.$vhost.'.ini';
 
