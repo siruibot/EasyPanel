@@ -186,7 +186,11 @@ fi
 
 # 安装 acme.sh 自动续签 cron（容器 crontab 不持久化，每次启动写入一次）
 RENEW_SSL_CRON="0 3 * * * /vhs/kangle/bin/renew_ssl.sh >> /vhs/kangle/var/log/renew_ssl.log 2>&1"
-if command -v crontab >/dev/null 2>&1; then
+# 临界区：读 crontab → 过滤去重 → 写回。entrypoint 每次容器启动都会走到这里，
+# 并发启动（recreate 重叠 / 多副本）时两个进程可能都读到「无任务」然后各写一行，
+# 导致续期任务重复注册、一天续两次证书。用 flock 把临界区串行化；flock 不可用时
+# 退化为无锁写入（单容器场景仍正确）。锁失败 / 写入失败均只告警，不阻断启动。
+_install_renew_cron() {
     # 非关键项：crontab 写入失败只告警，不能阻断 kangle 启动。
     # 子 shell 继承 set -e/pipefail：全新容器 crontab 为空时 `crontab -l | grep -v`
     # 返回非 0，会中断后续 echo，最终用空内容覆盖 crontab，续期任务静默丢失。
@@ -197,6 +201,18 @@ if command -v crontab >/dev/null 2>&1; then
         echo "[entrypoint] acme.sh renewal cron installed"
     else
         echo "[entrypoint] WARN: acme.sh renewal cron install failed, skip"
+    fi
+}
+if command -v crontab >/dev/null 2>&1; then
+    RENEW_CRON_LOCK="/var/lock/ep-renew-cron.lock"
+    mkdir -p /var/lock 2>/dev/null || true
+    if command -v flock >/dev/null 2>&1; then
+        (
+            flock -n 9 || { echo "[entrypoint] WARN: 获取续期 cron 锁失败，跳过本次写入"; exit 0; }
+            _install_renew_cron
+        ) 9>"$RENEW_CRON_LOCK"
+    else
+        _install_renew_cron
     fi
 else
     echo "[entrypoint] WARN: crontab not found, skip renewal cron"

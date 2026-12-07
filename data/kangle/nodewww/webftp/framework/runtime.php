@@ -1,4 +1,8 @@
 <?php
+// 路径段安全解析：全站 require，零依赖纯函数，统一收敛 '..' 穿越判定，
+// 供 PHP 单元测试直接覆盖（见 tests/php/path_test.php）。
+require_once __DIR__ . '/lib/pathguard.php';
+
 function get_number_version()
 {
 	$versions = explode('.', EASYPANEL_VERSION);
@@ -119,7 +123,7 @@ function filterParam($param, $type = 'param')
 
 		// 按路径段精确拒绝 '..'：strpos 子串匹配会误伤含 '..' 的合法目录名
 		// （如 ..x/a..b），导致整条路径参数被丢弃。
-		if (in_array('..', preg_split('#[\\\\/]+#', $param), true)) {
+		if (path_has_traversal($param)) {
 			return '';
 		}
 
@@ -1173,13 +1177,25 @@ function csrf_enforce_level($c, $a)
  *
  * @param string $c 控制器名
  * @param string $a action 名
- * @return string 'enforce' | 'observe' | 'skip'
+ * @return string 'enforce' | 'observe'
  */
 function csrf_policy($c, $a)
 {
-	// 空间用户侧（vhost/index.php 定义 VHOST_PATH）本轮不动，避免打挂用户面板
+	/*
+	 * 空间用户侧（vhost/index.php 定义 VHOST_PATH）：本轮从 skip 切到 observe。
+	 *
+	 * 为什么不是直接 enforce：共享的 csrf_enforce_level() 强制清单是按管理端语义
+	 * 建的——例如 session.changePassword 被标为 CSRF_REAUTH_STRICT，要求提交管理员
+	 * 旧口令（oldpasswd），但站点用户改密根本不收旧口令、也不知道管理员口令，
+	 * 直接 enforce 会把 vhost 改密功能整体打挂。因此 vhost 先统一 observe：
+	 *   - 每个页面都生成 token（csrf_token()），视图输出 <meta name="csrf-token">；
+	 *   - style/csrf.js 给所有 $.ajax / 原生 POST 表单注入 token，让真实流量先带上；
+	 *   - 守卫只审计缺失 token 的请求（响应头 X-EP-CSRF: observe），不阻断，据此量化覆盖率；
+	 *   - 待 observe 审计确认前端无遗漏后，再为 vhost 单独建 enforce 清单（排除
+	 *     changePassword 等无旧口令的 action）翻转为强制校验。
+	 */
 	if (defined('VHOST_PATH')) {
-		return 'skip';
+		return 'observe';
 	}
 
 	return csrf_enforce_level($c, $a) === null ? 'observe' : 'enforce';
@@ -1310,7 +1326,7 @@ function csrf_audit_result($result, $detail = array())
  *
  * 执行顺序（2.3.3）：
  *   1. 非 HTTP（CLI / 守护进程）→ SKIP
- *   2. 空间用户侧 VHOST_PATH → SKIP
+ *   2. 空间用户侧 VHOST_PATH → observe（生成 token + 审计缺失 token 的 POST，不阻断）
  *   3. 非 POST → 只确保 token 已生成（供视图输出 meta），放行
  *   4. 查策略表：enforce → 校验失败 403 + 审计 deny；observe → 审计 + 响应头，放行
  *   5. 需要二次密码确认 → 按强度档位校验
@@ -1334,10 +1350,8 @@ function csrf_guard()
 		return;
 	}
 
-	// 2) 空间用户侧本轮不动
-	if (defined('VHOST_PATH')) {
-		return;
-	}
+	// 2) 空间用户侧（VHOST_PATH）不再早退：走 csrf_policy() 的 observe 档，
+	//    生成 token 并审计缺失 token 的 POST，不阻断（见 csrf_policy 注释）。
 
 	/*
 	 * 3) 机器对机器通道（webftp/api/index.php、webftp/api/da.php）跳过。

@@ -390,25 +390,9 @@ function ls($dir, $cwd, $file_access = null, $encoding = null)
 
 function splitdir($dir)
 {
-	$dirs = preg_split('/[\\/\\\\]+/', $dir);
-	$ndir = array();
-
-	foreach ($dirs as $dir) {
-		if ($dir == '') {
-			continue;
-		}
-
-		// 必须用整段精确匹配：strstr 是子串匹配，合法目录名 .../..x/a..b
-		// 也会命中 '..' 被弹掉一层，导致路径算错、删除作用到错误目录。
-		if ($dir === '..') {
-			@array_pop($ndir);
-			continue;
-		}
-
-		@array_push($ndir, $dir);
-	}
-
-	return $ndir;
+	// 必须用整段精确匹配：路径段解析统一收敛到 path_segments()（零依赖纯函数，
+	// 由 tests/php/path_test.php 覆盖），此处仅为兼容旧调用方的薄封装。
+	return path_segments($dir);
 }
 
 function unescape($str)

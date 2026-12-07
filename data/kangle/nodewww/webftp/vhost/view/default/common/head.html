@@ -17,7 +17,12 @@
 </script>
 {{* 登录页只加载主题 CSS：不需要 jQuery / 弹层 / 图标库 *}}
 {{if $layout_type != 'login'}}
+{{* CSRF：Control 基类已向所有模板 assign token；csrf.js 读取 meta 后给所有 $.ajax 与
+    原生 POST 表单注入 _csrf。站点用户端本轮从 skip 切到 observe（仅审计不阻断），
+    先量化前端覆盖率，待无遗漏再翻 enforce（见 runtime.php csrf_policy 注释）。 *}}
+<meta name="csrf-token" content="{{$csrf_token|default:''}}">
 <script src="/style/jquery.js?v={{$ep_asset_ver}}"></script>
+<script src="/style/csrf.js?v={{$ep_asset_ver}}"></script>
 <script src="/style/jq.cookie.js?v={{$ep_asset_ver}}"></script>
 <script src="/style/public.js?v={{$ep_asset_ver}}"></script>
 <script src="/style/artdialog/artDialog.js?v={{$ep_asset_ver}}"></script>

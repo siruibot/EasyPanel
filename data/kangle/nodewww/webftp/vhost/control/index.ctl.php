@@ -369,7 +369,7 @@ class IndexControl extends Control
 
 		// 按路径段精确拒绝 '..'：strstr 子串匹配会误伤 .../..x 等合法目录名，
 		// 导致用户无法设置含两个点的合法 ftp 子目录。
-		if (in_array('..', preg_split('#[\\\\/]+#', strval($ftp_subdir)), true)) {
+		if (path_has_traversal(strval($ftp_subdir))) {
 			exit('ftp目录设置错误');
 		}
 

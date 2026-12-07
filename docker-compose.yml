@@ -73,7 +73,7 @@ services:
       - "443:443"     # HTTPS
       - "3311:3311"   # kangle 管理
       - "3312:3312"   # easypanel 后台
-      - "3313:3313"   # 预留（原 phpmyadmin 端口，已排除该组件）
+      - "3313:3313"   # phpMyAdmin（full 模式：config.xml 监听 3313，dbadmin/mysql 内置 PMA；cdn 编排不暴露此端口）
     volumes:
       - ./data/kangle:/vhs/kangle:rw
       - ./data/homeftp:/home/ftp:rw

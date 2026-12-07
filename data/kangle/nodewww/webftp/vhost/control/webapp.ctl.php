@@ -84,7 +84,7 @@ class WebappControl extends Control
 
 			// 仅当某一路径段精确等于 '..' 才拒绝：strstr 子串匹配会误伤
 			// .../..x/a..b 等合法目录名，反而让正常安装失败。
-			if (in_array('..', preg_split('#[\\\\/]+#', $dir), true)) {
+			if (path_has_traversal($dir)) {
 				exit('安装目录不合法');
 			}
 
@@ -179,7 +179,7 @@ class WebappControl extends Control
 		// 与 install() 的 step=1 保持同一约束：仅当某一路径段精确等于 '..'
 		// 才拒绝；strstr 子串匹配会误伤 .../..x/a..b 等合法目录名，而真正
 		// 的穿越（../）靠段匹配同样能拦住，getPhyDir() 不会越出站点根。
-		if (in_array('..', preg_split('#[\\\\/]+#', $dir), true)) {
+		if (path_has_traversal($dir)) {
 			exit('<result code=\'400\' msg=\'安装目录不合法\'/>');
 		}
 

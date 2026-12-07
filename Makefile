@@ -106,7 +106,7 @@ shellcheck: ## Shell 语法与静态检查（仅 error 级阻断）
 
 php-lint: ## 面板 PHP 语法检查
 	@set -o pipefail; if command -v php >/dev/null 2>&1; then \
-		if ! find data/kangle/nodewww/webftp -name '*.php' -print0 \
+		if ! find data/kangle/nodewww/webftp tests/php -name '*.php' -print0 \
 			| xargs -0 -n1 -P4 php -l > /dev/null; then \
 			echo "PHP 语法检查失败（见上方错误）"; exit 1; \
 		fi; \
@@ -147,6 +147,9 @@ ui-test: ## UI 主题/静态资源/轻量图表回归（离线）
 
 security-test: ## 安全基线 / BBR 自适应夹具测试（离线）
 	@tests/security-test.sh
+
+php-test: ## PHP 纯函数单元测试（pathguard 等零依赖库，失败退出非 0）
+	@if command -v php >/dev/null 2>&1; then php tests/php/path_test.php; else echo "php 未安装，已跳过 php-test"; fi
 
 security: ## 服务器安全体检（只读：安全基线 / BBR / fail2ban / SSH）
 	@./security.sh
@@ -199,4 +202,4 @@ site-sync-check: ## 只检查官网与目标目录差异（不改动文件）
 site-sync-status: ## 查看最近一次官网发布结果
 	@./site-sync.sh --status
 
-test: lint os-test dns-test kangle-test platform-test ui-test security-test smoke ## 兼容别名
+test: lint php-test os-test dns-test kangle-test platform-test ui-test security-test smoke ## 兼容别名

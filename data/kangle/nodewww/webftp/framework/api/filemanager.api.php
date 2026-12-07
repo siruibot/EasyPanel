@@ -313,7 +313,7 @@ class FilemanagerApi extends API
 
 		// 按路径段精确判定 '..'：strpos 子串匹配会误伤 .../..x 等合法目录名，
 		// 导致用户在站点里建了这类目录后文件管理器直接拒绝访问。
-		if (in_array('..', preg_split('#[\\\\/]+#', $check), true)) {
+		if (path_has_traversal($check)) {
 			return false;
 		}
 

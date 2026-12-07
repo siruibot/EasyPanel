@@ -7,11 +7,38 @@
 ## [Unreleased]
 
 ### Tests
+- 新增 PHP 纯函数单元测试 `tests/php/path_test.php`：覆盖路径段解析 `path_segments()` /
+  `path_has_traversal()` 对 `..`、`../`、`./x`、`a..b`、`...`、`..x`、`a/../b`、
+  `a\..\b` 及空串、非字符串输入的行为，并断言 `splitdir()` 与 `path_segments()` 一致。
+  仓库原有测试全是 Shell 静态断言，路径处理这层此前无单测、易回归；Makefile 新增
+  `php-test` 目标并接入 `make test`，`php-lint` 同步覆盖 `tests/php/`。
 - 新增监控契约回归：`dns.sh --status --json`、`security.sh --check --json`、
   `ep.sh status --json` 的输出必须能被 JSON 解析器接受（`ep.sh` 与外部监控直接
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
+- `data/kangle/nodewww/webftp/framework/runtime.php`、`vhost/view/default/common/head.html`、
+  `style/csrf.js`：站点用户端（vhost）此前 `csrf_policy()` 遇 `VHOST_PATH` 直接 `skip`，
+  等于完全无 CSRF 防护。本轮改为 `observe`：每个页面生成 token，`head.html` 输出
+  `<meta name="csrf-token">` 并加载 `style/csrf.js`（复用管理端全局注入脚本）给所有
+  `$.ajax` / 原生 POST 表单携带 token，守卫只审计缺失 token 的请求（响应头
+  `X-EP-CSRF: observe`）不阻断，先量化前端覆盖率；待 observe 审计确认无遗漏后再为
+  vhost 单独建 enforce 清单（共享 enforce 清单里 `session.changePassword` 要求管理员旧
+  口令，vhost 改密不收旧口令，直接 enforce 会打挂改密，故暂不翻 enforce）。
+- `docker-compose.yml`：`3313` 端口注释谎称「已排除该组件」，与实际不符——full 模式下
+  `config.xml` 监听 3313、`dbadmin/mysql` 内置 phpMyAdmin、管理端链接 `:3313/?pma_admin=1`、
+  `install.sh` 提示、`security.sh` 对非 cdn 放行均一致，端口与提示本身正确；仅修正误导
+  注释，避免运维据此白开或错关端口。
+- `kangle/entrypoint.sh`：acme.sh 续期 cron 注册的「读 crontab → 过滤 → 写回」临界区
+  无锁，entrypoint 每次容器启动都调用，并发启动（recreate 重叠 / 多副本）时两个进程都
+  判「任务不存在」各写一行 → 重复注册、一天续两次证书。用 `flock` 串行化临界区
+  （`/var/lock/ep-renew-cron.lock`），flock 缺失时降级为无锁写入，锁失败 / 写失败均只
+  告警不阻断启动。
+- `data/kangle/nodewww/webftp/framework/lib/pathguard.php`：新增零依赖纯函数库，把全仓库
+  「解析路径段 / 判定穿越」逻辑统一收敛到 `path_segments()` / `path_has_traversal()`，
+  `splitdir()` 改为薄封装，`runtime.php` 全站 require，6 处 `in_array('..', preg_split)`
+  调用点全部替换。配合上述 PHP 单测锁死行为，防止后人改回 strpos 子串匹配误伤
+  `..x` / `a..b` 等合法目录名。
 - `data/kangle/nodewww/webftp/framework/runtime.php`：`filterParam` 的 `dir`/`path`
   过滤用 `strpos($param,'..')` 子串匹配，含 `..x`/`a..b` 等合法目录名的整条路径
   参数会被丢弃；改为按路径段精确匹配 `..`。同文件 `BaseCall()` 在参数非数组时

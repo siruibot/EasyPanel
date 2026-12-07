@@ -493,7 +493,7 @@ grep -Fq 'validIpOrCidr' "$ROOT/data/kangle/nodewww/webftp/admin/control/access.
 grep -Fq "is_scalar(\$_REQUEST['c'])" "$ROOT/data/kangle/nodewww/webftp/vhost/index.php" \
   && ok "站点入口对 c/a 做标量兜底" || bad "站点入口直接读取 c/a"
 grep -Fq 'xmlAttr' "$ROOT/data/kangle/nodewww/webftp/vhost/control/webapp.ctl.php" \
-  && grep -Fq "in_array('..', preg_split" "$ROOT/data/kangle/nodewww/webftp/vhost/control/webapp.ctl.php" \
+  && grep -Fq "path_has_traversal" "$ROOT/data/kangle/nodewww/webftp/vhost/control/webapp.ctl.php" \
   && ok "应用安装输出转义且按段拒绝 .. 穿越（不误伤 .../..x）" || bad "应用安装输出/目录校验缺失"
 
 # ── WHM API：迁移文件路径 / 密码字段 / PHP 8 count(false) ──────
@@ -2338,6 +2338,62 @@ grep -Fq '下方扩展名白名单已限定单段文件名' "$ROOT/data/kangle/n
 grep -Fq '导致用户无法设置含两个点的合法 ftp 子目录' "$ROOT/data/kangle/nodewww/webftp/vhost/control/index.ctl.php" \
   && ok "index.ctl ftp 子目录按段拒绝 ..（不误伤 .../..x）" \
   || bad "index.ctl ftp 仍用 strstr 子串匹配 ..，误伤合法目录名"
+
+# ── 路径段解析收敛到 pathguard + PHP 单测回归 ────────────────
+need_file data/kangle/nodewww/webftp/framework/lib/pathguard.php \
+  && ok "pathguard 纯函数库存在" || bad "缺 pathguard.php（路径段解析无单测可覆盖）"
+grep -Fq "require_once __DIR__ . '/lib/pathguard.php'" "$ROOT/data/kangle/nodewww/webftp/framework/runtime.php" \
+  && ok "runtime 全站加载 pathguard" || bad "runtime 未 require pathguard"
+grep -Fq 'return path_segments($dir);' "$ROOT/data/kangle/nodewww/webftp/framework/lib/webftp.lib.php" \
+  && ok "splitdir 收敛到 path_segments（薄封装）" || bad "splitdir 未委托 path_segments"
+# 所有穿越判定点统一走 path_has_traversal，不再各写一套 preg_split
+for f in framework/runtime.php framework/api/filemanager.api.php framework/api/certtask.api.php \
+         vhost/control/index.ctl.php vhost/control/webapp.ctl.php; do
+  grep -Fq 'path_has_traversal' "$ROOT/data/kangle/nodewww/webftp/$f" \
+    && ok "$f 用 path_has_traversal 判定穿越" || bad "$f 未收敛到 path_has_traversal"
+done
+need_file tests/php/path_test.php && ok "PHP 单测 path_test.php 存在" || bad "缺 tests/php/path_test.php"
+if command -v php >/dev/null 2>&1; then
+  if php "$ROOT/tests/php/path_test.php" >/dev/null 2>&1; then
+    ok "PHP 单测 path_test.php 运行通过（覆盖 .. / ../ / ./x / a..b 等）"
+  else
+    bad "PHP 单测 path_test.php 运行失败"
+  fi
+else
+  ok "php 不可用，跳过 path_test.php 运行（Makefile php-test 同口径）"
+fi
+
+# ── 站点用户端 CSRF：从 skip 切到 observe + 前端 token 注入 ────
+need_file data/kangle/nodewww/webftp/style/csrf.js \
+  && ok "vhost /style/csrf.js 存在（复用管理端全局注入脚本）" || bad "缺 style/csrf.js"
+grep -Fq 'name="csrf-token"' "$ROOT/data/kangle/nodewww/webftp/vhost/view/default/common/head.html" \
+  && ok "vhost head.html 输出 csrf-token meta" || bad "vhost head.html 未输出 csrf meta"
+grep -Fq '/style/csrf.js' "$ROOT/data/kangle/nodewww/webftp/vhost/view/default/common/head.html" \
+  && ok "vhost head.html 加载 csrf.js（jQuery 之后）" || bad "vhost head.html 未加载 csrf.js"
+if grep -Fq '空间用户侧本轮不动' "$ROOT/data/kangle/nodewww/webftp/framework/runtime.php"; then
+  bad "csrf 仍对 vhost 早退 skip"
+else
+  ok "csrf 已移除 vhost skip 早退（走 observe）"
+fi
+grep -Fq '从 skip 切到 observe' "$ROOT/data/kangle/nodewww/webftp/framework/runtime.php" \
+  && grep -Fq "return 'observe';" "$ROOT/data/kangle/nodewww/webftp/framework/runtime.php" \
+  && ok "csrf_policy 对 vhost 返回 observe（生成 token + 审计，不阻断）" || bad "csrf_policy 未对 vhost 返回 observe"
+
+# ── 3313 端口注释与实际组件一致（phpMyAdmin 仍在 full 模式运行）────
+# 取证：config.xml 监听 3313、dbadmin/mysql 内置 PMA、admin 链接 :3313、
+# install.sh 在 full 模式提示、security.sh 对非 cdn 放行——故端口/提示/防火墙均正确，
+# 仅旧注释谎称「已排除该组件」会误导运维白开/错关端口。
+grep -Fq '3313:3313' "$ROOT/docker-compose.yml" \
+  && ! grep -Fq '已排除该组件' "$ROOT/docker-compose.yml" \
+  && grep -Fq 'phpMyAdmin' "$ROOT/docker-compose.yml" \
+  && ok "docker-compose 3313 注释如实标注 phpMyAdmin（full 模式）" || bad "docker-compose 3313 注释仍误导（称已排除组件）"
+
+# ── acme 续期 cron 注册并发锁（防容器并发启动重复写行）────
+grep -Fq 'flock -n 9' "$ROOT/kangle/entrypoint.sh" \
+  && grep -Fq 'ep-renew-cron.lock' "$ROOT/kangle/entrypoint.sh" \
+  && grep -Fq '跳过本次写入' "$ROOT/kangle/entrypoint.sh" \
+  && ok "entrypoint 续期 cron 用 flock 串行化（并发不重复写、拿不到锁不阻断启动）" \
+  || bad "entrypoint 续期 cron 注册无并发锁"
 
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
