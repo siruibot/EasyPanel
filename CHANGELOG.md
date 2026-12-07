@@ -104,6 +104,10 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- 文件下载 `download()` 先发送 `Content-Length` / `206` 响应头，之后才 `fopen()`
+  并 `fseek()`：文件在两次 stat 之间被删除时，客户端按已声明的长度等待一个永远
+  不会到来的响应体；`fseek()` 失败也会在错误的偏移输出。现先打开并定位成功再发
+  响应头；流式循环按 `strlen($buf)` 计入实际发送字节，文件被截断时不会虚报。
 - 网站备份的递归扫描 `listFileEx()` 跟随符号链接：站点用户对自己目录有写权限，
   可建 `doc_root/x -> /`，以 root 运行的备份会递归读取整个文件系统；软链成环时
   还会无限循环并撑爆备份盘。现用 `is_link()` 跳过软链并逐条记录，避免生成

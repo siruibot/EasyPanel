@@ -245,6 +245,11 @@ fi
 # 备份递归不得跟随软链：站点用户可借此让 root 备份遍历整个文件系统
 has data/kangle/nodewww/webftp/framework/api/backup.api.php 'skip symlink ' \
   && ok "备份跳过站点目录中的软链" || bad "备份递归未防软链逃逸"
+# 下载：打开/定位文件必须先于发送 Content-Length；流式读取按实际字节计数
+grep -Fq '$sent += strlen($buf);' "$ROOT/data/kangle/nodewww/webftp/framework/api/filemanager.api.php" \
+  && ok "下载流按实际读取字节计数" || bad "下载流按请求长度计数（截断后长度不符）"
+has data/kangle/nodewww/webftp/framework/api/filemanager.api.php '文件定位失败，请重试' \
+  && ok "下载前校验 fseek 结果" || bad "下载未校验 fseek"
 # ── 远程备份：WebDAV TLS 默认校验证书（自签需显式开关）──
 if grep -q 'CURLOPT_SSL_VERIFYPEER, false' "$ROOT/data/kangle/nodewww/webftp/framework/api/remotestorage.api.php"; then
   bad "WebDAV 仍无条件关闭证书校验"

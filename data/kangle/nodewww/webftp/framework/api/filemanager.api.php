@@ -831,6 +831,7 @@ class FilemanagerApi extends API
 
 		$start = 0;
 		$end = $size - 1;
+		$is_range = false;
 
 		// Range: bytes=start-end
 		if (is_string($range) && preg_match('/bytes=(\d*)-(\d*)/', $range, $m)) {
@@ -851,14 +852,33 @@ class FilemanagerApi extends API
 				$end = $size - 1;
 			}
 
-			header('HTTP/1.1 206 Partial Content');
-			header('Content-Range: bytes ' . $start . '-' . $end . '/' . $size);
+			$is_range = true;
+		}
+
+		/* 必须先成功打开并定位文件再发 Content-Length/206：否则 fopen 失败时
+		 * 已声明的长度与实际 JSON 错误体不一致，客户端会一直等待剩余字节。 */
+		$fp = @fopen($path, 'rb');
+
+		if (!$fp) {
+			header('Content-Type: application/json; charset=utf-8');
+			exit(json_encode($this->fail('文件无法打开')));
+		}
+
+		if ($start > 0 && fseek($fp, $start) !== 0) {
+			fclose($fp);
+			header('Content-Type: application/json; charset=utf-8');
+			exit(json_encode($this->fail('文件定位失败，请重试')));
 		}
 
 		$length = $end - $start + 1;
 
 		// 文件名里的引号与换行会破坏 Content-Disposition，必须清掉
 		$safe = str_replace(array('"', "\r", "\n"), '', basename($path));
+
+		if ($is_range) {
+			header('HTTP/1.1 206 Partial Content');
+			header('Content-Range: bytes ' . $start . '-' . $end . '/' . $size);
+		}
 
 		header('Content-Type: application/octet-stream');
 		header('Content-Disposition: attachment; filename="' . $safe . '"; filename*=UTF-8\'\'' . rawurlencode(basename($path)));
@@ -871,23 +891,20 @@ class FilemanagerApi extends API
 			@session_write_close();
 		}
 
-		$fp = @fopen($path, 'rb');
-
-		if (!$fp) {
-			header('Content-Type: application/json; charset=utf-8');
-			exit(json_encode($this->fail('文件无法打开')));
-		}
-
-		if ($start > 0) {
-			fseek($fp, $start);
-		}
-
 		$sent = 0;
 
-		while ($sent < $length && !feof($fp)) {
+		while ($sent < $length) {
 			$read = min(8192, $length - $sent);
-			echo fread($fp, $read);
-			$sent += $read;
+			$buf = fread($fp, $read);
+
+			// 文件在传输中被截断/删除时 fread 会返回 false 或空串；继续按
+			// 请求长度累加会让 Content-Length 与实际输出不一致。
+			if ($buf === false || $buf === '') {
+				break;
+			}
+
+			echo $buf;
+			$sent += strlen($buf);
 			flush();
 		}
 
