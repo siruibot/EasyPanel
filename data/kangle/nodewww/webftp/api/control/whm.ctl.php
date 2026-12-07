@@ -28,11 +28,18 @@ function proxy_call($whm_package = 'core.whm', $info = null)
 	$whmCall = new WhmCall($whm_package, $whm_call);
 
 	foreach ($_REQUEST as $name => $value) {
-		if ($name == 'a' || $name == 'c') {
+		if ($name === 'a' || $name === 'c') {
 			continue;
 		}
 
-		$whmCall->addParam($name, $value);
+		/* 参数名会直接拼进发往 kangle 的表单体：请求键名可用 %26 注入
+		 * `x&whm_call=...` 这类额外参数，只放行标识符字符；数组值会让
+		 * WhmCall::buildPostData() 的 urlencode() 在 PHP 8 抛 TypeError。 */
+		if (!is_string($name) || !preg_match('/^[A-Za-z0-9_.\-]+$/', $name) || !is_scalar($value)) {
+			continue;
+		}
+
+		$whmCall->addParam($name, strval($value));
 	}
 
 	$result = $whm->call($whmCall);

@@ -692,6 +692,10 @@ if grep -Fq 'count($vhs) < 0' "$WHM_CTL" || grep -Fq 'count($products) < 0' "$WH
 else
   ok "whm.ctl 无 count(false) 写法"
 fi
+# 代理转发：请求键名可用 %26 注入额外参数，数组值会让 urlencode() 在 PHP 8 抛 TypeError
+grep -Fq '!preg_match('"'"'/^[A-Za-z0-9_.\-]+$/'"'"', $name)' "$WHM_CTL" \
+  && grep -Fq '!is_scalar($value)' "$WHM_CTL" \
+  && ok "whm proxy 转发过滤参数名与数组值" || bad "whm proxy 未过滤参数名/数组值"
 
 # ── 站点 IP 黑名单：IP/CIDR 校验与过期时间 ────────────────
 BANIP_CTL="$ROOT/data/kangle/nodewww/webftp/vhost/control/banip.ctl.php"
