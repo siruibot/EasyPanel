@@ -2690,6 +2690,13 @@ grep -A2 'public function anticcDel()' "$WEBROOT/vhost/control/anticc.ctl.php" |
   && grep -B2 'a=slaveAdd' "$WEBROOT/admin/view/default/slave/pagelist.html" | grep -Fq "type:'post'" \
   && ok "旧版配置类写操作与保留域名/辅节点增删全部强制 POST" \
   || bad "仍有旧版写操作可经 GET 触发"
+grep -A2 'public function addLocalname()' "$WEBROOT/admin/control/manynode.ctl.php" | grep -Fq '$this->require_post();' \
+  && grep -Fq "strtoupper(\$_SERVER['REQUEST_METHOD']) === 'POST'" "$WEBROOT/admin/control/manynode.ctl.php" \
+  && grep -Fq "var_export((string) \$domain, true)" "$WEBROOT/framework/api/utils.api.php" \
+  && grep -Fq "preg_match('/^[A-Za-z0-9*._-]+\$/', \$domain_name)" "$WEBROOT/admin/control/domain.ctl.php" \
+  && grep -Fq '{{$row|escape}}' "$WEBROOT/admin/view/default/domain/domainfrom.html" \
+  && ok "保留域名配置写入改用 var_export，名称入口/回显均已收敛" \
+  || bad "保留域名仍可注入配置源码或页面"
 ! grep -Eq "type:\s*'get'" "$WEBROOT/vhost/view/default/js/banip.js" \
   && ! grep -Eq "type:\s*'get'" "$WEBROOT/vhost/view/default/js/whitelist.js" \
   && ! grep -Eq "type:\s*'get'" "$WEBROOT/vhost/view/default/js/domain.js" \

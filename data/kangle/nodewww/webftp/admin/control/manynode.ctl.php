@@ -83,7 +83,16 @@ class ManynodeControl extends control
 	 */
 	public function addLocalname()
 	{
-		if (daocall('setting', 'add', array('local_cdn_name', $_REQUEST['local_cdn_name']))) {
+		$this->require_post();
+		$name = trim((isset($_REQUEST['local_cdn_name']) && is_scalar($_REQUEST['local_cdn_name'])) ? strval($_REQUEST['local_cdn_name']) : '');
+		// 名称会写入设置并回显到页面，收敛掉引号/尖括号等可闭合 HTML 上下文的字符。
+		$name = filterParam(ep_strip_html_chars($name), 'param');
+
+		if ($name === '') {
+			exit('主节点名称不能为空');
+		}
+
+		if (daocall('setting', 'add', array('local_cdn_name', $name))) {
 			return $this->addFrom();
 		}
 
@@ -219,12 +228,18 @@ class ManynodeControl extends control
 	 */
 	public function pageList()
 	{
-		if (isset($_REQUEST['local_cdn_name']) && is_scalar($_REQUEST['local_cdn_name']) && trim($_REQUEST['local_cdn_name']) !== '') {
-			// 原实现忽略写入结果：数据库异常时页面照常渲染列表，看起来已保存，
-			// 实际 local_cdn_name 仍是旧值，后续 add() 的「是否已设置主节点」判断
-			// 与同步标识都基于旧名称。
-			if (!daocall('setting', 'add', array('local_cdn_name', trim((isset($_REQUEST['local_cdn_name']) && is_scalar($_REQUEST['local_cdn_name'])) ? strval($_REQUEST['local_cdn_name']) : '')))) {
-				$this->_tpl->assign('msg', '主节点名称保存失败（数据库写入异常），设置未生效。');
+		// 兼容历史表单：仅 POST 时才允许写入设置，GET 打开列表页不得改配置。
+		if (isset($_SERVER['REQUEST_METHOD']) && strtoupper($_SERVER['REQUEST_METHOD']) === 'POST') {
+			$name = trim((isset($_REQUEST['local_cdn_name']) && is_scalar($_REQUEST['local_cdn_name'])) ? strval($_REQUEST['local_cdn_name']) : '');
+			$name = filterParam(ep_strip_html_chars($name), 'param');
+
+			if ($name !== '') {
+				// 原实现忽略写入结果：数据库异常时页面照常渲染列表，看起来已保存，
+				// 实际 local_cdn_name 仍是旧值，后续 add() 的「是否已设置主节点」判断
+				// 与同步标识都基于旧名称。
+				if (!daocall('setting', 'add', array('local_cdn_name', $name))) {
+					$this->_tpl->assign('msg', '主节点名称保存失败（数据库写入异常），设置未生效。');
+				}
 			}
 		}
 

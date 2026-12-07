@@ -55,6 +55,12 @@
   伪静态 / 限速 / WebWAF 开关共 32 个动作补 `require_post()`。前端对应入口同步改为 POST
   （保留域名删除改原生表单，辅节点添加与 AntiCC 删除由 GET 改 POST）；
   `index.phpset` 的版本切换分支同样要求 POST，仅查看页面仍允许 GET。
+- 保留域名配置写入代码注入：`utils.api.php::writeDomainConfig()` 原先把域名直接拼进生成的
+  PHP 源码（`'<域名>',`），域名含 `');` 即可写入任意代码并在下次加载时执行；改用
+  `var_export()`。`domainAdd` / `domainDel` 增加 `^[A-Za-z0-9*._-]+$` 校验，页面回显改用
+  `|escape`，同时杜绝存储型 XSS。
+- `manynode.addLocalname` 补 `require_post()` 并收敛名称字符；`pageList` 对
+  `local_cdn_name` 的写入仅允许 POST，避免 GET 打开列表页即修改配置。
 - 站点端（vhost）文件与备份写操作：`vhost/control/webftp.ctl.php` 的
   editsave/upsave/readonly/rm/mkdir/copy/cut/rename/parse/compress/decompress/fileaccess/syncaccess
   与 `vhost/control/shell.ctl.php` 的 wget/mysqldumpout/remotemysqldumpin/mysqldumpin/bakupweb/restoreweb

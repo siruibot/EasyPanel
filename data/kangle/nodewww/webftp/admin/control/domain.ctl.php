@@ -45,6 +45,12 @@ class DomainControl extends Control
 		// trim() 参数加 is_scalar 守卫：PHP 8 下 $_* 可能为数组，trim(array) 抛 TypeError，未定义或数组时降级为空串。
 		$domain_name = trim((isset($_REQUEST['domain_name']) && is_scalar($_REQUEST['domain_name'])) ? strval($_REQUEST['domain_name']) : '');
 
+		// 保留域名按原样写入 PHP 配置文件并参与页面回显：只接受域名允许的字符，
+		// 从入口排除引号/尖括号/反斜杠等可闭合字符串或 HTML 上下文的字符。
+		if ($domain_name === '' || !preg_match('/^[A-Za-z0-9*._-]+$/', $domain_name)) {
+			exit('域名格式不正确');
+		}
+
 		if (is_array($GLOBALS['reserv_domain'])) {
 			$GLOBALS['reserv_domain'][] = $domain_name;
 		}
@@ -61,6 +67,10 @@ class DomainControl extends Control
 	{
 		$this->require_post();
 		$del_domain_name = trim((isset($_REQUEST['domain_name']) && is_scalar($_REQUEST['domain_name'])) ? strval($_REQUEST['domain_name']) : '');
+
+		if ($del_domain_name === '' || !preg_match('/^[A-Za-z0-9*._-]+$/', $del_domain_name)) {
+			exit('域名格式不正确');
+		}
 
 		if (!$this->persistDomains(array_unique($GLOBALS['reserv_domain']), $del_domain_name)) {
 			exit('保存保留域名失败：配置文件不可写或磁盘空间不足');

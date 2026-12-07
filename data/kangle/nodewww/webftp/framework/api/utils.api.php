@@ -474,14 +474,17 @@ class UtilsAPI extends API
 		$str .= '$GLOBALS[\'reserv_domain\'] = array(';
 
 		foreach ($domain_array as $domain) {
-			if ($del_domain != null) {
-				if ($domain != $del_domain) {
-					$str .= '\'' . $domain . '\',';
-				}
+			if (!is_scalar($domain)) {
+				continue;
 			}
-			else {
-				$str .= '\'' . $domain . '\',';
+
+			if ($del_domain != null && $domain == $del_domain) {
+				continue;
 			}
+
+			// var_export 负责转义单引号/反斜杠：原实现直接拼进 PHP 源码，
+			// 域名含 `');` 即可写入任意代码，下次加载配置时执行。
+			$str .= var_export((string) $domain, true) . ',';
 		}
 
 		$str .= ');';
