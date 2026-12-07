@@ -48,6 +48,34 @@ class MysqlDbProduct extends DbProduct
 		return $this->query($sqls);
 	}
 
+	/**
+	 * 标识符（库名/用户名）转义：用反引号包裹并把内部反引号翻倍。
+	 * 标识符无法用预处理参数替代，必须在这里收敛，避免变量直接拼进 SQL 结构。
+	 */
+	private function quoteIdent($name)
+	{
+		return '`' . str_replace('`', '``', (string) $name) . '`';
+	}
+
+	/**
+	 * 字符串字面量转义：优先交给 PDO::quote()（按当前连接字符集转义），
+	 * 连接不可用时回退到「反斜杠 + 单引号」双转义，保证 SET PASSWORD 等
+	 * 无法使用预处理语句的位置也不会被引号闭合注入。
+	 */
+	private function quoteStr($value)
+	{
+		$value = (string) $value;
+
+		if ($this->pdo) {
+			$quoted = $this->pdo->quote($value);
+			if ($quoted !== false) {
+				return $quoted;
+			}
+		}
+
+		return '\'' . str_replace(array('\\', '\''), array('\\\\', '\'\''), $value) . '\'';
+	}
+
 	public function remove($uid)
 	{
 		$user = $uid;
@@ -55,7 +83,10 @@ class MysqlDbProduct extends DbProduct
 			return false;
 		}
 
-		$sqls = array('DROP USER `' . $user . '`@\'%\'', 'DROP DATABASE `' . $user . '`');
+		$sqls = array(
+			'DROP USER ' . $this->quoteStr($user) . '@' . $this->quoteStr('%'),
+			'DROP DATABASE ' . $this->quoteIdent($user)
+		);
 		return $this->query($sqls);
 	}
 
@@ -66,7 +97,10 @@ class MysqlDbProduct extends DbProduct
 			return false;
 		}
 
-		return $this->query(array('SET PASSWORD FOR \'' . $user . '\'@\'%\' = PASSWORD( \'' . $passwd . '\' )'));
+		return $this->query(array(
+			'SET PASSWORD FOR ' . $this->quoteStr($user) . '@' . $this->quoteStr('%')
+			. ' = PASSWORD( ' . $this->quoteStr($passwd) . ' )'
+		));
 	}
 
 	/**
@@ -91,9 +125,11 @@ class MysqlDbProduct extends DbProduct
 		}
 
 		$sqls = array(
-			"CREATE DATABASE IF NOT EXISTS `" . $dbName . "`",
-			"CREATE USER IF NOT EXISTS '" . $pmaUser . "'@'%' IDENTIFIED BY '" . $pmaPass . "'",
-			"GRANT ALL PRIVILEGES ON `" . $dbName . "`.* TO '" . $pmaUser . "'@'%'",
+			'CREATE DATABASE IF NOT EXISTS ' . $this->quoteIdent($dbName),
+			'CREATE USER IF NOT EXISTS ' . $this->quoteStr($pmaUser) . '@' . $this->quoteStr('%')
+				. ' IDENTIFIED BY ' . $this->quoteStr($pmaPass),
+			'GRANT ALL PRIVILEGES ON ' . $this->quoteIdent($dbName) . '.* TO '
+				. $this->quoteStr($pmaUser) . '@' . $this->quoteStr('%'),
 			'FLUSH PRIVILEGES',
 		);
 		return $this->query($sqls);
@@ -106,7 +142,7 @@ class MysqlDbProduct extends DbProduct
 			return false;
 		}
 
-		$sql = 'SELECT sum(Data_length ) + sum( Index_length ) FROM information_schema.`TABLES` WHERE TABLE_SCHEMA = \'' . $user . '\'';
+		$sql = 'SELECT sum(Data_length ) + sum( Index_length ) FROM information_schema.`TABLES` WHERE TABLE_SCHEMA = ' . $this->quoteStr($user);
 		$result = $this->pdo->query($sql);
 
 		if (!$result) {
@@ -139,7 +175,7 @@ class MysqlDbProduct extends DbProduct
 
 	public function dumpOutPassword($user)
 	{
-		$sql = 'SELECT Password FROM user WHERE User=\'' . $user . '\' LIMIT 1';
+		$sql = 'SELECT Password FROM user WHERE User=' . $this->quoteStr($user) . ' LIMIT 1';
 		$this->pdo->exec('USE mysql');
 		$result = $this->pdo->query($sql);
 		$ret = $result->fetch(PDO::FETCH_ASSOC);
@@ -152,7 +188,10 @@ class MysqlDbProduct extends DbProduct
 			return false;
 		}
 
-		return $this->query(array('SET PASSWORD FOR \'' . $user . '\'@\'%\' = \'' . $passwd . '\''));
+		return $this->query(array(
+			'SET PASSWORD FOR ' . $this->quoteStr($user) . '@' . $this->quoteStr('%')
+			. ' = ' . $this->quoteStr($passwd)
+		));
 	}
 
 	public function getAllUsed()

@@ -466,6 +466,31 @@ class PhpsetControl extends Control
 		return $vhost;
 	}
 
+	/**
+	 * 目标站点必须等于当前登录站点。
+	 *
+	 * 本控制器的所有写操作只认会话里的 vhost，绝不从请求参数取站点。这里仍显式
+	 * 拒绝任何提交了 vhost/site 且与当前站点不一致的请求：既挡住越权访问其它
+	 * 站点，也防止后续有人把「取站点」改成请求参数时悄悄引入提权。
+	 */
+	private function assertTargetIsSelf()
+	{
+		$current = $this->currentVhost();
+
+		foreach(array('vhost', 'site') as $key){
+			if(isset($_REQUEST[$key]) && is_scalar($_REQUEST[$key])
+				&& strval($_REQUEST[$key]) !== '' && strval($_REQUEST[$key]) !== $current){
+				exit('无权操作其他站点');
+			}
+		}
+
+		if($current !== getRole('vhost')){
+			exit('无权操作其他站点');
+		}
+
+		return $current;
+	}
+
 	private function parse_php_ini()
 	{
 		$vhost = $this->currentVhost();
@@ -506,11 +531,19 @@ class PhpsetControl extends Control
 
 	public function change()
 	{
-		$vhost = $this->currentVhost();
+		$this->require_post();
+		$vhost = $this->assertTargetIsSelf();
 		$versions = modcall('php', 'php_get_version');
 		// trim() 参数加 is_scalar 守卫：PHP 8 下 $_* 可能为数组，trim(array) 抛 TypeError，未定义或数组时降级为空串。
 		$v = trim((isset($_REQUEST['v']) && is_scalar($_REQUEST['v'])) ? strval($_REQUEST['v']) : '');
-		if(empty($v) || !array_key_exists($v, $versions))exit('参数错误');
+
+		/* 目标版本必须是「该站点可选且已安装」的版本：
+		 *  - 严格限制为 php<数字>，避免异常值流入容器名 / ini 目录拼接；
+		 *  - 必须存在于 php_get_version()（本机已安装版本）中，不能提交任意字符串。 */
+		if($v === '' || !preg_match('/^php[0-9]{2,3}$/', $v)
+			|| !is_array($versions) || !array_key_exists($v, $versions)){
+			exit('参数错误');
+		}
 
 		// 先切换版本再清理旧 ini：原实现先 @unlink 且不看结果，updateInfo 失败时
 		// 站点配置已经丢了；unlink 失败（目录只读 / 文件被占用）时旧版本的
@@ -539,10 +572,20 @@ class PhpsetControl extends Control
 
 	public function edit()
 	{
-		$ext = $_POST['ext'];
-		$config = $_POST['config'];
-		if($ext && !is_array($ext) || !is_array($config)) exit('参数不能为空');
-		$vhost = $this->currentVhost();
+		$this->require_post();
+		$vhost = $this->assertTargetIsSelf();
+
+		/* 当前站点的 PHP 版本必须来自本机已安装列表：
+		 * moduleversion 可能是历史遗留值（版本已被卸载），继续按它去写 phpXX
+		 * 目录或重启 phpfpm-phpXX 会对不存在的运行时做操作。 */
+		$versions = modcall('php', 'php_get_version');
+		if(!is_array($versions) || !isset($versions[$this->php_name])){
+			exit('当前站点的 PHP 版本未安装或无效，请先切换版本');
+		}
+
+		$ext = isset($_POST['ext']) ? $_POST['ext'] : array();
+		$config = isset($_POST['config']) ? $_POST['config'] : array();
+		if(($ext && !is_array($ext)) || !is_array($config)) exit('参数不能为空');
 		$ini_file = $this->ini_dir.'/php-'.$vhost.'.ini';
 
 		list($extlist, $configlist) = $this->parse_php_ini();
@@ -658,7 +701,7 @@ class PhpsetControl extends Control
 	public function reset()
 	{
 		$this->require_post();
-		$vhost = $this->currentVhost();
+		$vhost = $this->assertTargetIsSelf();
 		$ini_file = $this->ini_dir.'/php-'.$vhost.'.ini';
 
 		// 删除失败会让站点继续沿用旧的自定义参数，不能仍提示「重置成功」。

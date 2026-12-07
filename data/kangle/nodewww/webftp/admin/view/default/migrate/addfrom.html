@@ -201,7 +201,7 @@ function all_check()
       <div>{{$scr}}</div>
       <div style="display:flex;flex-wrap:wrap;gap:8px 16px;margin-bottom:16px;">
         {{foreach from=$vhs item=row}}
-        <label class="checkbox-inline"><input name='vh' type='checkbox' value="{{$row}}">{{$row}}</label>
+        <label class="checkbox-inline"><input name='vh' type='checkbox' value="{{$row|escape}}">{{$row|escape}}</label>
         {{/foreach}}
       </div>
       <div style="margin-bottom:12px;">

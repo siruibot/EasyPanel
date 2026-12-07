@@ -157,15 +157,33 @@ class Flow
 	 */
 	public function addFlow($table, $name, $t, $flow, $flow_cache = 0)
 	{
-		$sql = 'UPDATE ' . $table . ' SET flow=flow+' . $flow . ',flow_cache=flow_cache+' . $flow_cache . ' WHERE name=\'' . $name . '\' AND t=\'' . $t . '\'';
-		$result = $this->pdo->exec($sql);
+		// 表名是 SQL 结构的一部分，不能参数化，必须白名单；其余值全部走预处理。
+		static $tables = array('flow_hour' => true, 'flow_day' => true, 'flow_month' => true);
+		$table = (string) $table;
 
-		if (!$result) {
-			$sql = 'INSERT INTO ' . $table . ' (name,t,flow,flow_cache) VALUES (\'' . $name . '\',\'' . $t . '\',' . $flow . ',' . $flow_cache . ')';
-			return $this->pdo->exec($sql);
+		if (!isset($tables[$table])) {
+			return false;
 		}
 
-		return $result;
+		$flow = intval($flow);
+		$flow_cache = intval($flow_cache);
+
+		$st = $this->pdo->prepare('UPDATE ' . $table . ' SET flow=flow+?,flow_cache=flow_cache+? WHERE name=? AND t=?');
+		if ($st === false) {
+			return false;
+		}
+		$st->execute(array($flow, $flow_cache, (string) $name, (string) $t));
+
+		if ($st->rowCount() > 0) {
+			return true;
+		}
+
+		$st = $this->pdo->prepare('INSERT INTO ' . $table . ' (name,t,flow,flow_cache) VALUES (?,?,?,?)');
+		if ($st === false) {
+			return false;
+		}
+
+		return $st->execute(array((string) $name, (string) $t, $flow, $flow_cache));
 	}
 
 	private function init()

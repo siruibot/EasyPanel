@@ -16,25 +16,25 @@ function migrate(val)
           <div class="form-group">
             <label>源服务器IP</label>
     <div class="controls">
-    <input name="migrate_host" type="text" value="{{$session.migrate_host}}" >
+    <input name="migrate_host" type="text" value="{{$session.migrate_host|escape}}" >
   </div>
   </div>
           <div class="form-group">
             <label>源服务器端口</label>
     <div class="controls">
-    <input name="migrate_port" type="text" value="{{$session.migrate_port}}" >
+    <input name="migrate_port" type="text" value="{{$session.migrate_port|escape}}" >
   </div>
   </div>
           <div class="form-group">
             <label>源服务器安全码</label>
     <div class="controls">
-    <input name="migrate_skey" type="text" value="{{$session.migrate_skey}}" >
+    <input name="migrate_skey" type="text" value="{{$session.migrate_skey|escape}}" >
   </div>
   </div>
           <div class="form-group">
             <label>虚拟主机前缀</label>
     <div class="controls">
-    <input name="migrate_prefix" type="text" value="{{$session.migrate_prefix}}" >
+    <input name="migrate_prefix" type="text" value="{{$session.migrate_prefix|escape}}" >
   </div>
   </div>
         </div>

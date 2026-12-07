@@ -16,17 +16,17 @@
           <tbody>
           {{if $docker.success}}
           {{foreach item=c from=$docker.list}}
-            <tr data-id="{{$c.id}}">
-              <td>{{$c.name}}</td>
-              <td>{{$c.image}}</td>
-              <td>{{$c.status}}</td>
-              <td>{{$c.created}}</td>
+            <tr data-id="{{$c.id|escape}}">
+              <td>{{$c.name|escape}}</td>
+              <td>{{$c.image|escape}}</td>
+              <td>{{$c.status|escape}}</td>
+              <td>{{$c.created|escape}}</td>
               <td>
                 {{if $c.state == 'running'}}
-                  <button class="btn btn-sm btn-warning act-stop" data-id="{{$c.id}}" data-name="{{$c.name}}">停止</button>
-                  <button class="btn btn-sm act-restart" data-id="{{$c.id}}" data-name="{{$c.name}}">重启</button>
+                  <button class="btn btn-sm btn-warning act-stop" data-id="{{$c.id|escape}}" data-name="{{$c.name|escape}}">停止</button>
+                  <button class="btn btn-sm act-restart" data-id="{{$c.id|escape}}" data-name="{{$c.name|escape}}">重启</button>
                 {{else}}
-                  <button class="btn btn-sm btn-success act-start" data-id="{{$c.id}}" data-name="{{$c.name}}">启动</button>
+                  <button class="btn btn-sm btn-success act-start" data-id="{{$c.id|escape}}" data-name="{{$c.name|escape}}">启动</button>
                 {{/if}}
               </td>
             </tr>

@@ -50,6 +50,13 @@ class VhostinfoDAO extends DAO
 
 	public function selectExpireDomain($table, $field)
 	{
+		// $table / $field 会直接拼进 SQL 结构，必须白名单校验（当前唯一调用方传的是
+		// 字面量 'vhost'、'name'；这里收口，防止未来把外部输入透传进来）。
+		if (!preg_match('/^[A-Za-z0-9_]+$/', (string) $table)
+			|| !preg_match('/^[A-Za-z0-9_]+$/', (string) $field)) {
+			return false;
+		}
+
 		$sql = 'SELECT DISTINCT ' . $this->_TABLE . '.' . 'vhost as vhost from ' . $this->_TABLE . ' left join ' . $table . ' on ';
 		$sql .= $this->_TABLE . '.vhost=' . $table . '.' . $field . ' where ' . $table . '.' . $field . ' is null';
 		$ret = $this->executex($sql, 'rows');

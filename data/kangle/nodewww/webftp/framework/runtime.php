@@ -823,6 +823,128 @@ function ep_phpmyadmin_available()
 	return $available;
 }
 
+/**
+ * 机器对机器 API 是否强制 HTTPS（S-API-01）。
+ *
+ * 默认关闭：面板与节点之间目前仍可能通过内网 HTTP 直连，贸然强制会中断同步。
+ * 部署了 TLS 终结（或节点间走 HTTPS）后，在 kangle 容器设置环境变量
+ * EP_API_REQUIRE_HTTPS=1 即可让 api/index.php 拒绝所有明文请求。
+ *
+ * @return bool
+ */
+function ep_api_https_required()
+{
+	static $required = null;
+
+	if ($required !== null) {
+		return $required;
+	}
+
+	// PHP-FPM 默认 clear_env=1 会清掉容器环境变量，故再兜底读 $_SERVER / $_ENV。
+	$v = getenv('EP_API_REQUIRE_HTTPS');
+
+	if ($v === false && isset($_SERVER['EP_API_REQUIRE_HTTPS'])) {
+		$v = $_SERVER['EP_API_REQUIRE_HTTPS'];
+	}
+
+	if ($v === false && isset($_ENV['EP_API_REQUIRE_HTTPS'])) {
+		$v = $_ENV['EP_API_REQUIRE_HTTPS'];
+	}
+
+	$required = ($v === '1' || strtolower((string) $v) === 'true');
+
+	return $required;
+}
+
+/**
+ * 当前请求是否经由 HTTPS（含直接在 443 端口终结 TLS 的情况）。
+ *
+ * 不信任 X-Forwarded-Proto：该头可被客户端伪造，只有在反向代理已被显式
+ * 配置为覆盖时才有意义，不能作为安全判据。
+ *
+ * @return bool
+ */
+function ep_api_is_https()
+{
+	if (!empty($_SERVER['HTTPS']) && strtolower(strval($_SERVER['HTTPS'])) !== 'off') {
+		return true;
+	}
+
+	if (isset($_SERVER['SERVER_PORT']) && intval($_SERVER['SERVER_PORT']) === 443) {
+		return true;
+	}
+
+	return false;
+}
+
+/**
+ * API 请求防重放：同一随机串（请求 ID）在有效期内只能消费一次。
+ *
+ * @param string $nonce 请求 ID（参与签名的 r）
+ * @param int    $ttl   保留窗口（秒），应不小于时间戳窗口
+ * @return bool true = 已使用过（重放，应拒绝）；false = 首次出现
+ */
+function ep_api_nonce_consume($nonce, $ttl = 600)
+{
+	static $seen = array();
+
+	$nonce = (string) $nonce;
+
+	// 空请求 ID 无法区分重放，按「已消费」处理，由调用方拒绝。
+	if ($nonce === '') {
+		return true;
+	}
+
+	if (isset($seen[$nonce])) {
+		return true;
+	}
+
+	$seen[$nonce] = true;
+
+	$base = isset($GLOBALS['safe_dir']) ? rtrim($GLOBALS['safe_dir'], '/\\') : '';
+
+	// 缓存目录不可用时无法持久化判重；不因此拒绝合法请求（可用性优先），
+	// 但时间戳窗口仍然生效，可把重放限制在 5 分钟以内。
+	if ($base === '') {
+		return false;
+	}
+
+	$dir = $base . '/.ep-cache/api-nonce';
+
+	if (!is_dir($dir) && !@mkdir($dir, 0700, true) && !is_dir($dir)) {
+		return false;
+	}
+
+	@chmod($dir, 0700);
+
+	$file = $dir . '/' . hash('sha256', $nonce);
+	$now = time();
+
+	if (is_file($file) && ($now - intval(@filemtime($file))) < $ttl) {
+		return true;
+	}
+
+	@touch($file);
+	@chmod($file, 0600);
+
+	// 低频清理，避免判重目录无限增长。
+	if (($now % 17) === 0) {
+		$files = @glob($dir . '/*');
+
+		if (is_array($files)) {
+			foreach ($files as $f) {
+				$m = @filemtime($f);
+
+				if ($m !== false && ($now - $m) > $ttl) {
+					@unlink($f);
+				}
+			}
+		}
+	}
+
+	return false;
+}
+
 function ep_request_host()
 {
 	$host = isset($_SERVER['HTTP_HOST']) ? $_SERVER['HTTP_HOST']
@@ -1250,9 +1372,9 @@ function csrf_enforce_level($c, $a)
 			'move'        => CSRF_REAUTH_NONE,  // 写站点根
 			'chmod'       => CSRF_REAUTH_NONE,  // 写站点根
 			'compress'    => CSRF_REAUTH_NONE,  // 触发 7z 子进程
-			'delete'      => CSRF_REAUTH_GRACE, // 不可逆删除
-			'batchDelete' => CSRF_REAUTH_GRACE, // 不可逆批量删除
-			'extract'     => CSRF_REAUTH_GRACE, // 解压可覆盖既有文件
+			'delete'      => CSRF_REAUTH_STRICT, // 不可逆删除（前端已接入口令弹层）
+			'batchDelete' => CSRF_REAUTH_STRICT, // 不可逆批量删除（前端已接入口令弹层）
+			'extract'     => CSRF_REAUTH_STRICT, // 解压可覆盖既有文件（前端已接入口令弹层）
 		),
 		'session' => array(
 			'login'          => CSRF_REAUTH_NONE,   // 防登录 CSRF（攻击者以自己账号劫持管理员会话）
@@ -1547,7 +1669,8 @@ function csrf_guard()
 	 * 3) 机器对机器通道（webftp/api/index.php、webftp/api/da.php）跳过。
 	 *
 	 * 为什么：这两个入口在 dispatch 之前就由 verificationSkey() 做了
-	 * md5(action + skey + random) 签名校验（共享密钥 HMAC 的等价物），
+	 * md5(action + skey + r) 签名校验（共享密钥 HMAC 的等价物），
+	 * r 内嵌 10 位时间戳并做 5 分钟窗口 + 一次性判重（防重放），
 	 * 其认证强度高于浏览器 CSRF token；它们是 kangle ↔ 面板的服务端通道，
 	 * 既没有浏览器环境，也不存在可被第三方页面借用的会话凭据。
 	 * 对它们加 CSRF 没有安全收益，却会被 kangle 自身的同步流量刷满审计表。

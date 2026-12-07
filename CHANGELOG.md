@@ -17,6 +17,36 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
+- 越权 / GET 型 CSRF：`vhost/control/phpset.ctl.php` 的 `change()`、`edit()` 原未强制 POST，
+  且只校验「已登录任意站点」；任何站点账号都能通过 GET 链接触发 PHP 版本切换与扩展开关。
+  现改为 `require_post()`，新增 `assertTargetIsSelf()`（提交的 `vhost`/`site` 必须等于会话站点，
+  否则拒绝），并收紧版本白名单：`change()` 只接受 `php<数字>` 且必须在本机已安装列表中，
+  `edit()` 要求当前站点配置的版本仍存在，避免对已卸载版本写入容器目录 / 重启不存在的容器。
+- 文件与容器写操作：`admin/control/filemanager.ctl.php` 的 11 个写操作
+  （writeFile/upload/mkdir/rename/copy/move/delete/batchDelete/chmod/compress/extract）与
+  `admin/control/docker.ctl.php` 的 start/stop/restart 均补 `require_post()`，堵住
+  `<img src="…&a=delete…">` 这类 GET 触发；filemanager 的 `delete`/`batchDelete`/`extract`
+  由 `CSRF_REAUTH_GRACE` 升为 `CSRF_REAUTH_STRICT`，并在 `filemanager/utils.js` 接入
+  `epReauthPost()` 口令弹层，真正拦截而不是只做标记。
+- SQL 注入面：`framework/lib/mysqlDbProduct.lib.php` 的 `SET PASSWORD`、`DROP USER`、
+  `GRANT` 等语句原先把用户名/密码/库名直接拼入 SQL；新增 `quoteStr()`（优先
+  `PDO::quote()`）与 `quoteIdent()`（反引号翻倍），所有字符串字面量与标识符统一转义。
+  `framework/lib/flow.lib.php` 的 `addFlow()` 改为表名白名单 + PDO 预处理；
+  `vhostinfo.dao::selectExpireDomain()` 对动态表名/字段名做白名单，`certtask.dao`
+  的任务 ID 统一 `intval()`。
+- API 重放：`api/index.php`、`api/control/migrate.ctl.php` 的签名校验要求请求 ID `r`
+  为「10 位 Unix 时间戳 + 随机串」，时间戳参与签名并限制 5 分钟窗口，成功后用
+  `ep_api_nonce_consume()` 做一次性判重；`whm.lib.php` 的 `r` 同步改为时间戳前缀。
+  新增 `EP_API_REQUIRE_HTTPS=1`（compose 已透传），开启后 API 与节点间同步只走 HTTPS。
+  注意：节点间迁移需两端均升级到本版本（旧版 `r` 无时间戳，会被拒绝）。
+- 存储型 XSS（失败原因）：`health/list.html` 的节点名/失败原因/详情，
+  `acmessl/dnsconfig.html` 的域名/最近错误/服务商/CA，`acmessl/list.html` 的证书域名/服务器/时间，
+  `docker/list.html` 的容器名/镜像/状态，以及 `migrate`、`install` 的 `value` 属性
+  统一按 HTML 上下文 `|escape`。
+- 3313 / phpMyAdmin：仓库实际自带 `data/kangle/nodewww/dbadmin` 组件（此前误查
+  `data/dbadmin`）；`install.sh`、`lib/security.sh` 已按该文件存在与否条件输出地址/放行端口，
+  `ep_phpmyadmin_available()` 使用同一路径判定，compose 的 3313 为 full 模式真实服务，
+  无需再暴露不存在的入口。
 - 存储型 XSS：`admin/view/default` 与 `vhost/view/default` 下 30+ 个列表/详情模板，
   数据库中的自由文本字段（DNS 记录值、健康探测错误、白名单/黑名单 URL、证书 SAN/备注、
   站点目录、SSI 规则、错误页、MIME、Rewrite、PHP 设置说明、主机名、用户名、FTP 文件名等）

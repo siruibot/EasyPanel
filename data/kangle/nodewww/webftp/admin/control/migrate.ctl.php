@@ -291,7 +291,9 @@ class MigrateControl extends Control
 
 		load_lib('pub:whm');
 		$call = new WhmCall('api/', 'migrate_down');
-		$url = 'http://' . $this->migrate_host . ':'.$this->migrate_port.'/' . $call->buildEpanelUrl($this->migrate_skey);
+		// 开启 EP_API_REQUIRE_HTTPS 后，节点间迁移也必须走 TLS，避免签名请求被中间人截获。
+		$scheme = (function_exists('ep_api_https_required') && ep_api_https_required()) ? 'https' : 'http';
+		$url = $scheme . '://' . $this->migrate_host . ':'.$this->migrate_port.'/' . $call->buildEpanelUrl($this->migrate_skey);
 		$url .= '&f=' . rawurlencode($vh . $file_ext);
 		$vh_info = daocall('vhost', 'getVhost', array($this->setting['migrate_prefix'] . $vh));
 

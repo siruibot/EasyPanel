@@ -69,11 +69,11 @@ function epRenew(domain, btn) {
           <tbody>
             {{foreach from=$certs item=cert}}
             <tr>
-              <td><strong>{{$cert.domain}}</strong></td>
+              <td><strong>{{$cert.domain|escape}}</strong></td>
               <td>{{if $cert.is_wildcard}}<span class="badge">泛域名</span>{{else}}单域名{{/if}}</td>
-              <td>{{$cert.server}}</td>
-              <td>{{$cert.Le_CertCreateTimeStr}}</td>
-              <td>{{$cert.Le_NextRenewTimeStr}}</td>
+              <td>{{$cert.server|escape}}</td>
+              <td>{{$cert.Le_CertCreateTimeStr|escape}}</td>
+              <td>{{$cert.Le_NextRenewTimeStr|escape}}</td>
               <td>
                 <div class="ep-flex ep-gap-2 ep-flex-wrap">
                   <a href="javascript:void(0)" class="btn btn-sm" onclick="epRenew('{{$cert.domain|escape:'javascript'}}', this)"><i data-lucide="refresh-cw"></i> 续签</a>

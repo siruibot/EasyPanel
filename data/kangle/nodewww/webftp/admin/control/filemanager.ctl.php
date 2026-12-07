@@ -58,6 +58,7 @@ class FilemanagerControl extends Control
 	 */
 	public function writeFile()
 	{
+		$this->require_post();
 		$dir = isset($_REQUEST['dir']) ? trim((isset($_REQUEST['dir']) && is_scalar($_REQUEST['dir'])) ? strval($_REQUEST['dir']) : '') : '/';
 		$name = isset($_REQUEST['name']) ? trim((isset($_REQUEST['name']) && is_scalar($_REQUEST['name'])) ? strval($_REQUEST['name']) : '') : '';
 		$content = isset($_REQUEST['content']) ? $_REQUEST['content'] : '';
@@ -70,6 +71,7 @@ class FilemanagerControl extends Control
 	 */
 	public function upload()
 	{
+		$this->require_post();
 		$dir = isset($_REQUEST['dir']) ? trim((isset($_REQUEST['dir']) && is_scalar($_REQUEST['dir'])) ? strval($_REQUEST['dir']) : '') : '/';
 		$name = isset($_REQUEST['name']) ? trim((isset($_REQUEST['name']) && is_scalar($_REQUEST['name'])) ? strval($_REQUEST['name']) : '') : '';
 		$chunkIndex = isset($_REQUEST['chunk']) ? intval($_REQUEST['chunk']) : 0;
@@ -83,6 +85,7 @@ class FilemanagerControl extends Control
 	 */
 	public function mkdir()
 	{
+		$this->require_post();
 		$dir = isset($_REQUEST['dir']) ? trim((isset($_REQUEST['dir']) && is_scalar($_REQUEST['dir'])) ? strval($_REQUEST['dir']) : '') : '/';
 		$name = isset($_REQUEST['name']) ? trim((isset($_REQUEST['name']) && is_scalar($_REQUEST['name'])) ? strval($_REQUEST['name']) : '') : '';
 		$r = apicall('filemanager', 'mkdir', array($dir, $name));
@@ -94,6 +97,7 @@ class FilemanagerControl extends Control
 	 */
 	public function rename()
 	{
+		$this->require_post();
 		$dir = isset($_REQUEST['dir']) ? trim((isset($_REQUEST['dir']) && is_scalar($_REQUEST['dir'])) ? strval($_REQUEST['dir']) : '') : '/';
 		$src = isset($_REQUEST['src']) ? trim((isset($_REQUEST['src']) && is_scalar($_REQUEST['src'])) ? strval($_REQUEST['src']) : '') : '';
 		$dst = isset($_REQUEST['dst']) ? trim((isset($_REQUEST['dst']) && is_scalar($_REQUEST['dst'])) ? strval($_REQUEST['dst']) : '') : '';
@@ -106,6 +110,7 @@ class FilemanagerControl extends Control
 	 */
 	public function copy()
 	{
+		$this->require_post();
 		$dir = isset($_REQUEST['dir']) ? trim((isset($_REQUEST['dir']) && is_scalar($_REQUEST['dir'])) ? strval($_REQUEST['dir']) : '') : '/';
 		$src = isset($_REQUEST['src']) ? trim((isset($_REQUEST['src']) && is_scalar($_REQUEST['src'])) ? strval($_REQUEST['src']) : '') : '';
 		$dst = isset($_REQUEST['dst']) ? trim((isset($_REQUEST['dst']) && is_scalar($_REQUEST['dst'])) ? strval($_REQUEST['dst']) : '') : '';
@@ -118,6 +123,7 @@ class FilemanagerControl extends Control
 	 */
 	public function move()
 	{
+		$this->require_post();
 		$dir = isset($_REQUEST['dir']) ? trim((isset($_REQUEST['dir']) && is_scalar($_REQUEST['dir'])) ? strval($_REQUEST['dir']) : '') : '/';
 		$src = isset($_REQUEST['src']) ? trim((isset($_REQUEST['src']) && is_scalar($_REQUEST['src'])) ? strval($_REQUEST['src']) : '') : '';
 		$dst = isset($_REQUEST['dst']) ? trim((isset($_REQUEST['dst']) && is_scalar($_REQUEST['dst'])) ? strval($_REQUEST['dst']) : '') : '';
@@ -130,6 +136,7 @@ class FilemanagerControl extends Control
 	 */
 	public function delete()
 	{
+		$this->require_post();
 		$dir = isset($_REQUEST['dir']) ? trim((isset($_REQUEST['dir']) && is_scalar($_REQUEST['dir'])) ? strval($_REQUEST['dir']) : '') : '/';
 		$name = isset($_REQUEST['name']) ? trim((isset($_REQUEST['name']) && is_scalar($_REQUEST['name'])) ? strval($_REQUEST['name']) : '') : '';
 		$r = apicall('filemanager', 'delete', array($dir, $name));
@@ -141,6 +148,7 @@ class FilemanagerControl extends Control
 	 */
 	public function batchDelete()
 	{
+		$this->require_post();
 		$dir = isset($_REQUEST['dir']) ? trim((isset($_REQUEST['dir']) && is_scalar($_REQUEST['dir'])) ? strval($_REQUEST['dir']) : '') : '/';
 		$names = isset($_REQUEST['names']) ? $_REQUEST['names'] : array();
 
@@ -157,6 +165,7 @@ class FilemanagerControl extends Control
 	 */
 	public function chmod()
 	{
+		$this->require_post();
 		$dir = isset($_REQUEST['dir']) ? trim((isset($_REQUEST['dir']) && is_scalar($_REQUEST['dir'])) ? strval($_REQUEST['dir']) : '') : '/';
 		$name = isset($_REQUEST['name']) ? trim((isset($_REQUEST['name']) && is_scalar($_REQUEST['name'])) ? strval($_REQUEST['name']) : '') : '';
 		$mode = isset($_REQUEST['mode']) ? trim((isset($_REQUEST['mode']) && is_scalar($_REQUEST['mode'])) ? strval($_REQUEST['mode']) : '') : '';
@@ -169,6 +178,7 @@ class FilemanagerControl extends Control
 	 */
 	public function compress()
 	{
+		$this->require_post();
 		$dir = isset($_REQUEST['dir']) ? trim((isset($_REQUEST['dir']) && is_scalar($_REQUEST['dir'])) ? strval($_REQUEST['dir']) : '') : '/';
 		$names = isset($_REQUEST['names']) ? $_REQUEST['names'] : array();
 
@@ -186,6 +196,7 @@ class FilemanagerControl extends Control
 	 */
 	public function extract()
 	{
+		$this->require_post();
 		$dir = isset($_REQUEST['dir']) ? trim((isset($_REQUEST['dir']) && is_scalar($_REQUEST['dir'])) ? strval($_REQUEST['dir']) : '') : '/';
 		$name = isset($_REQUEST['name']) ? trim((isset($_REQUEST['name']) && is_scalar($_REQUEST['name'])) ? strval($_REQUEST['name']) : '') : '';
 		$dest = isset($_REQUEST['dest']) ? trim((isset($_REQUEST['dest']) && is_scalar($_REQUEST['dest'])) ? strval($_REQUEST['dest']) : '') : '';

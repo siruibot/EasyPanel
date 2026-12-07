@@ -115,6 +115,10 @@ services:
     # 注意：持有 docker.sock 即约等于宿主 root，务必配合后台管理员鉴权与审计。
     # 密码仅来自 .env（由 install.sh 生成强口令），不再设置静默弱口令兜底，
     # 防止 .env 变量缺失时容器自动回落到默认弱口令 'kangle'。
+    environment:
+      # 机器对机器 API 是否强制 HTTPS（默认 0：兼容内网 HTTP 同步）。
+      # 部署 TLS 终结后设为 1：api/index.php 将拒绝所有明文签名请求。
+      EP_API_REQUIRE_HTTPS: ${EP_API_REQUIRE_HTTPS:-0}
     env_file: .env
     networks:
       - kangle_net

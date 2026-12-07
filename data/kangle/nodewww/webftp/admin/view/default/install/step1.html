@@ -21,19 +21,19 @@ function check_db()
         <div class="form-group">
           <label>数据库地址</label>
     <div class="controls">
-    <input name="db_host" type="text" value="{{$request.db_host}}"  />
+    <input name="db_host" type="text" value="{{$request.db_host|escape}}"  />
   </div>
   </div>
         <div class="form-group">
           <label>数据库名</label>
     <div class="controls">
-    <input name="db_name" type="text" value="{{$request.db_name}}"  />
+    <input name="db_name" type="text" value="{{$request.db_name|escape}}"  />
   </div>
   </div>
         <div class="form-group">
           <label>数据库用户名</label>
     <div class="controls">
-    <input name="db_user" type="text" value="{{$request.db_user}}"  />
+    <input name="db_user" type="text" value="{{$request.db_user|escape}}"  />
   </div>
   </div>
         <div class="form-group">
@@ -45,13 +45,13 @@ function check_db()
         <div class="form-group">
           <label>域名</label>
     <div class="controls">
-    <input name="domain" type="text" value="{{$request.domain}}"  />
+    <input name="domain" type="text" value="{{$request.domain|escape}}"  />
   </div>
   </div>
         <div class="form-group">
           <label>初始管理员</label>
     <div class="controls">
-    <input name="admin_user" type="text" value="{{$request.admin_user}}"  />
+    <input name="admin_user" type="text" value="{{$request.admin_user|escape}}"  />
   </div>
   </div>
         <div class="form-group">

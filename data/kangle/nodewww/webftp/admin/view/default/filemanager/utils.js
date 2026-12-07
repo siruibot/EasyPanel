@@ -247,11 +247,33 @@
 			+ encodeURIComponent(cur) + '&name=' + encodeURIComponent(name);
 	}
 
+	/**
+	 * 不可逆操作统一走二次口令确认。
+	 *
+	 * 服务端已把 delete / batchDelete / extract 登记为 CSRF_REAUTH_STRICT，
+	 * 缺少 reauth_pass 会被直接 403。前端必须在提交前弹出密码框并携带口令，
+	 * 否则这些功能会被安全策略锁死。
+	 */
+	function reauthPost(title, message, url, data, done) {
+		var fail = function () { showMsg('请求失败'); };
+
+		if (typeof window.epReauthPost === 'function') {
+			window.epReauthPost({ title: title, message: message }, url, data, done, fail);
+			return;
+		}
+
+		// 兜底：reauth.js 未加载时至少仍带上 CSRF token 发起请求（会因缺口令 403，
+		// 但不会静默失败），避免页面脚本错误地“成功”。
+		$.post(url, data, done, 'json').fail(fail);
+	}
+
 	function doDelete(name) {
 		if (!confirm('确认删除 “' + name + '” ？此操作不可逆。')) {
 			return;
 		}
-		$.post('?c=filemanager&a=delete', { dir: cur, name: name }, doneDefault, 'json').fail(function () { showMsg('请求失败'); });
+		reauthPost('安全确认 · 删除文件',
+			'即将删除 “' + name + '”，该操作不可逆。请输入面板管理员密码以确认。',
+			'?c=filemanager&a=delete', { dir: cur, name: name }, doneDefault);
 	}
 
 	function doRename(name) {
@@ -291,7 +313,9 @@
 		if (!confirm('确认解压 “' + name + '” 到当前目录？同名文件将被覆盖。')) {
 			return;
 		}
-		$.post('?c=filemanager&a=extract', { dir: cur, name: name }, doneDefault, 'json').fail(function () { showMsg('请求失败'); });
+		reauthPost('安全确认 · 解压文件',
+			'即将解压 “' + name + '”，同名文件会被覆盖。请输入面板管理员密码以确认。',
+			'?c=filemanager&a=extract', { dir: cur, name: name }, doneDefault);
 	}
 
 	/* ============================ 文本编辑 ============================ */
@@ -360,14 +384,17 @@
 		if (!confirm('确认删除选中的 ' + names.length + ' 项？此操作不可逆。')) {
 			return;
 		}
-		$.post('?c=filemanager&a=batchDelete', { dir: cur, names: names }, function (r) {
-			if (r && r.success) {
-				showMsg(r.msg || '已删除', true);
-				load();
-			} else {
-				showMsg((r && r.msg) || '删除失败');
-			}
-		}, 'json').fail(function () { showMsg('请求失败'); });
+		reauthPost('安全确认 · 批量删除',
+			'即将删除选中的 ' + names.length + ' 项，该操作不可逆。请输入面板管理员密码以确认。',
+			'?c=filemanager&a=batchDelete', { dir: cur, names: names },
+			function (r) {
+				if (r && r.success) {
+					showMsg(r.msg || '已删除', true);
+					load();
+				} else {
+					showMsg((r && r.msg) || '删除失败');
+				}
+			});
 	}
 
 	/* ============================ 上传（分片） ============================ */

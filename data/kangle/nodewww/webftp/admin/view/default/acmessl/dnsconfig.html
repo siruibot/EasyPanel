@@ -175,8 +175,8 @@ document.addEventListener('DOMContentLoaded', function () {
             {{foreach from=$creds item=c}}
             <tr>
               <td><strong>{{$c.label}}</strong>{{if $c.is_default}} <span class="badge">默认</span>{{/if}}</td>
-              <td>{{$c.name}}</td>
-              <td>{{$c.domain}}</td>
+              <td>{{$c.name|escape}}</td>
+              <td>{{$c.domain|escape}}</td>
               <td>{{foreach from=$c.preview item=pv}}<div style="font-size:12px;">{{$pv|escape}}</div>{{/foreach}}<div id="testResult-{{$c.id}}" style="margin-top:4px;font-size:12px;"></div></td>
               <td>{{if $c.upd_time}}{{$c.upd_time|date_format:"%Y-%m-%d %H:%M"}}{{/if}}</td>
               <td>
@@ -319,7 +319,7 @@ document.addEventListener('DOMContentLoaded', function () {
             <select id="applyVhost">
               <option value="">-- 不自动部署 --</option>
               {{foreach from=$vhosts item=v}}
-              <option value="{{$v.name}}">{{$v.name}}</option>
+              <option value="{{$v.name|escape}}">{{$v.name|escape}}</option>
               {{/foreach}}
             </select>
             <span class="form-hint"><label><input type="checkbox" id="applyRoot" checked> 泛域名同时包含裸域（SAN: example.com）</label></span>
@@ -346,11 +346,11 @@ document.addEventListener('DOMContentLoaded', function () {
           <tbody>
             {{foreach from=$blocked item=b}}
             <tr>
-              <td><strong>{{$b.domain}}</strong></td>
+              <td><strong>{{$b.domain|escape}}</strong></td>
               <td>{{$b.fail_count}}</td>
               <td>{{$b.wait}} 秒</td>
-              <td>{{$b.last_error}}</td>
-              <td>{{$b.provider}} / {{$b.ca}}</td>
+              <td>{{$b.last_error|escape}}</td>
+              <td>{{$b.provider|escape}} / {{$b.ca|escape}}</td>
               <td><a href="javascript:void(0)" class="btn btn-sm btn-danger" onclick="epClearThrottle('{{$b.domain|escape:'javascript'}}', this)">解除</a></td>
             </tr>
             {{foreachelse}}

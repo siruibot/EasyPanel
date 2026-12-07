@@ -376,13 +376,13 @@ class CerttaskDAO extends DAO
 			return array();
 		}
 
-		$row = $this->executex('SELECT COUNT(*) AS c FROM ' . $this->log_table . ' WHERE task_id=' . $task_id, 'row');
+		$row = $this->executex('SELECT COUNT(*) AS c FROM ' . $this->log_table . ' WHERE task_id=' . intval($task_id), 'row');
 		$count = is_array($row) ? intval($row['c']) : 0;
 
 		$page = max(1, intval($page));
 		$page_count = max(1, intval($page_count));
 
-		$sql = 'SELECT * FROM ' . $this->log_table . ' WHERE task_id=' . $task_id .
+		$sql = 'SELECT * FROM ' . $this->log_table . ' WHERE task_id=' . intval($task_id) .
 			' ORDER BY id DESC LIMIT ' . (($page - 1) * $page_count) . ',' . $page_count;
 
 		try {

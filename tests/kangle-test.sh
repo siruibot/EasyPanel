@@ -2572,6 +2572,42 @@ grep -Fq 'is_array($subtempletes) ? $subtempletes : array()' "$ROOT/data/kangle/
   && ok "kfinfo 的 subtempletes 在节点调用失败时降级为空数组" \
   || bad "kfinfo 模板 count(null) 在 PHP 8 下会 500"
 
+# ── 用户端 PHP 设置：目标站点/版本校验 + 写操作强制 POST ──
+PHPSET="$ROOT/data/kangle/nodewww/webftp/vhost/control/phpset.ctl.php"
+grep -Fq 'assertTargetIsSelf()' "$PHPSET" \
+  && grep -Fq '/^php[0-9]{2,3}$/' "$PHPSET" \
+  && grep -A3 'public function change()' "$PHPSET" | grep -Fq '$this->require_post();' \
+  && grep -A3 'public function edit()' "$PHPSET" | grep -Fq '$this->require_post();' \
+  && ok "phpset 目标站点归属/版本白名单校验并强制 POST" || bad "phpset 仍可越权或经 GET 写入"
+
+# ── 文件管理/容器写操作强制 POST，删除/解压升级为口令确认 ──
+FMC="$ROOT/data/kangle/nodewww/webftp/admin/control/filemanager.ctl.php"
+[ "$(grep -c '\$this->require_post();' "$FMC")" -ge 11 ] \
+  && [ "$(grep -c '\$this->require_post();' "$ROOT/data/kangle/nodewww/webftp/admin/control/docker.ctl.php")" -ge 3 ] \
+  && ok "文件管理 11 个写操作与容器启停重启均强制 POST" || bad "仍有文件/容器写操作可经 GET 触发"
+grep -Fq "'delete'      => CSRF_REAUTH_STRICT" "$RT" \
+  && grep -Fq "'extract'     => CSRF_REAUTH_STRICT" "$RT" \
+  && grep -Fq 'function reauthPost' "$ROOT/data/kangle/nodewww/webftp/admin/view/default/filemanager/utils.js" \
+  && ok "文件删除/解压升级为强制口令确认并接入口令弹层" || bad "文件删除/解压仍为不拦截的 GRACE 档"
+
+# ── API 签名防重放 + 可选 HTTPS 强制 ──
+grep -Fq 'ep_api_nonce_consume' "$ROOT/data/kangle/nodewww/webftp/api/index.php" \
+  && grep -Fq 'abs(time() - $ts) > 300' "$ROOT/data/kangle/nodewww/webftp/api/index.php" \
+  && grep -Fq 'ep_api_https_required' "$RT" \
+  && grep -Fq '$r = time() .' "$ROOT/data/kangle/nodewww/webftp/framework/lib/whm.lib.php" \
+  && ok "API 签名内嵌时间戳并做一次性判重，可强制 HTTPS" || bad "API 签名仍可无限重放"
+
+# ── SET PASSWORD 与动态标识符转义 ──
+grep -Fq 'private function quoteStr' "$ROOT/data/kangle/nodewww/webftp/framework/lib/mysqlDbProduct.lib.php" \
+  && grep -Fq 'quoteStr($passwd)' "$ROOT/data/kangle/nodewww/webftp/framework/lib/mysqlDbProduct.lib.php" \
+  && grep -Fq 'prepare(' "$ROOT/data/kangle/nodewww/webftp/framework/lib/flow.lib.php" \
+  && ok "SET PASSWORD 加引号转义，流量表名白名单并改预处理" || bad "SQL 拼接仍存在未转义密码/标识符"
+
+# ── 失败原因等自由文本转义 ──
+grep -Fq '{{$ev.reason|escape}}' "$ROOT/data/kangle/nodewww/webftp/admin/view/default/health/list.html" \
+  && grep -Fq '{{$b.last_error|escape}}' "$ROOT/data/kangle/nodewww/webftp/admin/view/default/acmessl/dnsconfig.html" \
+  && ok "节点/证书失败原因按 HTML 上下文转义" || bad "失败原因仍原样输出（存储型 XSS）"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

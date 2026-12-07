@@ -87,6 +87,8 @@ services:
     # 这里用显式 environment 而非依赖 .env，确保该标志永不丢失。
     environment:
       - CDN_ONLY=1
+      # 机器对机器 API 是否强制 HTTPS（默认 0：兼容内网 HTTP 同步）。
+      - EP_API_REQUIRE_HTTPS=${EP_API_REQUIRE_HTTPS:-0}
     env_file: .env
     networks:
       - kangle_net

@@ -660,7 +660,7 @@ class CdnAPI extends API
 			return false;
 		}
 
-		if (strncasecmp($host, 'http://', 7) == 0) {
+		if (strncasecmp($host, 'http://', 7) == 0 || strncasecmp($host, 'https://', 8) == 0) {
 			$url = $host;
 			$filename = 'cdn.xml';
 		}
@@ -676,7 +676,8 @@ class CdnAPI extends API
 			}
 
 			$filename = $s[0] . '.xml';
-			$url = 'http://' . $host . '/api/';
+			$scheme = (function_exists('ep_api_https_required') && ep_api_https_required()) ? 'https' : 'http';
+			$url = $scheme . '://' . $host . '/api/';
 		}
 
 		$opts = array(

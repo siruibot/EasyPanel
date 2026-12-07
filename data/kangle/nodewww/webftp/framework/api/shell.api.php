@@ -285,7 +285,8 @@ class ShellAPI extends API
 	$node['name'],
 	array('synctime' => time(), 'syncstatus' => 0)
 	));
-		$url = 'http://' . $node['host'] . ':'.$node['port'].'/api/?c=cdn&a=getflow';
+		$scheme = (function_exists('ep_api_https_required') && ep_api_https_required()) ? 'https' : 'http';
+		$url = $scheme . '://' . $node['host'] . ':'.$node['port'].'/api/?c=cdn&a=getflow';
 		$setting = daocall('setting', 'getAll', array());
 		$skey = $node['skey'];
 

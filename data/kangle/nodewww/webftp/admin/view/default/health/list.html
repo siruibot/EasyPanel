@@ -192,10 +192,10 @@
             {{foreach from=$events item=ev}}
             <tr>
               <td>{{date('Y-m-d H:i:s',$ev.ts)}}</td>
-              <td>{{$ev.node}}</td>
+              <td>{{$ev.node|escape}}</td>
               <td>{{if $ev.action=='down'}}<span class="badge badge-danger">down</span>{{else}}<span class="badge badge-success">up</span>{{/if}}</td>
-              <td style="max-width:280px;word-break:break-all;">{{$ev.reason}}</td>
-              <td style="max-width:280px;word-break:break-all;">{{$ev.detail}}</td>
+              <td style="max-width:280px;word-break:break-all;">{{$ev.reason|escape}}</td>
+              <td style="max-width:280px;word-break:break-all;">{{$ev.detail|escape}}</td>
               <td>{{if $ev.ejected==3}}已移除辅节点{{elseif $ev.ejected==2}}已回补同步{{elseif $ev.ejected==1}}已通知摘除{{else}}未执行{{/if}}</td>
             </tr>
             {{foreachelse}}
