@@ -665,6 +665,23 @@ class RestoreAPI extends API
 	}
 
 	/**
+	 * Windows 下 cmd.exe 没有可靠的"只转义一个参数"函数：双引号内 %VAR% 仍会
+	 * 展开，引号本身也无法用反斜杠/双写安全转义。恢复命令的参数来自备份元数据、
+	 * 站点名与路径，正常不会含这些字符，因此直接拒绝而不是尝试拼接。
+	 * @return string|false
+	 */
+	private function winQuote($val)
+	{
+		$val = (string) $val;
+
+		if (strpbrk($val, "\"%\r\n\0") !== false) {
+			return false;
+		}
+
+		return '"' . $val . '"';
+	}
+
+	/**
 	 * 
 	 */
 	private function runCmd($cmd, $cmd2 = null)
@@ -678,7 +695,14 @@ class RestoreAPI extends API
 			}
 
 			if ($this->os == 'win') {
-				$command0 .= '"' . $val . '"';
+				$quoted = $this->winQuote($val);
+
+				if ($quoted === false) {
+					$this->showMsg("restore error: 非法的 Windows 命令行参数\n");
+					return 0 - 2;
+				}
+
+				$command0 .= $quoted;
 			}
 			else {
 				$command0 .= escapeshellarg($val);
@@ -695,7 +719,14 @@ class RestoreAPI extends API
 				}
 
 				if ($this->os == 'win') {
-					$command2 .= '"' . $val . '"';
+					$quoted = $this->winQuote($val);
+
+					if ($quoted === false) {
+						$this->showMsg("restore error: 非法的 Windows 命令行参数\n");
+						return 0 - 2;
+					}
+
+					$command2 .= $quoted;
 				}
 				else {
 					$command2 .= escapeshellarg($val);

@@ -84,6 +84,9 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- 恢复流程 Windows 分支的命令拼接只给参数包了一层双引号：`cmd.exe` 内 `"` 无法用
+  反斜杠转义、`%VAR%` 仍会展开，备份元数据/站点名若含这些字符即可注入额外命令。
+  现新增 `winQuote()`，含 `"`、`%`、CR/LF、NUL 的参数直接拒绝并让恢复失败，不再尝试拼接。
 - DNS 凭据保存接口对表单字段直接 `trim()`：提交 `fields[api_token][]=x` 这类嵌套
   数组会触发 PHP 8 `TypeError`，AJAX 直接 500。现 `provider` / `name` / `domain` /
   `remark` 与每个凭据字段均限定为字符串标量，非标量按空值处理。

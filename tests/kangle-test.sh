@@ -352,6 +352,9 @@ grep -Fq '凭据字段只接受字符串标量' "$ROOT/data/kangle/nodewww/webft
 grep -Fq 'Trying to access array offset on null' "$ROOT/data/kangle/nodewww/webftp/framework/dao/setting.dao.php" \
   && ok "设置表为空时 getAll 返回空数组" \
   || bad "getAll 可能返回 null 导致入口告警"
+grep -Fq '非法的 Windows 命令行参数' "$ROOT/data/kangle/nodewww/webftp/framework/api/restore.api.php" \
+  && ok "恢复命令 Windows 参数拒绝引号/百分号注入" \
+  || bad "恢复命令 Windows 分支仍直接拼接双引号"
 if [[ ! -x "$ROOT/data/kangle/etc/config.xml" ]]; then
   ok "仓库 config.xml 无可执行位"
 else
