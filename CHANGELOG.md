@@ -88,7 +88,8 @@
   `intval`，口令与结构化内容不 trim。
 - 稳定性加固：PHP 扩展/配置开关跳过嵌套数组（避免 `intval(array)` 被当成开启）；
   伪静态规则内容只接受字符串（数组会让 `file_put_contents` 在 PHP 8 抛 TypeError）；
-  webftp / WHM 下载文件名剥离引号与 CR/LF，防响应头注入。
+  webftp / WHM 下载文件名剥离引号与 CR/LF，防响应头注入；站点入口读取会话 `user`
+  增加 `isset` 兜底，会话被裁剪时不再产生未定义索引告警。
 - 站点文件管理存在「整站删除」风险：`files[]` 可被构造为嵌套数组（如
   `files[0][]=x`），元素经 `filterParam()` 归一为空串后被 `getphyfile('')`
   解析为站点根目录，`rm` 随之删除整站。现新增 `requestFileList()` 只接受非空

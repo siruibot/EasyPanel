@@ -25,7 +25,7 @@ $tpl->assign('geo_supported', apicall('geo', 'isSupported', array()));
 $vhost = getRole('vhost');
 
 if ($vhost) {
-	$GLOBALS['user'] = $_SESSION['user'][$vhost];
+	$GLOBALS['user'] = isset($_SESSION['user'][$vhost]) ? $_SESSION['user'][$vhost] : null;
 
 	if ($GLOBALS['user']) {
 		$tpl->assign('user', $GLOBALS['user']);
