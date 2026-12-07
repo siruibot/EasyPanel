@@ -22,7 +22,7 @@ class FilemanagerControl extends Control
 	public function ls()
 	{
 		// trim() 参数加 is_scalar 守卫：PHP 8 下 $_* 可能为数组，trim(array) 抛 TypeError，未定义或数组时降级为空串。
-		$dir = isset($_REQUEST['dir']) ? trim((isset($_REQUEST['dir']) && is_scalar($_REQUEST['dir'])) ? strval($_REQUEST['dir']) : '') : '/';
+		$dir = ep_request_str('dir', '/');
 		$r = apicall('filemanager', 'ls', array($dir));
 		exit(json_encode($r));
 	}
@@ -32,8 +32,8 @@ class FilemanagerControl extends Control
 	 */
 	public function readFile()
 	{
-		$dir = isset($_REQUEST['dir']) ? trim((isset($_REQUEST['dir']) && is_scalar($_REQUEST['dir'])) ? strval($_REQUEST['dir']) : '') : '/';
-		$name = isset($_REQUEST['name']) ? trim((isset($_REQUEST['name']) && is_scalar($_REQUEST['name'])) ? strval($_REQUEST['name']) : '') : '';
+		$dir = ep_request_str('dir', '/');
+		$name = ep_request_str('name');
 		$r = apicall('filemanager', 'readFile', array($dir, $name));
 		exit(json_encode($r));
 	}
@@ -46,8 +46,8 @@ class FilemanagerControl extends Control
 	 */
 	public function download()
 	{
-		$dir = isset($_REQUEST['dir']) ? trim((isset($_REQUEST['dir']) && is_scalar($_REQUEST['dir'])) ? strval($_REQUEST['dir']) : '') : '/';
-		$name = isset($_REQUEST['name']) ? trim((isset($_REQUEST['name']) && is_scalar($_REQUEST['name'])) ? strval($_REQUEST['name']) : '') : '';
+		$dir = ep_request_str('dir', '/');
+		$name = ep_request_str('name');
 		$range = isset($_SERVER['HTTP_RANGE']) ? $_SERVER['HTTP_RANGE'] : '';
 		apicall('filemanager', 'download', array($dir, $name, $range));
 		exit;
@@ -59,8 +59,8 @@ class FilemanagerControl extends Control
 	public function writeFile()
 	{
 		$this->require_post();
-		$dir = isset($_REQUEST['dir']) ? trim((isset($_REQUEST['dir']) && is_scalar($_REQUEST['dir'])) ? strval($_REQUEST['dir']) : '') : '/';
-		$name = isset($_REQUEST['name']) ? trim((isset($_REQUEST['name']) && is_scalar($_REQUEST['name'])) ? strval($_REQUEST['name']) : '') : '';
+		$dir = ep_request_str('dir', '/');
+		$name = ep_request_str('name');
 		$content = isset($_REQUEST['content']) ? $_REQUEST['content'] : '';
 		$r = apicall('filemanager', 'writeFile', array($dir, $name, $content));
 		exit(json_encode($r));
@@ -72,8 +72,8 @@ class FilemanagerControl extends Control
 	public function upload()
 	{
 		$this->require_post();
-		$dir = isset($_REQUEST['dir']) ? trim((isset($_REQUEST['dir']) && is_scalar($_REQUEST['dir'])) ? strval($_REQUEST['dir']) : '') : '/';
-		$name = isset($_REQUEST['name']) ? trim((isset($_REQUEST['name']) && is_scalar($_REQUEST['name'])) ? strval($_REQUEST['name']) : '') : '';
+		$dir = ep_request_str('dir', '/');
+		$name = ep_request_str('name');
 		$chunkIndex = isset($_REQUEST['chunk']) ? intval($_REQUEST['chunk']) : 0;
 		$totalChunks = isset($_REQUEST['chunks']) ? intval($_REQUEST['chunks']) : 1;
 		$r = apicall('filemanager', 'upload', array($dir, $name, $chunkIndex, $totalChunks));
@@ -86,8 +86,8 @@ class FilemanagerControl extends Control
 	public function mkdir()
 	{
 		$this->require_post();
-		$dir = isset($_REQUEST['dir']) ? trim((isset($_REQUEST['dir']) && is_scalar($_REQUEST['dir'])) ? strval($_REQUEST['dir']) : '') : '/';
-		$name = isset($_REQUEST['name']) ? trim((isset($_REQUEST['name']) && is_scalar($_REQUEST['name'])) ? strval($_REQUEST['name']) : '') : '';
+		$dir = ep_request_str('dir', '/');
+		$name = ep_request_str('name');
 		$r = apicall('filemanager', 'mkdir', array($dir, $name));
 		exit(json_encode($r));
 	}
@@ -98,9 +98,9 @@ class FilemanagerControl extends Control
 	public function rename()
 	{
 		$this->require_post();
-		$dir = isset($_REQUEST['dir']) ? trim((isset($_REQUEST['dir']) && is_scalar($_REQUEST['dir'])) ? strval($_REQUEST['dir']) : '') : '/';
-		$src = isset($_REQUEST['src']) ? trim((isset($_REQUEST['src']) && is_scalar($_REQUEST['src'])) ? strval($_REQUEST['src']) : '') : '';
-		$dst = isset($_REQUEST['dst']) ? trim((isset($_REQUEST['dst']) && is_scalar($_REQUEST['dst'])) ? strval($_REQUEST['dst']) : '') : '';
+		$dir = ep_request_str('dir', '/');
+		$src = ep_request_str('src');
+		$dst = ep_request_str('dst');
 		$r = apicall('filemanager', 'rename', array($dir, $src, $dst));
 		exit(json_encode($r));
 	}
@@ -111,9 +111,9 @@ class FilemanagerControl extends Control
 	public function copy()
 	{
 		$this->require_post();
-		$dir = isset($_REQUEST['dir']) ? trim((isset($_REQUEST['dir']) && is_scalar($_REQUEST['dir'])) ? strval($_REQUEST['dir']) : '') : '/';
-		$src = isset($_REQUEST['src']) ? trim((isset($_REQUEST['src']) && is_scalar($_REQUEST['src'])) ? strval($_REQUEST['src']) : '') : '';
-		$dst = isset($_REQUEST['dst']) ? trim((isset($_REQUEST['dst']) && is_scalar($_REQUEST['dst'])) ? strval($_REQUEST['dst']) : '') : '';
+		$dir = ep_request_str('dir', '/');
+		$src = ep_request_str('src');
+		$dst = ep_request_str('dst');
 		$r = apicall('filemanager', 'copy', array($dir, $src, $dst));
 		exit(json_encode($r));
 	}
@@ -124,9 +124,9 @@ class FilemanagerControl extends Control
 	public function move()
 	{
 		$this->require_post();
-		$dir = isset($_REQUEST['dir']) ? trim((isset($_REQUEST['dir']) && is_scalar($_REQUEST['dir'])) ? strval($_REQUEST['dir']) : '') : '/';
-		$src = isset($_REQUEST['src']) ? trim((isset($_REQUEST['src']) && is_scalar($_REQUEST['src'])) ? strval($_REQUEST['src']) : '') : '';
-		$dst = isset($_REQUEST['dst']) ? trim((isset($_REQUEST['dst']) && is_scalar($_REQUEST['dst'])) ? strval($_REQUEST['dst']) : '') : '';
+		$dir = ep_request_str('dir', '/');
+		$src = ep_request_str('src');
+		$dst = ep_request_str('dst');
 		$r = apicall('filemanager', 'move', array($dir, $src, $dst));
 		exit(json_encode($r));
 	}
@@ -137,8 +137,8 @@ class FilemanagerControl extends Control
 	public function delete()
 	{
 		$this->require_post();
-		$dir = isset($_REQUEST['dir']) ? trim((isset($_REQUEST['dir']) && is_scalar($_REQUEST['dir'])) ? strval($_REQUEST['dir']) : '') : '/';
-		$name = isset($_REQUEST['name']) ? trim((isset($_REQUEST['name']) && is_scalar($_REQUEST['name'])) ? strval($_REQUEST['name']) : '') : '';
+		$dir = ep_request_str('dir', '/');
+		$name = ep_request_str('name');
 		$r = apicall('filemanager', 'delete', array($dir, $name));
 		exit(json_encode($r));
 	}
@@ -149,7 +149,7 @@ class FilemanagerControl extends Control
 	public function batchDelete()
 	{
 		$this->require_post();
-		$dir = isset($_REQUEST['dir']) ? trim((isset($_REQUEST['dir']) && is_scalar($_REQUEST['dir'])) ? strval($_REQUEST['dir']) : '') : '/';
+		$dir = ep_request_str('dir', '/');
 		$names = isset($_REQUEST['names']) ? $_REQUEST['names'] : array();
 
 		if (!is_array($names)) {
@@ -166,9 +166,9 @@ class FilemanagerControl extends Control
 	public function chmod()
 	{
 		$this->require_post();
-		$dir = isset($_REQUEST['dir']) ? trim((isset($_REQUEST['dir']) && is_scalar($_REQUEST['dir'])) ? strval($_REQUEST['dir']) : '') : '/';
-		$name = isset($_REQUEST['name']) ? trim((isset($_REQUEST['name']) && is_scalar($_REQUEST['name'])) ? strval($_REQUEST['name']) : '') : '';
-		$mode = isset($_REQUEST['mode']) ? trim((isset($_REQUEST['mode']) && is_scalar($_REQUEST['mode'])) ? strval($_REQUEST['mode']) : '') : '';
+		$dir = ep_request_str('dir', '/');
+		$name = ep_request_str('name');
+		$mode = ep_request_str('mode');
 		$r = apicall('filemanager', 'chmod', array($dir, $name, $mode));
 		exit(json_encode($r));
 	}
@@ -179,14 +179,14 @@ class FilemanagerControl extends Control
 	public function compress()
 	{
 		$this->require_post();
-		$dir = isset($_REQUEST['dir']) ? trim((isset($_REQUEST['dir']) && is_scalar($_REQUEST['dir'])) ? strval($_REQUEST['dir']) : '') : '/';
+		$dir = ep_request_str('dir', '/');
 		$names = isset($_REQUEST['names']) ? $_REQUEST['names'] : array();
 
 		if (!is_array($names)) {
 			$names = array();
 		}
 
-		$zipName = isset($_REQUEST['zipName']) ? trim((isset($_REQUEST['zipName']) && is_scalar($_REQUEST['zipName'])) ? strval($_REQUEST['zipName']) : '') : '';
+		$zipName = ep_request_str('zipName');
 		$r = apicall('filemanager', 'compress', array($dir, $names, $zipName));
 		exit(json_encode($r));
 	}
@@ -197,9 +197,9 @@ class FilemanagerControl extends Control
 	public function extract()
 	{
 		$this->require_post();
-		$dir = isset($_REQUEST['dir']) ? trim((isset($_REQUEST['dir']) && is_scalar($_REQUEST['dir'])) ? strval($_REQUEST['dir']) : '') : '/';
-		$name = isset($_REQUEST['name']) ? trim((isset($_REQUEST['name']) && is_scalar($_REQUEST['name'])) ? strval($_REQUEST['name']) : '') : '';
-		$dest = isset($_REQUEST['dest']) ? trim((isset($_REQUEST['dest']) && is_scalar($_REQUEST['dest'])) ? strval($_REQUEST['dest']) : '') : '';
+		$dir = ep_request_str('dir', '/');
+		$name = ep_request_str('name');
+		$dest = ep_request_str('dest');
 		$r = apicall('filemanager', 'extract', array($dir, $name, $dest));
 		exit(json_encode($r));
 	}
