@@ -104,6 +104,13 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- 站点端应用市场（`webapp.ctl.php`）多处直接解引用 `makeWhm()` / `call()` 的返回值：
+  节点配置缺失或握手失败时它们返回 `false`，`$whm->call()` 与 `false->getCode()`
+  在 PHP 8 抛致命错误，安装/卸载/查询接口只返回截断的 XML。现统一判空，
+  失败时返回 `code='500'` 的完整 XML。
+- `webapp.ctl.php` 的 `appid/appname/appver/domain/dir` 直接 `strval($_REQUEST[...])`：
+  `?appid[]=x` 这类数组入参会触发「Array to string conversion」告警，告警文本混进
+  `text/xml` 响应会破坏前端 XML 解析。现统一走 `ep_request_str()`。
 - `ShellAPI::sync_localhost_flow()` / `ShellAPI::insert_flow()` 与 DAO 基类
   `DataBase::execute()` 把带默认值的参数声明在必填参数之前，PHP 8 在加载文件时即
   输出「Optional parameter declared before required parameter」弃用提示，且调用

@@ -1010,6 +1010,15 @@ grep -Fq "function execute(\$host, \$dbname, \$sql, \$type = 'result')" "$ROOT/d
   && ok "DAO::execute 参数顺序符合 PHP 8 要求" \
   || bad "DAO::execute 仍存在可选参数在必填参数之前"
 
+# 站点应用安装/查询：makeWhm / call 失败时不得直接解引用 bool（PHP 8 致命）
+WEBAPP_CTL="$ROOT/data/kangle/nodewww/webftp/vhost/control/webapp.ctl.php"
+grep -Fq 'if (!$whm) {' "$WEBAPP_CTL" \
+  && ok "webapp 控制器校验 makeWhm 返回值" || bad "makeWhm 返回 false 仍直接调用"
+grep -Fq 'if ($result && $result->getCode() == 201) {' "$WEBAPP_CTL" \
+  && ok "下载查询在 call 失败时不再解引用结果" || bad "call 返回 false 仍调用 getCode()"
+grep -Fq "ep_request_str('appid')" "$WEBAPP_CTL" \
+  && ok "应用安装/查询参数走请求层，数组入参不再告警" || bad "appid 仍直接 strval(\$_REQUEST)"
+
 if command -v php >/dev/null 2>&1; then
   d=$(mktemp -d 2>/dev/null)
   if [[ -n "$d" && -d "$d" ]]; then

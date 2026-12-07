@@ -139,6 +139,11 @@ class WebappControl extends Control
 			}
 
 			$whm = apicall('nodes', 'makeWhm', array($node_name));
+
+			if (!$whm) {
+				exit('不能连接节点，请联系管理员。');
+			}
+
 			$whmcall = new WhmCall('webapp.whm', 'download');
 			$whmcall->addParam('appid', $appid);
 			$whmcall->addParam('url', $appinfo['url']);
@@ -170,6 +175,11 @@ class WebappControl extends Control
 
 		$node_name = apicall('vhost', 'getNode', array(getRole('vhost')));
 		$whm = apicall('nodes', 'makeWhm', array($node_name));
+
+		if (!$whm) {
+			exit('不能连接节点，请联系管理员。');
+		}
+
 		$whmcall = new WhmCall('webapp.whm', 'uninstall');
 		$whmcall->addParam('appid', $app['appid']);
 		$whmcall->addParam('appdir', $appinfo['appdir']);
@@ -190,11 +200,13 @@ class WebappControl extends Control
 		$this->require_post();
 		header('Content-Type: text/xml; charset=utf-8');
 		echo '<?xml version="1.0" encoding="utf-8"?>';
-		$appid = isset($_REQUEST['appid']) ? strval($_REQUEST['appid']) : '';
-		$appname = isset($_REQUEST['appname']) ? strval($_REQUEST['appname']) : '';
-		$appver = isset($_REQUEST['appver']) ? strval($_REQUEST['appver']) : '';
-		$domain = isset($_REQUEST['domain']) ? strval($_REQUEST['domain']) : '';
-		$dir = isset($_REQUEST['dir']) ? strval($_REQUEST['dir']) : '';
+		/* 走请求层统一取参：?appid[]=x 这类数组直接 strval() 会触发
+		 * 「Array to string conversion」告警，告警文本混进 text/xml 响应会破坏 XML。 */
+		$appid = ep_request_str('appid');
+		$appname = ep_request_str('appname');
+		$appver = ep_request_str('appver');
+		$domain = ep_request_str('domain');
+		$dir = ep_request_str('dir');
 
 		// 与 install() 的 step=1 保持同一约束：仅当某一路径段精确等于 '..'
 		// 才拒绝；strstr 子串匹配会误伤 .../..x/a..b 等合法目录名，而真正
@@ -217,6 +229,13 @@ class WebappControl extends Control
 
 		$node_name = apicall('vhost', 'getNode', array(getRole('vhost')));
 		$whm = apicall('nodes', 'makeWhm', array($node_name));
+
+		/* makeWhm 在节点配置缺失/握手失败时返回 false，原实现随后直接
+		 * $whm->call() 会在 PHP 8 抛致命错误，前端只得到截断的 XML。 */
+		if (!$whm) {
+			exit('<result code=\'500\' msg=\'节点连接失败\'/>');
+		}
+
 		$whmcall = new WhmCall('webapp.whm', 'install');
 		$whmcall->addParam('appid', $appid);
 		$whmcall->addParam('appdir', $appinfo['appdir']);
@@ -229,13 +248,19 @@ class WebappControl extends Control
 		}
 
 		$result = $whm->call($whmcall);
+
+		// call() 连接失败返回 false，原实现直接 ->getCode() 致命。
+		if (!$result) {
+			exit('<result code=\'500\' msg=\'节点未响应\'/>');
+		}
+
 		$install = $appinfo['install'];
 		$str = '<result code=\'' . $result->getCode() . '\'';
 
 		if ($install != '') {
 			$url = 'http://' . $domain;
 
-			if ($dir[0] != '/') {
+			if ($dir === '' || $dir[0] !== '/') {
 				$url .= '/';
 			}
 
@@ -287,6 +312,12 @@ class WebappControl extends Control
 		$str .= '<result code=\'';
 		$node_name = apicall('vhost', 'getNode', array(getRole('vhost')));
 		$whm = apicall('nodes', 'makeWhm', array($node_name));
+
+		if (!$whm) {
+			$str .= '500\'/>';
+			exit($str);
+		}
+
 		$op = isset($_REQUEST['op']) && $_REQUEST['op'] === 'install' ? 'install' : 'uninstall';
 		$phy_dir = ep_request_str('phy_dir', '', null, false);
 		$whmcall = new WhmCall('webapp.whm', $op == 'install' ? 'query_install' : 'query_uninstall');
@@ -309,10 +340,16 @@ class WebappControl extends Control
 	{
 		header('Content-Type: text/xml; charset=utf-8');
 		$str = '<?xml version="1.0" encoding="utf-8"?>';
-		$appid = isset($_REQUEST['appid']) ? strval($_REQUEST['appid']) : '';
+		$appid = ep_request_str('appid');
 		$str .= '<result appid=\'' . $this->xmlAttr($appid) . '\' code=\'';
 		$node_name = apicall('vhost', 'getNode', array(getRole('vhost')));
 		$whm = apicall('nodes', 'makeWhm', array($node_name));
+
+		if (!$whm) {
+			$str .= '500\'/>';
+			exit($str);
+		}
+
 		$whmcall = new WhmCall('webapp.whm', 'query_download');
 		$whmcall->addParam('appid', $appid);
 		$result = $whm->call($whmcall, 10);
@@ -326,7 +363,9 @@ class WebappControl extends Control
 
 		$str .= '\' ';
 
-		if ($result->getCode() == 201) {
+		/* 上面失败分支只把 code 记为 500，这里必须一并判空：否则 call() 返回
+		 * false 时会执行 false->getCode()，PHP 8 致命中断，XML 永远闭合不了。 */
+		if ($result && $result->getCode() == 201) {
 			$str .= ' total=\'' . $result->get('total');
 			$str .= '\' finished=\'' . $result->get('finished');
 			$str .= '\'';
