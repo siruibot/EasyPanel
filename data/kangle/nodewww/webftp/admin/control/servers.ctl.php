@@ -26,7 +26,7 @@ class ServersControl extends Control
 
 	public function dig()
 	{
-		$ret = apicall('bind', 'domainDig', array($_REQUEST['domain'], $_REQUEST['node'], $_REQUEST['view']));
+		$ret = apicall('bind', 'domainDig', array(ep_request_str('domain'), ep_request_str('node'), ep_request_str('view')));
 		$this->assign('dig', $ret);
 		return $this->tools();
 	}
@@ -79,8 +79,10 @@ class ServersControl extends Control
 		$arr['ns'] = ep_request_str('ns');
 		$oldserver = ep_request_str('oldserver');
 
-		if ($_REQUEST['newserver']) {
-			$arr['server'] = ep_request_str('newserver');
+		$newserver = ep_request_str('newserver');
+
+		if ($newserver !== '') {
+			$arr['server'] = $newserver;
 		}
 
 		if (!$arr['ns']) {

@@ -76,7 +76,8 @@ class RewritesControl extends Control
 		if ($user['cdn'])exit("not support");
 
 		$id = isset($_POST['id'])?intval($_POST['id']):exit('请选择目录');
-		$content = isset($_POST['content'])?$_POST['content']:exit('请填写伪静态规则');
+		// content[] 数组会让 file_put_contents() 在 PHP 8 抛 TypeError；只接受字符串。
+		$content = (isset($_POST['content']) && is_string($_POST['content'])) ? $_POST['content'] : exit('请填写伪静态规则');
 		$paths = $this->getPathList($vhost);
 
 		// 原实现在目录不存在时也会直接输出「成功」，用户以为规则已保存。

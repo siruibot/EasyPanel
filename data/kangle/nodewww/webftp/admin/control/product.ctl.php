@@ -177,9 +177,9 @@ class ProductControl extends Control
 		$this->require_post();
 		needRole('admin');
 		$user = getRole('admin');
-		$product = apicall('product', 'newProduct', array($_REQUEST['product_type']));
+		$product = apicall('product', 'newProduct', array(ep_request_str('product_type')));
 
-		if ($product->upgrade($user, $_REQUEST['name'], $_REQUEST['product_id'])) {
+		if ($product->upgrade($user, ep_request_str('name'), ep_request_str('product_id'))) {
 			$this->_tpl->assign('msg', '升级成功');
 		}
 		else {

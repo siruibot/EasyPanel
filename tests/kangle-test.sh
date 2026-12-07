@@ -393,6 +393,11 @@ for f in api/index.php; do
     bad "$f skey 仍为松散比较"
   fi
 done
+grep -Fq 'if(!is_scalar($value)) continue;' "$ROOT/data/kangle/nodewww/webftp/vhost/control/phpset.ctl.php" \
+  && ok "PHP 扩展/配置开关忽略嵌套数组" || bad "PHP 开关可能把数组当成开启"
+# 伪静态内容必须是字符串，数组会让 file_put_contents 在 PHP 8 抛 TypeError
+grep -Fq "is_string(\$_POST['content'])" "$ROOT/data/kangle/nodewww/webftp/vhost/control/rewrites.ctl.php" \
+  && ok "伪静态规则内容做字符串校验" || bad "伪静态规则内容未做字符串校验"
 if grep -Fq 'currentVhost()' "$ROOT/data/kangle/nodewww/webftp/vhost/control/phpset.ctl.php" \
    && grep -Fq '@rename($tmp, $ini_file)' "$ROOT/data/kangle/nodewww/webftp/vhost/control/phpset.ctl.php"; then
   ok "phpset 站点名校验与原子写入"
@@ -602,7 +607,7 @@ grep -Fq 'xmlAttr' "$ROOT/data/kangle/nodewww/webftp/vhost/control/webapp.ctl.ph
 WHM_CTL="$ROOT/data/kangle/nodewww/webftp/api/control/whm.ctl.php"
 grep -Fq 'whm_safe_vhost_name' "$WHM_CTL" \
   && ok "whm.ctl 迁移站点名走白名单" || bad "whm.ctl 迁移站点名未校验"
-grep -Fq "basename(str_replace('\\\\', '/', trim(strval(isset(\$_REQUEST['f'])" "$WHM_CTL" \
+grep -Fq "basename(str_replace('\\\\', '/', ep_request_str('f')))" "$WHM_CTL" \
   && ok "whm.ctl migrate_down 折叠路径" || bad "whm.ctl migrate_down 可直接穿越"
 grep -Fq "unset(\$vh['gid'])" "$WHM_CTL" \
   && ok "whm.ctl getVh 隐藏 gid" || bad "whm.ctl getVh 未隐藏 gid（笔误 unset row）"
@@ -897,6 +902,9 @@ grep -Fq "\$name = filterParam(isset(\$_REQUEST['dir'])" "$WEBFTP_CTL" \
 grep -Fq 'private function requestFileList()' "$WEBFTP_CTL" \
   && grep -Fq 'foreach ($this->requestFileList() as $file)' "$WEBFTP_CTL" \
   && ok "webftp 文件列表过滤嵌套数组（防整站删除）" || bad "webftp 文件列表未做标量过滤"
+grep -Fq 'Content-Disposition: attachment; filename="' "$WEBFTP_CTL" \
+  && grep -Fq '$safe_name' "$WEBFTP_CTL" \
+  && ok "webftp 下载文件名剥离引号/换行" || bad "webftp 下载头可能被文件名注入"
 
 # ── 升级 / 自动更新 / 自动同步 ──────────────────────────
 has upgrade.sh 'dotenv_get AUTO_UPDATE "$PROJECT_DIR/.env"' \

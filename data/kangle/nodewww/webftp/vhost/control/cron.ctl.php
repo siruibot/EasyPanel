@@ -20,7 +20,7 @@ class CronControl extends Control
 	public function del()
 	{
 		$this->require_post();
-		apicall('cron', 'del', array(getRole('vhost'), $_REQUEST['id']));
+		apicall('cron', 'del', array(getRole('vhost'), intval(ep_request_str('id'))));
 		return $this->index();
 	}
 

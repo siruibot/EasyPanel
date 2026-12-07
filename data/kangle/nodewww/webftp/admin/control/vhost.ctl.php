@@ -31,9 +31,10 @@ class VhostControl extends Control
 	{
 		$search_key = null;
 
-		if ($_REQUEST['name']) {
+		$name = ep_request_str('name');
+
+		if ($name !== '') {
 			// trim() 参数加 is_scalar 守卫：PHP 8 下 $_* 可能为数组，trim(array) 抛 TypeError，未定义或数组时降级为空串。
-			$name = ep_request_str('name');
 
 			if (strchr($name, '.')) {
 				$domain = daocall('vhostinfo', 'findDomain', array($name));
@@ -218,7 +219,7 @@ class VhostControl extends Control
 			exit(json_encode($json));
 		}
 
-		if (apicall('vhost', 'changeStatus', array($node, $vhost, $_REQUEST['status']))) {
+		if (apicall('vhost', 'changeStatus', array($node, $vhost, intval(ep_request_str('status'))))) {
 			$json['code'] = 200;
 		}
 
@@ -300,7 +301,13 @@ class VhostControl extends Control
 	 */
 	public function impLogin()
 	{
-		registerRole('vhost', $_REQUEST['name']);
+		$name = ep_request_str('name');
+
+		if ($name === '') {
+			exit('参数错误');
+		}
+
+		registerRole('vhost', $name);
 		header('Location: /vhost/');
 		exit();
 	}

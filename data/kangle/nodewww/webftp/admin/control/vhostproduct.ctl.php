@@ -164,7 +164,7 @@ class VhostproductControl extends Control
 		$this->assign('vhost', $vhostproduct);
 		$this->_tpl->assign('modules', modlist());
 
-		if ($_REQUEST['error']) {
+		if (ep_request_str('error') !== '') {
 			$this->_tpl->assign('error', $_SESSION['last_error']);
 		}
 
@@ -213,7 +213,7 @@ class VhostproductControl extends Control
 			$_REQUEST['db_quota'] = 0;
 		}
 
-		if (!daocall('product', 'addProduct', array($_REQUEST, $_REQUEST['id']))) {
+		if (!daocall('product', 'addProduct', array($_REQUEST, intval(ep_request_str('id'))))) {
 			trigger_error('更新失败');
 			return false;
 		}
@@ -231,7 +231,7 @@ class VhostproductControl extends Control
 			return false;
 		}
 
-		$vh = daocall('vhost', 'getAllVhostByProduct_id', array($_REQUEST['id']));
+		$vh = daocall('vhost', 'getAllVhostByProduct_id', array(intval(ep_request_str('id'))));
 
 		// 查询失败时不能当成「无引用」继续删除：count(false) 在 PHP 8 还会抛
 		// TypeError，原实现要么 500，要么误删仍被引用的产品。

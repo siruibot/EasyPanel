@@ -652,6 +652,8 @@ class PhpsetControl extends Control
 				// fpm：开关 = 挂载目录内 enable-<ext>.ini 的写/删，容器级
 				foreach($ext as $name=>$value){
 					if(!array_key_exists($name, $extlist)) continue;
+					// ext[name][] 这类嵌套数组不是有效开关，跳过而不是当成「开」
+					if(!is_scalar($value)) continue;
 					$value = intval($value);
 					if($value == 1){
 						$pending_on[] = $name;
@@ -660,10 +662,12 @@ class PhpsetControl extends Control
 					}
 				}
 			}else{
-				if($ext['swooleloader2']==1 && $ext['swooleloader3']==1) exit('Swoole Loader组件只能开启一个版本');
-				if(($ext['swooleloader2']==1 || $ext['swooleloader3']==1) && $ext['ioncube']==1) exit('Swoole Loader与ionCube组件冲突');
+				if(!empty($ext['swooleloader2']) && !empty($ext['swooleloader3'])) exit('Swoole Loader组件只能开启一个版本');
+				if((!empty($ext['swooleloader2']) || !empty($ext['swooleloader3'])) && !empty($ext['ioncube'])) exit('Swoole Loader与ionCube组件冲突');
 				foreach($ext as $name=>$value){
 					if(!array_key_exists($name, $extlist)) continue;
+					// ext[name][] 这类嵌套数组不是有效开关，跳过而不是当成「开」
+					if(!is_scalar($value)) continue;
 					$current = $extlist[$name];
 					$value = intval($value);
 					if($value == 1){
@@ -676,6 +680,8 @@ class PhpsetControl extends Control
 		$ini_data .= "[PHP]\n";
 		foreach($config as $name=>$value){
 			if(!array_key_exists($name, $configlist)) continue;
+			// config[name][] 这类嵌套数组不是有效数值，跳过避免被 intval 当成 1
+			if(!is_scalar($value)) continue;
 			$current = $configlist[$name];
 			$value = intval($value);
 			if($value != $current['dvalue']){

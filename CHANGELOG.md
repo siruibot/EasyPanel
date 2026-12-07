@@ -81,6 +81,14 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- 剩余未保护请求读取全量收口：管理端 `vhost`（分页/启停/模拟登录）、`vhostproduct`
+  （错误提示/产品 ID）、`manynode`、`product`、`servers`（DNS 诊断/NS）、`migrate`
+  （迁移账号/步骤）、`certdeploy`（AJAX）、`sso`（跳转地址）；站点端 `speed`、`cache`、
+  `cron`、`sso`；API `cdn`（JSON info）。统一改走 `ep_request_str()`，数值字段保持
+  `intval`，口令与结构化内容不 trim。
+- 稳定性加固：PHP 扩展/配置开关跳过嵌套数组（避免 `intval(array)` 被当成开启）；
+  伪静态规则内容只接受字符串（数组会让 `file_put_contents` 在 PHP 8 抛 TypeError）；
+  webftp / WHM 下载文件名剥离引号与 CR/LF，防响应头注入。
 - 站点文件管理存在「整站删除」风险：`files[]` 可被构造为嵌套数组（如
   `files[0][]=x`），元素经 `filterParam()` 归一为空串后被 `getphyfile('')`
   解析为站点根目录，`rm` 随之删除整站。现新增 `requestFileList()` 只接受非空

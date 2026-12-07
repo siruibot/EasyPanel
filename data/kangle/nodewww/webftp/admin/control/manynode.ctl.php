@@ -16,8 +16,10 @@ class ManynodeControl extends control
 			return $this->_tpl->fetch('manynode/addlocal.html');
 		}
 
-		if ($_REQUEST['name']) {
-			$node = daocall($this->daoname, 'get', array($_REQUEST['name']));
+		$name = ep_request_str('name');
+
+		if ($name !== '') {
+			$node = daocall($this->daoname, 'get', array($name));
 			$this->_tpl->assign('edit', 1);
 			$this->_tpl->assign('node', $node);
 		}else{
@@ -105,7 +107,7 @@ class ManynodeControl extends control
 		$this->require_post();
 		// 原实现忽略同步结果直接刷新列表：节点不可达或推送失败时页面无任何提示，
 		// 管理员以为配置已同步到辅节点。
-		if (apicall('cdnPrimary', 'sync_node', array($_REQUEST['name'])) === false) {
+		if (apicall('cdnPrimary', 'sync_node', array(ep_request_str('name'))) === false) {
 			$this->_tpl->assign('msg', '同步节点失败：节点不可达或配置推送异常，请检查节点状态。');
 		}
 

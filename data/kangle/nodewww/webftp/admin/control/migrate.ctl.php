@@ -164,13 +164,13 @@ class MigrateControl extends Control
 		$this->require_post();
 		/* B5：入口先做账号名白名单（上游 :108 ep_safe_name 等价），
 		 * $vh 会流向 URL 拼接、落盘路径与 shell 参数 */
-		$vh = $this->_safeMigrateName($_REQUEST['vh']);
+		$vh = $this->_safeMigrateName(ep_request_str('vh'));
 
 		if (!$vh) {
 			$this->migrate_result(500, '账号不能为空');
 		}
 
-		switch ($_REQUEST['step']) {
+		switch (intval(ep_request_str('step'))) {
 		case 1:
 			return $this->migrateWeb($vh);
 		case 2:
@@ -461,7 +461,7 @@ class MigrateControl extends Control
 		// trim() 参数加 is_scalar 守卫：PHP 8 下 $_* 可能为数组，trim(array) 抛 TypeError，未定义或数组时降级为空串。
 		$arr['session'] = $session = ep_request_str('session');
 		/* B5（上游 :375 对齐）：$vh 进 callWhm 参数与 shell query，白名单化 */
-		$arr['vh'] = $vh = $this->_safeMigrateName($_REQUEST['vh']);
+		$arr['vh'] = $vh = $this->_safeMigrateName(ep_request_str('vh'));
 		$step = ep_request_str('step');
 		if ($step == 1 || $step == 2 || $step == 7) {
 			$result = $this->callWhm('migrate_query', $arr);

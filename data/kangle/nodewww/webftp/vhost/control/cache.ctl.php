@@ -100,7 +100,7 @@ class CacheControl extends Control
 		$max_age = ep_request_str('max_age');
 		$arr['action'] = 'continue';
 		$modeles['acl_' . $mode] = $acl_mode;
-		$modeles['mark_cache_control'] = array('max_age' => $max_age, 'static' => $_REQUEST['static']);
+		$modeles['mark_cache_control'] = array('max_age' => $max_age, 'static' => ep_request_str('static'));
 
 		if ($this->access->addChain(CACHE_TABLE, $arr, $modeles)) {
 			apicall('vhost', 'updateVhostSyncseq', array(getRole('vhost')));

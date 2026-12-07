@@ -302,7 +302,7 @@ class WhmControl extends Control
 	{
 		// 仅允许取 tmp 目录下的单层文件名：basename 折叠 ../ 与绝对路径，
 		// 再显式拒绝空名/点目录/NUL，避免 f=../../etc/passwd 读取任意文件。
-		$file_name = basename(str_replace('\\', '/', trim(strval(isset($_REQUEST['f']) ? $_REQUEST['f'] : ''))));
+		$file_name = basename(str_replace('\\', '/', ep_request_str('f')));
 		$fp = ($file_name === '' || $file_name === '.' || $file_name === '..' || strpos($file_name, "\0") !== false) ? false : fopen(TMP_FILE_DIR . $file_name, 'rb');
 
 		if (!$fp) {
@@ -311,7 +311,9 @@ class WhmControl extends Control
 		}
 
 		Header('Content-type:application/octet-stream ');
-		Header('Content-Disposition: attachment; filename=' . basename($file_name));
+		/* 文件名来自请求：去掉引号与 CR/LF，避免头注入。 */
+		$safe_name = str_replace(array('"', "\r", "\n"), '', basename($file_name));
+		Header('Content-Disposition: attachment; filename=' . $safe_name);
 
 		while (true) {
 			$str = fread($fp, 8192);

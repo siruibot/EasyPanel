@@ -154,7 +154,7 @@ class CertdeployControl extends control
 		$ret = apicall('certtask', 'manualRetry', array($id));
 		audit('certdeploy', 'retry', 'task#' . $id, $ret['success'] ? 'success' : 'error', array('msg' => $ret['msg']));
 
-		if ($_REQUEST['ajax']) {
+		if (ep_request_str('ajax') !== '') {
 			if (!headers_sent()) {
 				header('Content-Type: application/json; charset=utf-8');
 			}
@@ -205,7 +205,7 @@ class CertdeployControl extends control
 		$line = apicall('certtask', 'runOnce', array());
 		audit('certdeploy', 'runNow', '-', 'success', array('summary' => strval($line)));
 
-		if ($_REQUEST['ajax']) {
+		if (ep_request_str('ajax') !== '') {
 			if (!headers_sent()) {
 				header('Content-Type: application/json; charset=utf-8');
 			}

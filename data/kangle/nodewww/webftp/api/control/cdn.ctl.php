@@ -394,7 +394,7 @@ class CdnControl extends Control
 	 */
 	public function sync_cdn_domain()
 	{
-		$info = (array) json_decode($_REQUEST['info']);
+		$info = (array) json_decode(ep_request_str('info'));
 		// trim() 参数加 is_scalar 守卫：PHP 8 下 $_* 可能为数组，trim(array) 抛 TypeError，未定义或数组时降级为空串。
 		$prefix = ep_request_str('nodename') . '_';
 

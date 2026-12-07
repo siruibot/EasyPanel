@@ -22,7 +22,7 @@ class SsoControl extends Control
 		}
 
 		/* T05-M3：开放重定向防护。$_REQUEST['url'] 直接进 Location 头，必须白名单校验。 */
-		$safe = $this->_safeSsoRedirect($_REQUEST['url']);
+		$safe = $this->_safeSsoRedirect(ep_request_str('url', '', null, false));
 		$sep = (strpos($safe, '?') !== false) ? '&' : '?';
 		$url = $safe . $sep . 'r=' . $sess_key;
 		$_SESSION['sess_key'] = $sess_key;

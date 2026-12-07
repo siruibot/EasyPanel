@@ -421,7 +421,9 @@ class WebftpControl extends Control
 		}
 
 		Header('Content-type:application/octet-stream ');
-		Header('Content-Disposition: attachment; filename="' . str_replace('"', '', basename($file_name)) . '"');
+		/* 文件名来自请求路径：引号会闭合参数，CR/LF 会截断响应头（头注入）。 */
+		$safe_name = str_replace(array('"', "\r", "\n"), '', basename($file_name));
+		Header('Content-Disposition: attachment; filename="' . $safe_name . '"');
 
 		while (true) {
 			$str = fread($file, 8192);

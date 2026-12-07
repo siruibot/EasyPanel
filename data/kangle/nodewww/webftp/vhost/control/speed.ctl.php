@@ -85,7 +85,7 @@ class SpeedControl extends Control
 		// trim() 参数加 is_scalar 守卫：PHP 8 下 $_* 可能为数组，trim(array) 抛 TypeError，未定义或数组时降级为空串。
 		switch (ep_request_str('mode')) {
 		case 'speed_limit':
-			if ($_REQUEST['min_size']) {
+			if (ep_request_str('min_size') !== '') {
 				$min_size = intval(ep_request_str('min_size'));
 			}
 			else {
