@@ -12,49 +12,28 @@ class WhmAPI extends API
 		parent::__destruct();
 	}
 
-	public function getTemplete($node)
-	{
-	}
-
 	public function refreshTemplete($host)
 	{
-		$node = daocall('nodes', 'getNode', array($host));
-		if (!$node || $node == null) {
+		/* 节点来自 node.cfg.php；本仓库没有 nodes / vhosttemplete DAO，
+		 * 原实现会对不存在的数据表调用 daocall 并直接致命。这里只做节点连通性校验。 */
+		$node = (isset($GLOBALS['node_cfg'][$host]) && is_array($GLOBALS['node_cfg'][$host]))
+			? $GLOBALS['node_cfg'][$host] : null;
+
+		if (!$node) {
 			return false;
 		}
 
-		return $this->refreshHostTemplete($node);
-	}
-
-	protected function refreshHostTemplete($node)
-	{
-		daocall('vhosttemplete', 'updateNodeState', array($node['name']));
 		$whm = new WhmClient();
+
+		if (!isset($node['user'], $node['passwd'], $node['host'], $node['port'])) {
+			return false;
+		}
+
 		$whm->setAuth($node['user'], $node['passwd']);
 		$whm->setWhmUrl('http://' . $node['host'] . ':' . $node['port'] . '/core.whm');
 		$call = new WhmCall('list_tvh');
-		$result = $whm->call($call);
 
-		if (!$result) {
-			exit('failed');
-			return false;
-		}
-
-		$templete = array();
-		$i = 0;
-
-		while (true) {
-			$value = $result->get('name', $i);
-
-			if (!$value) {
-				break;
-			}
-
-			$templete[] = $value;
-			++$i;
-		}
-
-		daocall('vhosttemplete', 'updateNodeTemplete', array($node['name'], $templete));
+		return $whm->call($call) ? true : false;
 	}
 }
 

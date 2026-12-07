@@ -444,7 +444,9 @@ class NodesAPI extends API
 	 */
 	public function flush()
 	{
-		$nodes = daocall('nodes', 'listNodes');
+		/* 节点配置以 node.cfg.php 为准（运行时已载入 $GLOBALS['node_cfg']），
+		 * 不存在 nodes DAO；直接回写内存中的配置，避免 Class not found。 */
+		$nodes = (isset($GLOBALS['node_cfg']) && is_array($GLOBALS['node_cfg'])) ? $GLOBALS['node_cfg'] : array();
 		return apicall('utils', 'writeConfig', array($nodes, 'name', 'node', $GLOBALS['safe_dir']));
 	}
 

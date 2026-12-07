@@ -35,7 +35,8 @@ class ProductAPI extends API
 	protected function getVhostProducts(&$products)
 	{
 		$products[] = array('name' => '--虚拟主机产品--', 'type' => '', 'id' => 0);
-		$data = daocall('vhostproduct', 'getSellProducts', null);
+		// 本仓库产品数据在 product 表（ProductDAO），没有 vhostproduct DAO。
+		$data = daocall('product', 'getProducts', array());
 
 		// 查询失败时 DAO 可能返回 false：原实现直接 count() 在 PHP 8 抛 TypeError，
 		// 产品下拉框整页 500。降级为仅含分组头，其余产品列表为空。
@@ -43,11 +44,16 @@ class ProductAPI extends API
 			return;
 		}
 
-		$i = 0;
+		foreach ($data as $row) {
+			if (!is_array($row)) {
+				continue;
+			}
 
-		while ($i < count($data)) {
-			$products[] = array('name' => $data[$i]['name'], 'type' => 'vhost', 'id' => $data[$i]['id']);
-			++$i;
+			$products[] = array(
+				'name' => isset($row['product_name']) ? $row['product_name'] : '',
+				'type' => 'vhost',
+				'id' => isset($row['id']) ? $row['id'] : 0,
+			);
 		}
 	}
 
@@ -57,23 +63,17 @@ class ProductAPI extends API
 	 */
 	public function getVhostProduct($id)
 	{
-		@load_conf('pub:vhostproduct');
-		$vproducts = $GLOBALS['vhostproduct_cfg'][$id];
+		$product = daocall('product', 'getProduct', array($id));
 
-		if (is_array($vproducts)) {
-			return $vproducts;
+		if (!is_array($product)) {
+			return false;
 		}
 
-		return false;
-	}
+		if (!isset($product['name']) && isset($product['product_name'])) {
+			$product['name'] = $product['product_name'];
+		}
 
-	/**
-	 * @deprecated 未来，请使用product.lib.php接口
-	 */
-	public function flushVhostProduct()
-	{
-		$products = daocall('vhostproduct', 'getProducts', array(0));
-		return apicall('utils', 'writeConfig', array($products, 'id', 'vhostproduct'));
+		return $product;
 	}
 
 	public function getProducts()

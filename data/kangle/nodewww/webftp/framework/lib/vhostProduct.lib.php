@@ -21,7 +21,8 @@ class VhostProduct extends Product
 	 */
 	public function getInfo($product_id, $susername = null)
 	{
-		$info = daocall('vhostproduct', 'getProduct', array($product_id));
+		// 产品数据在 product 表（ProductDAO），本仓库没有 vhostproduct DAO。
+		$info = daocall('product', 'getProduct', array($product_id));
 
 		if ($info) {
 			$info['node'] = 'localhost';

@@ -81,6 +81,16 @@ else
 fi
 has data/kangle/nodewww/webftp/admin/control/notify.ctl.php 'ep_request_str($key, $default, null, false)' \
   && ok "notify 参数读取委托统一函数" || bad "notify 仍重复实现参数读取"
+# ── 僵尸 DAO 引用清理（缺失文件会让 daocall 直接 Class not found）──
+if grep -rEq "daocall\('(nodes|vhosttemplete|vhostproduct|admin_user|money|user)'" "$ROOT/data/kangle/nodewww/webftp"; then
+  bad "仍存在指向不存在 DAO 的调用"
+else
+  ok "无指向不存在 DAO 的调用"
+fi
+has data/kangle/nodewww/webftp/framework/api/whm.api.php "node_cfg" \
+  && ok "whm 模板刷新读取节点配置" || bad "whm 模板刷新仍依赖缺失 DAO"
+has data/kangle/nodewww/webftp/framework/api/crontab.api.php "node_cfg" \
+  && ok "每日任务遍历节点配置" || bad "每日任务仍依赖缺失 nodes DAO"
 # ── 调度 / 模板框架加固 ────────────────────────────────
 has data/kangle/nodewww/webftp/framework/dispatch.php "is_callable(array(\$inst" \
   && ok "动作派发只允许公开方法" || bad "动作派发仍可命中私有方法"
@@ -384,10 +394,11 @@ if grep -Fq "strpos(\$url, '\\\\') !== false" "$ROOT/data/kangle/nodewww/webftp/
 else
   bad "SSO 未拒绝反斜杠跳转"
 fi
-for f in admin/control/session.ctl.php framework/api/vhost.api.php; do
-  has "data/kangle/nodewww/webftp/$f" 'hash_equals($stored' \
-    && ok "$f 口令比较恒定时间" || bad "$f 口令比较仍非恒定时间"
-done
+# 管理端登录由节点 WHM 校验口令，不再本地比对哈希；站点端仍必须恒定时间比较。
+has data/kangle/nodewww/webftp/admin/control/session.ctl.php 'getWhmInfo' \
+  && ok "管理端登录由节点校验口令" || bad "管理端登录未走节点校验"
+has data/kangle/nodewww/webftp/framework/api/vhost.api.php 'hash_equals($stored' \
+  && ok "站点端口令比较恒定时间" || bad "站点端口令比较仍非恒定时间"
 
 # ── 迁移入口：主机/前缀/账号名校验与直接调用防护 ──────────
 has data/kangle/nodewww/webftp/admin/control/migrate.ctl.php '_safeMigrateHost' \

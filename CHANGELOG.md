@@ -31,8 +31,20 @@
   统一处理「缺失 / 数组 / 对象」入参，口令等机密字段可关闭 trim；`nodes.ctl.php` 的
   20 余处 `isset + is_scalar + trim(strval())` 与 `notify.ctl.php::param()` 全部改为调用
   该函数，删除重复三元表达式，未定义索引与数组 TypeError 告警一并消除。
+- 清理僵尸模块引用：删除无任何调用方的 `framework/api/money.api.php`、`admin_user.api.php`、
+  `user.api.php` 与管理端从未调用的 `SessionControl::checkPassword()`（其依赖的 admin_user
+  DAO 在本仓库不存在）；`crontab.api.php::runDay()`、`nodes.api.php::flush()`、
+  `whm.api.php::refreshTemplete()` 改为直接读取 `$GLOBALS['node_cfg']`，移除对 nodes /
+  vhosttemplete 缺失 DAO 的调用。`product.api.php` 的产品查询改走 product DAO 并映射
+  `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- 每日 cron（`crontab.api.php::runDay()`）调用 `daocall('nodes', 'listNodes')` 指向不存在的
+  DAO，Class not found 直接中断，所有节点不再 reload；现遍历 `node.cfg.php` 载入的配置。
+- 管理端「刷新模板」（`whm.api.php::refreshTemplete()`）对缺失的 nodes / vhosttemplete DAO
+  调用会 500；现只做节点配置读取与 WHM 连通性校验。
+- 站点详情页读取产品名（`product.api.php::getVhostProduct()`）此前加载不存在的
+  vhostproduct 配置，返回 false 后访问 `['name']` 产生 PHP 8 告警；现改查 product 表。
 - 站点端路径穿越：`vhost/control/domain.ctl.php` 的 `del()` 把原始 `domain` 参数拼进
   `doc_root/<domain>.crt|.key` 后 `unlink()`，CDN 站点用户可传 `../../…` 删除站点目录外
   以 `.crt/.key` 结尾的任意文件；现先按 `checkDomain()` 校验，并统一使用校验后的 `$domain`。

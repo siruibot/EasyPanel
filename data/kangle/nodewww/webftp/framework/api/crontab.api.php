@@ -7,7 +7,9 @@ class CrontabAPI extends API
 	public function runDay()
 	{
 		daocall('vhost', 'expireUser');
-		$nodes = daocall('nodes', 'listNodes');
+		/* 节点清单来自 node.cfg.php（$GLOBALS['node_cfg']），本仓库没有 nodes DAO；
+		 * 原 daocall 会因 Class not found 让每日任务整体致命退出。 */
+		$nodes = (isset($GLOBALS['node_cfg']) && is_array($GLOBALS['node_cfg'])) ? $GLOBALS['node_cfg'] : array();
 
 		if (!is_array($nodes)) {
 			return true;

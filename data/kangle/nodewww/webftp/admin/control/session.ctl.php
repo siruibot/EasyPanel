@@ -343,26 +343,6 @@ class SessionControl extends Control
 		}
 	}
 
-	private function checkPassword($username, $passwd)
-	{
-		$user = daocall('admin_user', 'getUser', array($username));
-
-		if (!$user) {
-			return false;
-		}
-
-		$stored = (isset($user['passwd']) && is_scalar($user['passwd'])) ? strtolower((string) $user['passwd']) : '';
-
-		if ($stored === '' || !hash_equals($stored, strtolower(md5((string) $passwd)))) {
-			return false;
-		}
-
-		$attr['last_login'] = 'NOW()';
-		$attr['last_ip'] = $_SERVER['REMOTE_ADDR'];
-		daocall('admin_user', 'updateUser', array($username, $attr));
-		return $user;
-	}
-
 	private function upgrade_sql($pdo)
 	{
 		apicall('cron', 'install_system_cron');
