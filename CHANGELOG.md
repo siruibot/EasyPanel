@@ -91,6 +91,9 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- MySQL 增量恢复的 binlog 清单逐项 `trim()`，兼容旧版本/手工编辑产生的 CRLF；
+  同时拒绝含 `/`、`\`、`..` 的条目并计为失败，避免损坏或被篡改的清单把
+  `mysqlbinlog` 指向备份目录之外，或静默漏掉整段 binlog。
 - 在线编辑的 `charset` 来自 hidden 字段可被篡改：未知编码下 `mb_convert_encoding()`
   返回 `false`，`fwrite(false)` 写 0 字节且 `strlen(false) === 0`，会被误判为写入
   完整而把原文件清空。现仅接受读取时可能返回的 `UTF-8` / `GBK` / `GB2312` / `BIG5`，

@@ -451,7 +451,20 @@ class RestoreAPI extends API
 		$binlog_failed = false;
 
 		foreach ($files as $f) {
-			if ($f == '') {
+			/* 清单可能由旧版本/手工编辑产生 CRLF；尾部 \r 会让文件名不匹配，
+			 * 导致 mysqlbinlog 打不开而整段增量恢复失败。 */
+			$f = trim($f);
+
+			if ($f === '') {
+				continue;
+			}
+
+			/* binlog 清单只应包含裸文件名。带 / 或 \ 的条目会把 mysqlbinlog
+			 * 指向备份目录之外；含 .. 的条目同理。属于损坏/被篡改的清单，
+			 * 直接计为失败而不是尝试执行。 */
+			if (strpbrk($f, "/\\") !== false || strpos($f, '..') !== false) {
+				$this->showMsg('restore error: invalid binlog entry ' . $f . "\n");
+				$binlog_failed = true;
 				continue;
 			}
 

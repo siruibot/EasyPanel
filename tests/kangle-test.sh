@@ -352,6 +352,9 @@ grep -Fq '凭据字段只接受字符串标量' "$ROOT/data/kangle/nodewww/webft
 grep -Fq 'Trying to access array offset on null' "$ROOT/data/kangle/nodewww/webftp/framework/dao/setting.dao.php" \
   && ok "设置表为空时 getAll 返回空数组" \
   || bad "getAll 可能返回 null 导致入口告警"
+grep -Fq 'invalid binlog entry' "$ROOT/data/kangle/nodewww/webftp/framework/api/restore.api.php" \
+  && ok "增量清单拒绝路径型 binlog 条目" \
+  || bad "增量清单仍可把 mysqlbinlog 指向目录外"
 grep -Fq '编辑失败:不支持的字符集' "$ROOT/data/kangle/nodewww/webftp/vhost/control/webftp.ctl.php" \
   && ok "在线编辑拒绝未知字符集" \
   || bad "未知字符集可能把文件写成空"
