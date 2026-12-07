@@ -496,7 +496,8 @@ class WebftpControl extends Control
 			 * 只处理真正的单文件上传结构。 */
 			if (!is_array($file) || !isset($file['tmp_name'], $file['name'])
 				|| !is_string($file['tmp_name']) || !is_string($file['name'])
-				|| $file['tmp_name'] === '') {
+				|| $file['tmp_name'] === ''
+				|| (isset($file['error']) && (!is_scalar($file['error']) || intval($file['error']) !== UPLOAD_ERR_OK))) {
 				continue;
 			}
 

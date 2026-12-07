@@ -268,6 +268,14 @@ grep -Fq "!is_string(\$_FILES['upfile']['tmp_name'])" "$ROOT/data/kangle/nodewww
   && ok "过滤规则导入拒绝数组型 tmp_name" || bad "过滤规则导入未防数组型 tmp_name"
 grep -Fq "!is_string(\$file['tmp_name'])" "$ROOT/data/kangle/nodewww/webftp/vhost/control/webftp.ctl.php" \
   && ok "站点上传跳过数组型文件项" || bad "站点上传未防数组型文件项"
+# UPLOAD_ERR_PARTIAL 仍会通过 is_uploaded_file()，半截文件会被当作完整上传覆盖目标
+grep -Fq 'intval($f['"'"'error'"'"']) !== UPLOAD_ERR_OK' "$ROOT/data/kangle/nodewww/webftp/framework/api/filemanager.api.php" \
+  && ok "后台上传按 error 码拒绝半截文件" || bad "后台上传忽略 error 码（可覆盖为截断文件）"
+grep -Fq 'intval($file['"'"'error'"'"']) !== UPLOAD_ERR_OK' "$ROOT/data/kangle/nodewww/webftp/vhost/control/webftp.ctl.php" \
+  && ok "站点上传按 error 码拒绝半截文件" || bad "站点上传忽略 error 码"
+# my_copy_upfile 写入失败必须回报 false，不能静默截断后仍报成功
+grep -Fq '$n !== strlen($str)' "$ROOT/data/kangle/nodewww/webftp/framework/lib/webftp.lib.php" \
+  && ok "站点上传按实际写入字节判定成功" || bad "站点上传写入失败仍返回 true"
 if grep -Fq '/tmp/ep_fpm_exts_' "$ROOT/data/kangle/nodewww/webftp/vhost/control/phpset.ctl.php"; then
   bad "PHP 扩展缓存仍用 /tmp 可预测路径"
 else
@@ -283,6 +291,20 @@ if grep -Fq "sys_get_temp_dir() . '/ep_fm_'" "$ROOT/data/kangle/nodewww/webftp/f
 else
   has data/kangle/nodewww/webftp/framework/api/filemanager.api.php 'function chunkDir' && ok "分片上传使用私有临时目录" || bad "分片上传未使用私有目录"
 fi
+# 可选参数出现在必填参数之前时，PHP 7.1+ 会把前者一并视为必填：
+# Process::result 的 $err 缺默认值会让 backupMysqlSingleInc 的 2 实参调用直接致命。
+grep -Fq '&$err = null' "$ROOT/data/kangle/nodewww/webftp/framework/lib/process.lib.php" \
+  && ok "Process::result 的 \$err 带默认值" || bad "Process::result 的 \$err 无默认值（少传实参即 ArgumentCountError）"
+grep -Fq "\$process->result(\$processhandle, \$pipes, null, null, '-', \$err)" \
+  "$ROOT/data/kangle/nodewww/webftp/framework/api/backup.api.php" \
+  && ok "独立增量备份补齐 result() 实参" || bad "独立增量备份调用 result() 实参不全（PHP 7.4+ 致命）"
+grep -Fq "\$process->result(\$processhandle, \$pipes, null, null, '-', \$stderr)" \
+  "$ROOT/data/kangle/nodewww/webftp/framework/api/restore.api.php" \
+  && ok "单库增量恢复补齐 result() 实参" || bad "单库增量恢复调用 result() 实参不全（PHP 7.4+ 致命）"
+# 中断的分片上传必须在后续上传时被清理，否则临时目录随失败上传无限增长
+has data/kangle/nodewww/webftp/framework/api/filemanager.api.php 'function sweepChunkDirs' \
+  && has data/kangle/nodewww/webftp/framework/api/filemanager.api.php '$this->sweepChunkDirs($dir, $current)' \
+  && ok "分片上传清理超期残留目录" || bad "分片上传残留目录永不回收"
 # ── 私钥文件权限：仅属主可读 ───────────────────────────
 has data/kangle/nodewww/webftp/admin/control/acmessl.ctl.php 'chmod($key_target, 0600)' && ok "ACME 私钥 0600" || bad "ACME 私钥权限未收紧"
 has data/kangle/nodewww/webftp/api/control/cert.ctl.php 'chmod($key_target, 0600)' && ok "证书上传私钥 0600" || bad "证书上传私钥权限未收紧"

@@ -511,21 +511,34 @@ function my_copy_upfile($src, $dest)
 		return false;
 	}
 
-	while (true) {
+	/* 原实现遇到 fwrite 失败只 break，随后仍 return true：磁盘满 / 配额超限时
+	 * 站点上传被静默截断，面板仍提示成功且上报完整大小。这里逐次核对写入
+	 * 字节数，任何一次未写满都视为失败。 */
+	$ok = true;
+
+	while (!feof($fp)) {
 		$str = fread($fp, 8192);
 
-		if ($str == FALSE) {
+		if ($str === false) {
+			$ok = false;
 			break;
 		}
 
-		if (fwrite($fp2, $str) == FALSE) {
+		if ($str === '') {
+			break;
+		}
+
+		$n = fwrite($fp2, $str);
+
+		if ($n === false || $n !== strlen($str)) {
+			$ok = false;
 			break;
 		}
 	}
 
 	fclose($fp2);
 	fclose($fp);
-	return true;
+	return $ok;
 }
 
 define('S_IFDIR', 16384);

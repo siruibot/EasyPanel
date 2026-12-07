@@ -37,7 +37,11 @@ class Process
 	 * @param $stdout 输出内容
 	 * @return 返回code
 	 */
-	public function result($rs, &$pipes, $stdin = null, $stdout = "-", $stderr = "-", &$err)
+	/* $err 必须带默认值：可选参数出现在必填参数之前时，PHP 7.1+ 会把前面
+	 * 这些带默认值的参数一并视为必填，少传一个即抛 ArgumentCountError。
+	 * 旧调用点（backupMysqlSingleInc 只传 2 个参数、mysqlIncOne 传 5 个）
+	 * 在 PHP 7.4/8 下都会直接致命，备份/恢复中断且无任何提示。 */
+	public function result($rs, &$pipes, $stdin = null, $stdout = "-", $stderr = "-", &$err = null)
 	{
 		if (is_resource($rs)) {
 			/* stdin 即使没有内容也要关闭：rdonly 管道长期不关闭会让子进程

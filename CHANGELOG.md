@@ -104,6 +104,22 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- `Process::result()` 的 `$err` 改为带默认值：它在带默认值的参数之后声明，PHP 7.1+
+  会把前面几个参数一并视为必填。`backupMysqlSingleInc` 只传 2 个实参、`mysqlIncOne`
+  只传 5 个，在 PHP 7.4/8 下都抛 `ArgumentCountError`——独立数据库的增量备份与
+  恢复每条库都在此中断，且 PHP 5 时代只产生 warning，升级后才暴露。现补默认值并
+  给两处调用补齐实参，stderr 也按同文件其它调用统一回显到任务日志。
+- 分片上传的临时目录在中断后不再永久残留：原逻辑只在「最后一片到达」时清理，
+  浏览器关闭 / 网络中断 / 进程被杀都会把已落盘分片留在 `safe_dir` 下，多次中断的
+  大文件上传可累积占用数 GB。现每次分片上传顺带清理 24 小时未更新的同级目录，
+  活跃上传与当前目录显式排除。
+- 上传不再接受半截文件：`UPLOAD_ERR_PARTIAL` 时 `tmp_name` 仍是有效上传文件，
+  `is_uploaded_file()` 会放行，后台单分片上传随后 `rename` 覆盖原文件并回报成功，
+  原文件被无声截断。管理端上传与站点上传均改为先校验 `$_FILES[...]['error']`，
+  非 `UPLOAD_ERR_OK` 直接拒绝。
+- 站点上传 `my_copy_upfile()` 遇到 `fwrite` 短写只 `break`，随后仍 `return true`：
+  磁盘满 / 配额超限时文件被静默截断，面板仍提示上传成功。现逐次核对实际写入
+  字节数，任何一次未写满即返回失败。
 - 文件下载 `download()` 先发送 `Content-Length` / `206` 响应头，之后才 `fopen()`
   并 `fseek()`：文件在两次 stat 之间被删除时，客户端按已声明的长度等待一个永远
   不会到来的响应体；`fseek()` 失败也会在错误的偏移输出。现先打开并定位成功再发

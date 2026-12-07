@@ -661,6 +661,14 @@ class FilemanagerApi extends API
 			return $this->fail('非法的上传来源');
 		}
 
+		/* UPLOAD_ERR_PARTIAL 时 tmp_name 仍是有效的上传文件，is_uploaded_file()
+		 * 会放行，但内容只有半截；单分片路径随后 rename 覆盖原文件并回报成功，
+		 * 原有文件被无声截断。其它非 0 错误码同理（超限 / 无临时目录等）。 */
+		if (isset($f['error']) && (!is_scalar($f['error']) || intval($f['error']) !== UPLOAD_ERR_OK)) {
+			$code = is_scalar($f['error']) ? intval($f['error']) : -1;
+			return $this->fail('上传未完成（错误码 ' . $code . '）');
+		}
+
 		$totalChunks = intval($totalChunks);
 		$chunkIndex = intval($chunkIndex);
 
@@ -1674,7 +1682,48 @@ class FilemanagerApi extends API
 		}
 
 		@chmod($dir, 0700);
-		return $dir . '/' . md5(strval($target));
+
+		$current = $dir . '/' . md5(strval($target));
+		$this->sweepChunkDirs($dir, $current);
+
+		return $current;
+	}
+
+	/**
+	 * 清理中断的分片上传残留目录
+	 *
+	 * 分片流程只在「最后一片到达」时清理临时目录：浏览器中途关闭、网络中断或
+	 * PHP-FPM 进程被杀后，已落盘的分片会永久留在 safe_dir 下。一次中断的大文件
+	 * 上传可能留下数 GB 残片，长期运行足以把面板所在磁盘写满。
+	 *
+	 * 这里在每次分片上传时顺带清掉 24 小时内没有更新的同级目录。活跃上传会在
+	 * 收到分片时刷新目录 mtime，不会被误删；正在使用的目录另外显式排除。
+	 *
+	 * @param string $base 分片根目录
+	 * @param string $keep 当前上传正在使用的目录
+	 * @return void
+	 */
+	private function sweepChunkDirs($base, $keep)
+	{
+		$dirs = @glob($base . '/*', GLOB_ONLYDIR);
+
+		if (!is_array($dirs)) {
+			return;
+		}
+
+		$expire = time() - 86400;
+
+		foreach ($dirs as $d) {
+			if ($d === $keep) {
+				continue;
+			}
+
+			$mtime = @filemtime($d);
+
+			if ($mtime !== false && $mtime < $expire) {
+				$this->cleanupDir($d);
+			}
+		}
 	}
 
 	/**

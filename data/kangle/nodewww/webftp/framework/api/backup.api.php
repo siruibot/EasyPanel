@@ -633,7 +633,9 @@ class BackupAPI extends API
 			$cmd2 = $this->get7zcmdArray($savefile);
 			$cmd2[] = '-si' . $database . '.sql';
 			$processhandle = $process->run(array($cmd, $cmd2), null, $pipes, null, null, $stderr);
-			$result = $process->result($processhandle, $pipes);
+			/* 补齐全部实参：result() 的可选参数在 $err 之前，PHP 7.1+ 视为必填，
+			 * 只传 2 个会抛 ArgumentCountError，独立增量备份每条库都中断。 */
+			$result = $process->result($processhandle, $pipes, null, null, '-', $err);
 			if ($result != 0 && $result != 0 - 1) {
 				$this->showMsg('error:backupMysqlSingleInc ' . $database . ' result=' . $result . "\n");
 				++$failed;

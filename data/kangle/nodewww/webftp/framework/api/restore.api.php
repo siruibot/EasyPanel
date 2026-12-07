@@ -688,7 +688,10 @@ class RestoreAPI extends API
 		$cmd2 = $this->getMysqlCmdArray($vh['db_name']);
 		$process = new Process();
 		$processhandle = $process->run(array($cmd, $cmd2), null, $pipes);
-		$result = $process->result($processhandle, $pipes, null, null, $stderr);
+		/* 原先第 5 个实参传的是未定义变量 $stderr（值为 null），第 6 个 $err
+		 * 缺失：可选参数在必填参数之前的写法会让 PHP 7.1+ 认定只给了 5 个实参，
+		 * 抛 ArgumentCountError。补成与同文件其它调用一致的 `'-', $stderr`。 */
+		$result = $process->result($processhandle, $pipes, null, null, '-', $stderr);
 		if ($result != 0 && $result != 0 - 1) {
 			$status = $this->runCmd($cmd, $cmd2);
 			if ($status != 0 && $status != 0 - 1) {
