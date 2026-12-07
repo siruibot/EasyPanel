@@ -297,9 +297,11 @@ class AcmesslControl extends control
 	public function index()
 	{
 		$blocked = apicall('acmethrottle', 'listBlocked', array());
+		$creds = apicall('dnsapi', 'listCredentials', array());
 		$this->_tpl->assign('certs', $this->getCertList());
 		$this->_tpl->assign('blocked', is_array($blocked) ? $blocked : array());
-		$this->_tpl->assign('cred_count', count(apicall('dnsapi', 'listCredentials', array())));
+		// listCredentials 失败返回 false，count(false) 在 PHP 8 抛 TypeError。
+		$this->_tpl->assign('cred_count', is_array($creds) ? count($creds) : 0);
 		return $this->_tpl->fetch('acmessl/list.html');
 	}
 

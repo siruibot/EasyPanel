@@ -2290,6 +2290,11 @@ grep -Fq '设置证书文件权限失败' "$ROOT/data/kangle/nodewww/webftp/admi
   && ok "ACME 下发证书校验权限与写库结果" \
   || bad "acmessl deployCertToVhost 仍忽略失败"
 
+grep -Fq 'listCredentials 失败返回 false，count(false) 在 PHP 8 抛 TypeError' \
+  "$ROOT/data/kangle/nodewww/webftp/admin/control/acmessl.ctl.php" \
+  && ok "ACME 首页凭据计数不再 count(false) 崩溃" \
+  || bad "acmessl index 仍直接 count(listCredentials())"
+
 grep -Fq 'PDOException' "$ROOT/data/kangle/nodewww/webftp/framework/api/restore.api.php" \
   && ok "restoreMysql 捕获连接异常不再致命中断" \
   || bad "restoreMysql 仍裸 new PDO"

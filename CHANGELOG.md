@@ -104,6 +104,9 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- ACME 首页直接 `count(apicall('dnsapi','listCredentials'))`：凭据表查询失败返回
+  `false` 时 PHP 8 `count(false)` 抛 `TypeError`，证书管理页整页 500。现判 `is_array`
+  后降级为 0。
 - CDN 辅节点同步载荷的 `ip` / `port` 未限定标量：主节点下发 `ip` 为数组时会拼进
   回源 URL 并写入站点表（`Array to string conversion`，部分 DAO 路径还会
   `TypeError`）。现 `ip` 只接受单行标量（含空白/路径分隔符时回退到连接来源地址），
