@@ -438,20 +438,21 @@ class DnsapiApi extends API
 			return array('code' => 1, 'msg' => '数据库不可用');
 		}
 		$providers = $this->providers();
-		$p = isset($data['provider']) ? trim($data['provider']) : '';
+		$p = isset($data['provider']) && is_string($data['provider']) ? trim($data['provider']) : '';
 		if (!isset($providers[$p])) {
 			return array('code' => 1, 'msg' => '不支持的 DNS 平台：' . htmlspecialchars($p));
 		}
 		$id = isset($data['id']) ? intval($data['id']) : 0;
-		$name = isset($data['name']) ? mb_substr(trim($data['name']), 0, 60) : '';
+		$name = isset($data['name']) && is_string($data['name']) ? mb_substr(trim($data['name']), 0, 60) : '';
 		if ($name === '') {
 			$name = $providers[$p]['label'];
 		}
-		$domain = $this->normalizeDomain(isset($data['domain']) ? trim($data['domain']) : '');
-		if (isset($data['domain']) && trim($data['domain']) !== '' && $domain === '') {
+		$domain_raw = isset($data['domain']) && is_string($data['domain']) ? trim($data['domain']) : '';
+		$domain = $this->normalizeDomain($domain_raw);
+		if ($domain_raw !== '' && $domain === '') {
 			return array('code' => 1, 'msg' => '主域名格式不正确');
 		}
-		$remark = isset($data['remark']) ? mb_substr(trim($data['remark']), 0, 200) : '';
+		$remark = isset($data['remark']) && is_string($data['remark']) ? mb_substr(trim($data['remark']), 0, 200) : '';
 
 		$pdo = $this->pdo();
 		$old = array();
@@ -472,7 +473,9 @@ class DnsapiApi extends API
 		$in = isset($data['credential']) && is_array($data['credential']) ? $data['credential'] : array();
 		$store = array();
 		foreach ($providers[$p]['fields'] as $f) {
-			$val = isset($in[$f['key']]) ? trim($in[$f['key']]) : '';
+			/* fields 来自表单数组：嵌套数组（fields[api_token][]=x）会让 trim()
+			 * 在 PHP 8 抛 TypeError。凭据字段只接受字符串标量。 */
+			$val = isset($in[$f['key']]) && is_string($in[$f['key']]) ? trim($in[$f['key']]) : '';
 			if ($val === '' && $id > 0 && isset($old[$f['key']])) {
 				// 编辑留空 = 沿用旧值（secret 存的是密文直接搬；明文同理）
 				$store[$f['key']] = $old[$f['key']];

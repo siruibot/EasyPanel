@@ -81,6 +81,9 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- DNS 凭据保存接口对表单字段直接 `trim()`：提交 `fields[api_token][]=x` 这类嵌套
+  数组会触发 PHP 8 `TypeError`，AJAX 直接 500。现 `provider` / `name` / `domain` /
+  `remark` 与每个凭据字段均限定为字符串标量，非标量按空值处理。
 - 恢复流程在 PHP 8 下有两处致命路径：`listFtpDirFile()` / `listLocalDirFile()` 在 FTP
   连接失败或目录不存在时返回 `false`（`ftp_nlist()` 失败还可能返回 `null`），
   `restore()` 直接 `count($ftp_dirs)` 会抛 `TypeError` 使恢复进程崩溃；现先判

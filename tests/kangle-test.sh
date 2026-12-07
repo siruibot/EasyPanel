@@ -346,6 +346,9 @@ if grep -Fq 'old_umask = @umask(0177)' "$ROOT/data/kangle/nodewww/webftp/framewo
 else
   bad "DNS 凭据密钥创建未隔离 umask/并发"
 fi
+grep -Fq '凭据字段只接受字符串标量' "$ROOT/data/kangle/nodewww/webftp/framework/api/dnsapi.api.php" \
+  && ok "DNS 凭据字段拒绝嵌套数组" \
+  || bad "DNS 凭据字段仍可能对数组 trim()"
 if [[ ! -x "$ROOT/data/kangle/etc/config.xml" ]]; then
   ok "仓库 config.xml 无可执行位"
 else
