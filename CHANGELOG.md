@@ -20,6 +20,12 @@
   `ep.sh status --json` 的输出必须能被 JSON 解析器接受（`ep.sh` 与外部监控直接
   消费这些接口，格式损坏会导致采集失败）。
 
+### Security
+- 通知通道（Webhook / SMTP）不再关闭 TLS 证书校验：推送正文含告警详情、Webhook
+  token，SMTP 会话含邮箱口令，关闭校验会让中间人可读取或篡改。自签证书的接收端
+  应导入受信 CA。`healthprobe` 仍保留关闭校验，因为其目标是用户自填的任意监控
+  地址，语义上等价于浏览器访问，不承载凭据。
+
 ### Changed
 - `sync_all_vhost.sh` 不再硬传 `/vhs/kangle/ext/tpl_php74/php-templete.ini`：自定义
   镜像未安装该模板时 `php -c` 会直接失败，证书续期后的重载步骤随之报错。现仅在

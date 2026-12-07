@@ -1799,6 +1799,12 @@ grep -Fq 'private function smtpWriteAll' "$ROOT/data/kangle/nodewww/webftp/frame
   && ok "SMTP 写入循环处理部分写" \
   || bad "SMTP 单次 fwrite 短写会截断邮件/命令"
 
+if grep -q 'verify_peer.*false\|CURLOPT_SSL_VERIFYPEER, false' "$ROOT/data/kangle/nodewww/webftp/framework/api/notify.api.php"; then
+  bad "通知通道仍关闭 TLS 证书校验，Webhook/邮箱凭据可被中间人截获"
+else
+  ok "通知通道默认校验 TLS 证书"
+fi
+
 grep -Fq "if (!@rename(\$file . '.tmp', \$file)) {" "$ROOT/data/kangle/nodewww/webftp/framework/api/cdn.api.php" \
   && ok "cdn.api 节点配置 rename 结果不再判反" \
   || bad "rename()==0 把成功判成失败、失败判成成功"

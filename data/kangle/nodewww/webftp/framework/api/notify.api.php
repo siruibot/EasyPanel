@@ -500,10 +500,11 @@ class NotifyApi extends API
 		if ($cfg['secure'] === 'ssl') {
 			$remote = 'ssl://' . $cfg['host'] . ':' . $cfg['port'];
 			$context = stream_context_create(array('ssl' => array(
-				// 主机名校验对自签内网邮件服务器不实用，与项目既有 HTTP 客户端口径一致
-				'verify_peer'      => false,
-				'verify_peer_name' => false,
-				'allow_self_signed' => true,
+				// SMTP 凭据随会话明文传输：必须校验证书，否则中间人可截获邮箱口令。
+				// 自签内网邮件服务器应导入受信 CA，而不是关闭校验。
+				'verify_peer'       => true,
+				'verify_peer_name'  => true,
+				'allow_self_signed' => false,
 			)));
 		}
 		else {
@@ -1290,9 +1291,10 @@ class NotifyApi extends API
 			curl_setopt($ch, CURLOPT_MAXREDIRS, 3);
 			curl_setopt($ch, CURLOPT_HEADER, false);
 			curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
-			// 面板部署环境常有自签/中间盒证书；与既有 WHM 调用口径保持一致
-			curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-			curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 0);
+			// 通知会把告警正文与 webhook 签名发往外部服务，必须校验证书：
+			// 关闭校验时可被中间人读取/篡改，且告警静默失效难以察觉。
+			curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true);
+			curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 2);
 
 			if ($method !== 'GET' && $method !== 'HEAD') {
 				curl_setopt($ch, CURLOPT_POSTFIELDS, $body);
@@ -1317,7 +1319,7 @@ class NotifyApi extends API
 			'follow_location' => 1,
 			'ignore_errors' => true,
 			'header'        => implode("\r\n", $headers),
-		), 'ssl' => array('verify_peer' => false, 'verify_peer_name' => false));
+		), 'ssl' => array('verify_peer' => true, 'verify_peer_name' => true));
 
 		if ($method !== 'GET' && $body !== '') {
 			$opts['http']['content'] = $body;
