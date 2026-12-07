@@ -11,8 +11,17 @@ class DnsControl extends Control
 
 	public function sync_record()
 	{
-		$info = (array) json_decode(base64_decode($_REQUEST['info']));
-		$domains = $info['domains'];
+		$raw = (isset($_REQUEST['info']) && is_scalar($_REQUEST['info']))
+			? base64_decode(strval($_REQUEST['info']), true) : false;
+		$info = is_string($raw) ? json_decode($raw, true) : null;
+		$domains = is_array($info) && isset($info['domains']) && is_array($info['domains'])
+			? $info['domains'] : null;
+
+		// 原实现直接 base64_decode/访问 domains，数组参数或畸形 JSON 会在
+		// PHP 8 触发 TypeError，非法域名列表也可能进入 named.conf 生成链路。
+		if (!is_array($domains)) {
+			whm_return(400);
+		}
 
 		if (!apicall('bind', 'writeDomainConfig', array($_SERVER['REMOTE_ADDR'], $domains))) {
 			whm_return(500);
@@ -173,17 +182,26 @@ class DnsControl extends Control
 	public function record_get()
 	{
 		$json['status'] = 400;
+		$arr = array();
 
-		if ($_REQUEST['id']) {
+		foreach (array('id', 'domain', 'name') as $field) {
+			// 非法数组必须显式拒绝，不能在删除接口里忽略 domain 后退化成
+			// 仅按 id 删除，否则畸形参数会扩大操作范围。
+			if (isset($_REQUEST[$field]) && !is_scalar($_REQUEST[$field])) {
+				exit(json_encode($json));
+			}
+		}
+
+		if (!empty($_REQUEST['id'])) {
 			$arr['id'] = intval($_REQUEST['id']);
 		}
 
-		if ($_REQUEST['domain']) {
-			$arr['domain'] = trim($_REQUEST['domain']);
+		if (isset($_REQUEST['domain']) && strval($_REQUEST['domain']) !== '') {
+			$arr['domain'] = trim(strval($_REQUEST['domain']));
 		}
 
-		if ($_REQUEST['name']) {
-			$arr['name'] = trim($_REQUEST['name']);
+		if (isset($_REQUEST['name']) && strval($_REQUEST['name']) !== '') {
+			$arr['name'] = trim(strval($_REQUEST['name']));
 		}
 
 		if (!$arr) {
@@ -209,17 +227,26 @@ class DnsControl extends Control
 	public function record_del()
 	{
 		$json['status'] = 400;
+		$arr = array();
 
-		if ($_REQUEST['id']) {
+		foreach (array('id', 'domain', 'name') as $field) {
+			// 非法数组必须显式拒绝，不能在删除接口里忽略 domain 后退化成
+			// 仅按 id 删除，否则畸形参数会扩大操作范围。
+			if (isset($_REQUEST[$field]) && !is_scalar($_REQUEST[$field])) {
+				exit(json_encode($json));
+			}
+		}
+
+		if (!empty($_REQUEST['id'])) {
 			$arr['id'] = intval($_REQUEST['id']);
 		}
 
-		if ($_REQUEST['domain']) {
-			$arr['domain'] = trim($_REQUEST['domain']);
+		if (isset($_REQUEST['domain']) && strval($_REQUEST['domain']) !== '') {
+			$arr['domain'] = trim(strval($_REQUEST['domain']));
 		}
 
-		if ($_REQUEST['name']) {
-			$arr['name'] = trim($_REQUEST['name']);
+		if (isset($_REQUEST['name']) && strval($_REQUEST['name']) !== '') {
+			$arr['name'] = trim(strval($_REQUEST['name']));
 		}
 
 		if (!$arr) {

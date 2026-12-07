@@ -115,7 +115,6 @@ class BackupAPI extends API
 
 		if ($argv && $argv[0] == 'all') {
 			$this->key = 'all';
-			$this->changeLastAllTime($this->time);
 		}
 		else {
 			if ($argv && $argv[0] == 'inc') {
@@ -162,13 +161,16 @@ class BackupAPI extends API
 			}
 		}
 
-		$this->changeBackupTime($this->time);
+		// 备份时间只能在本轮全部成功后推进；若提前写入，失败的增量区间
+		// 会被下一轮直接跳过，造成永久性数据缺口。
 		$this->vhs = daocall('vhost', 'listVhost', array());
-		$count = count($this->vhs);
-		if (!$this->vhs || $count <= 0) {
-			$this->showMsg("vh count is less than 1\n");
+		// DAO 失败返回 false；原实现先 count(false)，PHP 8 会直接 TypeError，
+		// 连后面的空列表判断都无法执行。
+		if (!is_array($this->vhs) || count($this->vhs) <= 0) {
+			$this->showMsg("vh count is less than 1 or vhost list failed\n");
 			return false;
 		}
+		$count = count($this->vhs);
 
 		/* T-BRI ignore_backup 全路径核对（1/4）：汇总被忽略站点绑定的库名，
 		 * 供 backupMysqlFull / backupMysqlSingleInc / backupMysqlSingleFull
@@ -189,11 +191,17 @@ class BackupAPI extends API
 		$this->filesavedir = $this->setting['backup_dir'] . $this->savedir . '/';
 
 		if (!file_exists($this->setting['backup_dir'])) {
-			mkdir($this->setting['backup_dir'], 448);
+			if (!@mkdir($this->setting['backup_dir'], 0700) && !is_dir($this->setting['backup_dir'])) {
+				$this->showMsg("backup save dir create failed\n");
+				return false;
+			}
 		}
 
 		if (!file_exists($this->filesavedir)) {
-			mkdir($this->filesavedir, 448);
+			if (!@mkdir($this->filesavedir, 0700) && !is_dir($this->filesavedir)) {
+				$this->showMsg("backup task dir create failed\n");
+				return false;
+			}
 		}
 
 		$failed = 0;
@@ -234,11 +242,39 @@ class BackupAPI extends API
 		}
 
 		$this->showMsg('backuping etc ....');
-		$this->backupEtc();
-		$this->showMsg("done\n");
+		if ($this->backupEtc() === false) {
+			++$failed;
+			$this->showMsg("failed\n");
+		}
+		else {
+			$this->showMsg("done\n");
+		}
 		$this->showMsg('backuping mysql....');
-		$this->backupMysql();
-		$this->showMsg("done\n");
+		if ($this->backupMysql() === false) {
+			++$failed;
+			$this->showMsg("failed\n");
+		}
+		else {
+			$this->showMsg("done\n");
+		}
+
+		if ($failed > 0) {
+			// 失败时保留本地文件，禁止继续清理远程历史或删除唯一可重传的副本。
+			$this->showMsg("backup finished, {$failed} task(s) failed");
+			return false;
+		}
+
+		$time_saved = $this->changeBackupTime($this->time);
+		$all_time_saved = true;
+
+		if ($this->key == 'all') {
+			$all_time_saved = $this->changeLastAllTime($this->time);
+		}
+
+		if (!$time_saved || !$all_time_saved) {
+			$this->showMsg('backup files created, but backup time metadata update failed');
+			return false;
+		}
 
 		if ($this->setting['backup_save_place'] != 'l') {
 			$this->delBackupFile();
@@ -249,14 +285,8 @@ class BackupAPI extends API
 		}
 
 		$this->delLocalExDir();
-
-		if ($failed > 0) {
-			$this->showMsg("backup finished, {$failed} vh failed");
-			return false;
-		}
-
 		$this->showMsg('success');
-		//echo 'backup out please view ' . $this->kangle_dir . '/tmp/' . $this->time . ".backup.out.txt\n";
+		return true;
 	}
 
 	/**
@@ -361,6 +391,11 @@ class BackupAPI extends API
 		@unlink($nbtxt);
 		$result = $this->listBackupfile($doc_root);
 
+		if ($result === false) {
+			$this->showMsg("web: enumerate backup files failed\n");
+			return false;
+		}
+
 		// 完整清单写入失败时不能继续：后续 nb 清单即便写成功，7z 也只会打包
 		// 残缺清单里的文件，站点备份被当成成功却缺数据。
 		if (!$this->writeListFile($result[0], $txt, $vh)) {
@@ -391,7 +426,7 @@ class BackupAPI extends API
 			$cmd .= ' -scsWIN';
 		}
 
-		$cmd .= ' -y @' . $filename;
+		$cmd .= ' -y ' . escapeshellarg('@' . $filename);
 		$this->showCmd("backupweb cmd=\n");
 		$this->showCmd($cmd);
 		$this->showCmd("\n");
@@ -416,7 +451,8 @@ class BackupAPI extends API
 	{
 		if ($this->setting['backup_mysql'] != 1) {
 			$this->showMsg("mysql: backup_mysql not start\n");
-			return false;
+			// 明确关闭数据库备份是正常跳过，不应让整轮网站备份被记为失败。
+			return true;
 		}
 
 		$G = $GLOBALS['node_cfg']['localhost'];
@@ -452,6 +488,13 @@ class BackupAPI extends API
 
 		$result = $pdo->query('SHOW VARIABLES');
 
+		if ($result === false) {
+			$this->showMsg("mysql: SHOW VARIABLES failed\n");
+			return false;
+		}
+
+		$datadir = '';
+
 		foreach ($result as $r) {
 			if ($r['Variable_name'] == 'log_bin') {
 				$this->log_bin = 'on';
@@ -470,8 +513,7 @@ class BackupAPI extends API
 		$this->mysql_data_dir = $datadir;
 
 		if ($this->backup_mysql_single) {
-			$this->backupMysqlSingle($pdo);
-			return NULL;
+			return $this->backupMysqlSingle($pdo);
 		}
 
 		if ($this->key != 'all') {
@@ -481,13 +523,26 @@ class BackupAPI extends API
 			$file = $this->backupMysqlFull($pdo);
 		}
 
-		$this->remotePush($file);
+		// 原实现无论 dump/压缩/上传结果如何都返回 null，外层固定打印 done。
+		// 将失败逐层返回，避免数据库没有备份却推进增量时间戳。
+		if ($file === false || $this->remotePush($file) === false) {
+			return false;
+		}
+
+		return true;
 	}
 
 	private function backupMysqlSingleInc($pdo)
 	{
 		$selectresult0 = $pdo->query('show databases');
+
+		if ($selectresult0 === false) {
+			$this->showMsg("mysql: show databases failed\n");
+			return false;
+		}
+
 		$databases = $selectresult0->fetchAll();
+		$this->databases = array();
 
 		foreach ($databases as $row) {
 			if ($row[0] == 'information_schema' || $row[0] == 'performance_schema') {
@@ -512,11 +567,16 @@ class BackupAPI extends API
 			return false;
 		}
 
+		$binfile0 = array();
+
 		foreach ($binfile as $row) {
 			$binfile0[] = $row[0];
 		}
 
-		$pdo->query('flush logs');
+		if ($pdo->query('flush logs') === false) {
+			$this->showMsg("mysql: flush logs before single incremental backup failed\n");
+			return false;
+		}
 		/* MySQL 8.4 兼容：show binary logs 优先，回退 show master logs（5.7/8.0）。 */
 		$selectlog = $this->queryCompat($pdo, 'show binary logs', 'show master logs');
 
@@ -527,11 +587,19 @@ class BackupAPI extends API
 
 		$binfile = $selectlog->fetchAll();
 
+		$binfile1 = array();
+
 		foreach ($binfile as $row) {
 			$binfile1[] = $row[0];
 		}
 
 		$count = count($binfile1);
+
+		if ($count <= 0) {
+			$this->showMsg("mysql: no binary logs after flush\n");
+			return false;
+		}
+
 		$last_log_file = $binfile1[$count - 1];
 		$logbin = $this->getBinlogCmd();
 
@@ -543,6 +611,7 @@ class BackupAPI extends API
 		$filestr = '';
 		$filestr = trim($filestr);
 		$process = new Process();
+		$failed = 0;
 
 		foreach ($this->databases as $database) {
 			/* T-BRI ignore_backup 全路径核对（3/4）：独立增量同样要跳过忽略库 */
@@ -567,13 +636,23 @@ class BackupAPI extends API
 			$result = $process->result($processhandle, $pipes);
 			if ($result != 0 && $result != 0 - 1) {
 				$this->showMsg('error:backupMysqlSingleInc ' . $database . ' result=' . $result . "\n");
+				++$failed;
 				continue;
 			}
 
-			$this->remotePush($savefile);
+			if ($this->remotePush($savefile) === false) {
+				++$failed;
+			}
 		}
 
-		$this->purgeMysqlLogs($pdo, $last_log_file);
+		// 任一数据库失败就绝不能 purge binlog：原实现 continue 后仍清理日志，
+		// 使失败数据库连用于重放恢复的原始增量也被删除。
+		if ($failed > 0) {
+			$this->showMsg('backupMysqlSingleInc: ' . $failed . " database(s) failed; binlogs preserved\n");
+			return false;
+		}
+
+		return (bool) $this->purgeMysqlLogs($pdo, $last_log_file);
 	}
 
 	/**
@@ -581,7 +660,10 @@ class BackupAPI extends API
 	 * */
 	private function backupMysqlInc($pdo)
 	{
-		$pdo->query('flush logs');
+		if ($pdo->query('flush logs') === false) {
+			$this->showMsg("mysqlInc: flush logs failed\n");
+			return false;
+		}
 		/* MySQL 8.4 兼容：SHOW MASTER LOGS 已被移除（实测 8.4.13 报 1064），
 		 * 先试 SHOW BINARY LOGS，失败回退旧写法，保持 5.7/8.0 可用。 */
 		$result = $this->queryCompat($pdo, 'SHOW BINARY LOGS', 'SHOW MASTER LOGS');
@@ -643,7 +725,7 @@ class BackupAPI extends API
 
 		$filename = 'mysql.sql.7z';
 		$cmd = $this->get7zcmd();
-		$cmd .= $this->filesavedir . $filename;
+		$cmd .= escapeshellarg($this->filesavedir . $filename);
 		$cmd .= ' @mysql.nb.txt';
 
 		if (!chdir($this->filesavedir)) {
@@ -749,7 +831,7 @@ class BackupAPI extends API
 		}
 
 		$cmd .= ' ';
-		$cmd .= $this->filesavedir . $filename;
+		$cmd .= escapeshellarg($this->filesavedir . $filename);
 		$cmd .= ' -simysql.sql';
 
 		if (!chdir($this->kangle_bin_dir)) {
@@ -760,7 +842,10 @@ class BackupAPI extends API
 		$this->showMsg("backupmysqlfull cmd=\n");
 		$this->showCmd($cmd);
 		$this->showMsg("\n");
-		exec($cmd, $out, $status);
+		// 管道原来的退出码只代表 7z；mysqldump 失败时 7z 仍可能以 0 退出，
+		// 从而把空包/半包当成功。Linux 下用 bash pipefail 保留任一阶段失败。
+		$exec_cmd = $this->os == 'win' ? $cmd : 'bash -o pipefail -c ' . escapeshellarg($cmd);
+		exec($exec_cmd, $out, $status);
 		if ($status != 0 && $status != 0 - 1) {
 			$this->showMsg('backupmysqlfull failed status=.' . $status . "\n");
 			return false;
@@ -904,7 +989,8 @@ class BackupAPI extends API
 				return false;
 			}
 
-			$this->changeLastAllTime($now_time);
+			// 此处只选择全量模式；last_all_time 由 backup() 在整轮成功后
+			// 统一提交，失败的全量备份不能把调度基线向前推进。
 		}
 		else {
 			$this->key = 'inc';
@@ -1088,8 +1174,15 @@ class BackupAPI extends API
 				$this->showMsg($storage->getError() . "\n");
 				return false;
 			}
+		}
 
-			$this->delLocalfile($new_file);
+		// 必须等所有分卷上传成功后再删本地文件；原实现边传边删，第二卷
+		// 失败时第一卷已删除，remote-only 模式会同时失去本地和完整远程副本。
+		foreach ($pending as $new_file) {
+			if (!$this->delLocalfile($new_file)) {
+				$this->showMsg('本地已上传备份清理失败：' . $new_file . "\n");
+				return false;
+			}
 		}
 
 		return true;
@@ -1170,7 +1263,14 @@ class BackupAPI extends API
 			}
 
 			ftp_close($this->ftpconnect);
-			$this->delLocalfile($new_file);
+		}
+
+		// FTP 与适配器通道保持同一事务边界：全部分卷成功后才清理本地副本。
+		foreach ($pending as $new_file) {
+			if (!$this->delLocalfile($new_file)) {
+				$this->showMsg('本地已上传备份清理失败：' . $new_file . "\n");
+				return false;
+			}
 		}
 
 		return true;
@@ -1232,7 +1332,7 @@ class BackupAPI extends API
 			$cmd = $this->get7zcmd();
 		}
 
-		$cmd .= ' ' . $this->filesavedir . $filename . ' ' . $this->kangle_etc_dir . '*';
+		$cmd .= ' ' . escapeshellarg($this->filesavedir . $filename) . ' ' . escapeshellarg($this->kangle_etc_dir) . '*';
 
 		if (!chdir($this->kangle_bin_dir)) {
 			return false;
@@ -1245,7 +1345,7 @@ class BackupAPI extends API
 			return false;
 		}
 
-		$this->remotePush($this->filesavedir . $filename);
+		return $this->remotePush($this->filesavedir . $filename);
 	}
 
 	private function getBinlogCmd()
@@ -1281,7 +1381,7 @@ class BackupAPI extends API
 		}
 
 		$this->mysqlEnv();
-		$cmd .= ' -f -h ' . $this->db_host . ' -u ' . escapeshellarg($this->db_user);
+		$cmd .= ' -f -h ' . escapeshellarg($this->db_host) . ' -u ' . escapeshellarg($this->db_user);
 		if ($this->os == 'win') {
 			$cmd .= ' -p' . $this->db_passwd;
 		}
@@ -1299,7 +1399,7 @@ class BackupAPI extends API
 		}
 
 		$this->mysqlEnv();
-		$cmd .= '" -f -h ' . $this->db_host . ' -u ' . escapeshellarg($this->db_user);
+		$cmd .= '" -f -h ' . escapeshellarg($this->db_host) . ' -u ' . escapeshellarg($this->db_user);
 		if ($this->os == 'win') {
 			$cmd .= ' -p' . $this->db_passwd;
 		}
@@ -1350,7 +1450,9 @@ class BackupAPI extends API
 		$cmd .= '  a';
 
 		if ($this->setting['backup_passwd']) {
-			$cmd .= ' -p' . $this->setting['backup_passwd'] . ' -mhe';
+			// 加密密码属于用户配置，可能包含空格、$() 或引号；作为单个 shell
+			// 参数传递，既防命令注入也避免密码被拆成多个 7z 参数。
+			$cmd .= ' -p' . escapeshellarg($this->setting['backup_passwd']) . ' -mhe';
 		}
 
 		if ($this->os == 'win') {
@@ -1377,7 +1479,9 @@ class BackupAPI extends API
 		$cmd .= ' a';
 
 		if ($this->setting['backup_passwd']) {
-			$cmd .= ' -p' . $this->setting['backup_passwd'] . ' -mhe';
+			// 加密密码属于用户配置，可能包含空格、$() 或引号；作为单个 shell
+			// 参数传递，既防命令注入也避免密码被拆成多个 7z 参数。
+			$cmd .= ' -p' . escapeshellarg($this->setting['backup_passwd']) . ' -mhe';
 		}
 
 		if ($this->os == 'win') {
@@ -1547,8 +1651,12 @@ class BackupAPI extends API
 			$ctime = $backuptime;
 		}
 
-		$result = array();
-		$this->listFileEx($result, $dir, $ctime);
+		$result = array(array(), array());
+
+		if ($this->listFileEx($result, $dir, $ctime) === false) {
+			return false;
+		}
+
 		return $result;
 	}
 
@@ -1566,12 +1674,21 @@ class BackupAPI extends API
 	 */
 	public function listFileEx(&$result, $dir, $ctime, $level = 0)
 	{
-		$rd = opendir($dir);
-
-		if (!file_exists($dir)) {
-			echo $dir . " not found\n";
+		// 原实现先 opendir 再检查路径，目录不可读时 readdir(false) 在 PHP 8
+		// 直接 TypeError；递归失败还会被忽略，生成缺文件的“成功”备份。
+		if (!is_dir($dir)) {
+			$this->showMsg($dir . " not found\n");
 			return false;
 		}
+
+		$rd = @opendir($dir);
+
+		if ($rd === false) {
+			$this->showMsg($dir . " cannot be read\n");
+			return false;
+		}
+
+		$ok = true;
 
 		while (($file = readdir($rd)) !== false) {
 			if ($file == '.' || $file == '..') {
@@ -1584,10 +1701,17 @@ class BackupAPI extends API
 				}
 			}
 
-			$info = stat($dir . '/' . $file);
+			$info = @stat($dir . '/' . $file);
+
+			if ($info === false) {
+				$ok = false;
+				continue;
+			}
 
 			if ($info[2] & S_IFDIR) {
-				$this->listFileEx($result, $dir . '/' . $file, $ctime, $level + 1);
+				if ($this->listFileEx($result, $dir . '/' . $file, $ctime, $level + 1) === false) {
+					$ok = false;
+				}
 			}
 			else {
 				$result[0][] = $dir . '/' . $file;
@@ -1598,6 +1722,7 @@ class BackupAPI extends API
 		}
 
 		closedir($rd);
+		return $ok;
 	}
 
 	private function maskCmd($cmd)
@@ -1647,11 +1772,10 @@ class BackupAPI extends API
 	private function backupMysqlSingle($pdo)
 	{
 		if ($this->key != 'all') {
-			$this->backupMysqlSingleInc($pdo);
-			return NULL;
+			return $this->backupMysqlSingleInc($pdo);
 		}
 
-		$this->backupMysqlSingleFull($pdo);
+		return $this->backupMysqlSingleFull($pdo);
 	}
 
 	/**
@@ -1672,6 +1796,14 @@ class BackupAPI extends API
 		}
 
 		$result = mysqli_query($conn, $sql);
+
+		if ($result === false) {
+			$this->showMsg('mysql: SHOW DATABASES failed');
+			mysqli_close($conn);
+			return false;
+		}
+
+		$failed = 0;
 
 		while ($row = mysqli_fetch_row($result)) {
 			$databasename = $row[0];
@@ -1695,16 +1827,24 @@ class BackupAPI extends API
 			/* T05-M6：库名作为 mysqldump 参数，转义防注入。 */
 			$cmd .= ' ' . escapeshellarg($databasename) . ' |';
 			$cmd .= $this->get7zcmd();
-			$cmd .= $this->filesavedir . '/' . $filename;
+			$cmd .= escapeshellarg($this->filesavedir . '/' . $filename);
 			/* 7z -si 流名同样转义，避免库名含空格时参数被 shell 拆分。 */
 			$cmd .= ' -si' . escapeshellarg($databasename . '.sql');
-			exec($cmd, $msg, $status);
+			$exec_cmd = $this->os == 'win' ? $cmd : 'bash -o pipefail -c ' . escapeshellarg($cmd);
+			exec($exec_cmd, $msg, $status);
 			if ($status != 0 && $status != 0 - 1) {
 				print_r($msg);
+				++$failed;
+				continue;
 			}
 
-			$this->remotePush($this->filesavedir . '/' . $filename);
+			if ($this->remotePush($this->filesavedir . '/' . $filename) === false) {
+				++$failed;
+			}
 		}
+
+		mysqli_close($conn);
+		return $failed === 0;
 	}
 }
 

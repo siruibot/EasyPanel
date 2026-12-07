@@ -1135,7 +1135,7 @@ grep -Fq 'vhs.db restore from' "$ROOT/kangle/entrypoint.sh" \
 grep -Fq '仅接受一个 PHP 版本号' "$ROOT/add_php.sh" \
   && ok "add_php 拒绝多余参数" \
   || bad "add_php 静默忽略多余参数并退出 0"
-grep -Fq 'backup finished, {$failed} vh failed' "$ROOT/data/kangle/nodewww/webftp/framework/api/backup.api.php" \
+grep -Fq 'backup finished, {$failed} task(s) failed' "$ROOT/data/kangle/nodewww/webftp/framework/api/backup.api.php" \
   && ok "站点备份失败时不再输出 success" \
   || bad "站点备份失败仍打印 success，cron 误判备份完成"
 grep -Fq 'remote push failed' "$ROOT/data/kangle/nodewww/webftp/framework/api/backup.api.php" \
@@ -2114,6 +2114,126 @@ grep -Fq 'chmod 0600' "$ROOT/data/kangle/nodewww/webftp/admin/control/acmessl.ct
 grep -Fq '不在响应里回显新密码' "$ROOT/data/kangle/nodewww/webftp/vhost/control/session.ctl.php" \
   && ok "空间用户改密不再回显明文口令" \
   || bad "vhost changePassword 仍输出新密码"
+
+# ── DNS 记录 / BIND 写入边界 ─────────────────────────────
+grep -Fq '换行可新增任意 zone 指令' "$ROOT/data/kangle/nodewww/webftp/framework/api/record.api.php" \
+  && grep -Fq 'private function normalizeRecord' "$ROOT/data/kangle/nodewww/webftp/framework/api/record.api.php" \
+  && ok "DNS 记录写入前统一阻断 zone 注入与路径穿越" \
+  || bad "record.api 仍允许控制字符进入 zone"
+
+grep -Fq '查询失败时原实现继续把 false 当数组删除' "$ROOT/data/kangle/nodewww/webftp/framework/api/record.api.php" \
+  && ok "DNS 删除前确认记录查询成功" \
+  || bad "recordDel 仍把查询失败当数组"
+
+grep -Fq '原实现直接拼接 exec 会形成命令注入' "$ROOT/data/kangle/nodewww/webftp/framework/api/bind.api.php" \
+  && ok "dig 与 zone 检查命令参数已转义" \
+  || bad "BIND 命令仍直接拼接请求参数"
+
+grep -Fq 'bindInit 就永久卡死' "$ROOT/data/kangle/nodewww/webftp/framework/api/bind.api.php" \
+  && ok "BIND hash 目录已存在时仍递增循环变量" \
+  || bad "mkdirAllHash 仍可能死循环"
+
+grep -Fq 'rename 失败会把最后一份可解析配置也删掉' "$ROOT/data/kangle/nodewww/webftp/framework/api/bind.api.php" \
+  && ok "zone 更新使用原子替换保留旧配置" \
+  || bad "zone 更新仍先删除旧文件"
+
+grep -Fq '新建分支此前不执行 named-checkzone' "$ROOT/data/kangle/nodewww/webftp/framework/api/bind.api.php" \
+  && ok "新建 zone 发布前执行语法检查" \
+  || bad "新建 zone 仍绕过 named-checkzone"
+
+grep -Fq 'DNS 线路名称或 TSIG key 非法' "$ROOT/data/kangle/nodewww/webftp/framework/api/bind.api.php" \
+  && ok "named.conf 拒绝非法线路名与 TSIG key" \
+  || bad "DNS 同步仍可注入线路配置"
+
+grep -Fq '原别名 count 与契约不一致' "$ROOT/data/kangle/nodewww/webftp/framework/dao/records.dao.php" \
+  && grep -Fq 'count(domain) as max_record' "$ROOT/data/kangle/nodewww/webftp/framework/dao/records.dao.php" \
+  && ok "DNS 记录计数别名与配额读取一致" \
+  || bad "max_record 配额仍读取不存在的字段"
+
+grep -Fq '数组参数或畸形 JSON' "$ROOT/data/kangle/nodewww/webftp/api/control/dns.ctl.php" \
+  && ok "DNS 同步入口拒绝畸形载荷" \
+  || bad "sync_record 仍直接处理未校验 JSON"
+
+grep -Fq 'key 必须是 16-512 位 Base64 字符' "$ROOT/data/kangle/nodewww/webftp/admin/control/views.ctl.php" \
+  && ok "管理端 DNS key 使用 Base64 白名单" \
+  || bad "DNS key 仍可写入 named.conf 控制字符"
+
+# ── 备份失败传播与副本保留 ──────────────────────────────
+grep -Fq '备份时间只能在本轮全部成功后推进' "$ROOT/data/kangle/nodewww/webftp/framework/api/backup.api.php" \
+  && ok "备份失败后不推进增量时间基线" \
+  || bad "备份仍在执行前写入完成时间"
+
+grep -Fq '原实现先 count(false)' "$ROOT/data/kangle/nodewww/webftp/framework/api/backup.api.php" \
+  && ok "站点列表查询失败不再触发 count(false)" \
+  || bad "backup 仍可能 count(false)"
+
+grep -Fq '将失败逐层返回' "$ROOT/data/kangle/nodewww/webftp/framework/api/backup.api.php" \
+  && ok "MySQL dump 与上传失败会传回总备份流程" \
+  || bad "数据库备份失败仍固定打印 done"
+
+grep -Fq '任一数据库失败就绝不能 purge binlog' "$ROOT/data/kangle/nodewww/webftp/framework/api/backup.api.php" \
+  && ok "独立增量失败时保留原始 binlog" \
+  || bad "数据库失败后仍清除恢复所需 binlog"
+
+grep -Fq 'pipefail 保留任一阶段失败' "$ROOT/data/kangle/nodewww/webftp/framework/api/backup.api.php" \
+  && ok "mysqldump 管道不再只看 7z 退出码" \
+  || bad "dump 失败仍可能生成成功的空包"
+
+grep -Fq '必须等所有分卷上传成功后再删本地文件' "$ROOT/data/kangle/nodewww/webftp/framework/api/backup.api.php" \
+  && grep -Fq 'FTP 与适配器通道保持同一事务边界' "$ROOT/data/kangle/nodewww/webftp/framework/api/backup.api.php" \
+  && ok "远程分卷全部成功后才清理本地副本" \
+  || bad "分卷上传中途失败仍会删除完整备份"
+
+grep -Fq '递归失败还会被忽略' "$ROOT/data/kangle/nodewww/webftp/framework/api/backup.api.php" \
+  && ok "站点文件枚举失败不再生成残缺备份" \
+  || bad "目录不可读时仍可能报备份成功"
+
+grep -Fq '必须验证完整写入' "$ROOT/data/kangle/nodewww/webftp/framework/api/remotestorage.api.php" \
+  && ok "远程探针先验证本地文件完整写入" \
+  || bad "空探针文件仍可能报告远程可写"
+
+grep -Fq 'execute 返回 false 时不能固定回报 true' "$ROOT/data/kangle/nodewww/webftp/framework/api/remotestorage.api.php" \
+  && ok "远程配置留痕按真实写库结果返回" \
+  || bad "remote_storage 写库失败仍返回成功"
+
+grep -Fq '最多处理 100 页' "$ROOT/data/kangle/nodewww/webftp/framework/api/remotestorage.api.php" \
+  && ok "S3 删除持续翻页直到目录清空" \
+  || bad "S3 超过一百页仍可能虚报删除成功"
+
+# 可执行回归：合法 A 记录通过，换行/数组/路径穿越必须拒绝。
+if command -v php >/dev/null 2>&1; then
+  out=$(php -r '
+    class API {}
+    require $argv[1];
+    $api = new RecordAPI();
+    $m = new ReflectionMethod("RecordAPI", "normalizeRecord");
+    $m->setAccessible(true);
+    $good = array("domain" => "example.com", "name" => "www", "type" => "A", "value" => "192.0.2.1", "view" => "any", "ttl" => 600);
+    $bad_value = $good; $bad_value["value"] = "192.0.2.1\n@ 0 A 192.0.2.99";
+    $bad_view = $good; $bad_view["view"] = "../../tmp";
+    $bad_domain = $good; $bad_domain["domain"] = array("example.com");
+    $ok = is_array($m->invoke($api, $good)) && $m->invoke($api, $bad_value) === false
+      && $m->invoke($api, $bad_view) === false && $m->invoke($api, $bad_domain) === false;
+    echo $ok ? "OK" : "BAD";
+  ' "$ROOT/data/kangle/nodewww/webftp/framework/api/record.api.php" 2>&1)
+  [[ "$out" == "OK" ]] && ok "DNS 记录校验器可执行回归通过" || bad "DNS 记录校验器异常：$out"
+
+  d=$(mktemp -d 2>/dev/null)
+  if [[ -n "$d" && -d "$d" ]]; then
+    out=$(php -r '
+      class API {}
+      require $argv[1];
+      set_time_limit(5);
+      $api = new BindAPI();
+      $r = new ReflectionClass("BindAPI");
+      $p = $r->getProperty("zonedir"); $p->setAccessible(true); $p->setValue($api, $argv[2] . "/");
+      $ok = $api->mkdirAllHash() && $api->mkdirAllHash() && count(glob($argv[2] . "/*", GLOB_ONLYDIR)) === 256;
+      echo $ok ? "OK" : "BAD";
+    ' "$ROOT/data/kangle/nodewww/webftp/framework/api/bind.api.php" "$d" 2>&1)
+    rm -rf "$d"
+    [[ "$out" == "OK" ]] && ok "BIND hash 目录重复初始化可执行回归通过" || bad "BIND hash 目录初始化异常：$out"
+  fi
+fi
 
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"

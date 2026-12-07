@@ -12,6 +12,27 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
+- `framework/api/record.api.php`：在记录新增、更新、删除边界校验域名、主机名、
+  记录类型、值、线路与 TTL；原实现允许换行/制表符进入 zone，可注入任意 DNS
+  指令，`view` 中的 `../` 还可穿越 zone 目录；记录查询失败后不再按数组继续删除。
+- `framework/api/bind.api.php`：`dig`/`named-checkzone` 动态参数统一
+  `escapeshellarg`；修复 hash 目录已存在时 `mkdirAllHash()` 不递增下标造成的
+  死循环；校验 DAO 返回、目录创建、线路名与 TSIG key，新 zone 发布前执行
+  `named-checkzone`，已有 zone 改为原子替换，避免失败时先删掉最后一份有效配置。
+- `framework/dao/records.dao.php`：`recordGetCount()` 的 SQL 别名由 `count`
+  改为调用方实际读取的 `max_record`；原别名不匹配使记录条数上限永远不触发。
+- `api/control/dns.ctl.php`：`sync_record` 校验 Base64/JSON/domains 类型，
+  `record_get`/`record_del` 显式拒绝数组参数，避免 PHP 8 `trim(array)` 以及删除
+  条件被畸形参数意外扩大。
+- `admin/control/views.ctl.php`：DNS 线路表单拒绝数组入参，TSIG key 仅接受
+  16–512 位 Base64 字符，阻断 named.conf 的 `secret` 字符串注入。
+- `framework/api/backup.api.php`：站点列表、目录枚举、MySQL dump、配置备份与
+  远程上传失败均逐层返回；失败时不再推进 `backup_last_time`/`last_all_time`，
+  独立增量任一库失败不再 purge binlog；dump 管道启用 `pipefail`，所有远程分卷
+  成功后才删除本地副本，并转义备份密码、数据库主机和动态文件路径。
+- `framework/api/remotestorage.api.php`：远程探针校验本地完整写入，配置留痕/
+  测试状态按 `execute()` 真实结果返回；S3 目录删除不再处理 100 页后固定报成功，
+  必须持续翻页到服务端确认结束。
 - `admin/control/dns.ctl.php` `domainAdd()`：原实现把整行记录数组传给
   `bind::domainAdd(string)`，PHP 8 直接 TypeError，且忽略每个域名的写入结果；
   现按域名去重、校验类型并统计成功/失败返回。

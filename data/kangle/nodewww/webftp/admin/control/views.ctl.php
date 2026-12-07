@@ -11,16 +11,18 @@ class ViewsControl extends Control
 	// 手工新增需自行分配一个未占用的 id，否则 SQLite 会因 NOT NULL 拒绝写入。
 	public function viewsAdd()
 	{
-		$name = isset($_REQUEST['name']) ? trim($_REQUEST['name']) : '';
-		$desc = isset($_REQUEST['desc']) ? trim($_REQUEST['desc']) : '';
-		$key = isset($_REQUEST['key']) ? trim($_REQUEST['key']) : '';
+		$name = isset($_REQUEST['name']) && is_scalar($_REQUEST['name']) ? trim(strval($_REQUEST['name'])) : '';
+		$desc = isset($_REQUEST['desc']) && is_scalar($_REQUEST['desc']) ? trim(strval($_REQUEST['desc'])) : '';
+		$key = isset($_REQUEST['key']) && is_scalar($_REQUEST['key']) ? trim(strval($_REQUEST['key'])) : '';
 
 		if ($name === '' || !preg_match('/^[A-Za-z0-9_]{1,64}$/', $name)) {
 			exit('线路名称只能包含字母、数字或下划线');
 		}
 
-		if ($key === '') {
-			exit('key 不能为空');
+		// key 会写进 named.conf 的 secret 字符串；只接受标准 Base64，
+		// 同时避免数组参数在 PHP 8 的 trim() 中触发 TypeError。
+		if (!preg_match('/^[A-Za-z0-9+\/=]{16,512}$/', $key)) {
+			exit('key 必须是 16-512 位 Base64 字符');
 		}
 
 		$list = daocall('views', 'viewsList', array());

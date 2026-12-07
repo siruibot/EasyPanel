@@ -29,7 +29,9 @@ class BindAPI extends API
 			return false;
 		}
 		$key = $view . "_key:" . $v["key"];
-		$cmd = $this->bind_dir . "bin/dig @" . $host . " -y " . $key . " " . $domain;
+		// domainDig 的域名来自管理端请求，checkParam 不会移除 $() 或反引号；
+		// 原实现直接拼接 exec 会形成命令注入。所有动态参数作为独立 shell 参数转义。
+		$cmd = $this->bind_dir . "bin/dig @" . escapeshellarg($host) . " -y " . escapeshellarg($key) . " " . escapeshellarg($domain);
 		exec($cmd, $out, $status);
 		if ($status != 0 && $status != 0 - 1) {
 			$this->setErrorMsg("dig cmd run error");
@@ -69,7 +71,8 @@ class BindAPI extends API
 	}
 	public function checkZone($domain, $filename)
 	{
-		$cmd = $this->bind_dir . "sbin/named-checkzone " . $domain . " " . $filename;
+		// 历史数据库中的域名也可能含有 shell 元字符，不能把校验责任只放在新入口。
+		$cmd = $this->bind_dir . "sbin/named-checkzone " . escapeshellarg($domain) . " " . escapeshellarg($filename);
 		exec($cmd, $out, $status);
 		if ($status != 0 && $status != 0 - 1) {
 			$this->setErrorMsg("checkzone cmd result status=" . $status);
@@ -94,11 +97,12 @@ class BindAPI extends API
 	}
 	public function mk_dir()
 	{
-		if (!file_exists($this->zonedir)) {
-			mkdir($this->zonedir, 448, true);
+		if (!file_exists($this->zonedir) && !@mkdir($this->zonedir, 0700, true) && !is_dir($this->zonedir)) {
+			$this->setErrorMsg("无法创建 zone 目录:" . $this->zonedir);
+			return false;
 		}
-		$this->mkdirAllHash();
-		return true;
+
+		return $this->mkdirAllHash();
 	}
 	public function generateConf()
 	{
@@ -134,8 +138,8 @@ class BindAPI extends API
 	public function bindInit($sync = true, $master = true)
 	{
 		$views = daocall("views", "viewsList", array());
-		if (count($views) <= 0) {
-			$this->setErrorMsg("DNS线路不能为空，请先同步DNS线路 line " . 166);
+		if (!is_array($views) || count($views) <= 0) {
+			$this->setErrorMsg("DNS线路读取失败或为空，请先同步DNS线路 line " . 166);
 			return false;
 		}
 		if ($master) {
@@ -143,7 +147,9 @@ class BindAPI extends API
 				return false;
 			}
 		}
-		$this->mk_dir();
+		if (!$this->mk_dir()) {
+			return false;
+		}
 		if (!$this->generateConf()) {
 			return false;
 		}
@@ -172,6 +178,10 @@ class BindAPI extends API
 	public function writeAllDomainConf()
 	{
 		$domains = daocall("domains", "domainList", array());
+		if (!is_array($domains)) {
+			$this->setErrorMsg("读取域名列表失败");
+			return false;
+		}
 		if (count($domains) <= 0) {
 			return true;
 		}
@@ -191,13 +201,24 @@ class BindAPI extends API
 	{
 		$views = daocall("views", "viewsList", array());
 		$this->views = $views;
-		if (count($views) <= 0) {
-			$this->setErrorMsg("views is empty line " . 227);
+		if (!is_array($views) || count($views) <= 0) {
+			$this->setErrorMsg("views 读取失败或为空 line " . 227);
 			return false;
 		}
 		$zones = $this->getDomainZones($domain);
+		if (!is_array($zones)) {
+			$this->setErrorMsg("读取域名解析记录失败:" . $domain);
+			return false;
+		}
 		foreach ($views as $v) {
-			$zone = $zones[$v["name"]];
+			// view 同时作为 zone 文件名，必须与管理端白名单同口径，防止
+			// 外部同步数据通过 ../ 穿越目录。
+			if (!isset($v["name"]) || !is_string($v["name"])
+				|| !preg_match('/^[A-Za-z0-9_]{1,64}$/', $v["name"])) {
+				$this->setErrorMsg("DNS 线路名称非法");
+				return false;
+			}
+			$zone = isset($zones[$v["name"]]) && is_array($zones[$v["name"]]) ? $zones[$v["name"]] : array();
 			if (!$zone) {
 				$zone = $zones["any"];
 			}
@@ -222,7 +243,10 @@ class BindAPI extends API
 		$hash_dir = $this->getHashDir($domain);
 		$domain_dir = $this->zonedir . $hash_dir;
 		if (!file_exists($domain_dir)) {
-			@mkdir($domain_dir, 448, true);
+			if (!@mkdir($domain_dir, 0700, true) && !is_dir($domain_dir)) {
+				$this->setErrorMsg("无法创建域名 zone 目录:" . $domain_dir);
+				return false;
+			}
 		}
 		$ns = "root.kanglesoft.com.";
 		$email = "www.kanglesoft.com.";
@@ -237,12 +261,24 @@ class BindAPI extends API
 		$arr["name"] = $domain;
 		$fileds = array("server");
 		$info = daocall("domains", "getDomain", array($arr, $fileds));
-		if ($info["server"]) {
+		if (!is_array($info)) {
+			$this->setErrorMsg("读取域名配置失败:" . $domain);
+			return false;
+		}
+		if (!empty($info["server"])) {
 			$server = daocall("servers", "serverGet", array($info));
-			if ($server["ns"]) {
+			if (!is_array($server)) {
+				$this->setErrorMsg("读取 DNS 服务器配置失败:" . $info["server"]);
+				return false;
+			}
+			if (!empty($server["ns"])) {
 				$str .= "\t\tNS\t\t" . $server["ns"] . "\n";
 			}
 			$slaves = daocall("slaves", "slavesGet", array($info));
+			if (!is_array($slaves)) {
+				$this->setErrorMsg("读取从 DNS 服务器列表失败");
+				return false;
+			}
 			if (0 < count($slaves)) {
 				foreach ($slaves as $slave) {
 					$str .= "\t\tNS\t\t" . $slave["ns"] . "\n";
@@ -276,15 +312,22 @@ class BindAPI extends API
 				$this->setErrorMsg("写入 zone 临时文件不完整:" . $view_tmp_file . " line " . 301);
 				return false;
 			}
-			fclose($fp);
+			if (!fclose($fp)) {
+				@unlink($view_tmp_file);
+				$this->setErrorMsg("关闭 zone 临时文件失败:" . $view_tmp_file);
+				return false;
+			}
 			$check = $this->checkZone($domain, $view_tmp_file);
 			if ($check === false) {
+				@unlink($view_tmp_file);
 				$this->setErrorMsg("check zone file failed line:" . 308);
 				return false;
 			}
-			if ($check === true || !$check[0]) {
-				unlink($view_file);
-				if (!rename($view_tmp_file, $view_file)) {
+			if ($check === true) {
+				// Linux 下 rename 可原子替换目标；原实现先 unlink 旧 zone，一旦
+				// rename 失败会把最后一份可解析配置也删掉。
+				if (!@rename($view_tmp_file, $view_file)) {
+					@unlink($view_tmp_file);
 					$this->setErrorMsg("无法重命名文件" . $view_tmp_file . " line " . 314);
 					return false;
 				}
@@ -308,7 +351,16 @@ class BindAPI extends API
 			$this->setErrorMsg("写入 zone 文件不完整: " . $domain_dir . "/" . $view . " line " . 328);
 			return false;
 		}
-		fclose($fp);
+		if (!fclose($fp)) {
+			@unlink($domain_dir . "/" . $view);
+			$this->setErrorMsg("关闭 zone 文件失败: " . $domain_dir . "/" . $view);
+			return false;
+		}
+		// 新建分支此前不执行 named-checkzone，非法记录会直接随 named.conf 发布。
+		if (!$this->checkZone($domain, $domain_dir . "/" . $view)) {
+			@unlink($domain_dir . "/" . $view);
+			return false;
+		}
 		return true;
 	}
 	/**
@@ -318,16 +370,40 @@ class BindAPI extends API
 	{
 		if ($domains == null) {
 			$domains = daocall("domains", "domainList", array());
+			if (!is_array($domains)) {
+				$this->setErrorMsg("读取域名列表失败");
+				return false;
+			}
 			if (count($domains) <= 0) {
 				return true;
 			}
 		}
+		if (!is_array($domains)) {
+			$this->setErrorMsg("待同步域名列表格式错误");
+			return false;
+		}
 		$views = daocall("views", "viewsList", array());
+		if (!is_array($views) || count($views) <= 0) {
+			$this->setErrorMsg("读取 DNS 线路失败或线路为空");
+			return false;
+		}
 		if ($master == null) {
 			$slaves = daocall("slaves", "slavesGet", array());
+			if (!is_array($slaves)) {
+				$this->setErrorMsg("读取从 DNS 服务器列表失败");
+				return false;
+			}
 		}
 		$string = "";
 		foreach ($views as $view) {
+			// name 会同时进入引号字符串和 key 指令，secret 也会进入引号字符串；
+			// 外部 DNS 同步不走管理端表单，必须在这里拒绝换行、引号和路径字符。
+			if (!isset($view["name"], $view["key"]) || !is_string($view["name"]) || !is_string($view["key"])
+				|| !preg_match('/^[A-Za-z0-9_]{1,64}$/', $view["name"])
+				|| !preg_match('/^[A-Za-z0-9+\/=]{16,512}$/', $view["key"])) {
+				$this->setErrorMsg("DNS 线路名称或 TSIG key 非法");
+				return false;
+			}
 			$string .= "key\t\"" . $view["name"] . "_key\" {\n";
 			$string .= "\t\talgorithm hmac-md5;\n";
 			$string .= "\t\tsecret \"" . $view["key"] . "\";\n";
@@ -364,6 +440,13 @@ class BindAPI extends API
 			foreach ($domains as $do) {
 				if (!is_array($do)) {
 					$do = (array) $do;
+				}
+				// 同步接口可绕过 domain API，故 named.conf 写入边界仍需校验；
+				// 否则 name 中的换行/引号会注入任意 BIND 配置段。
+				if (!isset($do["name"]) || !is_string($do["name"]) || trim($do["name"]) === ''
+					|| strlen($do["name"]) > 253 || preg_match('/[\s\x00-\x1F\x7F"\'\\\\\/;]/', $do["name"])) {
+					$this->setErrorMsg("同步域名名称非法");
+					return false;
 				}
 				$string .= "\tzone \"" . $do["name"] . "\" IN {\n";
 				if ($master == null) {
@@ -421,7 +504,7 @@ class BindAPI extends API
 	public function rundViewKey()
 	{
 		$views = daocall("views", "viewsList", array());
-		if (count($views) <= 0) {
+		if (!is_array($views) || count($views) <= 0) {
 			return false;
 		}
 		foreach ($views as $view) {
@@ -433,7 +516,11 @@ class BindAPI extends API
 				$this->setErrorMsg("Dnskey is empty line " . 462);
 				return false;
 			}
-			daocall("views", "viewUpdate", array($view["name"], $arr));
+			// 密钥写库失败时继续会用空 key 生成 named 配置，界面却显示初始化成功。
+			if (!daocall("views", "viewUpdate", array($view["name"], $arr))) {
+				$this->setErrorMsg("保存 DNS 线路密钥失败:" . $view["name"]);
+				return false;
+			}
 		}
 		return true;
 	}
@@ -442,24 +529,34 @@ class BindAPI extends API
 		$i = 0;
 		while ($i <= 255) {
 			$str = sprintf("%02x", $i);
-			if (file_exists($this->zonedir . $str)) {
-				continue;
+			$dir = $this->zonedir . $str;
+			// 原实现目录已存在时 continue 却没有递增 $i，00 hash 目录
+			// 一旦存在，bindInit 就永久卡死；且 mkdir 失败仍报成功。
+			if (!file_exists($dir) && !@mkdir($dir, 0700) && !is_dir($dir)) {
+				$this->setErrorMsg("无法创建 zone hash 目录:" . $dir);
+				return false;
 			}
-			@mkdir($this->zonedir . $str, 448);
 			++$i;
 		}
+		return true;
 	}
 	private function getDomainZones($domain)
 	{
 		$zones = array("any" => array());
 		$records = daocall("records", "recordListByDomain", array($domain, false));
+		if (!is_array($records)) {
+			return false;
+		}
 		foreach ($records as $re) {
 			$zones[$re["view"]][$re["name"]][] = $re;
 		}
 		$records = daocall("records", "recordListByDomain", array($domain, true));
+		if (!is_array($records)) {
+			return false;
+		}
 		foreach ($records as $re) {
 			foreach ($zones as $view => &$v) {
-				if ($view == "any" || !$v[$re["name"]]) {
+				if ($view == "any" || empty($v[$re["name"]])) {
 					$v[$re["name"]][] = $re;
 				}
 			}
@@ -481,7 +578,10 @@ class BindAPI extends API
 	{
 		$domain_dir = $this->domain_config_dir . $this->getHashDir($domain);
 		if (!file_exists($domain_dir)) {
-			mkdir($domain_dir, 448, true);
+			if (!@mkdir($domain_dir, 0700, true) && !is_dir($domain_dir)) {
+				$this->setErrorMsg("无法创建域名配置目录:" . $domain_dir);
+				return false;
+			}
 		}
 		// zone 文件写入失败时仍继续写配置会返回成功，域名已入库但解析记录缺失。
 		if (!$this->writeZoneFile($domain, false)) {

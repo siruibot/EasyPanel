@@ -14,7 +14,9 @@ class RecordsDAO extends DAO
 	{
 		// domain 来自 DNS API 请求，原实现直接拼进 SQL；改用统一转义函数，
 		// 即使上游漏检引号也不会形成注入。
-		$sql = 'select count(domain) as count from ' . $this->_TABLE
+		// 调用方按 max_record 读取计数；原别名 count 与契约不一致，比较时
+		// 得到 null，max_record 配额因此永远不会触发。
+		$sql = 'select count(domain) as max_record from ' . $this->_TABLE
 			. ' where domain=\'' . $this->daddslashes((string) $domain) . '\'';
 		return $this->executex($sql, 'row');
 	}

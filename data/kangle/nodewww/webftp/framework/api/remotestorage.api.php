@@ -118,7 +118,14 @@ class RemotestorageAPI extends API
 			return array('result' => false, 'code' => 'E_LOCAL', 'msg' => '无法创建本地探针临时文件');
 		}
 
-		@file_put_contents($tmp, 'EasyPanel remote backup probe ' . date('c') . "\n");
+		$probe_body = 'EasyPanel remote backup probe ' . date('c') . "\n";
+
+		// 临时目录写满/无权限时原实现仍上传空文件并报告探针成功；
+		// 必须验证完整写入，否则“连通且可写”的结论不成立。
+		if (@file_put_contents($tmp, $probe_body) !== strlen($probe_body)) {
+			@unlink($tmp);
+			return array('result' => false, 'code' => 'E_LOCAL', 'msg' => '无法完整写入本地探针临时文件');
+		}
 
 		if (!$storage->putFile($tmp, $probe)) {
 			@unlink($tmp);
@@ -233,19 +240,22 @@ class RemotestorageAPI extends API
 				return false;
 			}
 
-			$pdo->exec('UPDATE remote_storage SET active=0');
+			if ($pdo->exec('UPDATE remote_storage SET active=0') === false) {
+				return false;
+			}
 			$stmt = $pdo->prepare('INSERT INTO remote_storage (type, config, active, update_time) VALUES (:type, :config, 1, :ts)');
 
 			if (!$stmt) {
 				return false;
 			}
 
-			$stmt->execute(array(
+			// execute 返回 false 时不能固定回报 true，否则调用方会把未落库的
+			// 配置留痕当成已保存。
+			return $stmt->execute(array(
 				':type' => strval($type),
 				':config' => json_encode($config, JSON_UNESCAPED_UNICODE),
 				':ts' => time(),
-			));
-			return true;
+			)) !== false;
 		}
 		catch (Throwable $e) {
 			// 表未建 / sqlite 锁等场景不影响主流程
@@ -273,12 +283,11 @@ class RemotestorageAPI extends API
 				return false;
 			}
 
-			$stmt->execute(array(
+			return $stmt->execute(array(
 				':ts' => time(),
 				':res' => ($result ? 'ok:' : 'fail:') . mb_cut($msg),
 				':type' => strval($type),
-			));
-			return true;
+			)) !== false;
 		}
 		catch (Throwable $e) {
 			return false;
@@ -2056,10 +2065,10 @@ class S3Storage extends RemoteStorage
 
 		$prefix .= '/';
 		$token = '';
-		$pages = 0;
 
-		// 逐个对象删除，对象极多时较慢；后续可改用 POST ?delete 批量删除接口
-		while ($pages < 100) {
+		// 原实现最多处理 100 页（约 10 万对象）便固定返回 true，超出部分
+		// 会残留却被当作目录已删除。持续翻页直到服务端明确结束。
+		while (true) {
 			$query = array('list-type' => '2', 'prefix' => $prefix, 'max-keys' => '1000');
 
 			if ($token !== '') {
@@ -2109,10 +2118,9 @@ class S3Storage extends RemoteStorage
 			$token = $tokens ? (string) $tokens[0] : '';
 
 			if ($token === '') {
-				break;
+				$this->error = 'S3 分页删除缺少 ContinuationToken，无法确认目录已清空';
+				return false;
 			}
-
-			++$pages;
 		}
 
 		return true;

@@ -3,6 +3,12 @@ class RecordAPI extends API
 {
 	public function recordAdd($arr)
 	{
+		$arr = $this->normalizeRecord($arr);
+
+		if ($arr === false) {
+			return false;
+		}
+
 		if (daocall('records', 'recordAdd', array($arr))) {
 			return apicall('bind', 'writeZoneFile', array($arr['domain']));
 		}
@@ -17,8 +23,30 @@ class RecordAPI extends API
 	 */
 	public function recordDel($arr)
 	{
-		if (!$arr['domain'] && $arr['id']) {
+		if (!is_array($arr)) {
+			return false;
+		}
+
+		if (empty($arr['domain']) && !empty($arr['id'])) {
 			$arr = daocall('records', 'recordGet', array($arr));
+
+			// 查询失败时原实现继续把 false 当数组删除，既可能告警也无法确定
+			// 应该重写哪个 zone；必须中止而不是继续构造删除条件。
+			if (!is_array($arr)) {
+				return false;
+			}
+		}
+
+		if (!isset($arr['domain']) || !$this->validRecordDomain($arr['domain'])) {
+			return false;
+		}
+
+		if (isset($arr['id']) && !is_scalar($arr['id'])) {
+			return false;
+		}
+
+		if (isset($arr['name']) && !is_string($arr['name'])) {
+			return false;
 		}
 
 		if (daocall('records', 'recordDel', array($arr))) {
@@ -30,11 +58,89 @@ class RecordAPI extends API
 
 	public function recordUpdate($id, $arr)
 	{
-		if (daocall('records', 'recordUpdate', array($id, $arr))) {
+		if (!is_scalar($id) || intval($id) <= 0) {
+			return false;
+		}
+
+		$arr = $this->normalizeRecord($arr);
+
+		if ($arr === false) {
+			return false;
+		}
+
+		if (daocall('records', 'recordUpdate', array(intval($id), $arr))) {
 			return apicall('bind', 'writeZoneFile', array($arr['domain']));
 		}
 
 		return false;
+	}
+
+	/**
+	 * 记录最终会原样拼进 zone 文件。原实现只依赖入口的 checkParam，换行、
+	 * 制表符和数组参数均可进入 name/value/view：换行可新增任意 zone 指令，
+	 * view 中的 ../ 还会穿越 zone 目录。这里在业务 API 边界统一校验。
+	 * @return array|false
+	 */
+	private function normalizeRecord($arr)
+	{
+		if (!is_array($arr) || !$this->validRecordDomain(isset($arr['domain']) ? $arr['domain'] : null)) {
+			return false;
+		}
+
+		$arr['domain'] = trim($arr['domain']);
+		$arr['name'] = isset($arr['name']) && is_string($arr['name']) ? trim($arr['name']) : '@';
+		$arr['type'] = isset($arr['type']) && is_string($arr['type']) ? strtoupper(trim($arr['type'])) : 'A';
+		$arr['value'] = isset($arr['value']) && is_string($arr['value']) ? trim($arr['value']) : '';
+		$arr['view'] = isset($arr['view']) && is_string($arr['view']) ? trim($arr['view']) : 'any';
+
+		if ($arr['name'] === '' || strlen($arr['name']) > 253
+			|| preg_match('/[\s\x00-\x1F\x7F"\'\\\\\/;]/', $arr['name'])) {
+			return false;
+		}
+
+		if (!in_array($arr['type'], array('A', 'AAAA', 'CNAME', 'MX', 'TXT', 'NS'), true)) {
+			return false;
+		}
+
+		// TXT 允许可打印空格和引号，但所有控制字符都可能破坏按行生成的
+		// zone 结构；具体记录语义继续交给 named-checkzone 校验。
+		if ($arr['value'] === '' || strlen($arr['value']) > 65535
+			|| preg_match('/[\x00-\x1F\x7F]/', $arr['value'])) {
+			return false;
+		}
+
+		if ($arr['view'] === '' || strlen($arr['view']) > 128
+			|| preg_match('/[\s\x00-\x1F\x7F"\'\\\\\/;]/', $arr['view'])) {
+			return false;
+		}
+
+		if (isset($arr['ttl']) && !is_scalar($arr['ttl'])) {
+			return false;
+		}
+
+		$arr['ttl'] = isset($arr['ttl']) ? intval($arr['ttl']) : 3600;
+
+		if ($arr['ttl'] < 0 || $arr['ttl'] > 2147483647) {
+			return false;
+		}
+
+		if (isset($arr['prio']) && !is_scalar($arr['prio'])) {
+			return false;
+		}
+
+		$arr['prio'] = isset($arr['prio']) ? intval($arr['prio']) : 0;
+
+		if ($arr['prio'] < 0 || $arr['prio'] > 65535) {
+			return false;
+		}
+
+		return $arr;
+	}
+
+	private function validRecordDomain($domain)
+	{
+		return is_string($domain) && trim($domain) !== '' && strlen(trim($domain)) <= 253
+			&& !preg_match('/[\s\x00-\x1F\x7F"\'\\\\\/;]/', $domain);
 	}
 
 	/**
