@@ -2025,11 +2025,19 @@ register_shutdown_function('session_write_close');
 if (PHP_SAPI !== 'cli' && !headers_sent()) {
 	header('X-Content-Type-Options: nosniff');
 	header('X-Frame-Options: SAMEORIGIN');
+	/* CSP 只声明 frame-ancestors：拦截第三方页面通过 iframe 嵌套面板（点击劫持），
+	   不限制内联脚本/样式——面板大量使用 onclick 与内联 <script>，限死会整站失效。 */
+	header("Content-Security-Policy: frame-ancestors 'self'");
 	header('Referrer-Policy: same-origin');
 	header('Permissions-Policy: geolocation=(), microphone=(), camera=()');
 	header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 	header('Pragma: no-cache');
 	header('X-Request-Id: ' . ep_request_id());
+
+	/* 仅在 HTTPS 下发送 HSTS，避免 HTTP 部署把浏览器永久锁到不可达的 https。 */
+	if (is_https()) {
+		header('Strict-Transport-Security: max-age=31536000');
+	}
 }
 @include_once SYS_ROOT . '/../config.php';
 $__core_env['DEBUG'] = false;

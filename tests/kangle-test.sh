@@ -2517,6 +2517,12 @@ grep -Fq "escape:'javascript'" "$ROOT/data/kangle/nodewww/webftp/admin/view/defa
   && grep -Fq '{{$server|escape}}' "$ROOT/data/kangle/nodewww/webftp/admin/view/default/slave/pagelist.html" \
   && ok "JS 字符串与属性上下文按各自规则转义" || bad "部分上下文未按规则转义"
 
+# ── 安全响应头：点击劫持 + HTTPS 强制 ──
+grep -Fq "frame-ancestors 'self'" "$RT" \
+  && grep -Fq 'Strict-Transport-Security: max-age=' "$RT" \
+  && grep -Fq "if (is_https())" "$RT" \
+  && ok "CSP frame-ancestors 与 HTTPS-only HSTS 已下发" || bad "缺少点击劫持/HSTS 响应头"
+
 # ── 3313 端口注释与实际组件一致（phpMyAdmin 仍在 full 模式运行）────
 # 取证：config.xml 监听 3313、dbadmin/mysql 内置 PMA、admin 链接 :3313、
 # install.sh 在 full 模式提示、security.sh 对非 cdn 放行——故端口/提示/防火墙均正确，
