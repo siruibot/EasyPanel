@@ -103,6 +103,7 @@ class WebftpControl extends Control
 
 	public function editsave()
 	{
+		$this->require_post();
 		$content = (isset($_REQUEST['content']) && is_string($_REQUEST['content'])) ? $_REQUEST['content'] : '';
 		$charset = filterParam(isset($_REQUEST['charset']) ? $_REQUEST['charset'] : '', 'word');
 		$filename = filterParam(isset($_REQUEST['filename']) ? $_REQUEST['filename'] : '', 'param');
@@ -355,6 +356,7 @@ class WebftpControl extends Control
 
 	public function upsave()
 	{
+		$this->require_post();
 		$total_size = 0;
 		$total_count = 0;
 
@@ -391,6 +393,7 @@ class WebftpControl extends Control
 
 	public function readonly()
 	{
+		$this->require_post();
 		load_lib('pub:whm');
 		$ro = isset($_REQUEST['ro']) ? filterParam($_REQUEST['ro'], 'param') : '';
 		$success_count = 0;
@@ -468,6 +471,7 @@ class WebftpControl extends Control
 
 	public function rm()
 	{
+		$this->require_post();
 		$success_count = 0;
 
 		if (isset($_REQUEST['files']) && is_array($_REQUEST['files'])) {
@@ -492,6 +496,7 @@ class WebftpControl extends Control
 
 	public function mkdir()
 	{
+		$this->require_post();
 		$name = filterParam(isset($_REQUEST['dir']) ? $_REQUEST['dir'] : '', 'dir');
 
 		if ($name === '') {
@@ -514,11 +519,13 @@ class WebftpControl extends Control
 
 	public function copy()
 	{
+		$this->require_post();
 		return $this->clipFiles('copy');
 	}
 
 	public function cut()
 	{
+		$this->require_post();
 		return $this->clipFiles('cut');
 	}
 
@@ -541,6 +548,7 @@ class WebftpControl extends Control
 
 	public function rename()
 	{
+		$this->require_post();
 		$oldname = $this->getphyfile(isset($_REQUEST['oldname']) ? $_REQUEST['oldname'] : '');
 		$newname = $this->getphyfile(isset($_REQUEST['newname']) ? $_REQUEST['newname'] : '');
 
@@ -565,6 +573,7 @@ class WebftpControl extends Control
 
 	public function parse()
 	{
+		$this->require_post();
 		$clip = getClip();
 		if ($clip == null || $clip['op'] == '') {
 			$this->assign('msg', '没有进行复制或剪切');
@@ -615,6 +624,7 @@ class WebftpControl extends Control
 
 	public function compress()
 	{
+		$this->require_post();
 		$files = (isset($_REQUEST['files']) && is_array($_REQUEST['files'])) ? $_REQUEST['files'] : array();
 		$dst = filterParam(isset($_REQUEST['dst']) ? $_REQUEST['dst'] : '', 'param');
 		$password = filterParam(isset($_REQUEST['password']) ? $_REQUEST['password'] : '', 'param');
@@ -623,6 +633,7 @@ class WebftpControl extends Control
 
 	public function decompress()
 	{
+		$this->require_post();
 		$files = (isset($_REQUEST['files']) && is_array($_REQUEST['files'])) ? $_REQUEST['files'] : array();
 		$dst = filterParam(isset($_REQUEST['dst']) ? $_REQUEST['dst'] : '', 'param');
 		$password = filterParam(isset($_REQUEST['password']) ? $_REQUEST['password'] : '', 'param');
@@ -668,6 +679,7 @@ class WebftpControl extends Control
 
 	public function fileaccess()
 	{
+		$this->require_post();
 		$file = filterParam(isset($_REQUEST['file']) ? $_REQUEST['file'] : '', 'param');
 		$is_dir = !empty($_REQUEST['is_dir']) ? 1 : 0;
 		$action = filterParam(isset($_REQUEST['act']) ? $_REQUEST['act'] : '', 'word');
@@ -699,6 +711,7 @@ class WebftpControl extends Control
 
 	public function syncaccess()
 	{
+		$this->require_post();
 		$fa = new FileAccess();
 		$fa->sync();
 		return $this->index();

@@ -122,7 +122,7 @@
 			alert("目录名称不能为空");
 			return ;
 		}
-		window.location = '?c=webftp&a=mkdir&dir=' + UrlEncode(dirvalue);
+		ep_post_go('?c=webftp&a=mkdir', {dir: dirvalue});
 	}
 	/**
 	 * 文件重命名
@@ -135,8 +135,7 @@
 			oldfile = rename_target;
 		}
 		var newfile = document.getElementById('renamefile').value;
-		window.location = '?c=webftp&a=rename&oldname=' + UrlEncode(oldfile)
-				+ '&newname=' + UrlEncode(newfile);
+		ep_post_go('?c=webftp&a=rename', {oldname: oldfile, newname: newfile});
 		return false;
 	}
 	/**
@@ -190,19 +189,19 @@
 			return;
 		}
 		var url = '';
+		var files = [];
 		var aa = document.getElementsByName('files[]');
 		for ( var i = 0; i < aa.length; i++) {
 			if (aa[i].checked) {
-				url += '&files[]=' + UrlEncode(aa[i].value);
+				files.push(aa[i].value);
 			}
 		}
-		if (url == '') {
+		if (files.length == 0) {
 			alert('请选择你要操作的文件');
 			return;
 		}
 		var password = document.getElementById('compresspassword').value;
-		var ajax_url = '?c=webftp&a=compress&password=' + UrlEncode(password) + '&dst=' + UrlEncode(filename) + url;
-		ajax_open_url(ajax_url, zipop_result);
+		ep_ajax_post('?c=webftp&a=compress', {password: password, dst: filename, files: files}, zipop_result);
 		return false;
 	}
 	/**
@@ -263,8 +262,7 @@
 		var file = unzip_target;
 		var password = document.getElementById('decompresspassword').value;
 		var dst = document.getElementById('decompressdst').value;
-		// 口令同样必须编码：含 & = + # 时未编码会截断查询串，导致解压失败或密码错误
-		ajax_open_url('?c=webftp&a=decompress&password=' + UrlEncode(password) + '&files[]=' + UrlEncode(file) + '&dst='+ UrlEncode(dst), zipop_result);
+		ep_ajax_post('?c=webftp&a=decompress', {password: password, dst: dst, files: [file]}, zipop_result);
 		return false;
 	}
 	/**
@@ -340,7 +338,7 @@
 	function rmfile(file) 
 	{
 		if (confirm('你真得要删除该文件或目录吗?')) {
-			window.location = '?c=webftp&a=rm&files[]=' + UrlEncode(file);
+			ep_post_go('?c=webftp&a=rm', {files: [file]});
 		}
 	}
 	
@@ -391,10 +389,10 @@
 				+ UrlEncode(file);
 	}
 	function cutfile(file) {
-		ajax_open_url('?c=webftp&a=cut&files[]=' + UrlEncode(file), opfile_result);
+		ep_ajax_post('?c=webftp&a=cut', {files: [file]}, opfile_result);
 	}
 	function copyfile(file) {
-		ajax_open_url('?c=webftp&a=copy&files[]=' + UrlEncode(file), opfile_result);
+		ep_ajax_post('?c=webftp&a=copy', {files: [file]}, opfile_result);
 	}
 	function selectAll() {
 		var aa = document.getElementsByName('files[]');
@@ -411,63 +409,63 @@
 	}
 	function operator_all(op) 
 	{
-		var url = get_file_selected();
-		if (url == '') {
+		var files = ep_selected_files();
+		if (files.length == 0) {
 			var dlog = art.dialog({id:'id22',content:'',time:2, title:'提示',icon: 'warning'});
 			dlog.content('没有选择目录或文件');
 			return;
 		}
-		window.location = '?c=webftp&a=' + op + url;
+		ep_post_go('?c=webftp&a=' + op, {files: files});
 	}
 	function readonly(ro)
 	{
-		var url = get_file_selected();
-		if (url == '') {
+		var files = ep_selected_files();
+		if (files.length == 0) {
 			var dlog = art.dialog({id:'id22',content:'',time:2,title:'提示',icon: 'warning'});
 			dlog.content('没有选择目录或文件');
 			dlog.time(2);
 			return ;
 		}
-		window.location = '?c=webftp&ro=' + ro + '&a=readonly' + url;
+		ep_post_go('?c=webftp&a=readonly', {ro: ro, files: files});
 	}
 	function rmall() {
 		if (confirm('确定要删除选定的文件或目录吗?')) {
 			operator_all('rm');
 		}
 	}
-	function get_file_selected() {
-		var url = '';
+	function ep_selected_files() {
+		var files = [];
 		var aa = document.getElementsByName('files[]');
 		for ( var i = 0; i < aa.length; i++) {
 			if (aa[i].checked) {
-				url += '&files[]=' + UrlEncode(aa[i].value);
+				files.push(aa[i].value);
 			}
 		}
-		return url;
+		return files;
 	}
 	function cutall() 
 	{
-		var url = get_file_selected();
-		if (url == '') {
+		var files = ep_selected_files();
+		if (files.length == 0) {
 			var dlog = art.dialog({id:'id22',content:'',time:2,title:'提示',icon: 'warning'});
 			dlog.content('没有选择目录或文件');
 			return;
 		}
-		ajax_open_url('?c=webftp&a=cut' + url, opfile_result);
+		ep_ajax_post('?c=webftp&a=cut', {files: files}, opfile_result);
 	}
 	function copyall() 
 	{
-		var url = get_file_selected();
-		if (url == '') {
+		var files = ep_selected_files();
+		if (files.length == 0) {
 			var dlog = art.dialog({id:'id22',content:'',time:2,title:'提示',icon: 'warning'});
 			dlog.content('没有选择目录或文件');
 			return;
 		}
-		ajax_open_url('?c=webftp&a=copy' + url, opfile_result);
+		ep_ajax_post('?c=webftp&a=copy', {files: files}, opfile_result);
 	}
 
 	function parseall() {
-		window.location = '?c=webftp&a=parse';
+		ep_post_go('?c=webftp&a=parse', {});
 	}
 	function keypress(evt) {
 		evt = evt ? evt : (window.event ? window.event : null);

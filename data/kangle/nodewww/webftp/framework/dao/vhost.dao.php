@@ -120,17 +120,19 @@ class VhostDAO extends DAO
 	 */
 	public function addMonth($name, $month)
 	{
+		$where_name = $this->getFieldValue2('name', $name);
+
 		if($month == 0){
-			$sql = 'UPDATE vhost SET `expire_time2`=0 WHERE `name`=\'' . $name . '\'';
+			$sql = 'UPDATE vhost SET `expire_time2`=0 WHERE ' . $where_name;
 		}else{
-		$expire_time = $this->getExpireTime($month);
-		$result = $this->select(array('name', 'expire_time2'), $this->getFieldValue2('name', $name), 'row');
+		$expire_time = intval($this->getExpireTime($month));
+		$result = $this->select(array('name', 'expire_time2'), $where_name, 'row');
 
 		if (0 < $result['expire_time2']) {
-			$sql = 'UPDATE vhost SET `expire_time2`=`expire_time2`+' . $expire_time . ' WHERE `name`=\'' . $name . '\'';
+			$sql = 'UPDATE vhost SET `expire_time2`=`expire_time2`+' . $expire_time . ' WHERE ' . $where_name;
 		}
 		else {
-			$sql = 'UPDATE vhost SET `expire_time2`=' . (time() + $expire_time) . ' WHERE `name`=\'' . $name . '\'';
+			$sql = 'UPDATE vhost SET `expire_time2`=' . (time() + $expire_time) . ' WHERE ' . $where_name;
 		}
 		}
 

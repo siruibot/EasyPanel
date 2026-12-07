@@ -33,7 +33,13 @@ class MysqlDbProduct extends DbProduct
 			return false;
 		}
 
-		$sqls = array('CREATE USER \'' . $user . '\'@\'%\' IDENTIFIED BY \'' . $passwd . '\'', 'CREATE DATABASE IF NOT EXISTS `' . $user . '`', 'GRANT ALL PRIVILEGES ON `' . $user . '` . * TO \'' . $user . '\'@\'%\'');
+		$sqls = array(
+			'CREATE USER ' . $this->quoteStr($user) . '@' . $this->quoteStr('%')
+				. ' IDENTIFIED BY ' . $this->quoteStr($passwd),
+			'CREATE DATABASE IF NOT EXISTS ' . $this->quoteIdent($user),
+			'GRANT ALL PRIVILEGES ON ' . $this->quoteIdent($user) . '.* TO '
+				. $this->quoteStr($user) . '@' . $this->quoteStr('%')
+		);
 		return $this->query($sqls);
 	}
 

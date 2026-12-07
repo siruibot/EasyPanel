@@ -52,11 +52,11 @@ var left = null;
   <div>[<a href='javascript:rmall()'>删除</a>]</div><br>
   <div>[<a href='javascript:cutall()'>剪切</a>]</div><br>
   <div>[<a href='javascript:copyall()'>复制</a>]</div><br>
-  <div>[<a href='?c=webftp&a=parse'>粘贴</a>]</div><br>
+  <div>[<a href='javascript:ep_post_go("?c=webftp&a=parse", {})'>粘贴</a>]</div><br>
   <div>[<a href='javascript:compress("{{basename($cwd)|escape:'javascript'|escape}}")'>压缩</a>]</div><br>
   <div>[<a href='javascript:readonly(1)'>只读</a>]</div><br>
   <div>[<a href='javascript:readonly(0)'>可写</a>]</div><br>
-  <div>[<a href='?c=webftp&a=syncaccess'>重建属性</a>]</div>
+  <div>[<a href='javascript:ep_post_go("?c=webftp&a=syncaccess", {})'>重建属性</a>]</div>
 </div>
 
 <div class="ep-content">
@@ -80,7 +80,7 @@ var left = null;
         <a href="javascript:rmall()" class="btn btn-sm btn-danger"><i data-lucide="trash"></i> 删除</a>
         <a href="javascript:cutall()" class="btn btn-sm btn-secondary"><i data-lucide="scissors"></i> 剪切</a>
         <a href="javascript:copyall()" class="btn btn-sm btn-secondary"><i data-lucide="copy"></i> 复制</a>
-        <a href="?c=webftp&a=parse" class="btn btn-sm btn-secondary"><i data-lucide="clipboard-paste"></i> 粘贴</a>
+        <a href="javascript:ep_post_go('?c=webftp&a=parse', {})" class="btn btn-sm btn-secondary"><i data-lucide="clipboard-paste"></i> 粘贴</a>
         <a href="javascript:compress('{{basename($cwd)|escape:'javascript'}}')" class="btn btn-sm btn-secondary"><i data-lucide="file-archive"></i> 压缩</a>
         <a href="javascript:readonly(1)" class="btn btn-sm btn-secondary"><i data-lucide="eye-off"></i> 只读</a>
         <a href="javascript:readonly(0)" class="btn btn-sm btn-secondary"><i data-lucide="pencil"></i> 可写</a>

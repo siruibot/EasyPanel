@@ -78,32 +78,40 @@ class Flow
 	 */
 	public function getFlow($table, $name, $t)
 	{
-		$sql = 'SELECT flow as flow,flow_cache as flow_cache , t as t  from ' . $table . ' WHERE name=\'' . $name . '\'';
+		static $tables = array('flow_hour' => true, 'flow_day' => true, 'flow_month' => true);
+
+		if (!isset($tables[$table]) || !is_object($this->pdo)) {
+			return false;
+		}
+
+		// 表名走白名单（SQL 结构不可参数化），name/t 一律预处理，避免引号注入。
+		$sql = 'SELECT flow as flow,flow_cache as flow_cache , t as t from ' . $table . ' WHERE name=?';
+		$params = array((string) $name);
 
 		switch ($table) {
 		case 'flow_day':
-			$sql .= ' AND t>=\'' . $t . '\' order by t desc  limit 31';
+			$sql .= ' AND t>=? order by t desc limit 31';
+			$params[] = (string) $t;
 			break;
 
 		case 'flow_month':
-			$sql .= ' order by t  desc limit 12';
+			$sql .= ' order by t desc limit 12';
 			break;
 
 		case 'flow_hour':
-			$sql .= 'and t>=\'' . $t . '\' order by t  desc limit 24';
-			break;
-
-		default:
+			$sql .= ' AND t>=? order by t desc limit 24';
+			$params[] = (string) $t;
 			break;
 		}
 
-		if (is_object($this->pdo)) {
-			$result = $this->pdo->query($sql);
+		$st = $this->pdo->prepare($sql);
+
+		if ($st === false) {
+			return false;
 		}
 
-		if ($result) {
-			return $result->fetchAll(PDO::FETCH_ASSOC);
-		}
+		$st->execute($params);
+		return $st->fetchAll(PDO::FETCH_ASSOC);
 	}
 
 	/**
@@ -114,17 +122,18 @@ class Flow
 	 */
 	public function getMonthFlow($name, $t)
 	{
-		$sql = 'select flow/1024 as flow ,flow_cache/1024 as flow_cache,name as name from flow_month where name=\'' . $name . '\' AND t=' . $t;
-
-		if (is_object($this->pdo)) {
-			$result = $this->pdo->query($sql);
+		if (!is_object($this->pdo)) {
+			return false;
 		}
 
-		if ($result) {
-			return $result->fetch(PDO::FETCH_ASSOC);
+		$st = $this->pdo->prepare('select flow/1024 as flow ,flow_cache/1024 as flow_cache,name as name from flow_month where name=? AND t=?');
+
+		if ($st === false) {
+			return false;
 		}
 
-		return false;
+		$st->execute(array((string) $name, intval($t)));
+		return $st->fetch(PDO::FETCH_ASSOC);
 	}
 
 	/**

@@ -16,6 +16,7 @@ class ShellControl extends Control
 	 */
 	public function wget()
 	{
+		$this->require_post();
 		$arr['url'] = filterParam($_REQUEST['url'], 'url');
 
 		if ($arr['url'] == '') {
@@ -41,6 +42,7 @@ class ShellControl extends Control
 	 */
 	public function mysqldumpout()
 	{
+		$this->require_post();
 		$attr['passwd'] = filterParam($_REQUEST['passwd']);
 
 		if ($attr['passwd'] == '') {
@@ -57,6 +59,7 @@ class ShellControl extends Control
 	 */
 	public function remotemysqldumpin()
 	{
+		$this->require_post();
 		$arr['rehost'] = filterParam($_REQUEST['rehost']);
 		$arr['reuser'] = filterParam($_REQUEST['reuser']);
 		$arr['repasswd'] = filterParam($_REQUEST['repasswd']);
@@ -76,6 +79,7 @@ class ShellControl extends Control
 	 */
 	public function mysqldumpin()
 	{
+		$this->require_post();
 		$attr['passwd'] = filterParam($_REQUEST['passwd']);
 		$attr['file'] = filterParam($_REQUEST['file']);
 		if ($attr['passwd'] == '' || $attr['file'] == '') {
@@ -97,6 +101,7 @@ class ShellControl extends Control
 	 */
 	public function bakupweb()
 	{
+		$this->require_post();
 		if ($_REQUEST['backup_logs']) {
 			$attr['ext_arg'] = '-xr0!logs';
 		}
@@ -115,6 +120,7 @@ class ShellControl extends Control
 	 */
 	public function restoreweb()
 	{
+		$this->require_post();
 		$attr['file'] = filterParam($_REQUEST['file'], 'dir');
 
 		if ($attr['file'] == '') {

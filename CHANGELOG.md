@@ -28,12 +28,18 @@
   `<img src="…&a=delete…">` 这类 GET 触发；filemanager 的 `delete`/`batchDelete`/`extract`
   由 `CSRF_REAUTH_GRACE` 升为 `CSRF_REAUTH_STRICT`，并在 `filemanager/utils.js` 接入
   `epReauthPost()` 口令弹层，真正拦截而不是只做标记。
+- 站点端（vhost）文件与备份写操作：`vhost/control/webftp.ctl.php` 的
+  editsave/upsave/readonly/rm/mkdir/copy/cut/rename/parse/compress/decompress/fileaccess/syncaccess
+  与 `vhost/control/shell.ctl.php` 的 wget/mysqldumpout/remotemysqldumpin/mysqldumpin/bakupweb/restoreweb
+  全部补 `require_post()`。前端 `webftp/utils.js` 原先用 `window.location` 或原生 XHR 发 GET，
+  现改为 `ep_post_go()` / `ep_ajax_post()`（`style/common.js` 新增），自动携带 `_csrf`，
+  避免站点用户被 `<img src="…&a=rm…">` 借会话删除文件或解压覆盖。
 - SQL 注入面：`framework/lib/mysqlDbProduct.lib.php` 的 `SET PASSWORD`、`DROP USER`、
-  `GRANT` 等语句原先把用户名/密码/库名直接拼入 SQL；新增 `quoteStr()`（优先
-  `PDO::quote()`）与 `quoteIdent()`（反引号翻倍），所有字符串字面量与标识符统一转义。
-  `framework/lib/flow.lib.php` 的 `addFlow()` 改为表名白名单 + PDO 预处理；
-  `vhostinfo.dao::selectExpireDomain()` 对动态表名/字段名做白名单，`certtask.dao`
-  的任务 ID 统一 `intval()`。
+  `GRANT`、`CREATE USER/DATABASE` 等语句原先把用户名/密码/库名直接拼入 SQL；新增
+  `quoteStr()`（优先 `PDO::quote()`）与 `quoteIdent()`（反引号翻倍），所有字符串字面量与
+  标识符统一转义。`framework/lib/flow.lib.php` 的 `addFlow()`、`getFlow()`、`getMonthFlow()`
+  改为表名白名单 + PDO 预处理；`vhostinfo.dao::selectExpireDomain()` 对动态表名/字段名做白名单，
+  `vhost.dao::addMonth()` 的站点名改走 `getFieldValue2()`，`certtask.dao` 的任务 ID 统一 `intval()`。
 - API 重放：`api/index.php`、`api/control/migrate.ctl.php` 的签名校验要求请求 ID `r`
   为「10 位 Unix 时间戳 + 随机串」，时间戳参与签名并限制 5 分钟窗口，成功后用
   `ep_api_nonce_consume()` 做一次性判重；`whm.lib.php` 的 `r` 同步改为时间戳前缀。

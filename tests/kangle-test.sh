@@ -756,8 +756,9 @@ else
   grep -Fq '$size > 0' "$WEBFTP_CTL" && ok "在线编辑空文件不再 fread(0)" || bad "在线编辑空文件分支缺失"
 fi
 WEBFTP_JS="$ROOT/data/kangle/nodewww/webftp/vhost/view/default/webftp/utils.js"
-grep -Fq 'UrlEncode(password)' "$WEBFTP_JS" \
-  && ok "压缩/解压口令已 URL 编码" || bad "压缩/解压口令未编码"
+grep -Fq "ep_ajax_post('?c=webftp&a=compress', {password: password" "$WEBFTP_JS" \
+  && grep -Fq "ep_ajax_post('?c=webftp&a=decompress', {password: password" "$WEBFTP_JS" \
+  && ok "压缩/解压口令经 POST 编码提交" || bad "压缩/解压口令未编码"
 if grep -Fq "addunzipfile(\\'" "$WEBFTP_JS"; then
   bad "解压文件名仍拼入内联脚本"
 else
@@ -2607,6 +2608,21 @@ grep -Fq 'private function quoteStr' "$ROOT/data/kangle/nodewww/webftp/framework
 grep -Fq '{{$ev.reason|escape}}' "$ROOT/data/kangle/nodewww/webftp/admin/view/default/health/list.html" \
   && grep -Fq '{{$b.last_error|escape}}' "$ROOT/data/kangle/nodewww/webftp/admin/view/default/acmessl/dnsconfig.html" \
   && ok "节点/证书失败原因按 HTML 上下文转义" || bad "失败原因仍原样输出（存储型 XSS）"
+
+# ── 站点端文件管理/备份写操作强制 POST ──
+WF_CTL="$ROOT/data/kangle/nodewww/webftp/vhost/control/webftp.ctl.php"
+WF_JS="$ROOT/data/kangle/nodewww/webftp/vhost/view/default/webftp/utils.js"
+SH_CTL="$ROOT/data/kangle/nodewww/webftp/vhost/control/shell.ctl.php"
+COMMON_JS="$ROOT/data/kangle/nodewww/webftp/style/common.js"
+[[ "$(grep -c 'require_post();' "$WF_CTL")" -ge 12 ]] \
+  && grep -Fq "ep_ajax_post('?c=webftp&a=compress'" "$WF_JS" \
+  && grep -Fq "ep_post_go('?c=webftp&a=rm'" "$WF_JS" \
+  && ! grep -Eq "window\.location *= *'\?c=webftp&a=(rm|mkdir|rename|readonly|parse)" "$WF_JS" \
+  && grep -Fq 'function ep_post_go' "$COMMON_JS" \
+  && grep -Fq 'function ep_ajax_post' "$COMMON_JS" \
+  && ok "站点端文件管理写操作强制 POST，前端改用带 token 的 POST" || bad "站点端文件操作仍可由 GET 触发"
+[[ "$(grep -c 'require_post();' "$SH_CTL")" -ge 6 ]] \
+  && ok "站点端备份/恢复/数据库导入导出强制 POST" || bad "站点端备份类操作仍可由 GET 触发"
 
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
