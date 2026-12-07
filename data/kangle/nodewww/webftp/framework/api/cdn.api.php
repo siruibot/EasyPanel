@@ -269,14 +269,17 @@ class CdnAPI extends API
 		$whm = apicall('nodes', 'makeEpanelWhm', array($node['host'], $node['port'], $node['skey']));
 
 		if (!$whm) {
-			$GLOBALS['sync_cdn_result'] = 'cdn.api.sync_cdn makeEpanelWhm false:host=' . $node['host'] . ' &key=' . $node['skey'];
+			/* 不在错误文本里拼 skey：该字符串可能被上层日志/页面输出，
+			 * 节点密钥一旦泄露等于把辅节点管理权限交出去。 */
+			$GLOBALS['sync_cdn_result'] = 'cdn.api.sync_cdn makeEpanelWhm failed:host=' . (isset($node['host']) ? $node['host'] : '');
 			return false;
 		}
 
 		$whmCall = $this->getWhmUrl($node, $a);
 
 		if (!$whmCall) {
-			$GLOBALS['sync_cdn_result'] = 'cdn.api.sync_cdn make whmCall false:whmCall=' . implode(' ', $whmCall);
+			/* 原实现对 false/null 做 implode()，PHP 8 直接 TypeError。 */
+			$GLOBALS['sync_cdn_result'] = 'cdn.api.sync_cdn getWhmUrl failed';
 			return false;
 		}
 
@@ -288,7 +291,9 @@ class CdnAPI extends API
 			return true;
 		}
 
-		$GLOBALS['sync_cdn_result'] = is_array($result) ? implode(' ', $result) : $result;
+		/* $result 可能是 WhmResult 对象或错误字符串，统一转成可安全拼接的文本。 */
+		$GLOBALS['sync_cdn_result'] = is_array($result) ? implode(' ', $result)
+			: (is_object($result) && method_exists($result, 'getCode') ? 'code=' . $result->getCode() : 'cdn.api.sync_cdn callEpanel failed');
 		return false;
 	}
 

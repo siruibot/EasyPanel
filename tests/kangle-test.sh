@@ -352,6 +352,14 @@ grep -Fq '凭据字段只接受字符串标量' "$ROOT/data/kangle/nodewww/webft
 grep -Fq 'Trying to access array offset on null' "$ROOT/data/kangle/nodewww/webftp/framework/dao/setting.dao.php" \
   && ok "设置表为空时 getAll 返回空数组" \
   || bad "getAll 可能返回 null 导致入口告警"
+grep -Fq 'cdn.api.sync_cdn getWhmUrl failed' "$ROOT/data/kangle/nodewww/webftp/framework/api/cdn.api.php" \
+  && ok "CDN 同步不再对 false 做 implode" \
+  || bad "CDN 同步仍可能 implode(false) 致命"
+if grep -Fq '&key=' "$ROOT/data/kangle/nodewww/webftp/framework/api/cdn.api.php"; then
+  bad "CDN 同步错误信息仍可能泄露节点 skey"
+else
+  ok "CDN 同步错误信息不含节点 skey"
+fi
 grep -Fq 'invalid binlog entry' "$ROOT/data/kangle/nodewww/webftp/framework/api/restore.api.php" \
   && ok "增量清单拒绝路径型 binlog 条目" \
   || bad "增量清单仍可把 mysqlbinlog 指向目录外"

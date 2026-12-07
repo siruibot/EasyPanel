@@ -91,6 +91,9 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- CDN 同步失败路径 `sync_cdn()` 对 `getWhmUrl()` 的 `false` 返回值执行 `implode()`，
+  PHP 8 下直接 TypeError；且 makeEpanelWhm 失败信息里拼接了节点 `skey`，可能经日志/
+  页面泄露辅节点密钥。现改为固定文本并把 `$result` 统一转换为可安全拼接的字符串。
 - MySQL 增量恢复的 binlog 清单逐项 `trim()`，兼容旧版本/手工编辑产生的 CRLF；
   同时拒绝含 `/`、`\`、`..` 的条目并计为失败，避免损坏或被篡改的清单把
   `mysqlbinlog` 指向备份目录之外，或静默漏掉整段 binlog。
