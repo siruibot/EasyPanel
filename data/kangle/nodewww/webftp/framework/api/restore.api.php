@@ -1073,6 +1073,16 @@ class RestoreAPI extends API
 			$this->outCmd("restoreweb cmd=\n");
 			$this->outCmd($cmd);
 			$this->outCmd("\n");
+
+			/* 先解出清单文件；解包失败时后续 whmshell 必然找不到清单。
+			 * 原实现完全忽略该状态，站点随后被静默跳过且不计失败。 */
+			if ($status != 0 && $status != 0 - 1) {
+				print_r($out);
+				$this->showMsg('extract list file failed result=' . $status . "\n");
+				++$failed;
+				continue;
+			}
+
 			$call = 'restore';
 			$attr['file'] = $file;
 			$attr['out_dir'] = $vh['doc_root'];
@@ -1089,7 +1099,9 @@ class RestoreAPI extends API
 			$is_first = false;
 
 			if (!file_exists($list_file)) {
+				// 清单缺失意味着本次恢复没有执行，不能当作成功跳过。
 				$this->showMsg($list_file . " not found\n");
+				++$failed;
 				continue;
 			}
 

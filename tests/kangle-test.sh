@@ -316,6 +316,11 @@ grep -Fq "\$process->result(\$processhandle, \$pipes, null, null, '-', \$stderr)
 # db_port 为空串时拼 `;port=` 会让 PDO 报 invalid specifier，恢复在连接阶段失败
 grep -Fq "\$dsn .= ';port=' . \$db_port;" "$ROOT/data/kangle/nodewww/webftp/framework/api/restore.api.php" \
   && ok "恢复连接按需拼接端口" || bad "恢复连接在端口为空时 DSN 非法"
+# 站点恢复：清单解包失败/缺失必须计为失败，不能被 `$failed===0` 报成功
+grep -Fq 'extract list file failed result=' "$ROOT/data/kangle/nodewww/webftp/framework/api/restore.api.php" \
+  && ok "站点恢复校验清单解包状态" || bad "站点恢复忽略清单解包失败"
+grep -Fq '// 清单缺失意味着本次恢复没有执行' "$ROOT/data/kangle/nodewww/webftp/framework/api/restore.api.php" \
+  && ok "站点恢复清单缺失计为失败" || bad "站点恢复静默跳过缺失清单"
 # 中断的分片上传必须在后续上传时被清理，否则临时目录随失败上传无限增长
 has data/kangle/nodewww/webftp/framework/api/filemanager.api.php 'function sweepChunkDirs' \
   && has data/kangle/nodewww/webftp/framework/api/filemanager.api.php '$this->sweepChunkDirs($dir, $current)' \
