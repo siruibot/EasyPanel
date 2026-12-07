@@ -47,18 +47,51 @@ function verificationSkey()
 	return true;
 }
 
+/**
+ * XML 文本转义。
+ *
+ * 节点 API 的返回值来自站点名、域名、错误消息、重写规则等，可能含 & < > 等
+ * 字符；直接拼进 XML 会让主节点的 SimpleXMLElement 解析失败，整次同步中断。
+ * ENT_SUBSTITUTE 保证非法 UTF-8 字节被替换而不是让整段内容变成空串。
+ *
+ * @param mixed $v
+ * @return string
+ */
+function whm_xml_escape($v)
+{
+	if (!is_scalar($v)) {
+		return '';
+	}
+
+	return htmlspecialchars(strval($v), ENT_QUOTES | ENT_XML1 | ENT_SUBSTITUTE, 'UTF-8');
+}
+
+/**
+ * 合法 XML 标签名；非法或数字键回退为 item（`<0>` 这类标签无法被解析）。
+ *
+ * @param mixed $k
+ * @return string
+ */
+function whm_xml_tag($k)
+{
+	$k = is_string($k) ? $k : '';
+
+	return preg_match('/^[A-Za-z_][A-Za-z0-9_.-]*$/', $k) ? $k : 'item';
+}
+
 function whm_dump($ret)
 {
 	if (is_array($ret)) {
 		$str = '';
 		foreach ($ret as $k => $v) {
-			$str .= '<' . $k . '>' . whm_dump($v) . '</' . $k . ">\n";
+			$tag = whm_xml_tag($k);
+			$str .= '<' . $tag . '>' . whm_dump($v) . '</' . $tag . ">\n";
 		}
 
 		return $str;
 	}
 
-	return $ret;
+	return whm_xml_escape($ret);
 }
 
 function whm_return($status, $ret = null)
@@ -84,19 +117,21 @@ function whm_return($status, $ret = null)
 
 	header('Content-Type: text/xml; charset=utf-8');
 	$str = '<?xml version="1.0" encoding="utf-8"?>';
-	$whm_call = ep_request_str('a', '', null, false);
+	$whm_call = whm_xml_tag(ep_request_str('a', '', null, false));
 	$str .= '<' . $whm_call . ' whm_version="1.0">';
-	$str .= '<result status=\'' . $status . '\'>';
+	$str .= '<result status=\'' . intval($status) . '\'>';
 
 	if (is_array($ret)) {
 		foreach ($ret as $k => $v) {
+			$tag = whm_xml_tag($k);
+
 			if (is_array($v)) {
 				foreach ($v as $sv) {
-					$str .= '<' . $k . '>' . whm_dump($sv) . '</' . $k . ">\n";
+					$str .= '<' . $tag . '>' . whm_dump($sv) . '</' . $tag . ">\n";
 				}
 			}
 			else {
-				$str .= '<' . $k . '>' . $v . '</' . $k . ">\n";
+				$str .= '<' . $tag . '>' . whm_xml_escape($v) . '</' . $tag . ">\n";
 			}
 		}
 	}

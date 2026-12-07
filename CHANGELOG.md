@@ -111,6 +111,15 @@
 - CDN 同步接口 `json_array()` 对 `sync` / `del` / `url` 直接 `json_decode`：
   提交 `?sync[]=x` 会触发 PHP 8 `TypeError`（500）。现非字符串载荷按 400
   「invalid ... payload」拒绝。
+- 节点 API 的 XML 输出（`whm_return` / `whm_dump`）直接拼接数组值与键名：
+  值中出现 `&`、`<` 会让主节点 `SimpleXMLElement` 解析失败、整次同步中断；
+  数字键还会生成 `<0>` 这类非法标签。现统一做 `ENT_XML1` 文本转义，非法键名
+  回退为 `item`，状态码按整数输出。
+- SSO 登录的 `r` / `s` 签名参数改用 `ep_request_str()` 读取：原先直接
+  `strval($_REQUEST[...])`，提交数组时会触发 `Array to string conversion` 告警。
+  签名校验逻辑与 `trim` 语义保持不变。
+- DNS 同步写入 IP 配置的第二分支改用已校验的 `$ip`，不再直接使用
+  `$info['ip']`，避免后续改动引入非标量时的 `strlen()` TypeError。
 - `framework/shell.php` 用 `@apicall()` 后直接结束，始终以 0 退出：`restore`、
   `backup`、`sync_all_vhost` 返回 `false` 时调用方仍认为成功。`sync_all_vhost`
   本身也未汇总单站失败。现两者都传播失败，`renew_ssl.sh` 的「证书已写入但 kangle

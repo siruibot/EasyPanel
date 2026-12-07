@@ -52,14 +52,14 @@ class SsoControl extends Control
 			exit('skey error');
 		}
 
-		$r = isset($_REQUEST['r']) ? strval($_REQUEST['r']) : '';
+		$r = ep_request_str('r', '', null, false);
 		$str = $r . $name . $sess_key . $skey;
 		$md5str = md5($str);
 		/* B6（上游 vhost/control/sso.ctl.php:59 对齐）：签名比较改用 hash_equals 恒定时间，
 		 * 原 `===` 逐字节短路，耗时差可用于时序爆破 s。dnsmgr 侧 kangle.php:148 仍按
 		 * md5(r.name.sess_key.skey) 小写签名，协议不变，兼容不受影响。
 		 * 强转字符串防 ?s[]= 数组注进比较；两侧统一 strtolower。 */
-		$sign = isset($_REQUEST['s']) ? strval($_REQUEST['s']) : '';
+		$sign = ep_request_str('s', '', null, false);
 		if ($sign !== '' && hash_equals(strtolower($md5str), strtolower($sign))) {
 			/* 一次性令牌：与 admin 端一致，验签成功即作废 sess_key，
 			 * 避免同一签名链接在会话存活期内被反复使用。 */

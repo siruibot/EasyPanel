@@ -699,6 +699,13 @@ grep -Fq "!empty(\$_SESSION['setup_wizard'])" "$ROOT/data/kangle/nodewww/webftp/
   && ok "安装向导状态读取不告警" || bad "安装向导状态可能未定义就读取"
 has data/kangle/nodewww/webftp/admin/control/nodes.ctl.php 'ENT_XML1' \
   && ok "节点检测 XML 对节点名转义" || bad "节点名可能注入 XML 属性"
+if grep -Fq 'function whm_xml_escape' "$ROOT/data/kangle/nodewww/webftp/api/index.php" \
+  && grep -Fq 'whm_xml_escape($ret)' "$ROOT/data/kangle/nodewww/webftp/api/index.php" \
+  && grep -Fq 'whm_xml_tag($k)' "$ROOT/data/kangle/nodewww/webftp/api/index.php"; then
+  ok "节点 API XML 输出做文本转义与标签名收敛"
+else
+  bad "节点 API XML 输出仍可能被 & < 等字符破坏"
+fi
 if grep -Fq "\$quota = \$_SESSION['quota'][\$vhost];" "$ROOT/data/kangle/nodewww/webftp/vhost/control/index.ctl.php"; then
   bad "用户首页仍直接读取未定义的 quota 会话键"
 else

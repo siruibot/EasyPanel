@@ -47,7 +47,7 @@ class SsoControl extends Control
 			exit('skey error');
 		}
 
-		$r = isset($_REQUEST['r']) ? strval($_REQUEST['r']) : '';
+		$r = ep_request_str('r', '', null, false);
 		$str = $r . $name . $sess_key . $skey;
 		$md5str = md5($str);
 		/* B6（上游 sso.ctl.php:52 对齐）：签名比较改用 hash_equals 恒定时间，
@@ -55,7 +55,7 @@ class SsoControl extends Control
 		 * 容器 PHP 7.4 原生带 hash_equals（>=5.6），无需 ep_hash_equals 回退壳；
 		 * 签名/参数强转字符串，防 ?s[]= 数组注进比较造成类型错误。
 		 * 两侧统一 strtolower：上游与 dnsmgr 客户端均产小写 md5，兼容不变。 */
-		$sign = isset($_REQUEST['s']) ? strval($_REQUEST['s']) : '';
+		$sign = ep_request_str('s', '', null, false);
 		if ($sign !== '' && hash_equals(strtolower($md5str), strtolower($sign))) {
 			/* 一次性令牌：原实现验签后保留 sess_key，同一签名链接在会话存活期内
 			 * 可反复登录（日志/Referer 泄露即等于长期免密凭据）；成功即作废。 */

@@ -406,7 +406,7 @@ class DnsControl extends Control
 				}
 
 				// 同上：短写必须删掉残缺文件并如实返回失败，否则 bindInit 用坏配置报成功。
-				if (fwrite($fp, $info['ip']) !== strlen($info['ip']) || !fclose($fp)) {
+				if (fwrite($fp, $ip) !== strlen($ip) || !fclose($fp)) {
 					@unlink($this->ip_file);
 					whm_return(500);
 				}
