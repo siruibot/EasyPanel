@@ -12,6 +12,18 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
+- `framework/api/vhost.api.php`：`check_ssl()` 与 `getQuota()` 在 kangle 不可达
+  时 `makeWhm` 返回 false，原实现直接 `->call` 触发 PHP 8 Error 使 SSL/配额页 500；
+  现降级返回 `null`/`false`。`changeStatus()` 原忽略 `noticeChange()` 结果，数据库
+  已改启停但 kangle 重载失败仍报成功，现重载失败如实返回 false。
+- `vhost/control/ssl.ctl.php`：`check_ssl` 降级返回 `null` 后，不再把查询失败误判
+  为“SSL 已关闭”而删除 `ssl_rewrite` 跳转链，也不误显示跳转已开启。
+- `framework/api/utils.api.php`：`fixPriv()` 的 `db_user`/`db_passwd` 与 `syncVhost()`
+  的 `username` 原为直接字符串拼接，含单引号可闭合 SQL 注入；现分别用
+  `mysqli_real_escape_string` 与 `PDO::quote`/`intval` 处理所有拼接字段。
+- `admin/control/nodes.ctl.php`：`edit()` 的 `$name` 来自 `trim($_REQUEST['name'])`，
+  数组参数触发 PHP 8 TypeError，含 CR/LF 的值可注入 `Location` 响应头；现强制标量、
+  剔除控制字符，空值回退编辑表单，并补 `dev` 的 `isset` 判断。
 - `framework/api/record.api.php`：在记录新增、更新、删除边界校验域名、主机名、
   记录类型、值、线路与 TTL；原实现允许换行/制表符进入 zone，可注入任意 DNS
   指令，`view` 中的 `../` 还可穿越 zone 目录；记录查询失败后不再按数组继续删除。

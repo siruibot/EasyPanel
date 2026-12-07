@@ -213,9 +213,17 @@ class NodesControl extends Control
 	 */
 	public function edit()
 	{
-		$name = trim($_REQUEST['name']);
+		// name 会拼进多个 Location 头：数组参数在 PHP 8 下 trim 触发 TypeError，
+		// 含 CR/LF 的值可注入响应头；这里强制标量并剔除控制字符，空值直接回表单。
+		$name = (isset($_REQUEST['name']) && is_scalar($_REQUEST['name'])) ? trim(strval($_REQUEST['name'])) : '';
+		$name = preg_replace('/[\x00-\x1F\x7F]/', '', $name);
 
-		if (!$_REQUEST['dev']) {
+		if ($name === '') {
+			header('Location:?c=nodes&a=editForm&e=name');
+			exit();
+		}
+
+		if (!isset($_REQUEST['dev']) || !$_REQUEST['dev']) {
 			header('Location:?c=nodes&a=editForm&e=dev&name=' . $name);
 			exit();
 		}

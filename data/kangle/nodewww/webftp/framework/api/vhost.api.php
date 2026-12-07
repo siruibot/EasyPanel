@@ -255,6 +255,13 @@ class VhostAPI extends API
 	public function getQuota($user)
 	{
 		$whm = apicall('nodes', 'makeWhm', array('localhost'));
+
+		// 与 check_ssl 相同：kangle 不可达时 makeWhm 为 false，直接 ->call 会
+		// 触发 PHP 8 Error 使配额/概览页 500。调用方已按 false 处理查询失败。
+		if (!$whm) {
+			return false;
+		}
+
 		$whmCall = new WhmCall('vhost.whm', 'get_quota', 5);
 		$whmCall->addParam('vh', $user['name']);
 		$result = $whm->call($whmCall, 5);
@@ -314,7 +321,14 @@ class VhostAPI extends API
 		$attr = array('status' => $status);
 
 		if (daocall('vhost', 'updateVhost', array($name, $attr))) {
-			$this->noticeChange($node, $name);
+			// 原实现忽略 noticeChange 返回值：数据库已改启停状态但 kangle 重载
+			// 失败时仍返回成功，界面显示已变更而实际流量未切换。必须如实返回失败。
+			if (!$this->noticeChange($node, $name)) {
+				return false;
+			}
+
+			// 单节点部署时 updateVhostSyncseq 正常返回 false（无 manynode），
+			// 不能当作失败；只有重载 noticeChange 失败才中止。
 			$this->updateVhostSyncseq($name);
 			return true;
 		}
@@ -416,9 +430,21 @@ class VhostAPI extends API
 	public function check_ssl($vhost)
 	{
 		$whm = apicall('nodes', 'makeWhm', array('localhost'));
+
+		// kangle 不可达时 makeWhm 返回 false；原实现直接 ->call 会触发 PHP 8
+		// Error，导致 SSL 配置页 500。这里降级返回 null，由调用方区分“查询失败”。
+		if (!$whm) {
+			return null;
+		}
+
 		$whmCall = new WhmCall('core.whm', 'check_ssl');
 		$whmCall->addParam('vh', $vhost);
 		$result = $whm->call($whmCall);
+
+		if (!$result) {
+			return null;
+		}
+
 		return $result->get('ssl');
 	}
 

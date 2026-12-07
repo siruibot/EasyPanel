@@ -255,9 +255,12 @@ class UtilsAPI extends API
 			$product_id = '0';
 			$username = $user;
 			$flow = $vh['flow_limit'] ? $vh['flow_limit'] : '0';
-			$sql = 'insert into vhost(name,passwd,doc_root,gid,templete,subtemplete,create_time,expire_time,status,node,product_id,username,flow) ';
-			$sql .= 'values(\'' . $name . '\',\'' . $passwd . '\',\'' . $doc_root . '\',\'' . $gid . '\',\'' . $templete . '\',\'' . $subtemplete . '\',\'' . $create_time . '\',\'' . $expire_time . '\',\'' . $status . '\'';
-			$sql .= ',\'' . $node . '\',\'' . $product_id . '\',\'' . $username . '\',\'' . $flow . '\')';
+			// $user 映射为 username 来自安装表单，其余字段虽来自本地库，仍统一用
+			// PDO quote 包裹字符串、intval 处理数值，避免任何字段中的引号闭合 SQL。
+			$sql = 'insert into vhost(name,passwd,doc_root,gid,templete,subtemplete,create_time,expire_time,status,node,product_id,username,flow) values(';
+			$sql .= $pdo->quote($name) . ',' . $pdo->quote($passwd) . ',' . $pdo->quote($doc_root) . ',' . intval($gid) . ',';
+			$sql .= $pdo->quote($templete) . ',' . $pdo->quote($subtemplete) . ',' . $pdo->quote($create_time) . ',' . $pdo->quote($expire_time) . ',';
+			$sql .= intval($status) . ',' . $pdo->quote($node) . ',' . intval($product_id) . ',' . $pdo->quote($username) . ',' . intval($flow) . ')';
 
 			try {
 				$pdo->query($sql);
@@ -293,15 +296,19 @@ class UtilsAPI extends API
 				}
 			}
 
-			mysqli_query($connect, 'delete from `mysql`.`user` where `user`=\'' . $db_user . '\' and host!=\'%\' and host!=\'localhost\'');
+			// db_user / db_passwd 来自节点编辑表单，直接拼进 SQL 会被单引号闭合注入。
+			// 连接成功后统一转义，后续所有拼接点只复用转义后的值。
+			$safe_user = mysqli_real_escape_string($connect, $db_user);
+			$safe_passwd = mysqli_real_escape_string($connect, $db_passwd);
+			mysqli_query($connect, 'delete from `mysql`.`user` where `user`=\'' . $safe_user . '\' and host!=\'%\' and host!=\'localhost\'');
 			mysqli_query($connect, 'DELETE FROM `mysql`.`user` where `user`=\'\'');
-			mysqli_query($connect, 'SET PASSWORD FOR \'' . $db_user . '\'@\'localhost\' = PASSWORD( \'' . $db_passwd . '\' )');
-			mysqli_query($connect, 'SET PASSWORD FOR \'' . $db_user . '\'@\'%\' = PASSWORD( \'' . $db_passwd . '\' )');
+			mysqli_query($connect, 'SET PASSWORD FOR \'' . $safe_user . '\'@\'localhost\' = PASSWORD( \'' . $safe_passwd . '\' )');
+			mysqli_query($connect, 'SET PASSWORD FOR \'' . $safe_user . '\'@\'%\' = PASSWORD( \'' . $safe_passwd . '\' )');
 			$roots = array('Create_tablespace_priv', 'Trigger_priv', 'Event_priv', 'Create_user_priv', 'Alter_routine_priv');
 			$i = 0;
 
 			while ($i < count($roots)) {
-				mysqli_query($connect, 'update mysql.`user` set ' . $roots[$i] . '=\'Y\' where  `user`=\'' . $db_user . '\'');
+				mysqli_query($connect, 'update mysql.`user` set ' . $roots[$i] . '=\'Y\' where  `user`=\'' . $safe_user . '\'');
 				++$i;
 			}
 

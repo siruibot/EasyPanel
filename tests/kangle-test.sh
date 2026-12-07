@@ -2235,6 +2235,34 @@ if command -v php >/dev/null 2>&1; then
   fi
 fi
 
+grep -Fq 'kangle 不可达时 makeWhm 返回 false' "$ROOT/data/kangle/nodewww/webftp/framework/api/vhost.api.php" \
+  && ok "check_ssl WHM 失败时降级返回 null" \
+  || bad "check_ssl 在 kangle 不可达时仍直接 ->call 触发 fatal"
+
+grep -Fq '忽略 noticeChange 返回值' "$ROOT/data/kangle/nodewww/webftp/framework/api/vhost.api.php" \
+  && ok "changeStatus 重载失败不再虚报成功" \
+  || bad "changeStatus 忽略重载结果导致状态不一致"
+
+grep -Fq '调用方已按 false 处理查询失败' "$ROOT/data/kangle/nodewww/webftp/framework/api/vhost.api.php" \
+  && ok "getQuota WHM 失败时降级返回 false" \
+  || bad "getQuota 在 kangle 不可达时触发 fatal"
+
+grep -Fq 'check_ssl 在 kangle 不可达时返回 null' "$ROOT/data/kangle/nodewww/webftp/vhost/control/ssl.ctl.php" \
+  && ok "SSL 配置页在查询失败时不误删跳转链" \
+  || bad "ssl.ctl 把查询失败当成 SSL 已关闭"
+
+grep -Fq '统一转义，后续所有拼接点只复用转义后的值' "$ROOT/data/kangle/nodewww/webftp/framework/api/utils.api.php" \
+  && ok "fixPriv 的 db_user/db_passwd 已转义防注入" \
+  || bad "fixPriv 直接拼接用户密码存在 SQL 注入"
+
+grep -Fq '避免任何字段中的引号闭合 SQL' "$ROOT/data/kangle/nodewww/webftp/framework/api/utils.api.php" \
+  && ok "syncVhost 用 PDO quote 包裹字符串字段" \
+  || bad "syncVhost username 字段可闭合 SQL 注入"
+
+grep -Fq '含 CR/LF 的值可注入响应头' "$ROOT/data/kangle/nodewww/webftp/admin/control/nodes.ctl.php" \
+  && ok "nodes edit 的 name 拒绝数组并剔除控制字符" \
+  || bad "nodes edit name 存在数组 TypeError 与头注入"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

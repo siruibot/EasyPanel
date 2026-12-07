@@ -62,9 +62,12 @@ class SslControl extends Control
 
 		$find_result = $this->access->findChain('BEGIN', '!ssl_rewrite');
 		if ($find_result) {
-			if($ssl==0){
+			// check_ssl 在 kangle 不可达时返回 null：既不能当作“已关闭 SSL”
+			// 删除跳转链，也不能当作“已开启”显示跳转状态，保持原状最安全。
+			if ($ssl !== null && $ssl == 0) {
 				$this->access->delChainByName('BEGIN', '!ssl_rewrite');
-			}else{
+			}
+			else if ($ssl) {
 				$this->_tpl->assign('ssl_rewrite', 1);
 			}
 		}
