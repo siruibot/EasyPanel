@@ -971,6 +971,33 @@ grep -Fq '文件信息读取失败，可能已被移动或删除' "$ROOT/data/ka
   && ok "下载前校验 filesize，竞态删除不再发出错误 Content-Length" \
   || bad "filesize(false) 仍参与下载范围计算"
 
+# 编辑器读取必须限长：filesize 与读取之间文件可被站点用户写大，root 读入内存会 OOM
+grep -Fq 'file_get_contents($path, false, null, 0, self::MAX_READ + 1)' "$FM_API" \
+  && ok "文本读取按 MAX_READ 限长，竞态增长不再读入内存" \
+  || bad "文本读取仍无长度上限"
+grep -Fq 'strlen($content) > self::MAX_READ' "$FM_API" \
+  && ok "读取后复核实际长度超限" || bad "限长读取缺少超限判定"
+
+# 恢复站点：whmshell 失败返回 false，直接 ->get() 在 PHP 8 致命并跳过后续站点
+RESTORE_API="$ROOT/data/kangle/nodewww/webftp/framework/api/restore.api.php"
+grep -Fq 'returned no result' "$RESTORE_API" \
+  && ok "站点恢复校验 whmshell 返回值，失败计失败而非致命" \
+  || bad "whmshell 返回 false 仍直接调用 ->get()"
+
+# 独立整库备份的 mysqli 连接必须带上 db_port，与 PDO 分支同口径
+BACKUP_API="$ROOT/data/kangle/nodewww/webftp/framework/api/backup.api.php"
+grep -Fq "mysqli_connect(\$this->db_host, \$this->db_user, \$this->db_passwd, '', \$db_port)" "$BACKUP_API" \
+  && ok "独立整库备份按 db_port 连接数据库" || bad "mysqli_connect 仍忽略 db_port"
+grep -Fq 'mysqli_connect_error()' "$BACKUP_API" \
+  && ok "数据库连接失败会输出真实原因" || bad "数据库连接失败原因被吞掉"
+
+# 可选参数不得声明在必填参数之前（PHP 8 弃用，且调用语义易漂移）
+if grep -Fq 'private function insert_flow($vhs = array(), $hour' "$ROOT/data/kangle/nodewww/webftp/framework/api/cdn.api.php"; then
+  bad "insert_flow 可选参数位于必填参数之前"
+else
+  ok "insert_flow 参数顺序符合 PHP 8 要求"
+fi
+
 if command -v php >/dev/null 2>&1; then
   d=$(mktemp -d 2>/dev/null)
   if [[ -n "$d" && -d "$d" ]]; then

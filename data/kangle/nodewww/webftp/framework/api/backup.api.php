@@ -1835,10 +1835,16 @@ class BackupAPI extends API
 	public function backupMysqlSingleFull($pdo)
 	{
 		$sql = 'SHOW DATABASES';
-		$conn = mysqli_connect($this->db_host, $this->db_user, $this->db_passwd);
+		/* 与 backupMysql() 的 PDO 分支同口径：db_port 有值时必须带上。
+		 * 原实现硬编码默认端口，数据库跑在非 3306 端口时整库独立备份
+		 * 直接连不上并报「不能连接数据库」，而 PDO 路径却是通的。 */
+		$db_port = intval($this->db_port);
+		$conn = $db_port > 0
+			? @mysqli_connect($this->db_host, $this->db_user, $this->db_passwd, '', $db_port)
+			: @mysqli_connect($this->db_host, $this->db_user, $this->db_passwd);
 
 		if (!$conn) {
-			$this->showMsg('不能连接数据库');
+			$this->showMsg('不能连接数据库: ' . mysqli_connect_error());
 			return false;
 		}
 

@@ -104,6 +104,20 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- 站点恢复 `restoreWeb()` 直接调用 `apicall('shell','whmshell')` 的返回值：该方法在
+  建连 / 构造 WhmCall 失败时返回 `false`，PHP 8 下 `$result->get('session')` 抛
+  「Call to a member function get() on bool」致命错误，整轮恢复中断，后续站点不再
+  处理，且 `restoreCompetence()` 不执行，已恢复文件属主停留在 root。现校验返回值，
+  失败站点计入 `$failed` 并继续处理下一个。
+- 独立整库备份（`backupMysqlSingleFull()`）的 `mysqli_connect()` 未传 `db_port`，
+  数据库监听非 3306 端口时整库独立备份直接报「不能连接数据库」，而同一轮 PDO
+  分支却是通的。现与 PDO 分支同口径，仅在端口大于 0 时传入，并回显
+  `mysqli_connect_error()` 便于定位。
+- 后台文本编辑器 `readFile()` 先 `filesize()` 判定上限再 `file_get_contents()` 全量
+  读取，两步之间站点用户可把文件迅速写大，以 root 运行的面板会把数 GB 内容读入
+  内存（OOM）。现读取时直接限长 `MAX_READ + 1`，读取后再复核实际长度。
+- `CdnAPI::insert_flow()` 把带默认值的 `$vhs` 声明在必填参数 `$hour` 之前，PHP 8
+  视为「可选参数隐式转为必填」并产生弃用提示，且调用语义容易漂移；现移除该默认值。
 - `Process::result()` 的 `$err` 改为带默认值：它在带默认值的参数之后声明，PHP 7.1+
   会把前面几个参数一并视为必填。`backupMysqlSingleInc` 只传 2 个实参、`mysqlIncOne`
   只传 5 个，在 PHP 7.4/8 下都抛 `ArgumentCountError`——独立数据库的增量备份与

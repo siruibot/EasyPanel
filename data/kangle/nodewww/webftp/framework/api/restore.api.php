@@ -1106,6 +1106,17 @@ class RestoreAPI extends API
 			}
 
 			$result = apicall('shell', 'whmshell', array($call, $vh['name'], $attr));
+
+			/* whmshell() 在 makeWhm/WhmCall 失败时返回 false（shell.api.php:494），
+			 * 原实现直接 ->get() 会在 PHP 8 抛「Call to a member function get()
+			 * on bool」致命错误：整轮恢复中断，后续站点不再处理，且
+			 * restoreCompetence() 不会执行，已恢复文件的属主停留在 root。 */
+			if (!is_object($result)) {
+				$this->showMsg('shell call ' . $call . " returned no result\n");
+				++$failed;
+				continue;
+			}
+
 			$session = $result->get('session');
 			$code = $this->shellResult($session, $vh['name']);
 

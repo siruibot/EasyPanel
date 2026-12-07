@@ -567,10 +567,18 @@ class FilemanagerApi extends API
 				. $this->humanSize(self::MAX_READ) . ' 上限，请改用下载');
 		}
 
-		$content = @file_get_contents($path);
+		/* filesize() 与读取之间存在竞态：站点用户可在校验后把文件迅速写大，
+		 * 使 root 把数 GB 内容读进内存（面板 OOM）。读取时直接限长，
+		 * 多读 1 字节用于判定是否超限，不依赖先前的 filesize 结果。 */
+		$content = @file_get_contents($path, false, null, 0, self::MAX_READ + 1);
 
 		if ($content === false) {
 			return $this->fail('文件读取失败（权限不足）');
+		}
+
+		if (strlen($content) > self::MAX_READ) {
+			return $this->fail('文件过大（超过 ' . $this->humanSize(self::MAX_READ)
+				. ' 上限），请改用下载');
 		}
 
 		/* 后台编辑器没有编码选择：非 UTF-8（GBK/BIG5）或二进制内容被浏览器

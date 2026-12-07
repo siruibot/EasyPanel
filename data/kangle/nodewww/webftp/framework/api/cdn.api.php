@@ -384,7 +384,7 @@ class CdnAPI extends API
 	 * @param $month
 	 * @param $db_name global.db || flow.db
 	 */
-	private function insert_flow($vhs = array(), $hour, $day, $month, $db_name)
+	private function insert_flow($vhs, $hour, $day, $month, $db_name)
 	{
 		if (!is_array($vhs) || count($vhs) === 0) {
 			return true;
