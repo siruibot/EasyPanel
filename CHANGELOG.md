@@ -49,6 +49,19 @@
   「默认开启」改为「默认关闭、需显式开启」——避免服务器在夜间被静默拉取上游代码并重建，
   排查故障时误判「昨晚自动更新了」。`--auto-update` 开启、`--no-auto-update` 保持兼容；
   重跑安装沿用 `.env` 中显式的 0/1，升级与 reconcile 也只在 `AUTO_UPDATE=1` 时才补装调度。
+- `data/kangle/nodewww/webftp/framework/runtime.php`、`admin/index.php`、`api/index.php`：
+  管理端 CSRF 由「仅强制清单内的 c/a enforce」扩展为「所有 POST 一律 enforce token」，
+  补齐清单外写操作落到 observe（只审计不阻断）的剩余缺口；API 入口用
+  `verificationskey()` 做通信安全码签名鉴权，显式 `skip`，不受影响。
+- `data/kangle/nodewww/webftp/framework/runtime.php`、`admin/index.php`、
+  `admin/control/index.ctl.php`、`admin/view/default/common/head.html`：
+  新增 `ep_phpmyadmin_available()`，「mysql管理」入口仅当 `dbadmin/mysql` 实体存在时才输出，
+  Host 改用 `ep_request_host()`。cdn 模式未装 phpMyAdmin 时不再显示打不开的 :3313 死链。
+- `style/csrf.js`、`admin/view/default/common/csrf.js`、`style/public.js`：原生
+  `form.submit()` 不触发 submit 事件，csrf.js 的捕获注入对它无效（页面里存在
+  `onChange='frm.submit()'`、动态建表单后 `.submit()` 等），enforce 后会 403。
+  重写 `HTMLFormElement.prototype.submit` 在原生提交前注入 `_csrf`，并让 `epPost()`
+  显式携带 token，覆盖所有程序化提交。
 - `data/kangle/nodewww/webftp/framework/control.php`、`vhost/control/{ssi,response,phpset,info,index,banip}.ctl.php`、
   `vhost/view/default/{ssi.html,response/gzip.html,phpset.html,kfinfo.html,info/showErrorPage.html,cdn/addFrom.html}`：
   同类「GET 型 CSRF」的剩余入口——SSI 规则删除、自定义错误页删除、Gzip 开关、PHP 环境重置、

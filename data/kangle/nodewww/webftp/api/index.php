@@ -82,6 +82,7 @@ date_default_timezone_set('Asia/Shanghai');
 define('APPLICATON_ROOT', dirname(__FILE__));
 define('SYS_ROOT', dirname(dirname(__FILE__)) . '/framework');
 define('DEFAULT_CONTROL', 'index');
+define('API_PATH', 1);
 include SYS_ROOT . '/runtime.php';
 
 if (!verificationskey()) {

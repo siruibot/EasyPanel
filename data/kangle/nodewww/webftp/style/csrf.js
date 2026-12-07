@@ -180,6 +180,26 @@
 		injectIntoAllForms();
 	}
 
+	/**
+	 * 补丁：原生 form.submit() 不会触发 submit 事件，上面的捕获监听对它无效。
+	 * 业务代码里存在 onChange='frm.submit()'、动态建表单后 .submit() 等直接提交，
+	 * enforce 档会因缺 _csrf 返回 403。重写 prototype.submit，在原生提交前注入
+	 * （幂等，已有 _csrf 则跳过）；注入异常时仍继续原生提交，避免整页失效。
+	 */
+	if (window.HTMLFormElement && typeof window.HTMLFormElement.prototype.submit === 'function') {
+		var nativeFormSubmit = window.HTMLFormElement.prototype.submit;
+
+		window.HTMLFormElement.prototype.submit = function () {
+			try {
+				injectIntoForm(this, epCsrfToken());
+			} catch (e) {
+				// 忽略注入异常，保证提交本身不被阻断
+			}
+
+			return nativeFormSubmit.apply(this, arguments);
+		};
+	}
+
 	// 对外暴露，供后续任务（文件管理分片上传等）直接取值
 	window.epCsrfToken = epCsrfToken;
 	window.EP_CSRF_FIELD_NAME = FIELD_NAME;

@@ -2471,6 +2471,27 @@ grep -Fq "epPost(\"?c=vhost&a=delExpireDomain\")" "$AVDIR/virtualhost/virtualhos
   && grep -Fq "epPost('?c=hostcdn&a=delHostcdn" "$AVDIR/hostcdn/hostcdn.html" \
   && ok "管理端删除/清理入口改用 POST 表单（epPost）" || bad "管理端仍有删除入口走 GET"
 
+# ── 管理端 CSRF 全覆盖 + 3313 入口按组件存在性收敛 ──
+RT="$ROOT/data/kangle/nodewww/webftp/framework/runtime.php"
+grep -Fq "define('ADMIN_PATH', 1);" "$ROOT/data/kangle/nodewww/webftp/admin/index.php" \
+  && grep -Fq "define('API_PATH', 1);" "$ROOT/data/kangle/nodewww/webftp/api/index.php" \
+  && grep -Fq "if (defined('ADMIN_PATH'))" "$RT" \
+  && grep -Fq "if (defined('API_PATH'))" "$RT" \
+  && ok "管理端所有 POST 强制 CSRF token（API 入口签名鉴权显式豁免）" \
+  || bad "管理端 CSRF 仍只覆盖强制清单"
+grep -Fq 'function ep_phpmyadmin_available' "$RT" \
+  && grep -Fq 'if (ep_phpmyadmin_available())' "$ROOT/data/kangle/nodewww/webftp/admin/index.php" \
+  && grep -Fq 'if (ep_phpmyadmin_available())' "$ROOT/data/kangle/nodewww/webftp/admin/control/index.ctl.php" \
+  && grep -Fq '{{if $dbadmin_url}}' "$ROOT/data/kangle/nodewww/webftp/admin/view/default/common/head.html" \
+  && ok "3313/4413 管理入口按 phpMyAdmin 实体存在性显隐（无组件则无死链）" \
+  || bad "phpMyAdmin 缺失时仍暴露 3313 入口"
+grep -Fq 'HTMLFormElement.prototype.submit' "$ROOT/data/kangle/nodewww/webftp/style/csrf.js" \
+  && grep -Fq 'HTMLFormElement.prototype.submit' "$ROOT/data/kangle/nodewww/webftp/admin/view/default/common/csrf.js" \
+  && ok "原生 form.submit() 提交前也注入 _csrf（覆盖 onChange 直接提交）" \
+  || bad "form.submit() 仍可能漏带 CSRF token"
+grep -Fq "input.name = window.EP_CSRF_FIELD_NAME || '_csrf'" "$ROOT/data/kangle/nodewww/webftp/style/public.js" \
+  && ok "epPost 显式携带 _csrf（不依赖 submit 事件）" || bad "epPost 可能递交无 token 的 POST"
+
 # ── 3313 端口注释与实际组件一致（phpMyAdmin 仍在 full 模式运行）────
 # 取证：config.xml 监听 3313、dbadmin/mysql 内置 PMA、admin 链接 :3313、
 # install.sh 在 full 模式提示、security.sh 对非 cdn 放行——故端口/提示/防火墙均正确，

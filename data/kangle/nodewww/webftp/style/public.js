@@ -9,13 +9,37 @@ function show_sync()
 }
 
 /* 以 POST 提交到指定 URL：把「删除 / 重置 / 开关」这类 GET 写操作改为 POST，
-   携带 CSRF token（csrf.js 的 submit 捕获会注入 _csrf）。仅点击时调用，body 已存在。 */
+   显式携带 CSRF token。注意：form.submit() 不会触发 submit 事件，csrf.js 的
+   捕获注入对它无效，必须在这里自己补 _csrf，否则 enforce 档会 403。 */
 function epPost(url)
 {
 	var f = document.createElement('form');
 	f.method = 'POST';
 	f.action = url;
 	f.style.display = 'none';
+
+	var token = '';
+
+	if (window.EP_CSRF_TOKEN) {
+		token = String(window.EP_CSRF_TOKEN);
+	} else if (typeof window.epCsrfToken === 'function') {
+		token = window.epCsrfToken();
+	} else {
+		var meta = document.querySelector('meta[name="csrf-token"]');
+
+		if (meta && meta.getAttribute('content')) {
+			token = meta.getAttribute('content');
+		}
+	}
+
+	if (token) {
+		var input = document.createElement('input');
+		input.type = 'hidden';
+		input.name = window.EP_CSRF_FIELD_NAME || '_csrf';
+		input.value = token;
+		f.appendChild(input);
+	}
+
 	document.body.appendChild(f);
 	f.submit();
 }

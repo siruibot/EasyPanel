@@ -776,6 +776,26 @@ function is_https(){
  * 会被 Host 头注入利用（污染链接、产生外部 DNS 查询）。这里只允许常规主机名、
  * IPv4 或 [IPv6]，其余返回空串，由调用方回退到 localhost。
  */
+/**
+ * phpMyAdmin 是否随镜像安装（full 模式内置，cdn 模式不装）。
+ *
+ * 供管理端「mysql管理」入口按组件实体决定是否存在，避免组件缺失时留下打不开的
+ * :3313 死链 / 空白页。
+ */
+function ep_phpmyadmin_available()
+{
+	static $available = null;
+
+	if ($available !== null) {
+		return $available;
+	}
+
+	// SYS_ROOT = <nodewww>/webftp/framework；nodewww = dirname(dirname(SYS_ROOT))
+	$available = is_file(dirname(dirname(SYS_ROOT)) . '/dbadmin/mysql/index.php');
+
+	return $available;
+}
+
 function ep_request_host()
 {
 	$host = isset($_SERVER['HTTP_HOST']) ? $_SERVER['HTTP_HOST']
@@ -1311,6 +1331,22 @@ function csrf_policy($c, $a)
 	 */
 	if (defined('VHOST_PATH')) {
 		return strtolower($c) === 'sso' ? 'skip' : 'enforce';
+	}
+
+	/* API 入口（api/index.php）用通信安全码 verificationskey() 做请求签名校验，
+	   不依赖浏览器会话，也没有可注入的 CSRF token，必须整入口跳过。 */
+	if (defined('API_PATH')) {
+		return 'skip';
+	}
+
+	/* 管理端（admin/index.php）：所有写请求一律 enforce token。
+	   前端覆盖：73 个管理页均引入 common/head.html（输出 meta 并加载 csrf.js），
+	   仅 common.html / kpanel.html 两个纯布局页不引 head 且无 POST 表单；
+	   管理端不存在原生 XHR / fetch 的 POST（已全量检索）。历史实现只对
+	   csrf_enforce_level() 清单内的 c/a enforce，清单外的写操作落到 observe
+	   （仅审计不阻断），是剩余的 CSRF 缺口。 */
+	if (defined('ADMIN_PATH')) {
+		return 'enforce';
 	}
 
 	return csrf_enforce_level($c, $a) === null ? 'observe' : 'enforce';
