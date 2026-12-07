@@ -352,6 +352,12 @@ grep -Fq '凭据字段只接受字符串标量' "$ROOT/data/kangle/nodewww/webft
 grep -Fq 'Trying to access array offset on null' "$ROOT/data/kangle/nodewww/webftp/framework/dao/setting.dao.php" \
   && ok "设置表为空时 getAll 返回空数组" \
   || bad "getAll 可能返回 null 导致入口告警"
+if grep -Fq 'tempnam($dir' "$ROOT/data/kangle/nodewww/webftp/vhost/control/webftp.ctl.php" \
+   && grep -Fq '@rename($tmp, $file)' "$ROOT/data/kangle/nodewww/webftp/vhost/control/webftp.ctl.php"; then
+  ok "文件编辑走临时文件原子替换"
+else
+  bad "文件编辑仍直接截断原文件"
+fi
 grep -Fq 'old_prefix = rtrim($oldfile' "$ROOT/data/kangle/nodewww/webftp/vhost/control/webftp.ctl.php" \
   && ok "文件复制按路径边界判断自身/子目录" \
   || bad "复制仍用裸前缀匹配，可能误跳过相邻目录"
@@ -1816,7 +1822,7 @@ grep -Fq '证书写入失败（目录权限或磁盘空间不足）' "$ROOT/data
   && ok "站点证书/私钥 fopen 或短写失败会清理残片" \
   || bad "站点证书 fopen 失败/短写仍提示保存成功"
 
-grep -Fq '$written === strlen($content) && $closed' "$ROOT/data/kangle/nodewww/webftp/vhost/control/webftp.ctl.php" \
+grep -Fq '$written !== strlen($content) || !$closed' "$ROOT/data/kangle/nodewww/webftp/vhost/control/webftp.ctl.php" \
   && ok "在线编辑校验写入长度与 fclose" \
   || bad "在线编辑短写仍提示编辑成功"
 

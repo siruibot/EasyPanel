@@ -128,9 +128,23 @@ class WebftpControl extends Control
 
 		$file = $this->getphyfile($filename);
 		$this->denyLogWrite($file);
-		$fp = fopen($file, 'wb');
+
+		/* 先写同目录临时文件再 rename：原实现直接 fopen('wb') 会先截断原文件，
+		 * 磁盘满/进程中断时旧内容已丢失且新内容不完整。临时文件必须落在同目录
+		 * （同一文件系统）才能原子替换；tempnam 失败时退回直接写，保持可用性。 */
+		$dir = dirname($file);
+		$tmp = @tempnam($dir, '.epedit');
+		$tmp_dir = $tmp !== false ? realpath(dirname($tmp)) : false;
+		$real_dir = realpath($dir);
+		$use_tmp = ($tmp !== false && $tmp_dir !== false && $real_dir !== false && $tmp_dir === $real_dir);
+		$target = $use_tmp ? $tmp : $file;
+		$fp = @fopen($target, 'wb');
 
 		if (!$fp) {
+			if ($use_tmp) {
+				@unlink($tmp);
+			}
+
 			exit('不能打开文件:' . $file);
 		}
 
@@ -139,11 +153,26 @@ class WebftpControl extends Control
 		$written = fwrite($fp, $content);
 		$closed = fclose($fp);
 
-		if ($written === strlen($content) && $closed) {
-			exit('编辑成功');
+		if ($written !== strlen($content) || !$closed) {
+			if ($use_tmp) {
+				@unlink($tmp);
+			}
+
+			exit('编辑失败');
 		}
 
-		exit('编辑失败');
+		if ($use_tmp) {
+			// 保留原文件权限（站点用户可能手动设过 0640 等），replace 后不继承。
+			$mode = @fileperms($file);
+			@chmod($tmp, $mode !== false ? ($mode & 0777) : 0644);
+
+			if (!@rename($tmp, $file)) {
+				@unlink($tmp);
+				exit('编辑失败');
+			}
+		}
+
+		exit('编辑成功');
 	}
 
 	private function is_utf8($liehuo_net)
