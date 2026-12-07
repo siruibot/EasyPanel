@@ -104,6 +104,10 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- 恢复 `etc.7z` 的 `restoreEtc()` 自建了一份 7z 命令，其备份密码仍裸拼：
+  `-p` 后直接接用户设置的密码，含空格、`$()` 或引号时会被 shell 拆参数甚至注入。
+  `get7zCmd()` 上一轮已转义，但这段复制逻辑漏改，导致「备份能加密、恢复却打不开」。
+  现补上 `escapeshellarg()`。
 - 恢复流程 `restoreCompetence()` / `changeCompetence()` 的 Linux 命令写成
   `chmod 700 <dir> -R *`：`*` 由 shell 展开为「当前工作目录」下的全部文件，
   实际会递归改掉面板根目录（而非备份目录）的权限，可能让 Web 服务失去读权限。

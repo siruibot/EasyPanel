@@ -181,6 +181,13 @@ has data/kangle/nodewww/webftp/framework/api/backup.api.php 'orig_cwd' && ok "�
 has data/kangle/nodewww/webftp/framework/api/restore.api.php 'orig_cwd' && ok "恢复记录并还原工作目录" || bad "恢复未还原工作目录"
 grep -Fq "escapeshellarg(\$this->setting['backup_passwd'])" "$ROOT/data/kangle/nodewww/webftp/framework/api/restore.api.php" \
   && ok "恢复解压密码做 shell 转义" || bad "恢复 7z 密码仍直接拼进命令"
+# get7zCmd() 与 restoreEtc() 都拼 7z 密码，任何一处裸拼都会让带空格/引号的口令失效
+if grep -Fq "' -p' . \$this->setting['backup_passwd']" "$ROOT/data/kangle/nodewww/webftp/framework/api/restore.api.php" \
+  || grep -Fq "' -p' . \$this->setting['backup_passwd']" "$ROOT/data/kangle/nodewww/webftp/framework/api/backup.api.php"; then
+  bad "仍有 7z 密码未转义就拼进 shell 命令"
+else
+  ok "所有 7z 密码均先转义"
+fi
 if grep -q 'function get7zChCmd' "$ROOT/data/kangle/nodewww/webftp/framework/api/restore.api.php"; then
   bad "restore 仍保留不可达且未初始化的 get7zChCmd"
 else

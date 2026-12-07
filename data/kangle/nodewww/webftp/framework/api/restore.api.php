@@ -945,7 +945,9 @@ class RestoreAPI extends API
 		$cmd .= ' x ';
 
 		if ($this->setting['backup_passwd']) {
-			$cmd .= ' -p' . $this->setting['backup_passwd'] . ' ';
+			// 与 get7zCmd() 保持一致：恢复 etc.7z 时同样把密码转义为单个
+			// shell 参数，否则含空格 / $() / 引号的口令会被拆分或注入命令。
+			$cmd .= ' -p' . escapeshellarg($this->setting['backup_passwd']) . ' ';
 		}
 
 		/* T05-M6：备份文件名与 kangle 配置目录参与拼命令，转义防注入。 */
