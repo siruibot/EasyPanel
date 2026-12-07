@@ -151,11 +151,15 @@ class VhostDAO extends DAO
 
 		if ($search) {
 			if (is_array($search)) {
-				$name = $search['name'];
+				$name = isset($search['name']) ? strval($search['name']) : '';
+
+				/* 搜索词来自管理员输入，原实现直接拼进 LIKE，`x%' OR '1'='1`
+				 * 即可闭合引号注入。统一走 daddslashes；数字搜索的 uid 比较
+				 * 强制 intval，避免同一处既当 LIKE 又当整数用。 */
 				if (is_numeric($name)) {
-					$where = 'name like \'%' . $search['name'] . '%\' or uid=' . $search['name'] . '';
+					$where = 'name like \'%' . $this->daddslashes($name) . '%\' or uid=' . intval($name);
 				} else {
-					$where = 'name like \'%' . $search['name'] . '%\'';
+					$where = 'name like \'%' . $this->daddslashes($name) . '%\'';
 				}
 			}
 			else {

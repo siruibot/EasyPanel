@@ -2275,6 +2275,25 @@ grep -Fq '避免任何字段中的引号闭合 SQL' "$ROOT/data/kangle/nodewww/w
   && ok "syncVhost 用 PDO quote 包裹字符串字段" \
   || bad "syncVhost username 字段可闭合 SQL 注入"
 
+# 站点用户请求驱动的 file_access 表读写必须走预处理，不能拼接 SQL
+grep -Fq "prepare('INSERT INTO file_access (file,is_dir,action) VALUES (?,?,?)')" "$WEBFTP_LIB" \
+  && ok "file_access 写入改用预处理绑定" \
+  || bad "file_access 写入仍拼接 SQL（file/action 可闭合引号）"
+grep -Fq "prepare('DELETE FROM file_access WHERE file=?')" "$WEBFTP_LIB" \
+  && ok "file_access 删除改用预处理绑定" \
+  || bad "file_access 删除仍拼接 SQL"
+grep -Fq "prepare('SELECT file FROM file_access WHERE is_dir=? AND action=?')" "$WEBFTP_LIB" \
+  && ok "file_access 同步查询改用预处理绑定" \
+  || bad "file_access 同步查询仍拼接 SQL"
+
+# 管理员网站搜索 LIKE 必须转义；恢复流程 CREATE DATABASE 标识符必须加倍反引号
+grep -Fq '搜索词来自管理员输入' "$ROOT/data/kangle/nodewww/webftp/framework/dao/vhost.dao.php" \
+  && ok "vhost 搜索 LIKE 已转义并强转 uid" \
+  || bad "vhost 搜索 LIKE 仍可闭合引号注入"
+grep -Fq '标识符内反引号加倍转义' "$ROOT/data/kangle/nodewww/webftp/framework/api/restore.api.php" \
+  && ok "恢复流程 CREATE DATABASE 标识符已转义" \
+  || bad "恢复流程 db_name 可闭合反引号注入"
+
 grep -Fq '含 CR/LF 的值可注入响应头' "$ROOT/data/kangle/nodewww/webftp/admin/control/nodes.ctl.php" \
   && ok "nodes edit 的 name 拒绝数组并剔除控制字符" \
   || bad "nodes edit name 存在数组 TypeError 与头注入"

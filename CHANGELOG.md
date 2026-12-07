@@ -1341,6 +1341,14 @@
   AJAX 不受影响，但在输入框回车提交时会命中不存在的动作而失败。
 - 伪静态控制器读取目录下标前补充 `isset`，非法 `id` 不再产生未定义索引告警，也不会
   落到错误的目标文件。
+- 站点文件访问控制（`file_access`）SQL 注入：`FileAccess::add/del/sync_access()` 把
+  `file`（文件名）、`auth:` 用户名、`ip:` 地址直接拼进 SQLite 语句，单引号可闭合注入。
+  三处全部改为 PDO 预处理绑定；站点用户虽可改写自己的 `access.xml.db`，但请求级注入
+  会直接 500 并绕过写入校验。
+- 管理员网站搜索 LIKE 注入：`vhost.dao::pageVhost()` 对 `name` 直接拼接
+  `name like '%…%'`，`x%' OR '1'='1` 可闭合；改为 `daddslashes()` 并强制 `uid` 为整数。
+- 数据库恢复 `CREATE DATABASE` 标识符注入：`restore.api::restoreMysqlSingleFull()`
+  用反引号包裹 `db_name` 但未转义，历史脏数据可闭合注入；反引号加倍转义后再拼接。
 
 ### UI / 前端
 - 流量统计页新增「总流量 / 缓存流量 / 缓存命中率」三枚摘要指标，数据由控制器

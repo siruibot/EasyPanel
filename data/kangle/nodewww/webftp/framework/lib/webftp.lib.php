@@ -56,37 +56,50 @@ class FileAccess
 	public function add($file, $is_dir, $action)
 	{
 		$this->del($file);
-		$sql = 'INSERT INTO file_access (file,is_dir,action) VALUES (\'' . $file . '\',' . intval($is_dir) . ',\'' . $action . '\')';
-		$result = $this->pdo->exec($sql);
+		/* 文件名与动作都来自站点用户的请求（file / auth 用户名 / ip），
+		 * 用预处理绑定参数，避免单引号闭合 SQL。站点用户虽可改写自己的
+		 * access.xml.db，但请求级注入会直接 500 且绕过后续校验，必须堵住。 */
+		$stmt = $this->pdo->prepare('INSERT INTO file_access (file,is_dir,action) VALUES (?,?,?)');
+
+		if ($stmt === false) {
+			return false;
+		}
+
+		$result = $stmt->execute(array($file, intval($is_dir), $action));
 		$this->sync_access($is_dir, $action);
 		return $result;
 	}
 
 	public function del($file)
 	{
-		$sql = 'SELECT is_dir,action FROM file_access WHERE file=\'' . $file . '\'';
-		$result = $this->pdo->query($sql);
+		$stmt = $this->pdo->prepare('SELECT is_dir,action FROM file_access WHERE file=?');
 
-		if (!$result) {
+		if ($stmt === false || !$stmt->execute(array($file))) {
 			return false;
 		}
 
-		$rs = $result->fetch();
+		$rs = $stmt->fetch(PDO::FETCH_ASSOC);
 
 		if (!$rs) {
 			return false;
 		}
 
-		$sql = 'DELETE FROM file_access WHERE file=\'' . $file . '\'';
-		$result = $this->pdo->exec($sql);
+		$stmt = $this->pdo->prepare('DELETE FROM file_access WHERE file=?');
+
+		if ($stmt === false) {
+			return false;
+		}
+
+		$result = $stmt->execute(array($file));
 		$this->sync_access($rs['is_dir'], $rs['action']);
 		return $result;
 	}
 
 	public function sync_access($is_dir, $action)
 	{
-		$sql = 'SELECT file FROM file_access WHERE is_dir=' . $is_dir . ' AND action=\'' . $action . '\'';
-		$result = $this->pdo->query($sql);
+		$is_dir = intval($is_dir);
+		$stmt = $this->pdo->prepare('SELECT file FROM file_access WHERE is_dir=? AND action=?');
+		$result = ($stmt !== false && $stmt->execute(array($is_dir, $action))) ? $stmt : false;
 		$chain_name = $action . $is_dir;
 		$access = new Access($this->vhost, 'response');
 

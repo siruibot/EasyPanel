@@ -534,7 +534,11 @@ class RestoreAPI extends API
 					continue;
 				}
 
-				$this->pdo->query('CREATE DATABASE IF NOT EXISTS `' . $vh['db_name'] . '`');
+				/* db_name 来自 vhost 表；即使正常只由站点名生成，落库值仍可能
+				 * 被历史脏数据污染。标识符内反引号加倍转义后再拼接，避免
+				 * `...` 闭合后注入任意 SQL（该连接以 root 执行）。 */
+				$db_name = str_replace('`', '``', strval($vh['db_name']));
+				$this->pdo->query('CREATE DATABASE IF NOT EXISTS `' . $db_name . '`');
 				$this->mysqlFullOne($vh, $dir);
 			}
 		}
