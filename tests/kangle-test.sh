@@ -2294,6 +2294,35 @@ grep -Fq '标识符内反引号加倍转义' "$ROOT/data/kangle/nodewww/webftp/f
   && ok "恢复流程 CREATE DATABASE 标识符已转义" \
   || bad "恢复流程 db_name 可闭合反引号注入"
 
+# showVhost 方法体缺失：SSO 回跳白屏、randDbPassword 成功后 fatal
+grep -Fq 'public function showVhost()' "$ROOT/data/kangle/nodewww/webftp/admin/control/vhost.ctl.php" \
+  && ok "VhostControl 补齐 showVhost（SSO/重设库密码不再白屏）" \
+  || bad "showVhost 方法缺失，SSO 与重设库密码路径 fatal"
+grep -Fq '{{$user|escape}}' "$ROOT/data/kangle/nodewww/webftp/admin/view/default/vhostproduct/showVhost.html" \
+  && ok "showVhost 搜索框回显已转义" \
+  || bad "showVhost 搜索框回显存在反射型 XSS"
+
+# 控制器调用不存在的方法会直接 fatal：核对 requirePost / showTemplete 两处登记错误
+REQPOST_BAD=0
+for f in product notify manynode nodes backup backupremote; do
+  if grep -Fq '$this->requirePost();' "$ROOT/data/kangle/nodewww/webftp/admin/control/$f.ctl.php"; then
+    REQPOST_BAD=1
+  fi
+done
+if [[ $REQPOST_BAD -eq 1 ]]; then
+  bad "仍有控制器调用未定义的 requirePost()（应为基类 require_post）"
+else
+  ok "所有控制器统一调用基类 require_post()"
+fi
+if grep -Fq 'showTemplete()' "$ROOT/data/kangle/nodewww/webftp/admin/control/vhostproduct.ctl.php"; then
+  bad "refreshTemplete 仍调用不存在的 showTemplete()"
+else
+  ok "refreshTemplete 不再调用不存在的 showTemplete()"
+fi
+grep -Fq "htmlspecialchars(\$node, ENT_QUOTES | ENT_XML1" "$ROOT/data/kangle/nodewww/webftp/admin/control/vhostproduct.ctl.php" \
+  && ok "模板列表 XML 对 node/模板名做 XML 转义" \
+  || bad "模板列表 XML 可被请求参数注入"
+
 grep -Fq '含 CR/LF 的值可注入响应头' "$ROOT/data/kangle/nodewww/webftp/admin/control/nodes.ctl.php" \
   && ok "nodes edit 的 name 拒绝数组并剔除控制字符" \
   || bad "nodes edit name 存在数组 TypeError 与头注入"
@@ -2757,7 +2786,7 @@ for pair in "admin/control/manynode.ctl.php:testNode" "admin/control/nodes.ctl.p
             "admin/control/backup.ctl.php:testFtp" "admin/control/backupremote.ctl.php:testRemote" \
             "admin/control/notify.ctl.php:testSend" "admin/control/product.ctl.php:syncCdn"; do
   tf="${pair%%:*}"; tfn="${pair##*:}"
-  if grep -A3 "public function ${tfn}()" "$WEBROOT/$tf" | grep -q 'requirePost()'; then
+  if grep -A3 "public function ${tfn}()" "$WEBROOT/$tf" | grep -q 'require_post()'; then
     ok "${tfn} 强制 POST"
   else
     bad "${tfn} 仍是 GET 可写"

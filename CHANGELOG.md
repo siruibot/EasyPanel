@@ -1349,6 +1349,15 @@
   `name like '%…%'`，`x%' OR '1'='1` 可闭合；改为 `daddslashes()` 并强制 `uid` 为整数。
 - 数据库恢复 `CREATE DATABASE` 标识符注入：`restore.api::restoreMysqlSingleFull()`
   用反引号包裹 `db_name` 但未转义，历史脏数据可闭合注入；反引号加倍转义后再拼接。
+- 管理员 `showVhost` 动作方法体缺失：上游只保留了视图、表单与两处调用点
+  （SSO 免密登录回跳、`randDbPassword` 成功后刷新），访问即白屏或 fatal。
+  补齐按 FTP 用户名 / `#uid` / 域名检索的实现，并对搜索框回显做转义。
+- 6 个控制器把基类 `require_post()` 误写成 `requirePost()`（方法不存在）：
+  product/notify/manynode/nodes/backup/backupremote 的相关写操作在 GET 校验处
+  会直接 fatal，现统一改回基类方法。
+- `vhostproduct.refreshTemplete` 调用不存在的 `showTemplete()`：刷新模板后必然
+  fatal；改为校验 `name` 标量并在成功后回到产品列表。模板列表 XML 接口同时对
+  `node` 与模板名做 XML 转义、对非数组结果兜底，堵住请求参数注入与类型错误。
 
 ### UI / 前端
 - 流量统计页新增「总流量 / 缓存流量 / 缓存命中率」三枚摘要指标，数据由控制器

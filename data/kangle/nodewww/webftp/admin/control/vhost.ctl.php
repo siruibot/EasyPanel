@@ -98,6 +98,46 @@ class VhostControl extends Control
 	}
 
 	/**
+	 * 查找虚拟主机（管理员按 FTP 用户名 / #uid / 域名检索）
+	 *
+	 * 上游只保留了视图与调用点，方法体缺失：SSO 免密登录后跳转到这里会白屏，
+	 * randDbPassword 成功后调用它直接触发 fatal。此处按模板字段补齐。
+	 */
+	public function showVhost()
+	{
+		$user = trim((isset($_REQUEST['user']) && is_scalar($_REQUEST['user'])) ? strval($_REQUEST['user']) : '');
+		$name = trim((isset($_REQUEST['name']) && is_scalar($_REQUEST['name'])) ? strval($_REQUEST['name']) : '');
+
+		// SSO 回跳与 randDbPassword 只带 name；搜索框提交 user。
+		if ($user === '') {
+			$user = $name;
+		}
+
+		$this->assign('user', ep_strip_html_chars($user));
+
+		if ($user === '') {
+			$this->assign('msg', '请输入 FTP 用户名、#uid 或域名');
+		}
+		elseif (substr($user, 0, 1) === '#') {
+			if (!$this->getUser(substr($user, 1), 'listVhostByUid')) {
+				$this->assign('msg', '没有找到该 uid 对应的站点');
+			}
+		}
+		elseif (strchr($user, '.')) {
+			$domain = daocall('vhostinfo', 'findDomain', array($user));
+
+			if (!$domain || !$this->getUser($domain['vhost'], 'listVhostByName')) {
+				$this->assign('msg', '没有找到该域名对应的站点');
+			}
+		}
+		elseif (!$this->getUser($user, 'listVhostByName')) {
+			$this->assign('msg', '没有找到该站点');
+		}
+
+		return $this->fetch('vhostproduct/showVhost.html');
+	}
+
+	/**
 	 * 删除无用域名
 	 */
 	public function delExpireDomain()

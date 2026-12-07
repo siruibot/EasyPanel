@@ -143,7 +143,7 @@ class ProductControl extends Control
 
 	public function syncCdn()
 	{
-		$this->requirePost();
+		$this->require_post();
 		notice_cdn_changed($_REQUEST['name']);
 	}
 

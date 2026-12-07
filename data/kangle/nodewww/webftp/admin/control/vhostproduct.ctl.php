@@ -69,20 +69,32 @@ class VhostproductControl extends Control
 	public function refreshTemplete()
 	{
 		$this->require_post();
-		apicall('whm', 'refreshTemplete', array($_REQUEST['name']));
-		$this->showTemplete();
+		// name 来自请求：必须标量，否则会以数组进入 DAO 的字符串拼接。
+		$name = trim((isset($_REQUEST['name']) && is_scalar($_REQUEST['name'])) ? strval($_REQUEST['name']) : '');
+
+		if ($name === '' || !apicall('whm', 'refreshTemplete', array($name))) {
+			trigger_error('刷新模板失败');
+		}
+
+		/* 上游只留下刷新后展示模板的调用，方法体与视图均已不存在，
+		 * 直接调用会 fatal。刷新后回到产品列表，避免白屏。 */
+		header('Location: ?c=vhostproduct&a=pageListProduct');
+		exit();
 	}
 
 	public function ajaxListSubTemplete()
 	{
-		$templete = apicall('nodes', 'listSubTemplete', array($_REQUEST['node'], $_REQUEST['templete']));
+		$node = trim((isset($_REQUEST['node']) && is_scalar($_REQUEST['node'])) ? strval($_REQUEST['node']) : '');
+		$tpl_name = trim((isset($_REQUEST['templete']) && is_scalar($_REQUEST['templete'])) ? strval($_REQUEST['templete']) : '');
+		$templete = apicall('nodes', 'listSubTemplete', array($node, $tpl_name));
+		$templete = is_array($templete) ? $templete : array();
 		header('Content-Type: text/xml; charset=utf-8');
 		$str = '<?xml version="1.0" encoding="utf-8"?>';
-		$str .= '<result node=\'' . $_REQUEST['node'] . '\'>';
+		$str .= '<result node=\'' . htmlspecialchars($node, ENT_QUOTES | ENT_XML1, 'UTF-8') . '\'>';
 		$i = 0;
 
 		while ($i < count($templete)) {
-			$str .= '<subtemplete>' . $templete[$i] . '</subtemplete>';
+			$str .= '<subtemplete>' . htmlspecialchars(strval($templete[$i]), ENT_QUOTES | ENT_XML1, 'UTF-8') . '</subtemplete>';
 			++$i;
 		}
 
@@ -92,14 +104,16 @@ class VhostproductControl extends Control
 
 	public function ajaxListTemplete()
 	{
-		$templete = apicall('nodes', 'listTemplete', array($_REQUEST['node']));
+		$node = trim((isset($_REQUEST['node']) && is_scalar($_REQUEST['node'])) ? strval($_REQUEST['node']) : '');
+		$templete = apicall('nodes', 'listTemplete', array($node));
+		$templete = is_array($templete) ? $templete : array();
 		header('Content-Type: text/xml; charset=utf-8');
 		$str = '<?xml version="1.0" encoding="utf-8"?>';
-		$str .= '<result node=\'' . $_REQUEST['node'] . '\'>';
+		$str .= '<result node=\'' . htmlspecialchars($node, ENT_QUOTES | ENT_XML1, 'UTF-8') . '\'>';
 		$i = 0;
 
 		while ($i < count($templete)) {
-			$str .= '<templete>' . $templete[$i] . '</templete>';
+			$str .= '<templete>' . htmlspecialchars(strval($templete[$i]), ENT_QUOTES | ENT_XML1, 'UTF-8') . '</templete>';
 			++$i;
 		}
 
@@ -109,9 +123,10 @@ class VhostproductControl extends Control
 
 	public function ajaxCheckUser()
 	{
-		$name = $_REQUEST['name'];
+		// 数组参数进 checkName 的 preg_match 会抛 TypeError；空值按不可用处理。
+		$name = (isset($_REQUEST['name']) && is_scalar($_REQUEST['name'])) ? trim(strval($_REQUEST['name'])) : '';
 
-		if (apicall('vhost', 'checkName', array($name)) !== true) {
+		if ($name === '' || apicall('vhost', 'checkName', array($name)) !== true) {
 			exit('1');
 		}
 
