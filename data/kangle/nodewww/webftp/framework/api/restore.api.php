@@ -280,10 +280,20 @@ class RestoreAPI extends API
 		}
 
 		$this->db_host = $G['db_host'] ? $G['db_host'] : 'localhost';
+		/* 与 backupMysql 同口径：db_port 在本项目部署里可能为空串（远端
+		 * node.cfg.php 实测），拼成 `;port=` 会让 PDO 抛 invalid specifier，
+		 * 整轮恢复在连接阶段就失败。只在有值时拼接。 */
+		$db_port = intval($this->db_port);
+		$dsn = 'mysql:host=' . $this->db_host;
+
+		if ($db_port > 0) {
+			$dsn .= ';port=' . $db_port;
+		}
+
 		// 原实现忽略 db_host 且未捕获连接异常：PHP 8 下 PDO 构造失败直接抛
 		// PDOException，cron 恢复进程致命中断，后面的「done」提示都不会出现。
 		try {
-			$this->pdo = new PDO('mysql:host=' . $this->db_host . ';port=' . $this->db_port, $this->db_user, $this->db_passwd);
+			$this->pdo = new PDO($dsn, $this->db_user, $this->db_passwd);
 		}
 		catch (PDOException $e) {
 			$this->showMsg("connect to mysql failed for restoremysql: " . $e->getMessage() . "\n");

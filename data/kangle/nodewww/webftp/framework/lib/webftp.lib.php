@@ -45,6 +45,9 @@ class FileAccess
 		}
 
 		$rows = $result->fetchAll(PDO::FETCH_ASSOC);
+		/* 表为空时 $files 从未赋值，return 会读取未定义变量（PHP 8 告警）
+		 * 并返回 null，调用方按数组使用会再触发一次告警。 */
+		$files = array();
 
 		foreach ($rows as $row) {
 			$files[$row['file']] = $row['action'];
@@ -119,7 +122,27 @@ class FileAccess
 		$file = '';
 
 		foreach ($rows as $row) {
-			$file .= '|' . $this->doc_root . $row['file'];
+			/* access.xml.db 位于站点目录内，站点用户可直接改写。这里再次归一化
+			 * 每条记录：弹掉 '..' 并拒绝 NUL，避免被篡改的库把 ACL 指向站点外。 */
+			$rel = strval($row['file']);
+
+			if (strpos($rel, "\0") !== false) {
+				continue;
+			}
+
+			// 记录为 '/' 表示整站；trimdir('/') 返回空串，需单独保留
+			if ($rel === '/') {
+				$file .= '|' . $this->doc_root;
+				continue;
+			}
+
+			$rel = trimdir($rel);
+
+			if ($rel === '') {
+				continue;
+			}
+
+			$file .= '|' . $this->doc_root . $rel;
 		}
 
 		if ($is_dir) {
@@ -402,7 +425,10 @@ function ls($dir, $cwd, $file_access = null, $encoding = null)
 		$propty = '';
 
 		if ($file_access) {
-			$propty = $file_access[$cwd . '/' . $filename];
+			/* 只有被单独设置过权限的文件才存在于映射表；直接取下标会让每个
+			 * 未设置的条目都触发一条 "Undefined array key" 告警（PHP 8）。 */
+			$key = $cwd . '/' . $filename;
+			$propty = isset($file_access[$key]) ? $file_access[$key] : '';
 		}
 
 		$file_info = array('codename' => rawurlencode($filename), 'filename' => $filename, 'info' => $info, 'dir' => $info[2] & S_IFDIR, 'type' => $type, 'propty' => $propty);
@@ -489,7 +515,7 @@ function addClip($clip)
 
 function getClip()
 {
-	$clip = $_SESSION['webftp_clip'];
+	$clip = isset($_SESSION['webftp_clip']) ? $_SESSION['webftp_clip'] : '';
 	$_SESSION['webftp_clip'] = '';
 	return $clip;
 }

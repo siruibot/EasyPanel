@@ -120,6 +120,16 @@
 - 站点上传 `my_copy_upfile()` 遇到 `fwrite` 短写只 `break`，随后仍 `return true`：
   磁盘满 / 配额超限时文件被静默截断，面板仍提示上传成功。现逐次核对实际写入
   字节数，任何一次未写满即返回失败。
+- 恢复流程的 MySQL 连接在 `db_port` 为空串时拼出 `;port=`，PDO 抛 invalid
+  specifier，整轮恢复在连接阶段失败（备份侧已按此修复，恢复侧此前遗漏）。
+  现与备份同口径，只在端口大于 0 时拼接。
+- 站点文件属性（`FileAccess`）的 `file` 参数经 `filterParam('param')` 不处理
+  `..`，会拼进 `doc_root` 生成 kangle ACL 路径，可指向站点外。入口改用
+  `trimdir()` 按整段弹掉回溯段；`sync_access()` 再从被站点用户可改写的
+  `access.xml.db` 读记录时二次归一化并拒绝 NUL。
+- 站点文件管理器 PHP 8 告警清零：属性表为空时 `list_files()` 返回未定义变量、
+  `ls()` 直接读取未设置的属性键、`getClip()` 读取未初始化的会话键，均改为
+  先判定再取值。
 - 文件下载 `download()` 先发送 `Content-Length` / `206` 响应头，之后才 `fopen()`
   并 `fseek()`：文件在两次 stat 之间被删除时，客户端按已声明的长度等待一个永远
   不会到来的响应体；`fseek()` 失败也会在错误的偏移输出。现先打开并定位成功再发

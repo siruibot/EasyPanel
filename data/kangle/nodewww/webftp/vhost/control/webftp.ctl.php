@@ -861,6 +861,15 @@ class WebftpControl extends Control
 			return $this->index();
 		}
 
+		/* 该值会被拼进 doc_root 生成 kangle 的 ACL 路径。filterParam('param')
+		 * 只拒绝控制字符，不处理 '..'；站点用户可提交 /../../etc/passwd 让
+		 * ACL 指向站点外。trimdir() 按整段弹掉回溯段，并与 ls() 的键口径一致。 */
+		$file = trimdir($file);
+
+		if ($file === '') {
+			$file = '/';
+		}
+
 		$fa = new FileAccess();
 
 		if ($action == 'clear') {

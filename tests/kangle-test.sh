@@ -276,6 +276,18 @@ grep -Fq 'intval($file['"'"'error'"'"']) !== UPLOAD_ERR_OK' "$ROOT/data/kangle/n
 # my_copy_upfile 写入失败必须回报 false，不能静默截断后仍报成功
 grep -Fq '$n !== strlen($str)' "$ROOT/data/kangle/nodewww/webftp/framework/lib/webftp.lib.php" \
   && ok "站点上传按实际写入字节判定成功" || bad "站点上传写入失败仍返回 true"
+# 文件属性 ACL 的 file 会拼进 doc_root，必须归一化掉 ..；属性表可能被站点用户改写
+grep -Fq 'trimdir($file);' "$ROOT/data/kangle/nodewww/webftp/vhost/control/webftp.ctl.php" \
+  && ok "文件属性路径弹掉 .." || bad "文件属性路径未防穿越"
+grep -Fq 'strpos($rel, "\0") !== false' "$ROOT/data/kangle/nodewww/webftp/framework/lib/webftp.lib.php" \
+  && ok "ACL 记录同步拒绝 NUL" || bad "ACL 记录同步未过滤 NUL"
+# PHP 8 未定义键/变量告警：空属性表、未设置属性的条目、无剪贴板
+grep -Fq '$files = array();' "$ROOT/data/kangle/nodewww/webftp/framework/lib/webftp.lib.php" \
+  && ok "空属性表返回空数组而非 null" || bad "空属性表返回未定义变量"
+grep -Fq 'isset($file_access[$key])' "$ROOT/data/kangle/nodewww/webftp/framework/lib/webftp.lib.php" \
+  && ok "列举文件时属性键缺失不告警" || bad "列举文件读取未定义属性键"
+grep -Fq "isset(\$_SESSION['webftp_clip'])" "$ROOT/data/kangle/nodewww/webftp/framework/lib/webftp.lib.php" \
+  && ok "剪贴板为空不再告警" || bad "剪贴板读取未定义会话键"
 if grep -Fq '/tmp/ep_fpm_exts_' "$ROOT/data/kangle/nodewww/webftp/vhost/control/phpset.ctl.php"; then
   bad "PHP 扩展缓存仍用 /tmp 可预测路径"
 else
@@ -301,6 +313,9 @@ grep -Fq "\$process->result(\$processhandle, \$pipes, null, null, '-', \$err)" \
 grep -Fq "\$process->result(\$processhandle, \$pipes, null, null, '-', \$stderr)" \
   "$ROOT/data/kangle/nodewww/webftp/framework/api/restore.api.php" \
   && ok "单库增量恢复补齐 result() 实参" || bad "单库增量恢复调用 result() 实参不全（PHP 7.4+ 致命）"
+# db_port 为空串时拼 `;port=` 会让 PDO 报 invalid specifier，恢复在连接阶段失败
+grep -Fq "\$dsn .= ';port=' . \$db_port;" "$ROOT/data/kangle/nodewww/webftp/framework/api/restore.api.php" \
+  && ok "恢复连接按需拼接端口" || bad "恢复连接在端口为空时 DSN 非法"
 # 中断的分片上传必须在后续上传时被清理，否则临时目录随失败上传无限增长
 has data/kangle/nodewww/webftp/framework/api/filemanager.api.php 'function sweepChunkDirs' \
   && has data/kangle/nodewww/webftp/framework/api/filemanager.api.php '$this->sweepChunkDirs($dir, $current)' \
