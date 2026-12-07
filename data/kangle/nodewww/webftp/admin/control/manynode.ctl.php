@@ -47,6 +47,7 @@ class ManynodeControl extends control
 
 	public function testNode()
 	{
+		$this->requirePost();
 		$nodename = $_REQUEST['name'];
 		$node = daocall('manynode', 'get', array($nodename));
 

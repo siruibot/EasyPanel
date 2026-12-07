@@ -213,6 +213,7 @@ class BackupremoteControl extends Control
 	 */
 	public function testRemote()
 	{
+		$this->requirePost();
 		$params = array(
 			'type' => $this->req('type'),
 			'host' => $this->req('host'),

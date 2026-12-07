@@ -27,7 +27,7 @@ function test_node()
 function check_node(name)
 {
 	$.ajax({
-		type:'get',
+		type:'post',
 		url: '?c=manynode&a=testNode',
 		data: 'name=' + name,
 		success:function(status) {

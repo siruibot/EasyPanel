@@ -6,8 +6,7 @@ function test_ftp()
 	var u = $("#user").val();
 	var p = $("#passwd").val();
 	var po = $("#port").val();
-	var url = "?c=backup&a=testFtp&host=" + h + "&user=" + u + "&passwd=" + p + "&port=" + po;
-	$.get(url,function(msg){
+	$.post('?c=backup&a=testFtp', {host: h, user: u, passwd: p, port: po}, function(msg){
 		if (msg=="success") {alert("连接可用");} else { alert("连接不可用");}
 	});
 }

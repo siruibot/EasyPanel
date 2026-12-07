@@ -201,6 +201,7 @@ class BackupControl extends control
 
 	public function testFtp()
 	{
+		$this->requirePost();
 		$user = trim((isset($_REQUEST['user']) && is_scalar($_REQUEST['user'])) ? strval($_REQUEST['user']) : '');
 		$host = trim((isset($_REQUEST['host']) && is_scalar($_REQUEST['host'])) ? strval($_REQUEST['host']) : '');
 		$passwd = trim((isset($_REQUEST['passwd']) && is_scalar($_REQUEST['passwd'])) ? strval($_REQUEST['passwd']) : '');

@@ -68,7 +68,7 @@ function testDnsdun()
 		}
 	}
 	$("#cname_host_msg").html("<span class='help-text danger'>*必填</span>");
-	$.ajax({url:'?c=nodes&a=testDnsdun',data:{domain:dnsdundomain,domainkey:domainkey},dataType:'json',success:function(ret) {
+	$.ajax({type:'post',url:'?c=nodes&a=testDnsdun',data:{domain:dnsdundomain,domainkey:domainkey},dataType:'json',success:function(ret) {
 		if (ret['code'] != 200) {
 			$("#dnsdun_test").html("<span class='badge badge-danger'>不可用</span>");
 			return;

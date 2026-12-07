@@ -14,6 +14,7 @@ class NodesControl extends Control
 
 	public function testDnsdun()
 	{
+		$this->requirePost();
 		$json['code'] = 400;
 		$domain = $_REQUEST['domain'] ? $_REQUEST['domain'] : null;
 		$domainkey = $_REQUEST['domainkey'] ? $_REQUEST['domainkey'] : null;

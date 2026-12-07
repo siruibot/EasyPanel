@@ -5,6 +5,7 @@ class SsiControl extends Control
 {
 	public function add()
 	{
+		$this->require_post();
 		$name = intval($_REQUEST['file_ext']) . ',' . filterParam($_REQUEST['value']);
 		apicall('vhost', 'addInfo', array(getRole('vhost'), $name, 3, SSI_MAP, true, filterParam($_REQUEST['id'])));
 		return $this->show();

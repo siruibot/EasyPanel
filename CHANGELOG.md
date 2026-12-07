@@ -72,6 +72,10 @@
 - 管理员文件管理压缩/解压软链：`compress()` 打包前对选中目录整树扫描，发现子链接即拒绝
   （避免 7z 以 root 递归读取链接目标）；`zipEntriesSafe()` 检查 7z `-slt` 的 Attributes，
   发现软链条目则整包拒绝解压。
+- 站点 SSI 映射新增（`ssi.add`）原先只校验删除接口，新增可被 GET 触发；现强制 POST。
+- 连通性测试接口统一强制 POST：`manynode.testNode`、`nodes.testDnsdun`、`backup.testFtp`、
+  `backupremote.testRemote`、`notify.testSend`、`product.syncCdn`。FTP 测试前端由 `$.get`
+  改为 `$.post`，口令不再出现在 URL（避免进入访问日志/浏览器历史）。
 - 站点端（vhost）文件与备份写操作：`vhost/control/webftp.ctl.php` 的
   editsave/upsave/readonly/rm/mkdir/copy/cut/rename/parse/compress/decompress/fileaccess/syncaccess
   与 `vhost/control/shell.ctl.php` 的 wget/mysqldumpout/remotemysqldumpin/mysqldumpin/bakupweb/restoreweb
