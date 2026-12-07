@@ -127,7 +127,7 @@ class SlaveControl extends Control
 		$arr['slave'] = ep_request_str('slave');
 		$arr['ns'] = ep_request_str('ns');
 		$arr['skey'] = ep_request_str('skey');
-		$oldslave = $_REQUEST['oldslave'];
+		$oldslave = ep_request_str('oldslave');
 
 		if (!$oldslave) {
 			exit('参数错误');

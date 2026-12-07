@@ -22,7 +22,7 @@ class HostControl extends Control
 	public function setSshPort()
 	{
 		$this->require_post();
-		$port = intval($_REQUEST['port']);
+		$port = intval(ep_request_str('port'));
 		$r = apicall('host', 'setSshPort', array($port));
 		exit(json_encode($r));
 	}

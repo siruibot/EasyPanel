@@ -428,7 +428,7 @@ class MigrateControl extends Control
 		/* B5（上游 :346 对齐）：本方法可被直接请求，原实现无条件重读 $_REQUEST['vh']
 		 * 绕过 migrate() 入口校验，改为参数优先 + 白名单 */
 		if ($vh === null || $vh === '') {
-			$vh = $_REQUEST['vh'];
+			$vh = ep_request_str('vh');
 		}
 
 		$vh = $this->_safeMigrateName($vh);
@@ -462,7 +462,7 @@ class MigrateControl extends Control
 		$arr['session'] = $session = ep_request_str('session');
 		/* B5（上游 :375 对齐）：$vh 进 callWhm 参数与 shell query，白名单化 */
 		$arr['vh'] = $vh = $this->_safeMigrateName($_REQUEST['vh']);
-		$step = $_REQUEST['step'];
+		$step = ep_request_str('step');
 		if ($step == 1 || $step == 2 || $step == 7) {
 			$result = $this->callWhm('migrate_query', $arr);
 		}

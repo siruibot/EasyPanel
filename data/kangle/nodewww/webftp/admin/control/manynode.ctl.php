@@ -48,7 +48,7 @@ class ManynodeControl extends control
 	public function testNode()
 	{
 		$this->require_post();
-		$nodename = $_REQUEST['name'];
+		$nodename = ep_request_str('name');
 		$node = daocall('manynode', 'get', array($nodename));
 
 		if (!$node) {
@@ -135,9 +135,9 @@ class ManynodeControl extends control
 		}
 
 		$host = ep_request_str('host');
-		$port = intval($_REQUEST['port']);
+		$port = intval(ep_request_str('port'));
 		$skey = ep_request_str('skey');
-		$mem = $_REQUEST['mem'];
+		$mem = ep_request_str('mem');
 		if (!$name || !$host) {
 			return $this->pageList();
 		}
@@ -166,14 +166,14 @@ class ManynodeControl extends control
 
 	public function syncDelNodeCdn()
 	{
-		if ($_REQUEST['name'] == '' || $_REQUEST['host'] == '' || $_REQUEST['skey'] == '') {
+		$node['name'] = ep_request_str('name');
+		$node['skey'] = ep_request_str('skey', '', null, false);
+		$node['host'] = ep_request_str('host');
+		$node['port'] = ep_request_str('port') ?: 3312;
+
+		if ($node['name'] === '' || $node['host'] === '' || $node['skey'] === '') {
 			return false;
 		}
-
-		$node['name'] = $_REQUEST['name'];
-		$node['skey'] = $_REQUEST['skey'];
-		$node['host'] = $_REQUEST['host'];
-		$node['port'] = $_REQUEST['port']?$_REQUEST['port']:3312;
 		apicall('cdn', 'del_node', array($node));
 	}
 
@@ -184,7 +184,7 @@ class ManynodeControl extends control
 	public function del()
 	{
 		$this->require_post();
-		$name = $_REQUEST['name'];
+		$name = ep_request_str('name');
 		$node = daocall('manynode', 'get', array($name));
 		$return = daocall($this->daoname, 'del', array($name));
 
@@ -245,7 +245,7 @@ class ManynodeControl extends control
 		}
 
 		$local_cdn_name = daocall('setting', 'get', array('local_cdn_name'));
-		$page = intval($_REQUEST['page']);
+		$page = intval(ep_request_str('page'));
 
 		if ($page <= 0) {
 			$page = 1;

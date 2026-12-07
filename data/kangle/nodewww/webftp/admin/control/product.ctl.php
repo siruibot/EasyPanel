@@ -57,16 +57,16 @@ class ProductControl extends Control
 			return '您还没有登录，请先登录';
 		}
 
-		$edit = $_REQUEST['edit'];
+		$edit = ep_request_str('edit');
 
 		if ($edit) {
-			$vhost = daocall('vhost', 'getVhost', array($_REQUEST['name'], null));
+			$vhost = daocall('vhost', 'getVhost', array(ep_request_str('name'), null));
 			$this->assign('vhost', $vhost);
 			$this->assign('edit', 1);
 			$product_id = $vhost['product_id'];
 		}
 		else {
-			$product_id = $_REQUEST['product_id'];
+			$product_id = ep_request_str('product_id');
 		}
 
 		$products = daocall('product', 'getProducts');
@@ -84,7 +84,7 @@ class ProductControl extends Control
 
 	public function check()
 	{
-		$product_type = $_REQUEST['product_type'];
+		$product_type = ep_request_str('product_type');
 		// trim() 参数加 is_scalar 守卫：PHP 8 下 $_* 可能为数组，trim(array) 抛 TypeError，未定义或数组时降级为空串。
 		$name = ep_request_str('name');
 		$this->_tpl->assign('product_type', $product_type);
@@ -162,10 +162,10 @@ class ProductControl extends Control
 		$this->require_post();
 		needRole('admin');
 		$user = getRole('admin');
-		$product_type = $_REQUEST['product_type'] ? $_REQUEST['product_type'] : 'vhost';
+		$product_type = ep_request_str('product_type') ?: 'vhost';
 		$product = apicall('product', 'newProduct', array('vhost'));
 
-		if ($product->addExpireTime($_REQUEST['name'], $_REQUEST['month'])) {
+		if ($product->addExpireTime(ep_request_str('name'), ep_request_str('month'))) {
 			exit('延时成功');
 		}
 

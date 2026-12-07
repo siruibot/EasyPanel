@@ -73,8 +73,9 @@ class SecurityControl extends Control
 	public function ssl()
 	{
 		$this->require_post();
-		$crt = $_REQUEST['crt'];
-		$key = $_REQUEST['key'];
+		// 证书/私钥为 PEM 原文，保持不 trim，避免破坏首尾换行。
+		$crt = ep_request_str('crt', '', null, false);
+		$key = ep_request_str('key', '', null, false);
 
 		if(empty($crt) || empty($key)){
 			exit("<script language='javascript'>alert('SSL证书不能为空');history.go(-1);</script>");

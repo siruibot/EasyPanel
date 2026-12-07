@@ -14,7 +14,7 @@ class VhostproductControl extends Control
 
 	public function pageListProduct()
 	{
-		$page = intval($_REQUEST['page']);
+		$page = intval(ep_request_str('page'));
 
 		if ($page <= 0) {
 			$page = 1;
@@ -137,7 +137,7 @@ class VhostproductControl extends Control
 
 	public function editProductForm()
 	{
-		$vhostproduct = daocall('product', 'getProduct', array(intval($_REQUEST['id'])));
+		$vhostproduct = daocall('product', 'getProduct', array(intval(ep_request_str('id'))));
 
 		if (!$vhostproduct) {
 			return trigger_error('不能找到该产品');
@@ -174,7 +174,7 @@ class VhostproductControl extends Control
 	public function addProduct()
 	{
 		$this->require_post();
-		if (intval($_REQUEST['cdn']) == 1) {
+		if (intval(ep_request_str('cdn')) == 1) {
 			$_REQUEST['subdir_flag'] = 1;
 			$_REQUEST['templete'] = 'html';
 			$_REQUEST['web_quota'] = 0;
@@ -206,7 +206,7 @@ class VhostproductControl extends Control
 	public function editProduct()
 	{
 		$this->require_post();
-		if (intval($_REQUEST['cdn']) == 1) {
+		if (intval(ep_request_str('cdn')) == 1) {
 			$_REQUEST['subdir_flag'] = 1;
 			$_REQUEST['templete'] = 'html';
 			$_REQUEST['max_worker'] = 0;
@@ -224,7 +224,7 @@ class VhostproductControl extends Control
 	public function delProduct()
 	{
 		$this->require_post();
-		$productinfo = daocall('product', 'getProduct', array(intval($_REQUEST['id'])));
+		$productinfo = daocall('product', 'getProduct', array(intval(ep_request_str('id'))));
 
 		if (!$productinfo) {
 			trigger_error('没有该产品');
@@ -247,7 +247,7 @@ class VhostproductControl extends Control
 			exit();
 		}
 
-		if (!daocall('product', 'delProduct', array(intval($_REQUEST['id'])))) {
+		if (!daocall('product', 'delProduct', array(intval(ep_request_str('id'))))) {
 			$_SESSION['last_error'] = '删除失败';
 			header('Location:?c=vhostproduct&a=pageListProduct&error=1');
 			exit();

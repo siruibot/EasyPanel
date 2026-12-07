@@ -17,7 +17,7 @@ class SettingControl extends Control
 		$setting_cfg = (isset($GLOBALS['setting_cfg']) && is_array($GLOBALS['setting_cfg']))
 			? $GLOBALS['setting_cfg'] : array();
 
-		$sub = isset($_REQUEST['sub']) ? trim(strval($_REQUEST['sub'])) : '';
+		$sub = ep_request_str('sub');
 
 		// 配置文件（settingrule）缺失时优雅提示，避免裸 500 / 空白页
 		if (empty($settingrule)) {
@@ -114,7 +114,7 @@ class SettingControl extends Control
 		@load_conf('pub:settingrule');
 
 		$names = isset($_REQUEST['name']) ? $_REQUEST['name'] : array();
-		$sub = isset($_REQUEST['sub']) ? strval($_REQUEST['sub']) : '';
+		$sub = ep_request_str('sub', '', null, false);
 
 		// 请求体可能被构造为 name[]=... 或 sub=不存在的分组。
 		// 这里先做结构校验，避免 foreach 非数组、读取未定义分组键，

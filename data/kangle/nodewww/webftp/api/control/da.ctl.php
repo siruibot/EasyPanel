@@ -83,7 +83,7 @@ class DaControl extends Control
 			exit('error=0 text=Deleted');
 		}
 
-		$arr['product_name'] = $_REQUEST['packagename'];
+		$arr['product_name'] = ep_request_str('packagename');
 		$arr['web_quota'] = $_REQUEST['quota'];
 		$arr['domain'] = $_REQUEST['nsubdomains'];
 

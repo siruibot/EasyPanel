@@ -47,7 +47,7 @@ class VhostControl extends Control
 			}
 		}
 
-		$page = intval($_REQUEST['page']);
+		$page = intval(ep_request_str('page'));
 
 		if ($page <= 0) {
 			$page = 1;
@@ -252,7 +252,7 @@ class VhostControl extends Control
 	public function randPassword()
 	{
 		$this->require_post();
-		$vhost = $_REQUEST['name'];
+		$vhost = ep_request_str('name');
 		$passwd = getRandPasswd();
 		$node = daocall('vhost', 'getVhost', array($vhost));
 		$node['node'] = 'localhost';
@@ -271,7 +271,7 @@ class VhostControl extends Control
 	public function randDbPassword()
 	{
 		$this->require_post();
-		$vhost = $_REQUEST['name'];
+		$vhost = ep_request_str('name');
 		$node = daocall('vhost', 'getVhost', array(
 	$vhost,
 	array('db_quota', 'uid')

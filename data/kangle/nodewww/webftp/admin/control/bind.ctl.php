@@ -86,7 +86,7 @@ class BindControl extends Control
 			exit('未添加DNS服务器');
 		}
 
-		$step = intval($_REQUEST['step']);
+		$step = intval(ep_request_str('step'));
 
 		switch ($step) {
 		case '1':

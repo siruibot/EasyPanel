@@ -31,7 +31,7 @@ class CertdeployControl extends control
 			$status = '';
 		}
 
-		$page = intval($_REQUEST['page']);
+		$page = intval(ep_request_str('page'));
 
 		if ($page <= 0) {
 			$page = 1;
@@ -90,7 +90,7 @@ class CertdeployControl extends control
 	 */
 	public function log()
 	{
-		$id = intval($_REQUEST['id']);
+		$id = intval(ep_request_str('id'));
 		$ret = apicall('certtask', 'taskDetail', array($id, 500));
 
 		if (!$ret['success']) {
@@ -116,8 +116,8 @@ class CertdeployControl extends control
 			$status = '';
 		}
 
-		$page = max(1, intval($_REQUEST['page']));
-		$size = max(1, intval($_REQUEST['size']) ? intval($_REQUEST['size']) : 20);
+		$page = max(1, intval(ep_request_str('page')));
+		$size = max(1, intval(ep_request_str('size')) ?: 20);
 		$ret = apicall('certtask', 'listTasks', array($status, $page, $size));
 
 		if (!headers_sent()) {
@@ -150,7 +150,7 @@ class CertdeployControl extends control
 	public function retry()
 	{
 		$this->require_post();
-		$id = intval($_REQUEST['id']);
+		$id = intval(ep_request_str('id'));
 		$ret = apicall('certtask', 'manualRetry', array($id));
 		audit('certdeploy', 'retry', 'task#' . $id, $ret['success'] ? 'success' : 'error', array('msg' => $ret['msg']));
 
@@ -174,7 +174,7 @@ class CertdeployControl extends control
 	public function del()
 	{
 		$this->require_post();
-		$id = intval($_REQUEST['id']);
+		$id = intval(ep_request_str('id'));
 		$task = daocall('certtask', 'get', array($id));
 		$ok = apicall('certtask', 'deleteTask', array($id));
 		audit('certdeploy', 'del', $task ? ($task['vhost'] . '@' . $task['node']) : 'task#' . $id, $ok ? 'success' : 'error', array('task_id' => $id));

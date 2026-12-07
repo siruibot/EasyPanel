@@ -17,6 +17,11 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Changed
+- 管理端 / API 入参收口：`func`、`security`、`product`、`migrate`、`manynode`、`vhost`、
+  `access`、`response`、`hostcdn`、`vhostproduct`、`bind`、`views`、`host`、`certdeploy`、
+  `slave`、`setting`、`da`、`cdn` 中残留的裸赋值与 `intval($_REQUEST[...])` 改为
+  `ep_request_str()`；证书/私钥 PEM 与过滤关键字关闭 trim，复选框沿用真值语义，
+  数值字段保持 `intval` 入口。未定义索引告警进一步减少。
 - 站点端控制器入参收口（第二批）：`session`、`ssi`、`mime`、`protection`、`speed`、
   `info`、`index`、`response`、`cdn`、`anticc`、`cache` 中残留的
   `filterParam($_REQUEST[...])` / `intval($_REQUEST[...])` / 裸赋值全部改走

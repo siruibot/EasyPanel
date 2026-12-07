@@ -535,8 +535,8 @@ class CdnControl extends Control
 	 */
 	public function getflow()
 	{
-		$msg = $_REQUEST['msg'];
-		$nodename = $_REQUEST['nodename'];
+		$msg = ep_request_str('msg', '', null, false);
+		$nodename = ep_request_str('nodename');
 
 		if (!$nodename) {
 			$nodename = $_SERVER['REMOTE_ADDR'];

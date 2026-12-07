@@ -37,9 +37,9 @@ class HostcdnControl extends control
 	{
 		$this->require_post();
 		$arr['action'] = 'continue';
-		$v = $_REQUEST['v'];
-		$host = $_REQUEST['host'];
-		$port = $_REQUEST['port'] ? $_REQUEST['port'] : '80';
+		$v = ep_request_str('v');
+		$host = ep_request_str('host');
+		$port = ep_request_str('port') ?: '80';
 		if (!$host || !$v) {
 			return header('Location: ?c=hostcdn&a=hostcdn');
 		}
@@ -63,7 +63,7 @@ class HostcdnControl extends control
 	{
 		$this->require_post();
 		$access = new Access();
-		$id = $_REQUEST['id'];
+		$id = ep_request_str('id');
 
 		if (!$access->delChain(CDN_TABLE, $id)) {
 			$this->_tpl->assign('msg', '删除失败!');

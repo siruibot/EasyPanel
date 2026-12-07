@@ -17,7 +17,8 @@ class ResponseControl extends control
 	public function addGzip()
 	{
 		$this->require_post();
-		$val = $gzip = $_REQUEST['gzip'] ? $_REQUEST['gzip'] : false;
+		$gzip_input = ep_request_str('gzip');
+		$val = $gzip = $gzip_input ? $gzip_input : false;
 
 		if ($gzip == false) {
 			exit('增加失败');

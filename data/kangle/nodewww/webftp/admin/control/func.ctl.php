@@ -15,11 +15,11 @@ class FuncControl extends control
 	public function syncVhost()
 	{
 		$this->require_post();
-		$db_host = $_REQUEST['db_host'];
-		$db_user = $_REQUEST['db_user'];
-		$db_passwd = $_REQUEST['db_passwd'];
-		$db_name = $_REQUEST['db_name'];
-		$username = $_REQUEST['username'];
+		$db_host = ep_request_str('db_host');
+		$db_user = ep_request_str('db_user');
+		$db_passwd = ep_request_str('db_passwd', '', null, false);
+		$db_name = ep_request_str('db_name');
+		$username = ep_request_str('username');
 		@apicall('utils', 'syncVhost', array($db_host, $db_user, $db_passwd, $db_name, $username));
 	}
 
@@ -66,7 +66,7 @@ class FuncControl extends control
 	public function changeLoghandle()
 	{
 		$this->require_post();
-		$log = intval($_REQUEST['log_handle']);
+		$log = intval(ep_request_str('log_handle'));
 		$where_arr['log_handle'] = $log == 1 ? 0 : 1;
 		$arr['log_handle'] = $log;
 		$json['code'] = 400;
@@ -81,7 +81,7 @@ class FuncControl extends control
 	public function changeFtp()
 	{
 		$this->require_post();
-		$ftp = intval($_REQUEST['ftp']);
+		$ftp = intval(ep_request_str('ftp'));
 		$where_arr = [];
 		$arr['ftp'] = $ftp;
 		$json['code'] = 400;
@@ -96,7 +96,7 @@ class FuncControl extends control
 	public function changeFtpConnect()
 	{
 		$this->require_post();
-		$ftp_connect = intval($_REQUEST['ftp_connect']);
+		$ftp_connect = intval(ep_request_str('ftp_connect'));
 		$arr['ftp_connect'] = $ftp_connect;
 		$where_arr = null;
 		$json['code'] = 400;
@@ -111,7 +111,7 @@ class FuncControl extends control
 	public function changeFtpusl()
 	{
 		$this->require_post();
-		$ftp_usl = intval($_REQUEST['ftp_usl']);
+		$ftp_usl = intval(ep_request_str('ftp_usl'));
 		$arr['ftp_usl'] = $ftp_usl;
 		$where_arr = null;
 		$json['code'] = 400;
@@ -126,7 +126,7 @@ class FuncControl extends control
 	public function changeFtpdsl()
 	{
 		$this->require_post();
-		$ftp_dsl = intval($_REQUEST['ftp_dsl']);
+		$ftp_dsl = intval(ep_request_str('ftp_dsl'));
 		$arr['ftp_dsl'] = $ftp_dsl;
 		$where_arr = null;
 		$json['code'] = 400;
@@ -141,7 +141,7 @@ class FuncControl extends control
 	public function changeHtaccess()
 	{
 		$this->require_post();
-		$htaccess = intval($_REQUEST['htaccess']) == 1 ? '.htaccess' : null;
+		$htaccess = intval(ep_request_str('htaccess')) == 1 ? '.htaccess' : null;
 		$arr['htaccess'] = $htaccess;
 		$where_arr = null;
 		$json['code'] = 400;

@@ -55,7 +55,7 @@ class ViewsControl extends Control
 
 	public function viewsSync()
 	{
-		$step = intval($_REQUEST['step']);
+		$step = intval(ep_request_str('step'));
 		$bind_dir = apicall('bind', 'getBindDir', array());
 
 		if (!file_exists($bind_dir . 'sbin/named')) {

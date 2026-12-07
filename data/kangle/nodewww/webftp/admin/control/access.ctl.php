@@ -78,7 +78,7 @@ class AccessControl extends Control
 		$this->require_post();
 		$access = new Access(null, 'response');
 		$chain = $access->findChain(BEGIN, DENY_FILTER_TABLE);
-		$status = intval($_REQUEST['status']);
+		$status = intval(ep_request_str('status'));
 
 		switch ($status) {
 		case 0:
@@ -138,7 +138,7 @@ class AccessControl extends Control
 	{
 		$this->require_post();
 		$this->filterr();
-		$filter = $_REQUEST['filter'];
+		$filter = ep_request_str('filter', '', null, false);
 		$filter = trim($filter, '(');
 		$filter = trim($filter, ')');
 
@@ -252,7 +252,7 @@ class AccessControl extends Control
 		$arr['begin_sub_form'] = 'acl_src';
 		$arr['ip'] = $ip;
 		$arr['end_sub_form'] = 1;
-		$life_time = intval($_REQUEST['life_time']);
+		$life_time = intval(ep_request_str('life_time'));
 
 		if (0 < $life_time) {
 			$arr['expire'] = time() + $life_time * 60;
@@ -309,7 +309,7 @@ class AccessControl extends Control
 	{
 		$this->require_post();
 		$access = new Access();
-		$id = intval($_REQUEST['id']);
+		$id = intval(ep_request_str('id'));
 
 		if (!$access->delChain(DENY_IP_TABLE, $id)) {
 			$this->_tpl->assign('msg', '删除失败!');
