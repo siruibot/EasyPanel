@@ -44,6 +44,12 @@
   计划任务重建/删除、应用安装 step>=1、数据库容量刷新等。`backup.restore` 的展示命令改用
   `filterParam(...,'path')` 收敛并以 `escapeshellarg()` 包裹；`nodes` 的 GET 重启信标改为页面内
   `fetch` POST，name/token 均做 HTML 转义，消除命令拼接与反射型 XSS。
+- fpm 容器重启身份校验：`vhost/control/phpset.ctl.php` 原仅校验 `phpfpm-phpXX` 名称格式，
+  现重启前用 `docker inspect` 核对 `com.docker.compose.service` 与 `com.kangle.role=infra`，
+  并要求容器名与 compose 服务名严格对应，把可操作范围收敛到 `add_php.sh` 生成的 PHP-FPM 服务。
+- API 防重放跨机生效：`ep_api_nonce_consume()` 增加共享业务库判重（`ep_api_nonce` 表，
+  唯一键原子插入 + 过期清理），多台面板共用一套数据时同一请求 ID 也只能消费一次；
+  数据库不可用（只读 / 无 DDL 权限）时自动回退本机文件缓存，不牺牲可用性。
 - 站点端（vhost）文件与备份写操作：`vhost/control/webftp.ctl.php` 的
   editsave/upsave/readonly/rm/mkdir/copy/cut/rename/parse/compress/decompress/fileaccess/syncaccess
   与 `vhost/control/shell.ctl.php` 的 wget/mysqldumpout/remotemysqldumpin/mysqldumpin/bakupweb/restoreweb

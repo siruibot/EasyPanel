@@ -442,9 +442,51 @@ class PhpsetControl extends Control
 		return $changed;
 	}
 
+	/**
+	 * 重启前确认目标确实是 add_php.sh 生成的 PHP-FPM 容器。
+	 *
+	 * 只校验名字格式（phpfpm-phpXX）是「当前恰好安全」，不是「永远安全」：
+	 * 将来若出现名字相近但用途不同的容器，单靠正则仍可能误重启。这里再用
+	 * docker inspect 核对 compose 服务名与 infra 标签，要求二者与容器名一致，
+	 * 把可操作范围收敛到 Compose 管理的 PHP-FPM 服务。
+	 */
+	private function isPhpFpmContainer($container)
+	{
+		if(!is_string($container) || !preg_match('/^phpfpm-php[0-9]{2,3}$/', $container)){
+			return false;
+		}
+
+		if(!is_executable($this->docker_bin)){
+			return false;
+		}
+
+		$fmt = '{{index .Config.Labels "com.kangle.role"}}|{{index .Config.Labels "com.docker.compose.service"}}|{{.Config.Image}}';
+		$out = [];
+		$code = 1;
+		exec('timeout 10 '.escapeshellarg($this->docker_bin).' inspect --format '.escapeshellarg($fmt)
+			.' '.escapeshellarg($container).' 2>/dev/null', $out, $code);
+
+		if($code !== 0 || !isset($out[0])){
+			return false;
+		}
+
+		$parts = explode('|', trim($out[0]));
+		$role = isset($parts[0]) ? trim($parts[0]) : '';
+		$service = isset($parts[1]) ? trim($parts[1]) : '';
+		$image = isset($parts[2]) ? trim($parts[2]) : '';
+
+		// 容器名必须与 compose 服务名严格对应（phpfpm-php74 ⇔ php74），
+		// 且必须带 infra 标签；服务名或镜像至少一项能证明它是 PHP 运行时。
+		$name_ok = (substr($container, strlen($this->fpm_container_prefix)) === $service);
+		$service_ok = preg_match('/^php[0-9]{2,3}$/', $service) === 1;
+		$image_ok = (stripos($image, 'php') !== false);
+
+		return $role === 'infra' && $name_ok && ($service_ok || $image_ok);
+	}
+
 	private function restartFpmContainer($container)
 	{
-		if(!$container || !is_executable($this->docker_bin)) return false;
+		if(!$this->isPhpFpmContainer($container)) return false;
 		exec('timeout 30 '.escapeshellarg($this->docker_bin).' restart '.escapeshellarg($container).' 2>/dev/null', $out, $code);
 		return $code === 0;
 	}

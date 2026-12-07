@@ -2626,6 +2626,19 @@ grep -Fq 'ep_api_nonce_consume' "$ROOT/data/kangle/nodewww/webftp/api/index.php"
   && grep -Fq '$r = time() .' "$ROOT/data/kangle/nodewww/webftp/framework/lib/whm.lib.php" \
   && ok "API 签名内嵌时间戳并做一次性判重，可强制 HTTPS" || bad "API 签名仍可无限重放"
 
+# ── API 判重落共享库（多机部署） + fpm 容器重启前身份校验 ──
+grep -Fq 'function ep_api_nonce_db_consume' "$RT" \
+  && grep -Fq 'CREATE TABLE IF NOT EXISTS ep_api_nonce' "$RT" \
+  && grep -Fq 'INSERT INTO ep_api_nonce (nonce_hash, created_at) VALUES (?, ?)' "$RT" \
+  && ok "API 防重放判重写入共享业务库（多机部署同样生效）" \
+  || bad "API 防重放仍只存在本机"
+PHPSET_CTL="$ROOT/data/kangle/nodewww/webftp/vhost/control/phpset.ctl.php"
+grep -Fq 'private function isPhpFpmContainer' "$PHPSET_CTL" \
+  && grep -Fq 'com.docker.compose.service' "$PHPSET_CTL" \
+  && grep -Fq 'com.kangle.role' "$PHPSET_CTL" \
+  && ok "fpm 容器重启前核对 compose 服务名与 infra 标签" \
+  || bad "fpm 容器重启仍只做名称格式校验"
+
 # ── SET PASSWORD 与动态标识符转义 ──
 grep -Fq 'private function quoteStr' "$ROOT/data/kangle/nodewww/webftp/framework/lib/mysqlDbProduct.lib.php" \
   && grep -Fq 'quoteStr($passwd)' "$ROOT/data/kangle/nodewww/webftp/framework/lib/mysqlDbProduct.lib.php" \

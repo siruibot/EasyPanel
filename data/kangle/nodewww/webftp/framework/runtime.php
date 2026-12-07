@@ -878,6 +878,73 @@ function ep_api_is_https()
 }
 
 /**
+ * API 请求防重放：把请求 ID 写入共享业务库，返回消费结果。
+ *
+ * 为什么需要数据库这一层：文件缓存只在单机内有效。多台面板共用同一套数据
+ * （同一 MySQL / 共享 SQLite）时，同一个请求 ID 在另一台机器上仍能再消费一次。
+ * 业务库是这类部署下唯一天然共享的存储，故优先用唯一键做原子判重。
+ *
+ * @param string $nonce 请求 ID（参与签名的 r）
+ * @param int    $ttl   保留窗口（秒）
+ * @return bool|null true = 已使用过；false = 首次；null = 库不可用，由调用方回退
+ */
+function ep_api_nonce_db_consume($nonce, $ttl)
+{
+	static $table_ready = false;
+
+	if (!function_exists('db_connectx')) {
+		return null;
+	}
+
+	$dsn = isset($GLOBALS['db_cfg']['default']['dsn']) ? $GLOBALS['db_cfg']['default']['dsn'] : '';
+
+	if (!is_string($dsn) || $dsn === '') {
+		return null;
+	}
+
+	try {
+		$db = db_connectx($dsn);
+
+		if (!$db) {
+			return null;
+		}
+
+		$db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+
+		// 建表失败（只读库 / 无 DDL 权限）时由外层 catch 回退到本地缓存，
+		// 不因为「防重放基础设施不可用」而拒绝所有合法 API 请求。
+		if (!$table_ready) {
+			$db->exec('CREATE TABLE IF NOT EXISTS ep_api_nonce (nonce_hash CHAR(64) NOT NULL PRIMARY KEY, created_at BIGINT NOT NULL)');
+			$table_ready = true;
+		}
+
+		$now = time();
+
+		// 低频清理，避免判重表无限增长。
+		if (($now % 17) === 0) {
+			$st = $db->prepare('DELETE FROM ep_api_nonce WHERE created_at < ?');
+			$st->execute(array($now - $ttl));
+		}
+
+		$st = $db->prepare('INSERT INTO ep_api_nonce (nonce_hash, created_at) VALUES (?, ?)');
+		$st->execute(array(hash('sha256', $nonce), $now));
+
+		return false;
+	}
+	catch (PDOException $e) {
+		// 唯一键冲突（SQLSTATE 23000）即「该请求 ID 已被消费」，按重放拒绝。
+		if ((string) $e->getCode() === '23000') {
+			return true;
+		}
+
+		return null;
+	}
+	catch (Exception $e) {
+		return null;
+	}
+}
+
+/**
  * API 请求防重放：同一随机串（请求 ID）在有效期内只能消费一次。
  *
  * @param string $nonce 请求 ID（参与签名的 r）
@@ -900,6 +967,13 @@ function ep_api_nonce_consume($nonce, $ttl = 600)
 	}
 
 	$seen[$nonce] = true;
+
+	// 多机部署：共享业务库里的唯一键才是全局判重依据。
+	$db_result = ep_api_nonce_db_consume($nonce, $ttl);
+
+	if ($db_result !== null) {
+		return $db_result;
+	}
 
 	$base = isset($GLOBALS['safe_dir']) ? rtrim($GLOBALS['safe_dir'], '/\\') : '';
 
