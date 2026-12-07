@@ -871,22 +871,9 @@ class RestoreAPI extends API
 		$cmd .= '" x ';
 
 		if ($this->setting['backup_passwd']) {
-			$cmd .= ' -p' . $this->setting['backup_passwd'] . ' ';
-		}
-
-		return $cmd;
-	}
-
-	private function get7zChCmd()
-	{
-		$cmd .= '7z';
-
-		if ($this->os == 'win') {
-			$cmd .= '.exe';
-		}
-
-		if ($setting['backup_passwd']) {
-			$cmd .= ' -p' . $this->setting['backup_passwd'] . ' ';
+			// 备份密码来自设置页，可能含空格、$() 或引号：作为单个 shell 参数
+			// 传递，避免 restore 时被 shell 拆分或注入额外命令。
+			$cmd .= ' -p' . escapeshellarg($this->setting['backup_passwd']) . ' ';
 		}
 
 		return $cmd;
@@ -901,9 +888,11 @@ class RestoreAPI extends API
 		}
 
 		$this->mysqlEnv();
-		$cmd .= ' -h ' . $this->db_host . '  -f -u ' . escapeshellarg($this->db_user);
+		$cmd .= ' -h ' . escapeshellarg($this->db_host) . '  -f -u ' . escapeshellarg($this->db_user);
 		if ($this->os == 'win') {
-			$cmd .= ' -p' . $this->db_passwd;
+			// Windows 分支没有 MYSQL_PWD，口令直接进 argv；至少做 shell 转义，
+			// 否则含空格/& 的口令会被拆分或注入命令。
+			$cmd .= ' -p' . escapeshellarg($this->db_passwd);
 		}
 
 		return $cmd;
@@ -920,9 +909,11 @@ class RestoreAPI extends API
 
 		$cmd .= '"';
 		$this->mysqlEnv();
-		$cmd .= ' -h ' . $this->db_host . '  -f -u ' . escapeshellarg($this->db_user);
+		$cmd .= ' -h ' . escapeshellarg($this->db_host) . '  -f -u ' . escapeshellarg($this->db_user);
 		if ($this->os == 'win') {
-			$cmd .= ' -p' . $this->db_passwd;
+			// Windows 分支没有 MYSQL_PWD，口令直接进 argv；至少做 shell 转义，
+			// 否则含空格/& 的口令会被拆分或注入命令。
+			$cmd .= ' -p' . escapeshellarg($this->db_passwd);
 		}
 
 		return $cmd;

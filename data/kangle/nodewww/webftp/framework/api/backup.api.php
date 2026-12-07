@@ -1383,7 +1383,8 @@ class BackupAPI extends API
 		$this->mysqlEnv();
 		$cmd .= ' -f -h ' . escapeshellarg($this->db_host) . ' -u ' . escapeshellarg($this->db_user);
 		if ($this->os == 'win') {
-			$cmd .= ' -p' . $this->db_passwd;
+			// Windows 分支没有 MYSQL_PWD，口令直接进 argv；至少做 shell 转义。
+			$cmd .= ' -p' . escapeshellarg($this->db_passwd);
 		}
 
 		return $cmd;
@@ -1401,7 +1402,8 @@ class BackupAPI extends API
 		$this->mysqlEnv();
 		$cmd .= '" -f -h ' . escapeshellarg($this->db_host) . ' -u ' . escapeshellarg($this->db_user);
 		if ($this->os == 'win') {
-			$cmd .= ' -p' . $this->db_passwd;
+			// Windows 分支没有 MYSQL_PWD，口令直接进 argv；至少做 shell 转义。
+			$cmd .= ' -p' . escapeshellarg($this->db_passwd);
 		}
 
 		return $cmd;

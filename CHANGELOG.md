@@ -104,6 +104,11 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- 备份/恢复命令在 Windows 分支把数据库口令与 `-h` 主机直接拼进 shell 命令行：
+  口令或 DB 主机含空格、`&`、`$()` 时会被拆成多个参数甚至注入额外命令。现统一
+  `escapeshellarg()`（Linux 仍走 `MYSQL_PWD`，口令不进 argv）；恢复解压的 7z
+  密码同样转义。顺带删除 `restore.api.php` 中从未调用、且 `$cmd` / `$setting`
+  未初始化的 `get7zChCmd()`。
 - 递归复制函数 `mycopydir()` 忽略 `mkdir` / `copy` 返回值并无条件返回 `true`：
   目标目录创建失败或磁盘满时只复制了部分文件，站点端仍显示「复制了 N 个」，
   后台也报成功。现逐项记录失败并向上传播；后台复制失败时删除已建好的半成品

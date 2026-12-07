@@ -179,6 +179,16 @@ has data/kangle/nodewww/webftp/framework/api/backup.api.php 'function __destruct
 has data/kangle/nodewww/webftp/framework/api/restore.api.php 'function __destruct' && ok "恢复析构释放进程环境" || bad "恢复缺析构清理"
 has data/kangle/nodewww/webftp/framework/api/backup.api.php 'orig_cwd' && ok "备份记录并还原工作目录" || bad "备份未还原工作目录"
 has data/kangle/nodewww/webftp/framework/api/restore.api.php 'orig_cwd' && ok "恢复记录并还原工作目录" || bad "恢复未还原工作目录"
+grep -Fq "escapeshellarg(\$this->setting['backup_passwd'])" "$ROOT/data/kangle/nodewww/webftp/framework/api/restore.api.php" \
+  && ok "恢复解压密码做 shell 转义" || bad "恢复 7z 密码仍直接拼进命令"
+if grep -q 'function get7zChCmd' "$ROOT/data/kangle/nodewww/webftp/framework/api/restore.api.php"; then
+  bad "restore 仍保留不可达且未初始化的 get7zChCmd"
+else
+  ok "删除 restore 中不可达的 get7zChCmd"
+fi
+grep -Fq "' -p' . escapeshellarg(\$this->db_passwd)" "$ROOT/data/kangle/nodewww/webftp/framework/api/restore.api.php" \
+  && grep -Fq "' -p' . escapeshellarg(\$this->db_passwd)" "$ROOT/data/kangle/nodewww/webftp/framework/api/backup.api.php" \
+  && ok "Windows MySQL 口令参数做 shell 转义" || bad "Windows 口令仍裸拼进命令"
 # ── 远程备份：WebDAV TLS 默认校验证书（自签需显式开关）──
 if grep -q 'CURLOPT_SSL_VERIFYPEER, false' "$ROOT/data/kangle/nodewww/webftp/framework/api/remotestorage.api.php"; then
   bad "WebDAV 仍无条件关闭证书校验"
