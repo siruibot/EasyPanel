@@ -104,6 +104,9 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- 后台文件管理编辑器读取非 UTF-8 文件（GBK/BIG5 或二进制）时仍标注为 utf-8：
+  浏览器把原始字节解码成带替换字符的文本，用户保存后原文件即被写坏。现读取阶段
+  先做 UTF-8 校验，不合法直接拒绝并提示下载后编辑，不再进入可保存的编辑器。
 - 后台文件管理列表在目录含非法 UTF-8 文件名（GBK/BIG5 或损坏名）时整页失效：
   `json_encode` 返回 `false`，`exit(false)` 输出空响应，前端无法解析。现统一经
   `jsonOut()` 以 `JSON_INVALID_UTF8_SUBSTITUTE` 输出，坏字节替换为 U+FFFD。

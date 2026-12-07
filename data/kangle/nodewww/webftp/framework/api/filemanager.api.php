@@ -573,6 +573,17 @@ class FilemanagerApi extends API
 			return $this->fail('文件读取失败（权限不足）');
 		}
 
+		/* 后台编辑器没有编码选择：非 UTF-8（GBK/BIG5）或二进制内容被浏览器
+		 * 解码后会带上替换字符，用户一旦点保存就会把原文件写坏。读取阶段直接
+		 * 拒绝，提示改用下载后编辑。 */
+		$valid_utf8 = function_exists('mb_check_encoding')
+			? mb_check_encoding($content, 'UTF-8')
+			: (preg_match('//u', $content) === 1);
+
+		if (!$valid_utf8) {
+			return $this->fail('文件不是有效的 UTF-8 文本（可能为 GBK 或二进制），为避免保存时损坏原文件，请下载后编辑');
+		}
+
 		return array('success' => true, 'msg' => '', 'content' => $content, 'encoding' => 'utf-8');
 	}
 

@@ -1733,6 +1733,10 @@ grep -Fq "json_encode(array('result' => intval(\$status)))" "$ROOT/data/kangle/n
   && ok "节点 API 的 JSON 序列化失败有最小响应兜底" \
   || bad "节点 API json_encode(false) 时返回空响应"
 
+grep -Fq '文件不是有效的 UTF-8 文本' "$ROOT/data/kangle/nodewww/webftp/framework/api/filemanager.api.php" \
+  && ok "后台编辑器拒绝非 UTF-8 文件，避免保存时损坏原文件" \
+  || bad "后台编辑器会把 GBK/二进制内容当 UTF-8 回写"
+
 grep -Fq '引导脚本写入不完整' "$ROOT/data/kangle/nodewww/webftp/framework/api/certtask.api.php" \
   && ok "证书分发引导脚本短写被识别为失败" \
   || bad "certtask_run.php 短写仍报安装成功"
