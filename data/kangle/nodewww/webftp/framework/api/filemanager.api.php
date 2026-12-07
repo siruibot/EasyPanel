@@ -841,10 +841,15 @@ class FilemanagerApi extends API
 		$end = $size - 1;
 		$is_range = false;
 
-		// Range: bytes=start-end
+		// Range: bytes=start-end / bytes=start- / bytes=-suffix
 		if (is_string($range) && preg_match('/bytes=(\d*)-(\d*)/', $range, $m)) {
 			if ($m[1] !== '') {
 				$start = intval($m[1]);
+			}
+			else if ($m[2] !== '') {
+				/* 后缀范围 bytes=-N 表示最后 N 字节。原实现忽略该形态，按
+				 * start=0/end=N 返回了文件开头的 N 字节，内容完全错误。 */
+				$start = max(0, $size - intval($m[2]));
 			}
 
 			if ($m[2] !== '') {

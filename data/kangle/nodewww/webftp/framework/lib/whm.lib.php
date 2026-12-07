@@ -100,13 +100,24 @@ class WhmResult
 
 	public function get($name, $index = 0)
 	{
+		/* WHM 响应缺少该节点是常态（例如失败时只有 status），直接取下标会
+		 * 在 PHP 8 触发 "Undefined array key" 告警并可能返回 null。 */
+		if (!isset($this->result[$name]) || !is_array($this->result[$name])) {
+			return false;
+		}
+
 		$value = $this->result[$name];
+
+		if (count($value) <= $index) {
+			return false;
+		}
+
 		return $value[$index];
 	}
 
 	public function getAll($name)
 	{
-		return $this->result[$name];
+		return isset($this->result[$name]) ? $this->result[$name] : array();
 	}
 
 	public function getCode()
@@ -196,9 +207,9 @@ class WhmClient
 
 	public function get($name, $index = 0)
 	{
-		$value = $this->result[$name];
+		$value = isset($this->result[$name]) ? $this->result[$name] : false;
 
-		if (!$value) {
+		if (!$value || !is_array($value)) {
 			return false;
 		}
 

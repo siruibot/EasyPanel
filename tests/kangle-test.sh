@@ -109,6 +109,10 @@ else
 fi
 has data/kangle/nodewww/webftp/framework/api/whm.api.php "node_cfg" \
   && ok "whm 模板刷新读取节点配置" || bad "whm 模板刷新仍依赖缺失 DAO"
+# WHM 响应缺节点是常态，读取下标的两个入口都必须先判定存在
+grep -Fq '!isset($this->result[$name])' "$ROOT/data/kangle/nodewww/webftp/framework/lib/whm.lib.php" \
+  && grep -Fq "isset(\$this->result[\$name]) ? \$this->result[\$name] : array()" "$ROOT/data/kangle/nodewww/webftp/framework/lib/whm.lib.php" \
+  && ok "WHM 结果读取兼容缺失节点" || bad "WHM 结果读取未定义节点"
 has data/kangle/nodewww/webftp/framework/api/crontab.api.php "node_cfg" \
   && ok "每日任务遍历节点配置" || bad "每日任务仍依赖缺失 nodes DAO"
 # ── 模板回显转义（数据库/请求数据进属性上下文）──────────────
@@ -253,6 +257,9 @@ grep -Fq '$sent += strlen($buf);' "$ROOT/data/kangle/nodewww/webftp/framework/ap
   && ok "下载流按实际读取字节计数" || bad "下载流按请求长度计数（截断后长度不符）"
 has data/kangle/nodewww/webftp/framework/api/filemanager.api.php '文件定位失败，请重试' \
   && ok "下载前校验 fseek 结果" || bad "下载未校验 fseek"
+# Range: bytes=-N 表示最后 N 字节，不能按 start=0 返回文件开头
+grep -Fq 'max(0, $size - intval($m[2]))' "$ROOT/data/kangle/nodewww/webftp/framework/api/filemanager.api.php" \
+  && ok "下载支持后缀 Range 请求" || bad "下载把 bytes=-N 当作文件开头"
 # ── 远程备份：WebDAV TLS 默认校验证书（自签需显式开关）──
 if grep -q 'CURLOPT_SSL_VERIFYPEER, false' "$ROOT/data/kangle/nodewww/webftp/framework/api/remotestorage.api.php"; then
   bad "WebDAV 仍无条件关闭证书校验"

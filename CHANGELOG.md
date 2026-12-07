@@ -143,6 +143,11 @@
 - 首次安装时 `install.lock` 尚不存在，`getInstallVersion()` 直接读 `$line[0]`
   触发未定义下标并在 PHP 8.1+ 对 `trim(null)` 产生弃用提示。现先判定数组与
   下标再取值。
+- 文件下载把后缀 Range（`bytes=-N`，表示最后 N 字节）当成 `start=0,end=N`，
+  返回的是文件开头而非结尾，内容完全错误。现按 `max(0, size-N)` 计算起点。
+- WHM 结果读取（`WhmResult::get()/getAll()`、`WhmClient::get()`）直接取不存在
+  的节点下标，失败响应只有 `status` 时每个调用点都产生 PHP 8 告警；现统一
+  先 `isset` 判定，缺节点返回 `false` / 空数组。
 - 文件下载 `download()` 先发送 `Content-Length` / `206` 响应头，之后才 `fopen()`
   并 `fseek()`：文件在两次 stat 之间被删除时，客户端按已声明的长度等待一个永远
   不会到来的响应体；`fseek()` 失败也会在错误的偏移输出。现先打开并定位成功再发
