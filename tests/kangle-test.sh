@@ -220,6 +220,10 @@ if grep -Fq 'return NULL;' "$ROOT/data/kangle/nodewww/webftp/framework/api/resto
 else
   ok "恢复流程不再用 return NULL 掩盖失败"
 fi
+has data/kangle/nodewww/webftp/framework/api/restore.api.php 'chdir to ftp dir ' \
+  && ok "FTP 分卷下载前校验 chdir" || bad "FTP 分卷下载未校验 chdir"
+grep -Fq "@unlink(\$this->setting['backup_dir'] . \$new_file)" "$ROOT/data/kangle/nodewww/webftp/framework/api/restore.api.php" \
+  && ok "FTP 分卷下载失败清理半截文件" || bad "FTP 分卷下载失败残留半截文件"
 # ── 远程备份：WebDAV TLS 默认校验证书（自签需显式开关）──
 if grep -q 'CURLOPT_SSL_VERIFYPEER, false' "$ROOT/data/kangle/nodewww/webftp/framework/api/remotestorage.api.php"; then
   bad "WebDAV 仍无条件关闭证书校验"

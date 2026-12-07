@@ -104,6 +104,10 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- 远程恢复的分卷下载 `wgetFtpfile()` 忽略 `ftp_chdir()` 返回值：切目录失败时
+  `ftp_get()` 会从 FTP 登录根目录取同名文件（可能取到无关内容）或失败；失败时
+  还会把 0 字节/半截文件留在本地，后续 7z 会把它当有效分卷。现 chdir 失败立即
+  报错返回，下载失败先删除残缺文件。
 - 单库恢复路径 `restoreMysqlSingleFull()` / `restoreMysqlSingleInc()` 丢弃每个库的
   恢复结果且没有返回值（以 `null` 结束），而 `restoreMysql()` 只按 `=== false`
   判定，于是任何库恢复失败都被当成成功。现逐库汇总为布尔值返回；`mysqlFullOne()`

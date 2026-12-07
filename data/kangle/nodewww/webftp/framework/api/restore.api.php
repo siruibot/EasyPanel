@@ -1159,11 +1159,22 @@ class RestoreAPI extends API
 					return false;
 				}
 
-				ftp_chdir($ftpcon, '/' . $this->setting['ftp_dir'] . '/' . $dir);
+				/* chdir 失败时 ftp_get 会在登录根目录取同名文件：可能下载到
+				 * 与备份无关的内容，或直接失败留下半截本地文件。 */
+				if (!@ftp_chdir($ftpcon, '/' . $this->setting['ftp_dir'] . '/' . $dir)) {
+					$this->showMsg('cann\'t chdir to ftp dir ' . $dir . " for wgetftpfile\n");
+					ftp_close($ftpcon);
+					return false;
+				}
+
 				$get_result = ftp_get($ftpcon, $this->setting['backup_dir'] . $new_file, $new_file, FTP_BINARY);
 				ftp_close($ftpcon);
 
 				if (!$get_result) {
+					// 失败的下载可能已经生成了 0 字节/半截文件，必须清掉，
+					// 否则后续 7z 会把它当成有效分卷。
+					@unlink($this->setting['backup_dir'] . $new_file);
+
 					if ($i == 1) {
 						$this->showMsg('cann\'t get file ' . $new_file . " for wgetftpfile\n");
 						return false;
