@@ -255,7 +255,13 @@ class IndexControl extends Control
 	{
 		$vhost = getRole('vhost');
 		$user = $_SESSION['user'][$vhost];
-		$_SESSION['webftp_docroot'] = $user['doc_root'];
+		$root = ep_normalize_docroot(isset($user['doc_root']) ? $user['doc_root'] : '');
+
+		if ($root === '') {
+			exit('站点目录配置非法');
+		}
+
+		$_SESSION['webftp_docroot'] = $root;
 		$_SESSION['webftp_user'] = $user['uid'];
 		$_SESSION['webftp_group'] = $user['gid'];
 		ob_clean();

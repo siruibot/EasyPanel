@@ -20,10 +20,19 @@ class WebftpControl extends Control
 				$u = daocall('vhost', 'getVhost', array($vhost));
 			}
 			if (!empty($u) && !empty($u['doc_root'])) {
-				$_SESSION['webftp_docroot'] = $u['doc_root'];
-				$_SESSION['webftp_user']     = $u['uid'];
-				$_SESSION['webftp_group']    = $u['gid'];
+				$root = ep_normalize_docroot($u['doc_root']);
+				if ($root !== '') {
+					$_SESSION['webftp_docroot'] = $root;
+					$_SESSION['webftp_user']     = $u['uid'];
+					$_SESSION['webftp_group']    = $u['gid'];
+				}
 			}
+		}
+
+		// 归一化既有会话值：旧会话可能残留带尾斜杠 / '..' 的原始 doc_root，
+		// 会让 getphyfile 的逐段软链校验以错误基准开始。非法值直接清空。
+		if (!empty($_SESSION['webftp_docroot'])) {
+			$_SESSION['webftp_docroot'] = ep_normalize_docroot($_SESSION['webftp_docroot']);
 		}
 
 		if (empty($_SESSION['webftp_user']) || empty($_SESSION['webftp_docroot'])) {

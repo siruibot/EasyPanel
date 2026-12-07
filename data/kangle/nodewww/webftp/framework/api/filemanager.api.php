@@ -377,16 +377,16 @@ class FilemanagerApi extends API
 			return $this->fail('非法的路径');
 		}
 
+		if (!$this->assertNoSymlink($r['abs'])) {
+			return $this->fail('拒绝访问：路径中存在符号链接');
+		}
+
 		if ($r['real'] === false) {
 			return $this->fail('路径不存在');
 		}
 
 		if (!$this->assertInside($r['real'])) {
 			return $this->fail('路径越界：只能访问 ' . self::ROOT . ' 之内的文件');
-		}
-
-		if (!$this->assertNoSymlink($r['abs'])) {
-			return $this->fail('拒绝访问：路径中存在符号链接');
 		}
 
 		if (!$this->assertNotDenied($r['real'])) {

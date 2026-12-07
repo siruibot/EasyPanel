@@ -141,10 +141,9 @@ esac
 [[ -d "$TARGET_DIR" ]] || die "目标目录不存在：$TARGET_DIR（请先创建网站根目录）"
 TARGET_DIR="$(cd "$TARGET_DIR" && pwd -P)"
 
-case "$TARGET_DIR" in
-  /|/root|/root/*|/etc|/etc/*|/usr|/usr/*|/bin|/bin/*|/sbin|/sbin/*|/lib|/lib/*|/lib64|/lib64/*|/boot|/boot/*|/dev|/dev/*|/proc|/proc/*|/sys|/sys/*|/var/lib|/var/lib/*|/var/log|/var/log/*|/var/run|/var/run/*|/var/spool|/var/spool/*|/home|/home/ftp|/srv|/opt|/var|/tmp|/mnt|/media|/run)
-    die "拒绝发布到系统目录：$TARGET_DIR" ;;
-esac
+# 先判「目标包含项目目录 / 位于项目内」：项目常部署在 /opt、/home 等
+# 系统目录之下，若先走系统目录规则，得到的提示会是“拒绝发布到系统目录”，
+# 与用户实际做错的事（把父目录当站点根）不符。
 [[ "$TARGET_DIR" != "$PROJECT_DIR" ]] || die "目标目录不能是项目根目录"
 [[ "$TARGET_DIR" != "$SOURCE_DIR" ]] || die "源目录与目标目录不能相同"
 case "$PROJECT_DIR/" in
@@ -152,6 +151,11 @@ case "$PROJECT_DIR/" in
 esac
 case "$TARGET_DIR/" in
   "$PROJECT_DIR"/*) die "目标目录不能位于项目内：$TARGET_DIR" ;;
+esac
+
+case "$TARGET_DIR" in
+  /|/root|/root/*|/etc|/etc/*|/usr|/usr/*|/bin|/bin/*|/sbin|/sbin/*|/lib|/lib/*|/lib64|/lib64/*|/boot|/boot/*|/dev|/dev/*|/proc|/proc/*|/sys|/sys/*|/var/lib|/var/lib/*|/var/log|/var/log/*|/var/run|/var/run/*|/var/spool|/var/spool/*|/home|/home/ftp|/srv|/opt|/var|/tmp|/mnt|/media|/run)
+    die "拒绝发布到系统目录：$TARGET_DIR" ;;
 esac
 
 # 记录目标目录属主：以 root 执行时 rsync/cp 新建的文件会变成 root:root，

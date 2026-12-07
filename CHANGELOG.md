@@ -76,6 +76,14 @@
 - 连通性测试接口统一强制 POST：`manynode.testNode`、`nodes.testDnsdun`、`backup.testFtp`、
   `backupremote.testRemote`、`notify.testSend`、`product.syncCdn`。FTP 测试前端由 `$.get`
   改为 `$.post`，口令不再出现在 URL（避免进入访问日志/浏览器历史）。
+- 管理员读取接口的软链检查顺序：`guardRead()` 原先先判 `realpath === false` 再查软链，
+  软链指向站点外时会先命中原路径，错误信息可能带出站点外绝对路径；现把逐段软链检查
+  提前到存在性判断之前。
+- 站点根目录归一化：`webftp_docroot` 写入会话前统一经 `ep_normalize_docroot()` 处理
+  （反斜杠转 `/`、去掉末尾分隔符、拒绝目录穿越与非绝对路径），既有会话值在进入文件
+  管理时同样重新归一化，避免 `..` / 尾斜杠使逐段软链校验的基准失效。
+- `site-sync.sh` 目标目录校验顺序：项目常位于 `/opt`、`/home` 等系统目录之下，原来先命中
+  “系统目录”规则会给出误导性提示；现先判“目标包含项目目录 / 位于项目内”，再判系统目录。
 - 站点端（vhost）文件与备份写操作：`vhost/control/webftp.ctl.php` 的
   editsave/upsave/readonly/rm/mkdir/copy/cut/rename/parse/compress/decompress/fileaccess/syncaccess
   与 `vhost/control/shell.ctl.php` 的 wget/mysqldumpout/remotemysqldumpin/mysqldumpin/bakupweb/restoreweb

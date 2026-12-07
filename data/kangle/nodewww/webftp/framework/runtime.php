@@ -143,6 +143,39 @@ function ep_strip_html_chars($v)
 	return preg_replace('/[<>"\'`\\\\\x00-\x1F\x7F]/', '', strval($v));
 }
 
+/**
+ * 归一化站点根目录（写入会话前调用）
+ *
+ * 为什么需要：站点文件管理的逐段软链校验以 $_SESSION['webftp_docroot'] 为起点。
+ * 若该值含 `..`、反斜杠或末尾斜杠，起点本身就可能不是预期的真实目录，
+ * 使逐段校验的基准失效。这里统一转为 POSIX 风格绝对路径并去掉多余分隔符；
+ * 含目录穿越或非绝对路径时返回空串，由调用方拒绝进入文件管理。
+ *
+ * @param mixed $root
+ * @return string 合法返回以 / 开头的规范化路径，非法返回 ''
+ */
+function ep_normalize_docroot($root)
+{
+	if (!is_scalar($root)) {
+		return '';
+	}
+
+	$root = str_replace('\\', '/', trim(strval($root)));
+
+	if ($root === '' || substr($root, 0, 1) !== '/') {
+		return '';
+	}
+
+	// 逐段拒绝 '..'：/a/b/../c 这类写法会让后续 realpath 与 lstat 的基准不一致
+	if (path_has_traversal($root)) {
+		return '';
+	}
+
+	$root = '/' . trim($root, '/');
+
+	return $root;
+}
+
 function filterParam($param, $type = 'param')
 {
 	if ($param === null || is_array($param) || is_object($param)) {

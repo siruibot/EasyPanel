@@ -2397,6 +2397,23 @@ grep -Fq "return strtolower(\$c) === 'sso' ? 'skip' : 'enforce';" "$ROOT/data/ka
 grep -Fq 'vhost 一律不做二次密码确认' "$ROOT/data/kangle/nodewww/webftp/framework/runtime.php" \
   && ok "csrf_reauth_level 对 vhost 关闭二次密码确认（改密不被 403）" \
   || bad "csrf_reauth_level 未对 vhost 关闭二次确认"
+RT="$ROOT/data/kangle/nodewww/webftp/framework/runtime.php"
+grep -A8 "管理端（admin/index.php）：所有写请求一律 enforce token" "$RT" | grep -q "if (defined('ADMIN_PATH'))" \
+  && ok "管理端所有写请求统一 enforce token（无 observe 档）" \
+  || bad "管理端仍保留 observe 档"
+grep -Fq 'function ep_normalize_docroot' "$RT" \
+  && grep -Fq "ep_normalize_docroot(\$u['doc_root'])" "$ROOT/data/kangle/nodewww/webftp/vhost/control/webftp.ctl.php" \
+  && grep -Fq "ep_normalize_docroot(isset(\$user['doc_root'])" "$ROOT/data/kangle/nodewww/webftp/vhost/control/index.ctl.php" \
+  && ok "webftp_docroot 写入会话前归一化并拒绝目录穿越" \
+  || bad "webftp_docroot 未归一化"
+FM="$ROOT/data/kangle/nodewww/webftp/framework/api/filemanager.api.php"
+sline=$(grep -nF "assertNoSymlink(\$r['abs'])" "$FM" | head -1 | cut -d: -f1)
+rline=$(grep -nF "if (\$r['real'] === false)" "$FM" | head -1 | cut -d: -f1)
+if [ -n "$sline" ] && [ -n "$rline" ] && [ "$sline" -lt "$rline" ]; then
+  ok "管理员读取接口先查软链、再判存在性（不泄露站点外路径）"
+else
+  bad "软链检查仍在存在性检查之后"
+fi
 
 # ── vhost session.sso 开放重定向：跳转目标走 sso_allowed_hosts 白名单 ──
 grep -Fq 'function ep_sso_safe_redirect' "$ROOT/data/kangle/nodewww/webftp/framework/runtime.php" \
