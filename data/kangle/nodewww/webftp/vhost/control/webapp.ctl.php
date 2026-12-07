@@ -126,7 +126,7 @@ class WebappControl extends Control
 				}
 			}
 
-			$appinfo = apicall('webapp', 'getInfo', array($appid));
+			$appinfo = $this->fetchAppInfo($appid);
 
 			if (!$appinfo) {
 				exit('不能得到程序信息，请联系管理员。');
@@ -140,7 +140,7 @@ class WebappControl extends Control
 
 			$whm = apicall('nodes', 'makeWhm', array($node_name));
 			$whmcall = new WhmCall('webapp.whm', 'download');
-			$whmcall->addParam('appid', $appinfo['appid']);
+			$whmcall->addParam('appid', $appid);
 			$whmcall->addParam('url', $appinfo['url']);
 			$whmcall->addParam('md5', $appinfo['md5']);
 			$result = $whm->call($whmcall, 10);
@@ -162,7 +162,7 @@ class WebappControl extends Control
 			exit('没有该程序');
 		}
 
-		$appinfo = apicall('webapp', 'getInfo', array($app['appid']));
+		$appinfo = $this->fetchAppInfo($app['appid']);
 
 		if (!$appinfo) {
 			exit('不能得到程序信息，请联系管理员');
@@ -209,7 +209,7 @@ class WebappControl extends Control
 			exit('<result code=\'500\' msg=\'不能得到物理路径\'/>');
 		}
 
-		$appinfo = apicall('webapp', 'getInfo', array($appid));
+		$appinfo = $this->fetchAppInfo($appid);
 
 		if (!$appinfo) {
 			exit('<result code=\'500\' msg=\'不能得到程序信息，请联系管理员\'/>');
@@ -248,6 +248,27 @@ class WebappControl extends Control
 		$str .= ' phy_dir=\'' . $this->xmlAttr($phy_dir) . '\' ';
 		$str .= '/>';
 		exit($str);
+	}
+
+	/**
+	 * 取应用信息并补全可选字段。
+	 *
+	 * 远端应用商店的 XML 可能缺少 appdir/install/md5/url 中的任意节点，
+	 * 调用方直接索引会触发 PHP 8 未定义下标告警；告警文本混进 text/xml
+	 * 响应还会破坏 XML 解析。这里统一补空串。
+	 *
+	 * @param string $appid
+	 * @return array|false
+	 */
+	private function fetchAppInfo($appid)
+	{
+		$appinfo = apicall('webapp', 'getInfo', array($appid));
+
+		if (!is_array($appinfo)) {
+			return false;
+		}
+
+		return array_merge(array('appdir' => '', 'install' => '', 'md5' => '', 'url' => ''), $appinfo);
 	}
 
 	/**

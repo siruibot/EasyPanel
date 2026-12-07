@@ -40,9 +40,11 @@ class WebappAPI extends API
 		foreach ($host as $h) {
 			$hi = explode('|', $h);
 
-			if (trim($hi[0]) == $domain) {
+			// 远端 host 行格式为「域名|目录」；缺分隔符时 $hi[1] 未定义，
+			// PHP 8 读未定义下标会告警，且 $subdir 为空会让安装目录算错。
+			if (isset($hi[0]) && trim($hi[0]) == $domain) {
 				$finded = true;
-				$subdir = $hi[1];
+				$subdir = isset($hi[1]) ? $hi[1] : '';
 				break;
 			}
 		}
@@ -53,7 +55,8 @@ class WebappAPI extends API
 
 		$phy_dir = $subdir . $add_dir;
 
-		if ($dir[0] != '/') {
+		// $dir 可能为空串：$dir[0] 在 PHP 8 会告警「Uninitialized string offset」。
+		if ($dir !== '' && substr($dir, 0, 1) != '/') {
 			$phy_dir .= '/';
 		}
 
@@ -63,7 +66,8 @@ class WebappAPI extends API
 
 	public function getInfo($appid)
 	{
-		$url = 'http://webapp.kanglesoft.com/admin/?c=webapp&a=info&appid=' . $appid;
+		// appid 来自请求：不编码时 & / # 会截断查询串，请求到错误的远端动作。
+		$url = 'http://webapp.kanglesoft.com/admin/?c=webapp&a=info&appid=' . urlencode(strval($appid));
 		$opts = array(
 			'http' => array('method' => 'GET', 'timeout' => 10)
 			);
@@ -89,7 +93,14 @@ class WebappAPI extends API
 			return false;
 		}
 
-		$status = $result_node->attributes->getNamedItem('status')->nodeValue;
+		$status_node = $result_node->attributes->getNamedItem('status');
+
+		if (!$status_node) {
+			$this->err_msg = 'invalid whm xml: no status';
+			return false;
+		}
+
+		$status = $status_node->nodeValue;
 
 		if (intval($status) != 200) {
 			$this->err_msg = $status;

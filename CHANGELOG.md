@@ -104,6 +104,12 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- 应用商店安装链路的多处 PHP 8 告警：`getPhyDir()` 直接读取 `$hi[1]`（远端
+  `host` 行缺 `|`）与 `$dir[0]`（安装到站点根时 `$dir` 为空串），告警文本会混进
+  `text/xml` 响应破坏前端解析；`getInfo()` 也未校验 `status` 属性是否存在。
+  现补 `isset` / 空串判断，远端 XML 缺字段时返回明确失败而不是继续拼接。
+  控制器统一经 `fetchAppInfo()` 补全 `appdir/install/md5/url` 默认值，并把
+  `appid` 加入远端查询 URL 前做 `urlencode`，避免 `&`/`#` 截断查询串。
 - 后台文件管理编辑器读取非 UTF-8 文件（GBK/BIG5 或二进制）时仍标注为 utf-8：
   浏览器把原始字节解码成带替换字符的文本，用户保存后原文件即被写坏。现读取阶段
   先做 UTF-8 校验，不合法直接拒绝并提示下载后编辑，不再进入可保存的编辑器。

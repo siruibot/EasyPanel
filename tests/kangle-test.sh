@@ -1894,6 +1894,16 @@ grep -Fq '带格式化的 XML 会让本接口在 while(true) 中无限循环' "$
   && ok "webapp 解析不再因空白文本节点死循环" \
   || bad "webapp 遍历 XML 遇到文本节点不推进下标，接口挂死"
 
+grep -Fq 'isset($hi[1])' "$ROOT/data/kangle/nodewww/webftp/framework/api/webapp.api.php" \
+  && grep -Fq 'Uninitialized string offset' "$ROOT/data/kangle/nodewww/webftp/framework/api/webapp.api.php" \
+  && ok "webapp 物理路径解析不再读未定义下标" \
+  || bad "getPhyDir 仍可能读 host[1] / dir[0] 未定义下标"
+
+grep -Fq "array('appdir' => '', 'install' => '', 'md5' => '', 'url' => '')" \
+  "$ROOT/data/kangle/nodewww/webftp/vhost/control/webapp.ctl.php" \
+  && ok "webapp 应用信息缺字段时补默认值，XML 不被告警污染" \
+  || bad "webapp 仍直接索引远端缺失节点"
+
 grep -Fq '写入 zone 文件不完整' "$ROOT/data/kangle/nodewww/webftp/framework/api/bind.api.php" \
   && grep -Fq '写入 named 配置不完整' "$ROOT/data/kangle/nodewww/webftp/framework/api/bind.api.php" \
   && ok "bind zone / named 配置短写会明确失败" \
