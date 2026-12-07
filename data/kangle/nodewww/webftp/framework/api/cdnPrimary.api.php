@@ -639,8 +639,10 @@ class CdnPrimaryAPI extends API
 	{
 		$filename = basename(trim(strval($filename)));
 
+		// basename() 已折叠为单段，精确匹配 '..' 即可拦住穿越；不再用 strpos 子串
+		// 匹配，否则 ..x/a..b.xml 等合法文件名会被误伤。
 		if ($filename === '' || $filename === '.' || $filename === '..'
-			|| strpos($filename, '..') !== false || strpos($filename, "\0") !== false) {
+			|| strpos($filename, "\0") !== false) {
 			return null;
 		}
 

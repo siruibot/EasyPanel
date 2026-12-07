@@ -2313,6 +2313,32 @@ else
   ok "upgrade 手动回滚提示解耦为 ;，重建不依赖重置成功"
 fi
 
+# ── 本轮审计修复回归：路径遍历子串误伤全仓库清除 + backtrace 泄露 ──
+grep -Fq '导致用户在站点里建了这类目录后文件管理器直接拒绝访问' "$ROOT/data/kangle/nodewww/webftp/framework/api/filemanager.api.php" \
+  && ok "filemanager assertNotDenied 按段判定 ..（不误伤 ..x 目录）" \
+  || bad "filemanager assertNotDenied 仍用 strpos 子串匹配 ..，误伤合法目录"
+grep -Fq 'basename() 已把 $name 折叠为单段' "$ROOT/data/kangle/nodewww/webftp/framework/api/filemanager.api.php" \
+  && ok "filemanager safeName 不再用 strpos 误伤 ..x 文件名" \
+  || bad "filemanager safeName 仍用 strpos 子串匹配 .."
+grep -Fq '导致整条路径参数被丢弃' "$ROOT/data/kangle/nodewww/webftp/framework/runtime.php" \
+  && ok "runtime dir/path 过滤按段拒绝 ..（不误伤 ..x）" \
+  || bad "runtime dir/path 仍用 strpos 子串匹配 ..，整条路径被丢弃"
+grep -Fq '改记错误日志，不再向客户端回显' "$ROOT/data/kangle/nodewww/webftp/framework/runtime.php" \
+  && ok "runtime BaseCall 不再用 debug_print_backtrace 泄露调用栈" \
+  || bad "runtime 仍用 debug_print_backtrace 向响应输出绝对路径栈"
+grep -Fq '导致证书文件 mtime 取不到' "$ROOT/data/kangle/nodewww/webftp/framework/api/certtask.api.php" \
+  && ok "certtask certFileMtime 按段拒绝 ..（不误伤 ..x 证书文件）" \
+  || bad "certtask certFileMtime 仍用 strpos 子串匹配 .."
+grep -Fq 'basename() 已折叠为单段，精确匹配' "$ROOT/data/kangle/nodewww/webftp/framework/api/cdnPrimary.api.php" \
+  && ok "cdnPrimary read_file_b64 不再用 strpos 误伤 ..x 文件名" \
+  || bad "cdnPrimary read_file_b64 仍用 strpos 子串匹配 .."
+grep -Fq '下方扩展名白名单已限定单段文件名' "$ROOT/data/kangle/nodewww/webftp/framework/api/cdnSlave.api.php" \
+  && ok "cdnSlave safe_filename 不再用 strpos 误伤 a..b.xml" \
+  || bad "cdnSlave safe_filename 仍用 strpos 子串匹配 .."
+grep -Fq '导致用户无法设置含两个点的合法 ftp 子目录' "$ROOT/data/kangle/nodewww/webftp/vhost/control/index.ctl.php" \
+  && ok "index.ctl ftp 子目录按段拒绝 ..（不误伤 .../..x）" \
+  || bad "index.ctl ftp 仍用 strstr 子串匹配 ..，误伤合法目录名"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

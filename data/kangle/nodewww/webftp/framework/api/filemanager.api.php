@@ -311,7 +311,9 @@ class FilemanagerApi extends API
 	{
 		$check = $abs;
 
-		if (strpos($check, '..') !== false) {
+		// 按路径段精确判定 '..'：strpos 子串匹配会误伤 .../..x 等合法目录名，
+		// 导致用户在站点里建了这类目录后文件管理器直接拒绝访问。
+		if (in_array('..', preg_split('#[\\\\/]+#', $check), true)) {
 			return false;
 		}
 
@@ -435,9 +437,8 @@ class FilemanagerApi extends API
 			return '';
 		}
 
-		if (strpos($name, '..') !== false) {
-			return '';
-		}
+		// 注意：basename() 已把 $name 折叠为单段，上面精确匹配 '..' 即可拦住穿越；
+		// 不再用 strpos 子串匹配，否则 .../..x/a..b 等合法文件名会被误伤。
 
 		return $name;
 	}

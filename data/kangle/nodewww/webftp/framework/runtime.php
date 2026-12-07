@@ -117,7 +117,9 @@ function filterParam($param, $type = 'param')
 			return '';
 		}
 
-		if (strpos($param, '..') !== false) {
+		// 按路径段精确拒绝 '..'：strpos 子串匹配会误伤含 '..' 的合法目录名
+		// （如 ..x/a..b），导致整条路径参数被丢弃。
+		if (in_array('..', preg_split('#[\\\\/]+#', $param), true)) {
 			return '';
 		}
 
@@ -459,7 +461,11 @@ function BaseCall($module, $className, $method, $args, $mul_mod = false, $is_sta
 
 	if (method_exists($object, $method)) {
 		if ($args && !is_array($args)) {
-			debug_print_backtrace();
+			// 编程错误：apicall/daocall 传了非数组参数。原 debug_print_backtrace()
+			// 会把调用栈（含绝对路径、文件、参数）直接输出到 HTTP 响应，即使
+			// display_errors=Off 也拦不住（直接写输出流），泄露服务器目录结构；
+			// 改记错误日志，不再向客户端回显。
+			error_log('BaseCall: non-array args for ' . $module . '/' . $className . '::' . $method);
 		}
 
 		$result = call_user_func_array(array($object, $method), $args == null ? array() : $args);

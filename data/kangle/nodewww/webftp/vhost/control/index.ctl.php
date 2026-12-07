@@ -367,7 +367,9 @@ class IndexControl extends Control
 		$user = $_SESSION['user'][$vhost];
 		$ftp_subdir = $_REQUEST['ftp_subdir'];
 
-		if (strstr($ftp_subdir, '..')) {
+		// 按路径段精确拒绝 '..'：strstr 子串匹配会误伤 .../..x 等合法目录名，
+		// 导致用户无法设置含两个点的合法 ftp 子目录。
+		if (in_array('..', preg_split('#[\\\\/]+#', strval($ftp_subdir)), true)) {
 			exit('ftp目录设置错误');
 		}
 

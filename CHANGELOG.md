@@ -12,6 +12,27 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
+- `data/kangle/nodewww/webftp/framework/runtime.php`：`filterParam` 的 `dir`/`path`
+  过滤用 `strpos($param,'..')` 子串匹配，含 `..x`/`a..b` 等合法目录名的整条路径
+  参数会被丢弃；改为按路径段精确匹配 `..`。同文件 `BaseCall()` 在参数非数组时
+  调用 `debug_print_backtrace()`，会把含绝对路径的调用栈直接输出到 HTTP 响应
+  （`display_errors=Off` 也拦不住）；改为 `error_log` 记日志，不再向客户端回显。
+- `data/kangle/nodewww/webftp/framework/api/filemanager.api.php`：`assertNotDenied()`
+  对绝对路径用 `strpos '..'` 子串匹配，站点内 `..x`/`...` 等合法目录会被拒绝
+  访问；`safeName()` 在 `basename()` 后仍用 `strpos '..'` 误伤 `..x`/`a..b` 合法
+  文件名（精确匹配 `..` 已足以拦穿越）；均改为按段精确判定或移除多余子串校验。
+- `data/kangle/nodewww/webftp/framework/api/certtask.api.php`：`certFileMtime()`
+  用 `strpos($file,'..')` 子串匹配拒绝证书文件路径，误伤 `..x` 等合法证书文件名
+  导致 mtime 取不到；改为按路径段精确匹配 `..`。
+- `data/kangle/nodewww/webftp/framework/api/cdnPrimary.api.php`：`read_file_b64()`
+  在 `basename()` 后仍用 `strpos '..'` 子串匹配，误伤 `..x`/`a..b.xml` 合法文件名；
+  精确匹配 `..` 已足够，移除多余子串校验。
+- `data/kangle/nodewww/webftp/framework/api/cdnSlave.api.php`：`safe_filename()`
+  用 `strpos '..'` 子串匹配，误伤 `a..b.xml` 等合法证书文件名（扩展名白名单已
+  限定单段，`..` 本身无后缀不会通过）；移除多余子串校验。
+- `data/kangle/nodewww/webftp/vhost/control/index.ctl.php`：`ftp()` 用
+  `strstr($ftp_subdir,'..')` 子串匹配拒绝 ftp 子目录，误伤 `...`/`..x` 等合法
+  目录名；改为按路径段精确匹配 `..`。
 - `data/kangle/nodewww/webftp/framework/lib/webftp.lib.php`：`splitdir()` 用
   `strstr($dir, '..')` 子串匹配判定“返回上一层”，合法目录名 `...`/`..x`/`a..b`
   会被误弹一层，导致路径算错、删除操作作用到错误目录；改为整段精确匹配

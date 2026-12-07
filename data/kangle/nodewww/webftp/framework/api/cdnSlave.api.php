@@ -395,7 +395,9 @@ class CdnSlaveAPI extends API
 	/** CDN 目录内的文件名：单段 + 扩展名白名单 */
 	private function safe_filename($filename)
 	{
-		if (strlen($filename) > 128 || strpos($filename, '..') !== false
+		// 下方扩展名白名单已限定单段文件名，'..' 本身无后缀不会通过；不再用 strpos
+		// 子串匹配，否则 a..b.xml 等合法证书文件名会被误伤。
+		if (strlen($filename) > 128
 			|| strpos($filename, '/') !== false || strpos($filename, '\\') !== false
 			|| strpos($filename, "\0") !== false) {
 			return false;

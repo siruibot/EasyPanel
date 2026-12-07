@@ -414,7 +414,9 @@ class CerttaskAPI extends API
 	{
 		$file = trim(strval($file));
 
-		if ($docRoot === '' || $file === '' || strpos($file, '..') !== false) {
+		// 按路径段精确拒绝 '..'：strpos 子串匹配会误伤 ..x/a..b 等合法文件名，
+		// 导致证书文件 mtime 取不到。
+		if ($docRoot === '' || $file === '' || in_array('..', preg_split('#[\\\\/]+#', $file), true)) {
 			return 0;
 		}
 
