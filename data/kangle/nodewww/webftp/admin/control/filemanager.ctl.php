@@ -61,7 +61,15 @@ class FilemanagerControl extends Control
 		$this->require_post();
 		$dir = ep_request_str('dir', '/');
 		$name = ep_request_str('name');
+
+		/* content[] 这类数组若被当成空串写入，会把原文件直接清空。
+		 * 只接受字符串正文，其余按参数错误拒绝。 */
 		$content = isset($_REQUEST['content']) ? $_REQUEST['content'] : '';
+
+		if (!is_string($content)) {
+			exit(json_encode(array('success' => false, 'msg' => '文件内容格式非法')));
+		}
+
 		$r = apicall('filemanager', 'writeFile', array($dir, $name, $content));
 		exit(json_encode($r));
 	}

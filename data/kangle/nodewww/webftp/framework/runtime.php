@@ -115,9 +115,10 @@ function ep_normalize_request_arrays()
 	 *   fields —— DNS 凭据表单（admin/control/acmessl.ctl.php）
 	 *   name   —— 系统设置页每个配置项一个 `name[]`（admin/view/default/setting/show.html）
 	 *   names  —— 后台文件管理批量删除/压缩（admin/view/default/filemanager/utils.js）
+	 *   content —— 在线编辑正文（读取方均先做 is_string 校验，数组不能被归空以免误清空文件）
 	 * 其余键保留「数组归一为空串」的兜底，避免任意 `?x[]=y` 把字符串函数打崩。
 	 * 读取这些键的标量入口必须走 ep_request_str()（数组会自动退化为默认值）。 */
-	$allow = array('files' => true, 'fields' => true, 'name' => true, 'names' => true);
+	$allow = array('files' => true, 'fields' => true, 'name' => true, 'names' => true, 'content' => true);
 
 	foreach (array('_GET', '_POST', '_REQUEST', '_COOKIE') as $name) {
 		if (!isset($GLOBALS[$name]) || !is_array($GLOBALS[$name])) {

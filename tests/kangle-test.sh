@@ -1021,9 +1021,9 @@ grep -Fq './auto-update.sh --remove-schedule' "$ROOT/install.sh" \
 
 # ── PHP 8 数组参数兜底 + 自动更新默认关闭 ──
 grep -Fq 'function ep_normalize_request_arrays' "$ROOT/data/kangle/nodewww/webftp/framework/runtime.php" \
-  && grep -Fq "array('files' => true, 'fields' => true, 'name' => true, 'names' => true)" "$ROOT/data/kangle/nodewww/webftp/framework/runtime.php" \
+  && grep -Fq "array('files' => true, 'fields' => true, 'name' => true, 'names' => true, 'content' => true)" "$ROOT/data/kangle/nodewww/webftp/framework/runtime.php" \
   && grep -Fq 'ep_normalize_request_arrays();' "$ROOT/data/kangle/nodewww/webftp/framework/runtime.php" \
-  && ok "PHP 8 数组参数在入口归一（保留 files/fields/name/names，消除 TypeError 500）" \
+  && ok "PHP 8 数组参数在入口归一（保留 files/fields/name/names/content，消除 TypeError 500）" \
   || bad "缺 PHP 8 数组参数入口兜底"
 # 合法多值表单（name[] / names[]）不能被数组归一清空，否则设置页与批量删除/压缩失效
 has data/kangle/nodewww/webftp/admin/control/health.ctl.php "ep_request_str('name'" \
@@ -1716,6 +1716,14 @@ grep -Fq 'PHP 缺少 simplexml 扩展，跳过 config.xml 校验' "$ROOT/kangle/
 grep -Fq '$ret !== $expect' "$ROOT/data/kangle/nodewww/webftp/framework/api/filemanager.api.php" \
   && ok "文件编辑器校验写入字节数，磁盘满短写不再报已保存" \
   || bad "writeFile 仍只判 false，截断文件会被当作保存成功"
+
+grep -Fq '文件内容格式非法' "$ROOT/data/kangle/nodewww/webftp/admin/control/filemanager.ctl.php" \
+  && ok "后台在线编辑拒绝数组型 content，避免清空原文件" \
+  || bad "后台 writeFile 仍把数组 content 当空串写入"
+
+grep -Fq '批量删除只接受非空字符串元素' "$ROOT/data/kangle/nodewww/webftp/framework/api/filemanager.api.php" \
+  && ok "批量删除过滤嵌套数组元素" \
+  || bad "batchDelete 仍可能把数组元素拼成 Array 路径"
 
 grep -Fq '引导脚本写入不完整' "$ROOT/data/kangle/nodewww/webftp/framework/api/certtask.api.php" \
   && ok "证书分发引导脚本短写被识别为失败" \

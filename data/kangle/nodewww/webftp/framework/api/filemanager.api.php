@@ -1091,14 +1091,29 @@ class FilemanagerApi extends API
 	 */
 	public function batchDelete($dir, $names)
 	{
-		if (!is_array($names) || empty($names)) {
+		if (!is_array($names)) {
+			return $this->fail('没有选择任何文件');
+		}
+
+		/* names[] 可被构造为嵌套数组（如 names[0][]=x）：元素参与路径拼接时
+		 * 会被 PHP 转成字符串 "Array"，从而误命中名为 Array 的真实文件。
+		 * 批量删除只接受非空字符串元素。 */
+		$list = array();
+
+		foreach ($names as $name) {
+			if (is_string($name) && $name !== '') {
+				$list[] = $name;
+			}
+		}
+
+		if (empty($list)) {
 			return $this->fail('没有选择任何文件');
 		}
 
 		$count = 0;
 		$failed = array();
 
-		foreach ($names as $name) {
+		foreach ($list as $name) {
 			$r = $this->delete($dir, $name);
 
 			if (is_array($r) && !empty($r['success'])) {

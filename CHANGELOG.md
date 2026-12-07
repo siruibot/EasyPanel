@@ -104,6 +104,10 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- 后台文件管理在线编辑读取 `content` 时未校验类型：构造 `content[]=x` 后原实现会把它
+  当成空串写入，直接把正在编辑的文件清空。现仅接受字符串正文，数组按参数错误拒绝。
+  同一原因下批量删除的 `names[]` 可含嵌套数组，元素被转成 `"Array"` 后可能误删同名
+  文件/目录；现只接受非空字符串元素。
 - ACME 首页直接 `count(apicall('dnsapi','listCredentials'))`：凭据表查询失败返回
   `false` 时 PHP 8 `count(false)` 抛 `TypeError`，证书管理页整页 500。现判 `is_array`
   后降级为 0。
