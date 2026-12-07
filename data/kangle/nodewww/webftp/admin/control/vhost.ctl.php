@@ -102,6 +102,7 @@ class VhostControl extends Control
 	 */
 	public function delExpireDomain()
 	{
+		$this->require_post();
 		$vhosts = daocall('vhostinfo', 'selectExpireDomain', array('vhost', 'name'));
 
 		$deleted = 0;
@@ -134,6 +135,7 @@ class VhostControl extends Control
 	 */
 	public function del()
 	{
+		$this->require_post();
 		$vhost = trim((isset($_REQUEST['name']) && is_scalar($_REQUEST['name'])) ? strval($_REQUEST['name']) : '');
 		$json['code'] = 400;
 
@@ -160,6 +162,7 @@ class VhostControl extends Control
 	 */
 	public function setStatus()
 	{
+		$this->require_post();
 		$vhost = trim((isset($_REQUEST['name']) && is_scalar($_REQUEST['name'])) ? strval($_REQUEST['name']) : '');
 		$json['code'] = 400;
 
@@ -187,6 +190,7 @@ class VhostControl extends Control
 	 */
 	public function resync()
 	{
+		$this->require_post();
 		$vhost = trim((isset($_REQUEST['name']) && is_scalar($_REQUEST['name'])) ? strval($_REQUEST['name']) : '');
 		$json['code'] = 400;
 
@@ -207,6 +211,7 @@ class VhostControl extends Control
 	 */
 	public function randPassword()
 	{
+		$this->require_post();
 		$vhost = $_REQUEST['name'];
 		$passwd = getRandPasswd();
 		$node = daocall('vhost', 'getVhost', array($vhost));
@@ -225,6 +230,7 @@ class VhostControl extends Control
 	 */
 	public function randDbPassword()
 	{
+		$this->require_post();
 		$vhost = $_REQUEST['name'];
 		$node = daocall('vhost', 'getVhost', array(
 	$vhost,

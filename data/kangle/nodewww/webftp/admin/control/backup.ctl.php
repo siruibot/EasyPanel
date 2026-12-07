@@ -4,6 +4,7 @@ class BackupControl extends control
 {
 	public function resetTime()
 	{
+		$this->require_post();
 		// 原实现忽略写入结果仍重新渲染表单：数据库异常时备份计时未清零，
 		// 定时备份会认为本轮已执行而跳过，用户以为重置成功。
 		if (!daocall('setting', 'add', array('last_all_time', 0))
@@ -213,6 +214,7 @@ class BackupControl extends control
 
 	public function backupNow()
 	{
+		$this->require_post();
 		$cmd = apicall('process', 'get_easypanel_shell');
 		$cmd .= ' backup all';
 

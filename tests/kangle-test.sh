@@ -2398,7 +2398,7 @@ grep -Fq 'protected function require_post()' "$ROOT/data/kangle/nodewww/webftp/f
   && [ "$(grep -c '\$this->require_post();' "$WAPP")" -ge 5 ] \
   && ok "程序安装/卸载/完成写操作强制 POST（GET 不再能改状态）" \
   || bad "程序管理写操作仍可经 GET 触发（CSRF）"
-grep -Fq 'function epPost' "$ROOT/data/kangle/nodewww/webftp/vhost/view/default/common/head.html" \
+grep -Fq 'function epPost' "$ROOT/data/kangle/nodewww/webftp/style/public.js" \
   && grep -Fq "epPost('?c=webapp&a=uninstall" "$ROOT/data/kangle/nodewww/webftp/vhost/view/default/webapp/show.html" \
   && grep -Fq "epPost('?c=webapp&a=install&step=1" "$ROOT/data/kangle/nodewww/webftp/vhost/view/default/webapp/show.html" \
   && ok "程序卸载/重新安装入口改用 POST 表单（epPost）" || bad "程序管理入口仍是 GET 链接"
@@ -2436,6 +2436,27 @@ grep -Fq 'epPost("?c=ssi&a=del' "$VDIR/ssi.html" \
   && grep -Fq "epPost('?c=banip&a=switchIp" "$VDIR/cdn/addFrom.html" \
   && ok "SSI 删除 / 错误页删除 / 禁 IP 开关与删除改用 POST 表单" \
   || bad "仍有删除/开关入口走 GET"
+
+# ── 管理端 GET 写操作收敛 + 会话 SameSite=Strict ──
+ADMINCTL="$ROOT/data/kangle/nodewww/webftp/admin/control"
+grep -Fq "'samesite' => 'Strict'" "$ROOT/data/kangle/nodewww/webftp/framework/runtime.php" \
+  && ok "会话 Cookie SameSite=Strict（跨站 GET 不再携带会话，系统级封堵 GET 型 CSRF）" \
+  || bad "会话 Cookie 未设为 Strict"
+GUARD_N=$(grep -h 'require_post();' "$ADMINCTL"/*.ctl.php | wc -l)
+[ "$GUARD_N" -ge 29 ] \
+  && ok "管理端近 30 处写操作强制 POST（删除/重置/备份/开关/改密等）" \
+  || bad "管理端写操作 POST 守卫不足（当前 $GUARD_N）"
+ASCRIPT="$ROOT/data/kangle/nodewww/webftp/admin/view/default/scripts"
+[ "$(grep -B1 'a=setStatus' "$ASCRIPT/vhost.js" | grep -c "'get'")" -eq 0 ] \
+  && [ "$(grep -B1 'a=domainDel' "$ASCRIPT/dnsdomain.js" | grep -c "'get'")" -eq 0 ] \
+  && [ "$(grep -B1 'a=serverDel' "$ASCRIPT/server.js" | grep -c "'get'")" -eq 0 ] \
+  && ok "管理端 AJAX 写操作（改状态/DNS 删除/删服务器）改用 POST" \
+  || bad "仍有管理端 AJAX 写操作使用 GET"
+AVDIR="$ROOT/data/kangle/nodewww/webftp/admin/view/default"
+grep -Fq "epPost(\"?c=vhost&a=delExpireDomain\")" "$AVDIR/virtualhost/virtualhost.html" \
+  && grep -Fq "epPost('?c=access&a=delip" "$AVDIR/access/ip.html" \
+  && grep -Fq "epPost('?c=hostcdn&a=delHostcdn" "$AVDIR/hostcdn/hostcdn.html" \
+  && ok "管理端删除/清理入口改用 POST 表单（epPost）" || bad "管理端仍有删除入口走 GET"
 
 # ── 3313 端口注释与实际组件一致（phpMyAdmin 仍在 full 模式运行）────
 # 取证：config.xml 监听 3313、dbadmin/mysql 内置 PMA、admin 链接 :3313、

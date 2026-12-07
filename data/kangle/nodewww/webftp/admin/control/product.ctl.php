@@ -149,6 +149,7 @@ class ProductControl extends Control
 	 */
 	public function addExpireTime()
 	{
+		$this->require_post();
 		needRole('admin');
 		$user = getRole('admin');
 		$product_type = $_REQUEST['product_type'] ? $_REQUEST['product_type'] : 'vhost';

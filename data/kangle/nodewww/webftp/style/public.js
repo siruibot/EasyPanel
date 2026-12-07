@@ -8,6 +8,18 @@ function show_sync()
 	return;
 }
 
+/* 以 POST 提交到指定 URL：把「删除 / 重置 / 开关」这类 GET 写操作改为 POST，
+   携带 CSRF token（csrf.js 的 submit 捕获会注入 _csrf）。仅点击时调用，body 已存在。 */
+function epPost(url)
+{
+	var f = document.createElement('form');
+	f.method = 'POST';
+	f.action = url;
+	f.style.display = 'none';
+	document.body.appendChild(f);
+	f.submit();
+}
+
 function functoin_checkon(url,data)
 {
 	if (confirm("确认要执行操作?") !== true) {

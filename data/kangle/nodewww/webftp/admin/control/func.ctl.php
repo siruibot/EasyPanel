@@ -61,6 +61,7 @@ class FuncControl extends control
 	 */
 	public function changeLoghandle()
 	{
+		$this->require_post();
 		$log = intval($_REQUEST['log_handle']);
 		$where_arr['log_handle'] = $log == 1 ? 0 : 1;
 		$arr['log_handle'] = $log;
@@ -75,6 +76,7 @@ class FuncControl extends control
 
 	public function changeFtp()
 	{
+		$this->require_post();
 		$ftp = intval($_REQUEST['ftp']);
 		$where_arr = [];
 		$arr['ftp'] = $ftp;
@@ -103,6 +105,7 @@ class FuncControl extends control
 
 	public function changeFtpusl()
 	{
+		$this->require_post();
 		$ftp_usl = intval($_REQUEST['ftp_usl']);
 		$arr['ftp_usl'] = $ftp_usl;
 		$where_arr = null;
@@ -117,6 +120,7 @@ class FuncControl extends control
 
 	public function changeFtpdsl()
 	{
+		$this->require_post();
 		$ftp_dsl = intval($_REQUEST['ftp_dsl']);
 		$arr['ftp_dsl'] = $ftp_dsl;
 		$where_arr = null;
@@ -131,6 +135,7 @@ class FuncControl extends control
 
 	public function changeHtaccess()
 	{
+		$this->require_post();
 		$htaccess = intval($_REQUEST['htaccess']) == 1 ? '.htaccess' : null;
 		$arr['htaccess'] = $htaccess;
 		$where_arr = null;

@@ -30,16 +30,6 @@
 <script src="/style/lucide.min.js?v={{$ep_asset_ver}}" defer></script>
 {{/if}}
 <script>
-/* 以 POST 提交到指定 URL：用于把「卸载 / 重新安装」等 GET 写操作改为 POST 携带 CSRF
-   token（csrf.js 的 submit 捕获会自动注入 _csrf）。仅点击时调用，此时 body 已存在。 */
-function epPost(url){
-  var f=document.createElement('form');
-  f.method='POST';
-  f.action=url;
-  f.style.display='none';
-  document.body.appendChild(f);
-  f.submit();
-}
 document.addEventListener('DOMContentLoaded', function(){
   if(typeof lucide !== 'undefined') lucide.createIcons();
   var sidebar = document.getElementById('epSidebar');

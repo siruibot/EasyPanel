@@ -12,7 +12,7 @@ function domain_del(domain)
 	dlog.content('');
 	var isclose = false;
 	$.ajax({
-		type:'get',
+		type:'post',
 		url: '?c=dnsdomain&a=domainDel',
 		data:'domain=' + domain,
 		dataType:'json',
@@ -134,7 +134,7 @@ function domain_add()
 	var dlog = art.dialog({id:'id22', icon: 'face-smile',left:'50%',top:'20%'});
 	//dlog.content('');
 	$.ajax({
-		type:'get',
+		type:'post',
 		url: '?c=dnsdomain&a=domainAdd',
 		data:data,
 		dataType:'json',

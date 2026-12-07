@@ -939,6 +939,7 @@ class AcmesslControl extends control
 	 */
 	public function remove()
 	{
+		$this->require_post();
 		$domain = trim((isset($_REQUEST['domain']) && is_scalar($_REQUEST['domain'])) ? strval($_REQUEST['domain']) : '');
 		if (empty($domain) || !$this->checkDomainInput($domain)) {
 			$this->failOut('参数错误');

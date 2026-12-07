@@ -52,6 +52,7 @@ class AccessControl extends Control
 
 	public function emptyFilter()
 	{
+		$this->require_post();
 		// 清空关键字失败时原实现仍删除访问链并跳转，用户以为已清空，但旧关键字
 		// 仍在库中，下次编辑会重建过滤链；delData 返回 0 表示本来就没有记录，不算失败。
 		if (daocall('filter', 'clear') === false) {
@@ -74,6 +75,7 @@ class AccessControl extends Control
 
 	public function startFilter()
 	{
+		$this->require_post();
 		$access = new Access(null, 'response');
 		$chain = $access->findChain(BEGIN, DENY_FILTER_TABLE);
 		$status = intval($_REQUEST['status']);
@@ -303,6 +305,7 @@ class AccessControl extends Control
 
 	public function delip()
 	{
+		$this->require_post();
 		$access = new Access();
 		$id = intval($_REQUEST['id']);
 

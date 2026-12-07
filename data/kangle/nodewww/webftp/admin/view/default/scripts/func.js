@@ -61,7 +61,7 @@ function change_ftpusl(val)
 {
 	if (val != '') {
 		$.ajax({
-			type:'get',
+			type:'post',
 			url :'?c=func&a=changeFtpusl',
 			data:'ftp_usl=' + val,
 			dataType:'json',
@@ -95,7 +95,7 @@ function change_ftpdsl(val)
 	//close_piao('msg');
 	if (val != '') {
 		$.ajax({
-			type:'get',
+			type:'post',
 			url :'?c=func&a=changeFtpdsl',
 			data:'ftp_dsl=' + val,
 			dataType:'json',
@@ -128,7 +128,7 @@ function change_htaccess(val)
 		return;
 	}
 	$.ajax({
-		type : 'get',
+		type : 'post',
 		url : '?c=func&a=changeHtaccess',
 		data : 'htaccess=' + val,
 		dataType : 'json',
@@ -164,7 +164,7 @@ function change_ftpconnect(val)
 {
 	if (val != '') {
 		$.ajax({
-			type:'get',
+			type:'post',
 			url :'?c=func&a=changeFtpconnect',
 			data:'ftp_connect=' + val,
 			dataType:'json',
@@ -212,7 +212,7 @@ function change_ftp(val)
 		return;
 	}
 	$.ajax({
-		type : 'get',
+		type : 'post',
 		url : '?c=func&a=changeFtp',
 		data : 'ftp=' + val,
 		dataType : 'json',
@@ -242,7 +242,7 @@ function change_loghanle(val) {
 		return;
 	}
 	$.ajax({
-		type : 'get',
+		type : 'post',
 		url : '?c=func&a=changeLoghandle',
 		data : 'log_handle=' + val,
 		dataType : 'json',

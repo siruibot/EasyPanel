@@ -16,6 +16,7 @@ class ResponseControl extends control
 
 	public function addGzip()
 	{
+		$this->require_post();
 		$val = $gzip = $_REQUEST['gzip'] ? $_REQUEST['gzip'] : false;
 
 		if ($gzip == false) {
@@ -43,6 +44,7 @@ class ResponseControl extends control
 
 	public function delGzip()
 	{
+		$this->require_post();
 		$access = new Access(null, 'response');
 
 		if (!$access->delChainByName('BEGIN', GZIPNAME)) {

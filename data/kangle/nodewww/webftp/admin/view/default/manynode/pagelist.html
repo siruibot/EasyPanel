@@ -63,7 +63,7 @@
                     <button type="submit" class="btn btn-sm btn-danger"><i data-lucide="trash"></i> 删除</button>
                   </form>
                   <a href="?c=manynode&a=addFrom&name={{$row.name}}" class="btn btn-sm"><i data-lucide="edit"></i> 修改</a>
-                  <a href="?c=manynode&a=sync&name={{$row.name}}" class="btn btn-sm"><i data-lucide="refresh-cw"></i> 同步</a>
+                  <a href="javascript:epPost('?c=manynode&a=sync&name={{$row.name}}')" class="btn btn-sm"><i data-lucide="refresh-cw"></i> 同步</a>
                 </div>
               </td>
               <td>{{$row.name}}</td>

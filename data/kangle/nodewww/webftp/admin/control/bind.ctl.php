@@ -12,6 +12,7 @@ class BindControl extends Control
 
 	public function bindInit()
 	{
+		$this->require_post();
 		$bind_dir = $this->bind_dir;
 
 		if (!file_exists($bind_dir . 'sbin/named')) {
@@ -69,6 +70,7 @@ class BindControl extends Control
 
 	public function init()
 	{
+		$this->require_post();
 		$bind_dir = $this->bind_dir;
 
 		if (!file_exists($bind_dir . 'sbin/named')) {

@@ -32,7 +32,7 @@
           <tr>
             <td style="width:200px;">{{$row.ip}}</td>
             <td style="width:200px;">{{if $row.expire==0}}永久{{else}}{{ceil(($row.expire-time())/60)}}分钟{{/if}}</td>
-            <td><a href="?c=access&a=delip&id={{$row.id}}">删除</a></td>
+            <td><a href="javascript:epPost('?c=access&a=delip&id={{$row.id}}')">删除</a></td>
           </tr>
           {{foreachelse}}
           <tr><td colspan="3">

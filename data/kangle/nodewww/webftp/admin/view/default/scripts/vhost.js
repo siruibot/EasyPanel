@@ -3,7 +3,7 @@ function ajaxSync(name) {
 	var dlog = art.dialog({id:'id22',icon: 'face-smile',left:'50%',top:'20%'});
 	dlog.content("请等待,正在执行中...<br>如果该空间数据量大，则有可能会超过php执行时间而失败");
 	$.ajax({
-		type : 'get',
+		type : 'post',
 		url : '?c=vhost&a=resync',
 		data : 'name=' + name,
 		dataType : 'json',
@@ -30,7 +30,7 @@ function change_checked_status(status) {
 							return;
 						}
 						$.ajax({
-							type : 'get',
+							type : 'post',
 							url : '?c=vhost&a=setStatus',
 							data : 'name=' + name + '&status=' + status,
 							dataType : 'json',
@@ -73,7 +73,7 @@ function del_checked() {
 							return;
 						}
 						$.ajax({
-							type : 'get',
+							type : 'post',
 							url : '?c=vhost&a=del',
 							data : 'name=' + name,
 							dataType : 'json',
@@ -129,13 +129,13 @@ function changePw(name) {
 	var r = confirm("确定要重设密码吗?");
 	if (r == false)
 		return;
-	$.get("?c=vhost&a=randPassword&name=" + name, function(data) {
+	$.post("?c=vhost&a=randPassword&name=" + name, function(data) {
 		$("#result").html(data);
 	});
 }
 function setStatus(name, status) {
 	$.ajax({
-		type : 'get',
+		type : 'post',
 		url : '?c=vhost&a=setStatus',
 		data : 'name=' + name + '&status=' + status,
 		dataType : 'json',
@@ -153,7 +153,7 @@ function addMonth(name) {
 		return;
 	}
 	var dlog = art.dialog({id:'id22',icon: 'face-smile',left:'50%',top:'20%',show:false});
-	$.get("?c=product&a=addExpireTime&name=" + name + "&month=" + r, function(
+	$.post("?c=product&a=addExpireTime&name=" + name + "&month=" + r, function(
 			data) {
 		dlog.show(true);
 		dlog.content(data);

@@ -31,6 +31,16 @@
   改为服务端 `require_post()` 强制 POST，前端入口改用 `epPost()` 表单提交（csrf.js 自动注入
   `_csrf`）；`ajaxInstall` 的原生 XHR 改为 POST 并手动携带 `X-CSRF-Token`（原生 XHR 不被
   `$.ajaxPrefilter` 覆盖）。`install` step=0 仅渲染域名选择表单，仍允许 GET。
+- `data/kangle/nodewww/webftp/framework/runtime.php`（会话 Cookie）、`framework/control.php`、
+  `admin/control/{backup,access,vhost,hostcdn,vhostproduct,product,acmessl,manynode,response,servers,dnsdomain,func,bind}.ctl.php`、
+  `admin/view/default/{scripts/func.js,scripts/vhost.js,scripts/server.js,scripts/dnsdomain.js}` 及
+  `backup/index.html`、`filter/filter.html`、`virtualhost/virtualhost.html`、`hostcdn/hostcdn.html`、
+  `response/gzip.html`、`vhostproduct/*.html`、`acmessl/list.html`、`access/ip.html`、`manynode/pagelist.html`：
+  管理端同类 GET 写操作（删除空间/产品/主机、清空过滤、重置备份时间、立即备份、禁 IP、重设密码、
+  发证/删证、同步节点、全局开关等）原可用 GET 触发。会话 Cookie 由 `SameSite=Lax` 提升为
+  `Strict`——跨站 GET（含 `<a>`/`location` 顶层跳转）不再携带会话，从系统层封堵该 CSRF 类别；
+  同时把近 30 个写操作改为 `require_post()` 强制 POST，前端 AJAX 改 `type:'post'`、链接改
+  `epPost()`（`epPost` 下沉到公共 `style/public.js`，管理端/用户端共用），形成纵深防御。
 - `data/kangle/nodewww/webftp/framework/control.php`、`vhost/control/{ssi,response,phpset,info,index,banip}.ctl.php`、
   `vhost/view/default/{ssi.html,response/gzip.html,phpset.html,kfinfo.html,info/showErrorPage.html,cdn/addFrom.html}`：
   同类「GET 型 CSRF」的剩余入口——SSI 规则删除、自定义错误页删除、Gzip 开关、PHP 环境重置、

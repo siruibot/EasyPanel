@@ -60,6 +60,7 @@ class HostcdnControl extends control
 
 	public function delHostcdn()
 	{
+		$this->require_post();
 		$access = new Access();
 		$id = $_REQUEST['id'];
 

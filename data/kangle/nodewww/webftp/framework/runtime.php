@@ -1875,7 +1875,8 @@ if (!is_dir($__ep_session_dir)) {
 session_save_path($__ep_session_dir . '/');
 /* T05-M1：会话 Cookie 安全属性。secure 跟随 is_https()（已识别代理的
  * X-Forwarded-Proto / X-Client-Scheme）HTTPS 终止于反向代理时也能正确标记；
- * httponly 阻断 JS 读取；samesite=Lax 缓解 CSRF。必须在 session_start 之前设置。 */
+ * httponly 阻断 JS 读取；samesite=Strict 阻断跨站 GET（含 <a>/location 顶层跳转）
+ * 携带会话 Cookie，从根上封堵「GET 写操作」型 CSRF。必须在 session_start 之前设置。 */
 /* 会话固定（session fixation）防护：use_strict_mode=1 拒绝未经服务端初始化的
  * session id，攻击者无法预置一个已知 id 诱导管理员登录后复用同一会话。 */
 @ini_set('session.use_strict_mode', '1');
@@ -1896,7 +1897,7 @@ session_set_cookie_params(array(
 	'domain' => '',
 	'secure' => is_https(),
 	'httponly' => true,
-	'samesite' => 'Lax'
+	'samesite' => 'Strict'
 ));
 session_start();
 

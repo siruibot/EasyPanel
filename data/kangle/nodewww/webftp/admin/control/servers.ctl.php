@@ -4,6 +4,7 @@ class ServersControl extends Control
 {
 	public function serverAdd()
 	{
+		$this->require_post();
 		// trim() 参数加 is_scalar 守卫：PHP 8 下 $_* 可能为数组，trim(array) 抛 TypeError，未定义或数组时降级为空串。
 		$arr['server'] = trim((isset($_REQUEST['server']) && is_scalar($_REQUEST['server'])) ? strval($_REQUEST['server']) : '');
 		$arr['master'] = intval($_REQUEST['master']);
@@ -139,6 +140,7 @@ class ServersControl extends Control
 
 	public function serverDel()
 	{
+		$this->require_post();
 		$server = trim((isset($_REQUEST['server']) && is_scalar($_REQUEST['server'])) ? strval($_REQUEST['server']) : '');
 
 		if ($server == '') {

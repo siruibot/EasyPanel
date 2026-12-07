@@ -24,7 +24,7 @@ function server_add()
 	var dlog = art.dialog({id:'id22',content:'域名服务器', icon: 'face-smile',left:'50%',top:'20%'});
 	dlog.content('');
 	$.ajax({
-		type:'get',
+		type:'post',
 		url:'?c=servers&a=serverAdd',
 		data:'server=' + s + '&ns=' + n ,
 		success:function(msg) {
@@ -107,7 +107,7 @@ function server_del(s)
 	var dlog = art.dialog({id:'id22',content:'域名服务器', icon: 'face-smile',left:'50%',top:'20%'});
 	dlog.content('');
 	$.ajax({
-		type:'get',
+		type:'post',
 		url: '?c=servers&a=serverDel',
 		data:'server=' + s,
 		success:function(msg) {
@@ -192,7 +192,7 @@ function init(step)
 {
 	step = step;
 	$.ajax({
-		type: 'get',
+		type: 'post',
 		url : '?c=bind&a=init',
 		data: 'step=' + step,
 		async: false,
@@ -227,7 +227,7 @@ function server_init2()
 				m.style.display = 'block';
 			}
 			$.ajax({
-				type:'get',
+				type:'post',
 				url :'?c=bind&a=bindInit',
 				data:null,
 				success:function(msg) {

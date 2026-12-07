@@ -9,6 +9,7 @@ class DnsdomainControl extends Control
 
 	public function domainAdd()
 	{
+		$this->require_post();
 		$json['code'] = 400;
 		/* 表单字段为 domain；直接读取未提交的键在 PHP 8 会抛 Undefined array key 警告 */
 		$arr['name'] = isset($_REQUEST['domain']) && is_scalar($_REQUEST['domain'])
@@ -67,6 +68,7 @@ class DnsdomainControl extends Control
 
 	public function domainDel()
 	{
+		$this->require_post();
 		$domain = trim((isset($_REQUEST['domain']) && is_scalar($_REQUEST['domain'])) ? strval($_REQUEST['domain']) : '');
 		$json['code'] = 400;
 

@@ -8,9 +8,9 @@
       <div class="table-toolbar">
         <div class="toolbar-left">
           <div class="btn-group">
-            {{if $name}}<a href='javascript:if(confirm("真的要禁用关键词过滤吗")){window.location="?c=access&a=startFilter&status=0"}'; class="btn btn-sm btn-danger">禁用功能</a>{{else}}
-            <a href='javascript:if(confirm("真的要启用关键词过滤吗")){window.location="?c=access&a=startFilter&status=1"}'; class="btn btn-sm btn-success">启用功能</a>{{/if}}
-            <a href='javascript:if(confirm("真的要清空所有设置吗")){window.location="?c=access&a=emptyFilter"}'; class="btn btn-sm"><i data-lucide="trash"></i> 清空设置</a>
+            {{if $name}}<a href='javascript:if(confirm("真的要禁用关键词过滤吗")){epPost("?c=access&a=startFilter&status=0")}'; class="btn btn-sm btn-danger">禁用功能</a>{{else}}
+            <a href='javascript:if(confirm("真的要启用关键词过滤吗")){epPost("?c=access&a=startFilter&status=1")}'; class="btn btn-sm btn-success">启用功能</a>{{/if}}
+            <a href='javascript:if(confirm("真的要清空所有设置吗")){epPost("?c=access&a=emptyFilter")}'; class="btn btn-sm"><i data-lucide="trash"></i> 清空设置</a>
             <a href="?c=access&a=saveFile" class="btn btn-sm btn-secondary"><i data-lucide="upload"></i> 关键词导出</a>
           </div>
         </div>

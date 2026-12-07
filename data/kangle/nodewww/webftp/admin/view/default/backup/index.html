@@ -41,7 +41,7 @@ function backup_now()
 	var t=confirm("确定现在开始备份?");
 	if (t!=true)return;
 	var url='?c=backup&a=backupNow';
-	$.get(url,function(msg){$("#cmd").html(msg);});
+	$.post(url,function(msg){$("#cmd").html(msg);});
 }
 function hidediv()
 {
@@ -89,7 +89,7 @@ function view_ftp(val)
             <label>上次备份时间</label>
     <div class="controls">
     {{if $setting.backup_last_time>0}}上次备份时间:{{date('Y-m-d H:i:s',$setting.backup_last_time)}}{{/if}}
-    <a href='javascript:if(confirm("确认重置吗？这将导致备份时间重新计算")){ window.location="?c=backup&a=resetTime";}'>重置备份时间</a>
+    <a href='javascript:if(confirm("确认重置吗？这将导致备份时间重新计算")){ epPost("?c=backup&a=resetTime");}'>重置备份时间</a>
   </div>
   </div>
         </div>

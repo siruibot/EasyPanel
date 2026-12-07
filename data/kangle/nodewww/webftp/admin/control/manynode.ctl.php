@@ -92,6 +92,7 @@ class ManynodeControl extends control
 
 	public function sync()
 	{
+		$this->require_post();
 		// 原实现忽略同步结果直接刷新列表：节点不可达或推送失败时页面无任何提示，
 		// 管理员以为配置已同步到辅节点。
 		if (apicall('cdnPrimary', 'sync_node', array($_REQUEST['name'])) === false) {

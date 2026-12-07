@@ -200,6 +200,7 @@ class VhostproductControl extends Control
 
 	public function delProduct()
 	{
+		$this->require_post();
 		$productinfo = daocall('product', 'getProduct', array(intval($_REQUEST['id'])));
 
 		if (!$productinfo) {
