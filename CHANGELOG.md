@@ -81,6 +81,11 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- 恢复流程在 PHP 8 下有两处致命路径：`listFtpDirFile()` / `listLocalDirFile()` 在 FTP
+  连接失败或目录不存在时返回 `false`（`ftp_nlist()` 失败还可能返回 `null`），
+  `restore()` 直接 `count($ftp_dirs)` 会抛 `TypeError` 使恢复进程崩溃；现先判
+  `is_array` 并输出「备份目录不可读」。此外所有站点都设置 `ignore_backup=1` 时
+  收集数组 `$v` 从未初始化，随后 `count($v)` 同样致命；现预先初始化为空数组。
 - 剩余未保护请求读取全量收口：管理端 `vhost`（分页/启停/模拟登录）、`vhostproduct`
   （错误提示/产品 ID）、`manynode`、`product`、`servers`（DNS 诊断/NS）、`migrate`
   （迁移账号/步骤）、`certdeploy`（AJAX）、`sso`（跳转地址）；站点端 `speed`、`cache`、

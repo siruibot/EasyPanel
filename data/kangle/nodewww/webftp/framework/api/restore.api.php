@@ -116,6 +116,15 @@ class RestoreAPI extends API
 
 		echo 'now restore dir=' . $dir . "\n";
 		$ftp_dirs = $this->listFtpDirFile($this->setting['ftp_dir']);
+
+		/* listFtpDirFile()/listLocalDirFile() 在 FTP 连接失败、目录不存在时返回
+		 * false，ftp_nlist() 失败还可能返回 null。PHP 8 下 count(false|null) 是
+		 * TypeError，恢复进程会直接致命退出，用户看不到「备份目录不可读」。 */
+		if (!is_array($ftp_dirs)) {
+			$this->showMsg("backup dir is not readable\n");
+			return false;
+		}
+
 		$count = count($ftp_dirs);
 
 		if ($count <= 0) {
@@ -143,6 +152,14 @@ class RestoreAPI extends API
 			}
 			$this->showMsg("restore etc .........done\n");
 			$vhs = daocall('vhost', 'listVhost', array());
+
+			if (!is_array($vhs)) {
+				$vhs = array();
+			}
+
+			/* 初始化：所有站点都带 ignore_backup=1 时循环一次都不进，
+			 * 原实现随后 count($v) 会因未定义变量在 PHP 8 触发 TypeError。 */
+			$v = array();
 
 			foreach ($vhs as $vh) {
 				if ($vh['ignore_backup'] == 1) {

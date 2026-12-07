@@ -1284,6 +1284,12 @@ grep -Fq 'still failed, skip this site' "$ROOT/data/kangle/nodewww/webftp/framew
 grep -Fq 'restore finished, {$restore_failed} site(s) failed' "$ROOT/data/kangle/nodewww/webftp/framework/api/restore.api.php" \
   && ok "恢复失败在收尾时明确报告数量" \
   || bad "恢复失败被静默收尾"
+grep -Fq 'backup dir is not readable' "$ROOT/data/kangle/nodewww/webftp/framework/api/restore.api.php" \
+  && ok "备份目录不可读时恢复明确失败（不再 count(false) 致命）" \
+  || bad "恢复仍可能对 false/null 调用 count()"
+grep -Fq '原实现随后 count($v) 会因未定义变量' "$ROOT/data/kangle/nodewww/webftp/framework/api/restore.api.php" \
+  && ok "全站忽略备份时 vhs 计数有初始化兜底" \
+  || bad "全站忽略备份时仍可能未定义变量"
 
 # 证书续期部署：私钥必须与面板侧一致保持 0600；且必须先写临时文件再 rename，
 # 避免旧实现「先 unlink 再写」在写入失败时把站点证书/私钥直接删掉导致 HTTPS 中断。
