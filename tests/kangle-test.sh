@@ -2836,6 +2836,12 @@ grep -Fq 'basename($filename) !== $filename' "$WEBROOT/vhost/control/shell.ctl.p
   && ok "下载文件名限单段、数据库导入路径拒绝 .." \
   || bad "shell 下载/导入仍可借 ../ 越出站点目录"
 
+# HTTP 认证用户名按 `user:hash` 写入 htpasswd：':' 会改字段、'#' 会变注释行。
+grep -Fq 'private function validUser' "$WEBROOT/vhost/control/httpauth.ctl.php" \
+  && grep -Fq 'preg_match('"'"'/^[\p{L}\p{N}_.@\-]{1,32}$/u'"'"', $user)' "$WEBROOT/vhost/control/httpauth.ctl.php" \
+  && ok "HTTP 认证用户名白名单（拒绝 : / # 破坏 htpasswd 字段）" \
+  || bad "HTTP 认证用户名仍可注入 htpasswd 字段"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

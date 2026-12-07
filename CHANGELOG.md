@@ -25,6 +25,11 @@
   文件名、按 `path` 类型收敛，并对数组入参做标量兜底。
 - `vhost/control/ssl.ctl.php` 证书/私钥入参补 `is_scalar` 判断，数组提交不再触发 PHP 8
   TypeError 500。
+- HTTP 认证用户名按 `user:hash` 写入 htpasswd，原实现允许 `:`（改字段）与 `#`（整行变
+  注释）；`vhost/control/httpauth.ctl.php` 新增 `validUser()` 白名单（字母/数字/`_ . @ -`，
+  1~32 位），并限制密码长度，新增/改密/删除统一走该校验。
+- 同步 `admin/control/notify.ctl.php` 头部注释：`testSend` 已改为仅接受 POST，删除
+  「同时接受 GET」的过期说明。
 - 越权 / GET 型 CSRF：`vhost/control/phpset.ctl.php` 的 `change()`、`edit()` 原未强制 POST，
   且只校验「已登录任意站点」；任何站点账号都能通过 GET 链接触发 PHP 版本切换与扩展开关。
   现改为 `require_post()`，新增 `assertTargetIsSelf()`（提交的 `vhost`/`site` 必须等于会话站点，

@@ -12,12 +12,8 @@ needRole('admin');
  * 安全口径：
  *   - 写操作（add/del/toggle）为 POST；CSRF token 由 head.html + common/csrf.js
  *     全局注入，本文件不重复实现。
- *   - testSend 同时接受 GET 与 POST：GET 是为了让
- *     `curl '?c=notify&a=testSend&id=1'`（带登录 cookie）这种非浏览器验收路径
- *     直接可用。它的副作用只是「向管理员自己配置的地址发一条测试消息 + 更新
- *     该渠道的 last_* 字段」，不构成权限/拓扑变更，因此刻意不进入
- *     csrf_enforce_level 的强制清单（理由与集成注意事项见
- *     .temp/integration/notification-channels.md）。
+ *   - testSend 仅接受 POST（require_post），与其它写操作口径一致：测试按钮经
+ *     common/csrf.js 携带令牌提交，不保留无令牌的 GET 触发路径。
  *   - 所有回显值经过 htmlspecialchars，防止渠道名/备注/错误信息造成存储型 XSS。
  *   - 机密字段（SMTP 密码 / TG token / HMAC 密钥）永不回显：表单只拿到
  *     「已设置」标记，提交留空表示沿用原值。
