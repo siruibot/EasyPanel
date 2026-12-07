@@ -5,6 +5,8 @@ class MimeControl extends Control
 	public function mimeFrom()
 	{
 		$mimes = daocall('vhostinfo', 'getInfo', array(getRole('vhost'), 5));
+		// DAO 失败返回 false，count(false) 在 PHP 8 抛 TypeError，MIME 页 500。
+		$mimes = is_array($mimes) ? $mimes : array();
 
 		if (0 < count($mimes)) {
 			foreach ($mimes as $m) {

@@ -156,21 +156,26 @@ class NodesControl extends Control
 		}
 
 		$viewdir = dirname(__FILE__) . '/../../vhost/view/';
-		$op = opendir($viewdir);
+		$view_dir = array();
+		$op = @opendir($viewdir);
 
-		while (($dir = readdir($op)) !== false) {
-			if ($dir == '.' || $dir == '..') {
-				continue;
+		/* opendir 失败返回 false，readdir(false)/count(未定义变量) 在 PHP 8
+		 * 都会抛 TypeError；目录不可读时回退到 default 模板。 */
+		if ($op !== false) {
+			while (($dir = readdir($op)) !== false) {
+				if ($dir == '.' || $dir == '..') {
+					continue;
+				}
+
+				if (is_dir($viewdir . $dir)) {
+					$view_dir[] = $dir;
+				}
 			}
 
-			if (is_dir($viewdir . $dir)) {
-				$view_dir[] = $dir;
-			}
+			closedir($op);
 		}
 
-		$view_dir_count = count($view_dir);
-
-		if ($view_dir_count < 0) {
+		if (count($view_dir) === 0) {
 			$view_dir[] = 'default';
 		}
 
@@ -183,11 +188,12 @@ class NodesControl extends Control
 
 		// CLI 只取主容器内置的 php7.4；额外容器版本无容器内 CLI
 		$phpcli_versions = array();
+		$phpversions = is_array($phpversions) ? $phpversions : array();
 		if (isset($phpversions['php74'])) {
 			$phpcli_versions['php74'] = $phpversions['php74'];
 		}
 
-		$this->_tpl->assign('view_dir_count', $view_dir_count);
+		$this->_tpl->assign('view_dir_count', count($view_dir));
 		$this->_tpl->assign('view_dir', $view_dir);
 		$this->_tpl->assign('phpversions', $phpversions);
 		$this->_tpl->assign('phpcli_versions', $phpcli_versions);

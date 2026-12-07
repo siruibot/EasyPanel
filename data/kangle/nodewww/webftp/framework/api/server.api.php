@@ -6,6 +6,8 @@ class ServerAPI extends API
 		if (daocall('servers', 'serverDel', array($server))) {
 			$arr['server'] = $server;
 			$slave = daocall('slaves', 'slavesGet', array($arr));
+			// DAO 失败返回 false，count(false) 在 PHP 8 抛 TypeError。
+			$slave = is_array($slave) ? $slave : array();
 
 			if (0 < count($slave)) {
 				return daocall('slaves', 'slaveDel', array($server));
