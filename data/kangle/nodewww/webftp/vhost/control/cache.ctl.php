@@ -69,7 +69,7 @@ class CacheControl extends Control
 	public function cacheAdd()
 	{
 		$this->require_post();
-		$mode = $_REQUEST['mode'];
+		$mode = ep_request_str('mode');
 		// trim() 参数加 is_scalar 守卫：PHP 8 下 $_* 可能为数组，trim(array) 抛 TypeError，未定义或数组时降级为空串。
 		$cache_value = ep_request_str('cache_value');
 

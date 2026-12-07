@@ -127,9 +127,9 @@ class AnticcControl extends Control
 
 		$request = intval($_REQUEST['request']);
 		$second = intval($_REQUEST['second']);
-		$whiteip = $_REQUEST['whiteip'];
-		$whiteurl = $_REQUEST['whiteurl'];
-		$whiteext = $_REQUEST['whiteext'];
+		$whiteip = ep_request_str('whiteip', '', null, false);
+		$whiteurl = ep_request_str('whiteurl', '', null, false);
+		$whiteext = ep_request_str('whiteext', '', null, false);
 		if(!empty($whiteip)){
 			$whiteip = str_replace(array("\r\n", "\r", "\n"), "|", $whiteip);
 			$arrs = explode("|",$whiteip);

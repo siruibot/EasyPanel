@@ -26,13 +26,13 @@ class MimeControl extends Control
 	public function mimeAdd()
 	{
 		$this->require_post();
-		$file_ext = filterParam($_REQUEST['file_ext']);
+		$file_ext = filterParam(ep_request_str('file_ext'));
 
 		if (12 < strlen($file_ext)) {
 			exit('文件扩展名输入错误');
 		}
 
-		$mime_type = filterParam($_REQUEST['mime_type'], 'mime');
+		$mime_type = filterParam(ep_request_str('mime_type'), 'mime');
 
 		if (64 < strlen($mime_type)) {
 			exit('mime类型输入错误');
@@ -42,8 +42,8 @@ class MimeControl extends Control
 			exit('error:文件扩展名和类型不能为空');
 		}
 
-		$cache_time = intval($_REQUEST['cache_time']);
-		$gzip = intval($_REQUEST['gzip']);
+		$cache_time = intval(ep_request_str('cache_time'));
+		$gzip = intval(ep_request_str('gzip'));
 		$type = 5;
 		$value = $mime_type . ',' . $gzip . ',' . $cache_time;
 		$result = apicall('vhost', 'addInfo', array(getRole('vhost'), $file_ext, $type, $value, false));
@@ -60,7 +60,7 @@ class MimeControl extends Control
 		$this->require_post();
 		$vhost = getRole('vhost');
 		$type = 5;
-		$file_ext = filterParam($_REQUEST['file_ext']);
+		$file_ext = filterParam(ep_request_str('file_ext'));
 
 		if (!$file_ext) {
 			exit('错误:文件扩展名不能为空');
@@ -77,14 +77,14 @@ class MimeControl extends Control
 	{
 		$this->require_post();
 		$type = 5;
-		$file_ext = filterParam($_REQUEST['file_ext']);
-		$mime_type = filterParam($_REQUEST['mime_type'], 'mime');
+		$file_ext = filterParam(ep_request_str('file_ext'));
+		$mime_type = filterParam(ep_request_str('mime_type'), 'mime');
 		if ($file_ext == '' || $mime_type == '') {
 			exit('error:文件扩展名和类型不能为空');
 		}
 
-		$cache_time = intval($_REQUEST['cache_time']);
-		$gzip = intval($_REQUEST['gzip']);
+		$cache_time = intval(ep_request_str('cache_time'));
+		$gzip = intval(ep_request_str('gzip'));
 		$arr['name'] = $file_ext;
 		$arr['value'] = $mime_type . ',' . $gzip . ',' . $cache_time;
 

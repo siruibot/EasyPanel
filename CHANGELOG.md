@@ -17,6 +17,11 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Changed
+- 站点端控制器入参收口（第二批）：`session`、`ssi`、`mime`、`protection`、`speed`、
+  `info`、`index`、`response`、`cdn`、`anticc`、`cache` 中残留的
+  `filterParam($_REQUEST[...])` / `intval($_REQUEST[...])` / 裸赋值全部改走
+  `ep_request_str()`；口令与多行白名单保留原文（关闭 trim），未定义索引告警清零。
+  `tests/kangle-test.sh` 的请求层回归清单扩展到 39 个入口/控制器。
 - 路径安全原语收敛：`framework/lib/pathguard.php` 新增 `path_is_safe_subpath()`（NUL /
   反斜杠 / `scheme://` / `..` 整段判定，允许空串与首尾斜杠），`domain.ctl.php`、
   `rewrites.ctl.php`、`vhost.api.php::copyIndexForUser()` 改为统一调用，删除三处重复

@@ -247,7 +247,7 @@ class IndexControl extends Control
 	{
 		$this->require_post();
 		$vhost = getRole('vhost');
-		apicall('vhost', 'changeSubtemplete', array('localhost', $vhost, filterParam($_REQUEST['subtemplete'])));
+		apicall('vhost', 'changeSubtemplete', array('localhost', $vhost, filterParam(ep_request_str('subtemplete'))));
 		return $this->main();
 	}
 
@@ -381,7 +381,7 @@ class IndexControl extends Control
 	{
 		$vhost = getRole('vhost');
 		$user = $_SESSION['user'][$vhost];
-		$ftp_subdir = $_REQUEST['ftp_subdir'];
+		$ftp_subdir = ep_request_str('ftp_subdir', '', null, false);
 
 		// 按路径段精确拒绝 '..'：strstr 子串匹配会误伤 .../..x 等合法目录名，
 		// 导致用户无法设置含两个点的合法 ftp 子目录。

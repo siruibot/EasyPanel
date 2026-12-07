@@ -176,13 +176,13 @@ class SessionControl extends Control
 	{
 		$this->require_post();
 		needRole('vhost');
-		$_REQUEST['passwd'] = filterParam($_REQUEST['passwd']);
+		$_REQUEST['passwd'] = filterParam(ep_request_str('passwd', '', null, false));
 		$strlen = strlen($_REQUEST['passwd']);
 		if (16 < $strlen || $strlen < 4) {
 			exit('失败:密码长度不对，4-16');
 		}
 
-		if (apicall('vhost', 'changePassword', array('localhost', getRole('vhost'), filterParam($_REQUEST['passwd'])))) {
+		if (apicall('vhost', 'changePassword', array('localhost', getRole('vhost'), filterParam(ep_request_str('passwd', '', null, false))))) {
 			// 不在响应里回显新密码：它会被浏览器历史/代理日志留存，且直接访问该
 			// URL 时明文口令会以 HTML 呈现。
 			exit('修改密码成功');
@@ -206,7 +206,7 @@ class SessionControl extends Control
 			return NULL;
 		}
 
-		$_REQUEST['passwd'] = filterParam($_REQUEST['passwd']);
+		$_REQUEST['passwd'] = filterParam(ep_request_str('passwd', '', null, false));
 		$strlen = strlen($_REQUEST['passwd']);
 		if ($strlen < 4 || 16 < $strlen) {
 			exit('密码长度不对，长度4-16');

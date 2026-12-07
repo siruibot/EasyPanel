@@ -71,8 +71,8 @@ class SpeedControl extends Control
 	public function speedAdd()
 	{
 		$this->require_post();
-		$path = filterParam($_REQUEST['path'], 'dir');
-		$limit = intval($_REQUEST['limit']);
+		$path = filterParam(ep_request_str('path'), 'dir');
+		$limit = intval(ep_request_str('limit'));
 
 		// 0 或负数会被写进 kangle 形成「0 KB/s」限速，可能直接掐断站点；
 		// 前端虽已校验，服务端仍需拦截直接构造的请求。

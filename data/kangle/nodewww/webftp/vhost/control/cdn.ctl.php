@@ -105,13 +105,13 @@ class CdnControl extends Control
 	public function addBanip()
 	{
 		$this->require_post();
-		$ip = $_REQUEST['ip'];
+		$ip = ep_request_str('ip');
 
 		if (!$this->checkIp($ip)) {
 			exit('请输入正确的IP地址');
 		}
 
-		$lifetime = $_REQUEST['life_time'];
+		$lifetime = intval(ep_request_str('life_time'));
 
 		if (0 < $lifetime) {
 			$expire = time() + $lifetime * 60;

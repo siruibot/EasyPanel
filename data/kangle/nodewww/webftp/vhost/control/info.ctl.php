@@ -44,7 +44,7 @@ class InfoControl extends Control
 	public function delErrorPage()
 	{
 		$this->require_post();
-		if (!apicall('vhost', 'delInfo', array(getRole('vhost'), filterParam($_REQUEST['name']), 1, null))) {
+		if (!apicall('vhost', 'delInfo', array(getRole('vhost'), filterParam(ep_request_str('name')), 1, null))) {
 			trigger_error('删除自定义错误失败');
 		}
 

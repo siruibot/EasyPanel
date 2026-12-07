@@ -88,7 +88,7 @@ class ProtectionControl extends Control
 	public function addPath()
 	{
 		$this->require_post();
-		$path = filterParam($_REQUEST['path'], 'path');
+		$path = filterParam(ep_request_str('path'), 'path');
 
 		if ($path == '') {
 			return $this->show_msg('目录不能为空');

@@ -88,6 +88,10 @@ for ctl in admin/control/nodes.ctl.php admin/control/acmessl.ctl.php api/control
            vhost/control/rewrites.ctl.php vhost/control/phpset.ctl.php \
            vhost/control/anticc.ctl.php vhost/control/speed.ctl.php \
            vhost/control/cacheclean.ctl.php vhost/control/shell.ctl.php \
+           vhost/control/session.ctl.php vhost/control/ssi.ctl.php \
+           vhost/control/mime.ctl.php vhost/control/protection.ctl.php \
+           vhost/control/info.ctl.php vhost/control/response.ctl.php \
+           vhost/control/cdn.ctl.php vhost/control/cache.ctl.php \
            modules/php/php.php; do
   if grep -q "is_scalar(\$_REQUEST\['" "$ROOT/data/kangle/nodewww/webftp/$ctl"; then
     bad "$ctl 仍有重复 is_scalar 读取"
