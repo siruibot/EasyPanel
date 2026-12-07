@@ -148,7 +148,7 @@ class DomainControl extends Control
 		$vhost = getRole('vhost');
 		$user = $_SESSION['user'][$vhost];
 		// trim() 参数加 is_scalar 守卫：PHP 8 下 $_* 可能为数组，trim(array) 抛 TypeError，未定义或数组时降级为空串。
-		$domain = strtolower(trim((isset($_REQUEST['domain']) && is_scalar($_REQUEST['domain'])) ? strval($_REQUEST['domain']) : ''));
+		$domain = strtolower(ep_request_str('domain'));
 		$ret = daocall('vhostinfo', 'getInfo', array($vhost, 0, $domain));
 		if($ret[0]){
 			$result['code'] = 0;
@@ -195,9 +195,9 @@ class DomainControl extends Control
 	public function add()
 	{
 		$this->require_post();
-		$domain = strtolower(trim((isset($_REQUEST['domain']) && is_scalar($_REQUEST['domain'])) ? strval($_REQUEST['domain']) : ''));
-		$subdir = trim((isset($_REQUEST['subdir']) && is_scalar($_REQUEST['subdir'])) ? strval($_REQUEST['subdir']) : '');
-		$proto = trim((isset($_REQUEST['proto']) && is_scalar($_REQUEST['proto'])) ? strval($_REQUEST['proto']) : '');
+		$domain = strtolower(ep_request_str('domain'));
+		$subdir = ep_request_str('subdir');
+		$proto = ep_request_str('proto');
 		$vhost = getRole('vhost');
 		$replace = intval($_REQUEST['replace']);
 		$isreplace = false;
@@ -387,7 +387,7 @@ class DomainControl extends Control
 		/* domain 会拼进 doc_root 下的证书文件名并 unlink，必须与绑定时的校验口径
 		 * 一致：否则 ?domain=../../xxx 可让 CDN 站点用户删除站点目录外、以
 		 * .crt/.key 结尾的任意文件。'*' 为管理员可绑定的通配符占位，单独放行。 */
-		$domain = strtolower(trim((isset($_REQUEST['domain']) && is_scalar($_REQUEST['domain'])) ? strval($_REQUEST['domain']) : ''));
+		$domain = strtolower(ep_request_str('domain'));
 
 		if ($domain === '' || ($domain !== '*' && !checkDomain($domain))) {
 			exit('域名不合法');

@@ -79,8 +79,8 @@ class SslControl extends Control
 	public function ssl()
 	{
 		$this->require_post();
-		$certificate = (isset($_REQUEST['certificate']) && is_scalar($_REQUEST['certificate'])) ? strval($_REQUEST['certificate']) : '';
-		$certificate_key = (isset($_REQUEST['certificate_key']) && is_scalar($_REQUEST['certificate_key'])) ? strval($_REQUEST['certificate_key']) : '';
+		$certificate = ep_request_str('certificate', '', null, false);
+		$certificate_key = ep_request_str('certificate_key', '', null, false);
 		$vhost = getRole('vhost');
 		$user = $_SESSION['user'][$vhost];
 
@@ -310,8 +310,8 @@ class SslControl extends Control
 			exit("<script language='javascript'>alert('域名不存在');history.go(-1);</script>");
 		}
 		$info = $info[0];
-		$certificate = (isset($_REQUEST['certificate']) && is_scalar($_REQUEST['certificate'])) ? strval($_REQUEST['certificate']) : '';
-		$certificate_key = (isset($_REQUEST['certificate_key']) && is_scalar($_REQUEST['certificate_key'])) ? strval($_REQUEST['certificate_key']) : '';
+		$certificate = ep_request_str('certificate', '', null, false);
+		$certificate_key = ep_request_str('certificate_key', '', null, false);
 		$user = $_SESSION['user'][$vhost];
 
 		if (!empty($certificate) && !empty($certificate_key)){

@@ -85,7 +85,7 @@ class ManynodeControl extends control
 	public function addLocalname()
 	{
 		$this->require_post();
-		$name = trim((isset($_REQUEST['local_cdn_name']) && is_scalar($_REQUEST['local_cdn_name'])) ? strval($_REQUEST['local_cdn_name']) : '');
+		$name = ep_request_str('local_cdn_name');
 		// 名称会写入设置并回显到页面，收敛掉引号/尖括号等可闭合 HTML 上下文的字符。
 		$name = filterParam(ep_strip_html_chars($name), 'param');
 
@@ -128,15 +128,15 @@ class ManynodeControl extends control
 		}
 
 		// trim() 参数加 is_scalar 守卫：PHP 8 下 $_* 可能为数组，trim(array) 抛 TypeError，未定义或数组时降级为空串。
-		$name = trim((isset($_REQUEST['name']) && is_scalar($_REQUEST['name'])) ? strval($_REQUEST['name']) : '');
+		$name = ep_request_str('name');
 
 		if (!preg_match('/^[0-9a-z]{2,15}$/', $name)) {
 			exit('节点名称请用数字和字母的集合');
 		}
 
-		$host = trim((isset($_REQUEST['host']) && is_scalar($_REQUEST['host'])) ? strval($_REQUEST['host']) : '');
+		$host = ep_request_str('host');
 		$port = intval($_REQUEST['port']);
-		$skey = trim((isset($_REQUEST['skey']) && is_scalar($_REQUEST['skey'])) ? strval($_REQUEST['skey']) : '');
+		$skey = ep_request_str('skey');
 		$mem = $_REQUEST['mem'];
 		if (!$name || !$host) {
 			return $this->pageList();
@@ -231,7 +231,7 @@ class ManynodeControl extends control
 	{
 		// 兼容历史表单：仅 POST 时才允许写入设置，GET 打开列表页不得改配置。
 		if (isset($_SERVER['REQUEST_METHOD']) && strtoupper($_SERVER['REQUEST_METHOD']) === 'POST') {
-			$name = trim((isset($_REQUEST['local_cdn_name']) && is_scalar($_REQUEST['local_cdn_name'])) ? strval($_REQUEST['local_cdn_name']) : '');
+			$name = ep_request_str('local_cdn_name');
 			$name = filterParam(ep_strip_html_chars($name), 'param');
 
 			if ($name !== '') {

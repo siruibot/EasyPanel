@@ -78,7 +78,10 @@ for ctl in admin/control/nodes.ctl.php admin/control/acmessl.ctl.php api/control
            admin/control/filemanager.ctl.php admin/control/backup.ctl.php \
            admin/control/slave.ctl.php api/control/cdn.ctl.php \
            vhost/control/record.ctl.php admin/control/dnsdomain.ctl.php \
-           admin/control/vhostproduct.ctl.php admin/control/vhost.ctl.php; do
+           admin/control/vhostproduct.ctl.php admin/control/vhost.ctl.php \
+           admin/control/servers.ctl.php admin/control/security.ctl.php \
+           admin/control/manynode.ctl.php vhost/control/domain.ctl.php \
+           vhost/control/ssl.ctl.php; do
   if grep -q "is_scalar(\$_REQUEST\['" "$ROOT/data/kangle/nodewww/webftp/$ctl"; then
     bad "$ctl 仍有重复 is_scalar 读取"
   else
@@ -2876,7 +2879,7 @@ grep -A24 'public function del()' "$WEBROOT/vhost/control/domain.ctl.php" | grep
   && ! grep -Fq "\$user['doc_root'] . '/' . \$_REQUEST['domain'] . '.crt'" "$WEBROOT/vhost/control/domain.ctl.php" \
   && ok "删除绑定域名前校验域名，证书路径不再使用原始请求参数" \
   || bad "删除绑定域名仍可用 ../ 删除站点外 .crt/.key"
-grep -Fq "(isset(\$_REQUEST['certificate']) && is_scalar(\$_REQUEST['certificate']))" "$WEBROOT/vhost/control/ssl.ctl.php" \
+grep -Fq "ep_request_str('certificate', '', null, false)" "$WEBROOT/vhost/control/ssl.ctl.php" \
   && ok "SSL 证书入参数组兜底（防 PHP 8 TypeError 500）" \
   || bad "SSL 证书入参仍可能以数组触发 500"
 

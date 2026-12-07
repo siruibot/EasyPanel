@@ -31,12 +31,12 @@ class SecurityControl extends Control
 		$this->require_post();
 		$settings = array(
 			// trim() 参数加 is_scalar 守卫：PHP 8 下 $_* 可能为数组，trim(array) 抛 TypeError，未定义或数组时降级为空串。
-			'allow_login_ip' => trim((isset($_REQUEST['allow_login_ip']) && is_scalar($_REQUEST['allow_login_ip'])) ? strval($_REQUEST['allow_login_ip']) : ''),
-			'allow_login_time' => trim((isset($_REQUEST['allow_login_time']) && is_scalar($_REQUEST['allow_login_time'])) ? strval($_REQUEST['allow_login_time']) : ''),
-			'admin_login_img' => trim((isset($_REQUEST['admin_login_img']) && is_scalar($_REQUEST['admin_login_img'])) ? strval($_REQUEST['admin_login_img']) : ''),
-			'admin_login_img_sum' => trim((isset($_REQUEST['admin_login_img_sum']) && is_scalar($_REQUEST['admin_login_img_sum'])) ? strval($_REQUEST['admin_login_img_sum']) : ''),
-			'vhost_login_img' => trim((isset($_REQUEST['vhost_login_img']) && is_scalar($_REQUEST['vhost_login_img'])) ? strval($_REQUEST['vhost_login_img']) : ''),
-			'vhost_login_img_sum' => trim((isset($_REQUEST['vhost_login_img_sum']) && is_scalar($_REQUEST['vhost_login_img_sum'])) ? strval($_REQUEST['vhost_login_img_sum']) : ''),
+			'allow_login_ip' => ep_request_str('allow_login_ip'),
+			'allow_login_time' => ep_request_str('allow_login_time'),
+			'admin_login_img' => ep_request_str('admin_login_img'),
+			'admin_login_img_sum' => ep_request_str('admin_login_img_sum'),
+			'vhost_login_img' => ep_request_str('vhost_login_img'),
+			'vhost_login_img_sum' => ep_request_str('vhost_login_img_sum'),
 		);
 
 		// 逐项检查写入结果：原实现忽略全部 daocall 返回值，数据库异常时仍提示
