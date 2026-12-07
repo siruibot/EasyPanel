@@ -57,6 +57,17 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- DNS 域名口令校验 `domain.api.php::checkPasswd()` 使用 `!= md5()` 松散比较：逐字节短路
+  存在时序侧信道，且 `0e…` 魔术哈希可能绕过；改为 `hash_equals()` 并对空哈希直接拒绝，
+  与站点端口令校验口径一致。
+- PHP 模块创建后置钩子 `php_postcreate()` 调用 `apicall('vhost', 'getDocRoot')`，但
+  `getDocRoot()` 属于 vhostProduct，vhost API 并无此方法，调用恒返回 false，导致站点根
+  目录权限从未设为 0750、独立 fpm 容器读不到站点文件；现直接使用 `$params['doc_root']`
+  （缺失时回退 `product::newProduct('vhost')`）。
+- `nodes.api.php` 把 `daocall('vhostinfo', 'getLoadInfoSql')` 的结果赋给模板变量，但该方法
+  在全仓库不存在（恒 false），且没有任何模板使用该变量；删除这段死调用。
+- `runtime.php::loadSetting()` 对空 / 不可读的 `partner.txt` 直接取 `$line[0]`，PHP 8 会抛
+  未定义下标告警；改为 `is_array + isset` 兜底并强转字符串。
 - 模板调用 `{{getRole('admin')}}`：Smarty 无法解析未注册的 PHP 函数，编译期直接
   unknown function，`admin/view/default/changePassword.html`（管理端改密页）与
   `vhost/view/default/domain/show.html`（CDN 域名回源设置）会 500；改用框架已赋值的

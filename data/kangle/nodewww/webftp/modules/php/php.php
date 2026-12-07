@@ -57,7 +57,15 @@ function php_postcreate($params)
 	// kangle 创建 vhost 目录时通常为 700；对额外 PHP 版本需要组（GID 1100）可读，
 	// 因此将站点根目录设置为 750，fpm worker 以同组运行即可访问。
 	if (!is_win()) {
-		$doc_root = apicall('vhost', 'getDocRoot', array($params['name']));
+		// getDocRoot() 属于 vhostProduct，不是 vhost API 的方法；原调用恒返回 false，
+		// 导致目录权限从未收紧、独立 fpm 容器无法读取站点文件。
+		$doc_root = isset($params['doc_root']) && is_string($params['doc_root']) ? $params['doc_root'] : '';
+
+		if ($doc_root === '') {
+			$product = apicall('product', 'newProduct', array('vhost'));
+			$doc_root = $product ? $product->getDocRoot($params['name']) : '';
+		}
+
 		if ($doc_root && is_dir($doc_root)) {
 			@chmod($doc_root, 0750);
 		}

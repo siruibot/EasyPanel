@@ -10,7 +10,11 @@ class DomainAPI extends API
 			return false;
 		}
 
-		if ($domain['passwd'] != md5($passwd)) {
+		// 恒定时间比较：`!=` 的逐字节短路会泄露前缀匹配长度，且 0e 魔术哈希在
+		// 松散比较下可能被绕过。与 vhost.api.php 的口令校验保持同一口径。
+		$stored = isset($domain['passwd']) && is_string($domain['passwd']) ? $domain['passwd'] : '';
+
+		if ($stored === '' || !hash_equals($stored, md5((string) $passwd))) {
 			return false;
 		}
 

@@ -438,6 +438,18 @@ has data/kangle/nodewww/webftp/admin/control/session.ctl.php 'getWhmInfo' \
   && ok "管理端登录由节点校验口令" || bad "管理端登录未走节点校验"
 has data/kangle/nodewww/webftp/framework/api/vhost.api.php 'hash_equals($stored' \
   && ok "站点端口令比较恒定时间" || bad "站点端口令比较仍非恒定时间"
+# DNS 域名的口令校验同样必须恒定时间，且不能走 `!=` 松散比较
+grep -Fq 'hash_equals($stored, md5((string) $passwd))' "$ROOT/data/kangle/nodewww/webftp/framework/api/domain.api.php" \
+  && ok "DNS 域口令恒定时间比较" || bad "DNS 域口令仍用松散比较"
+# PHP 模块创建后置钩子必须用真实 doc_root：vhost API 没有 getDocRoot 方法
+grep -Fq "isset(\$params['doc_root'])" "$ROOT/data/kangle/nodewww/webftp/modules/php/php.php" \
+  && ok "PHP 模块使用真实站点根目录" || bad "PHP 模块取不到站点根目录"
+# nodes.api 不得再调用不存在的 vhostinfo::getLoadInfoSql
+if grep -Fq "getLoadInfoSql" "$ROOT/data/kangle/nodewww/webftp/framework/api/nodes.api.php"; then
+  bad "nodes.api 仍调用不存在的方法"
+else
+  ok "nodes.api 已移除不存在的 getLoadInfoSql 调用"
+fi
 
 # ── 迁移入口：主机/前缀/账号名校验与直接调用防护 ──────────
 has data/kangle/nodewww/webftp/admin/control/migrate.ctl.php '_safeMigrateHost' \

@@ -65,7 +65,8 @@ function loadSetting($tpl)
 
 	if (file_exists($partner_file)) {
 		$line = file($partner_file);
-		$partner_id = trim($line[0]);
+		// 空文件或不可读时 file() 返回 false/空数组，直接取 [0] 会触发 PHP 8 告警。
+		$partner_id = (is_array($line) && isset($line[0])) ? trim((string) $line[0]) : '';
 
 		if ($partner_id != '') {
 			$tpl->assign('partner_id', $partner_id);
