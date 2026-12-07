@@ -151,9 +151,11 @@ has data/kangle/nodewww/webftp/admin/control/session.ctl.php 'img_input !== $img
 has data/kangle/nodewww/webftp/vhost/control/session.ctl.php 'img_input !== $img_expected' && ok "用户端验证码严格比较" || bad "用户端验证码仍用宽松比较"
 grep -Fq "unset(\$_SESSION['admin_img_number'])" "$ROOT/data/kangle/nodewww/webftp/admin/control/session.ctl.php" && ok "管理端验证码一次性使用" || bad "管理端验证码可重放"
 grep -Fq "unset(\$_SESSION['vhost_img_number'])" "$ROOT/data/kangle/nodewww/webftp/vhost/control/session.ctl.php" && ok "用户端验证码一次性使用" || bad "用户端验证码可重放"
-# 用户端 SSO 只允许 http(s) 绝对地址，防开放重定向
-grep -Fq "in_array(strtolower(\$parts['scheme']), array('http', 'https'), true)" "$ROOT/data/kangle/nodewww/webftp/vhost/control/session.ctl.php" \
-  && ok "用户端 SSO 限定 http(s)" || bad "用户端 SSO 可跳任意协议"
+# 用户端 SSO 跳转目标走白名单校验（防开放重定向）：scheme 限定与主机白名单
+# 统一收敛到 runtime.php 的 ep_sso_safe_redirect()，session.ctl.php 只负责调用。
+grep -Fq 'ep_sso_safe_redirect($raw)' "$ROOT/data/kangle/nodewww/webftp/vhost/control/session.ctl.php" \
+  && grep -Fq "in_array(strtolower(\$parts['scheme']), array('http', 'https'), true)" "$ROOT/data/kangle/nodewww/webftp/framework/runtime.php" \
+  && ok "用户端 SSO 限定 http(s) 并校验主机白名单" || bad "用户端 SSO 可跳任意协议/主机"
 has data/kangle/nodewww/webftp/vhost/control/session.ctl.php 'rawurlencode($name)' \
   && ok "用户端 SSO 转义账号参数" || bad "用户端 SSO 参数未转义"
 grep -Fq "isset(\$_SESSION['quota'][\$vhost]['db_limit'])" "$ROOT/data/kangle/nodewww/webftp/vhost/control/session.ctl.php" \
@@ -2381,6 +2383,29 @@ grep -Fq "return strtolower(\$c) === 'sso' ? 'skip' : 'enforce';" "$ROOT/data/ka
 grep -Fq 'vhost 一律不做二次密码确认' "$ROOT/data/kangle/nodewww/webftp/framework/runtime.php" \
   && ok "csrf_reauth_level 对 vhost 关闭二次密码确认（改密不被 403）" \
   || bad "csrf_reauth_level 未对 vhost 关闭二次确认"
+
+# ── vhost session.sso 开放重定向：跳转目标走 sso_allowed_hosts 白名单 ──
+grep -Fq 'function ep_sso_safe_redirect' "$ROOT/data/kangle/nodewww/webftp/framework/runtime.php" \
+  && grep -Fq "daocall('setting', 'get', array('sso_allowed_hosts'))" "$ROOT/data/kangle/nodewww/webftp/framework/runtime.php" \
+  && ok "runtime 提供 SSO 跳转主机白名单校验 ep_sso_safe_redirect" || bad "缺 SSO 跳转白名单校验（开放重定向）"
+grep -Fq 'ep_sso_safe_redirect($raw)' "$ROOT/data/kangle/nodewww/webftp/vhost/control/session.ctl.php" \
+  && ok "vhost session.sso 跳转目标经白名单校验（不再任意主机）" \
+  || bad "vhost session.sso 仍可跳转任意主机（开放重定向 + 签名外泄）"
+
+# ── 用户端程序管理：GET 写操作改为 POST + CSRF token（阻断 <img> 型 CSRF）──
+WAPP="$ROOT/data/kangle/nodewww/webftp/vhost/control/webapp.ctl.php"
+grep -Fq 'private function require_post()' "$WAPP" \
+  && [ "$(grep -c '\$this->require_post();' "$WAPP")" -ge 5 ] \
+  && ok "程序安装/卸载/完成写操作强制 POST（GET 不再能改状态）" \
+  || bad "程序管理写操作仍可经 GET 触发（CSRF）"
+grep -Fq 'function epPost' "$ROOT/data/kangle/nodewww/webftp/vhost/view/default/common/head.html" \
+  && grep -Fq "epPost('?c=webapp&a=uninstall" "$ROOT/data/kangle/nodewww/webftp/vhost/view/default/webapp/show.html" \
+  && grep -Fq "epPost('?c=webapp&a=install&step=1" "$ROOT/data/kangle/nodewww/webftp/vhost/view/default/webapp/show.html" \
+  && ok "程序卸载/重新安装入口改用 POST 表单（epPost）" || bad "程序管理入口仍是 GET 链接"
+grep -Fq 'open("POST",url,true)' "$ROOT/data/kangle/nodewww/webftp/vhost/view/default/webapp/downinstall.html" \
+  && grep -Fq 'X-CSRF-Token' "$ROOT/data/kangle/nodewww/webftp/vhost/view/default/webapp/downinstall.html" \
+  && ok "ajaxInstall 改 POST 并手动携带 X-CSRF-Token（原生 XHR 不被 csrf.js 覆盖）" \
+  || bad "ajaxInstall 仍以 GET 写文件（CSRF）"
 
 # ── 3313 端口注释与实际组件一致（phpMyAdmin 仍在 full 模式运行）────
 # 取证：config.xml 监听 3313、dbadmin/mysql 内置 PMA、admin 链接 :3313、

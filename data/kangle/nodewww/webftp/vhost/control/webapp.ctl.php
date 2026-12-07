@@ -2,6 +2,24 @@
 needRole('vhost');
 class WebappControl extends Control
 {
+	/**
+	 * 写操作必须使用 POST。
+	 *
+	 * 为什么：install() 的 step=1（节点下载安装）、uninstall()（删除程序文件）、
+	 * ajaxInstall()（复制文件）、installComplete()/uninstallComplete()（改库）都会
+	 * 改变站点状态；原实现可由 GET 链接触发，而 CSRF 守卫只校验 POST，攻击者用
+	 * `<img src="…?c=webapp&a=uninstall&id=…">` 即可借受害者会话卸载程序。
+	 * step=0（仅渲染域名选择表单）保持 GET。
+	 */
+	private function require_post()
+	{
+		$method = isset($_SERVER['REQUEST_METHOD']) ? strtoupper($_SERVER['REQUEST_METHOD']) : '';
+
+		if ($method !== 'POST') {
+			exit('请求方式错误：该操作必须使用 POST');
+		}
+	}
+
 	public function index()
 	{
 		$list = daocall('vhostwebapp', 'getAll', array(getRole('vhost')));
@@ -75,6 +93,7 @@ class WebappControl extends Control
 		}
 
 		if ($step == 1) {
+			$this->require_post();
 			$appid = $_REQUEST['appid'];
 			$appname = $_REQUEST['appname'];
 			$appver = $_REQUEST['appver'];
@@ -136,6 +155,7 @@ class WebappControl extends Control
 
 	public function uninstall()
 	{
+		$this->require_post();
 		$id = $_REQUEST['id'];
 		$app = daocall('vhostwebapp', 'getapp', array($id, getRole('vhost')));
 
@@ -168,6 +188,7 @@ class WebappControl extends Control
 
 	public function ajaxInstall()
 	{
+		$this->require_post();
 		header('Content-Type: text/xml; charset=utf-8');
 		echo '<?xml version="1.0" encoding="utf-8"?>';
 		$appid = isset($_REQUEST['appid']) ? strval($_REQUEST['appid']) : '';
@@ -297,12 +318,14 @@ class WebappControl extends Control
 
 	public function installComplete()
 	{
+		$this->require_post();
 		daocall('vhostwebapp', 'updateApp', array(intval($_REQUEST['id']), getRole('vhost')));
 		return $this->index();
 	}
 
 	public function uninstallComplete()
 	{
+		$this->require_post();
 		daocall('vhostwebapp', 'remove', array(intval($_REQUEST['id']), getRole('vhost')));
 		return $this->index();
 	}

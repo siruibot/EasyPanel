@@ -17,6 +17,20 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
+- `data/kangle/nodewww/webftp/vhost/control/session.ctl.php`、`framework/runtime.php`：
+  `session.sso()` 的跳转目标取自查询串 `url`，原实现只校验「是 http(s) 绝对地址」，
+  任意主机都能通过 → 开放重定向，且会把带签名（`md5(name.r.skey)`）的登录参数
+  302 到攻击者站点造成签名外泄。新增 `ep_sso_safe_redirect()`，与 `sso` 控制器同一
+  口径：仅放行同源相对路径，或主机命中 `setting sso_allowed_hosts` / 当前 HTTP_HOST；
+  控制字符、反斜杠、`user:pass@`、`//host` 协议相对地址均按不安全拒绝。
+- `data/kangle/nodewww/webftp/vhost/control/webapp.ctl.php`、`vhost/view/default/webapp/*.html`、
+  `vhost/view/default/common/head.html`：程序管理的写操作（`install` step=1 触发下载安装、
+  `uninstall` 删除程序文件、`ajaxInstall` 复制文件、`installComplete`/`uninstallComplete`
+  改库）原本可由 GET 链接触发，而 CSRF 守卫只校验 POST，攻击者用
+  `<img src="…?c=webapp&a=uninstall&id=…">` 即可借受害者会话卸载程序（GET 型 CSRF）。
+  改为服务端 `require_post()` 强制 POST，前端入口改用 `epPost()` 表单提交（csrf.js 自动注入
+  `_csrf`）；`ajaxInstall` 的原生 XHR 改为 POST 并手动携带 `X-CSRF-Token`（原生 XHR 不被
+  `$.ajaxPrefilter` 覆盖）。`install` step=0 仅渲染域名选择表单，仍允许 GET。
 - `data/kangle/nodewww/webftp/framework/runtime.php`、`vhost/view/default/common/head.html`、
   `style/csrf.js`：站点用户端（vhost）此前 `csrf_policy()` 遇 `VHOST_PATH` 直接 `skip`，
   等于完全无 CSRF 防护。本轮改为 **enforce token**：vhost 每个页面输出

@@ -902,6 +902,88 @@ function csrf_request_token()
 }
 
 /**
+ * 校验 SSO 跳转目标，防开放重定向（与 sso 控制器同源口径）
+ *
+ * 只允许：同源相对路径（以 ? / # / 单斜杠开头），或 http(s) 绝对地址且主机命中
+ * setting sso_allowed_hosts（换行分隔）或当前 HTTP_HOST。控制字符、反斜杠、
+ * URL 内嵌 user:pass 一律拒绝。不安全时返回空字符串，由调用方拒绝请求。
+ *
+ * 为什么需要它：vhost session.sso() 会把带签名（md5(name.r.skey)）的登录参数拼进
+ * Location 头；目标若可指向任意站点，攻击者可诱导已登录用户跳转，把签名泄露到
+ * 自己的站点（开放重定向 + 签名外泄）。admin / vhost 的 sso 控制器早已用同一白名单，
+ * 这里把散落在 session.sso() 的「仅校验 http(s)」补齐为真正的主机白名单。
+ *
+ * @param mixed $url
+ * @return string 安全地址；不安全返回 ''
+ */
+function ep_sso_safe_redirect($url)
+{
+	if (!is_string($url) || $url === '') {
+		return '';
+	}
+
+	// 控制字符可截断响应头；反斜杠在部分浏览器等价于斜杠，可绕过前缀判断
+	if (preg_match('#[\x00-\x1F\x7F]#', $url) || strpos($url, '\\') !== false) {
+		return '';
+	}
+
+	// 仅放行 ? / # 相对路径与单斜杠路径；//host 是协议相对绝对 URL，必须走主机白名单
+	if (preg_match('#^[?#]#', $url) || preg_match('#^/(?!/)#', $url)) {
+		return $url;
+	}
+
+	$parts = parse_url($url);
+
+	if ($parts === false || !is_array($parts)) {
+		return '';
+	}
+
+	// 含非 http/https 协议（javascript:/data:/mailto: 等）一律拒绝
+	if (isset($parts['scheme']) && !in_array(strtolower($parts['scheme']), array('http', 'https'), true)) {
+		return '';
+	}
+
+	// user:pass@host 会把真实主机藏在 @ 之后，一律拒绝
+	if (isset($parts['user']) || isset($parts['pass'])) {
+		return '';
+	}
+
+	if (empty($parts['host'])) {
+		// 无 host：仅允许无协议的相对路径；http:/evil.com 这类畸形绝对 URL 拒绝
+		return isset($parts['scheme']) ? '' : $url;
+	}
+
+	$host = strtolower($parts['host']);
+	$allowed = array();
+
+	if (function_exists('daocall')) {
+		$cfg = daocall('setting', 'get', array('sso_allowed_hosts'));
+
+		if (is_string($cfg)) {
+			foreach (explode("\n", $cfg) as $h) {
+				$h = strtolower(trim($h));
+
+				if ($h !== '') {
+					$allowed[] = $h;
+				}
+			}
+		}
+	}
+
+	if (isset($_SERVER['HTTP_HOST']) && is_string($_SERVER['HTTP_HOST'])) {
+		$allowed[] = strtolower($_SERVER['HTTP_HOST']);
+		// HTTP_HOST 常带端口，parse_url 的 host 不带端口，需补一份去端口形式
+		$bare = parse_url('http://' . $_SERVER['HTTP_HOST'], PHP_URL_HOST);
+
+		if (is_string($bare) && $bare !== '') {
+			$allowed[] = strtolower($bare);
+		}
+	}
+
+	return in_array($host, $allowed, true) ? $url : '';
+}
+
+/**
  * 归一化「host[:port]」用于同源比对
  *
  * 为什么要剥掉默认端口：浏览器对 http://a.com/ 的 Origin 头不带 :80，

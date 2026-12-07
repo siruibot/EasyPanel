@@ -22,9 +22,9 @@
         <tbody>
           {{foreach from=$list item=row}}
           <tr>
-            <td>[<a href="javascript:if(confirm('确定删除{{$row.appname}} V{{$row.appver}}?')){location='?c=webapp&a=uninstall&id={{$row.id}}';}">删除</a>]</td>
+            <td>[<a href="javascript:if(confirm('确定删除{{$row.appname}} V{{$row.appver}}?')){epPost('?c=webapp&a=uninstall&id={{$row.id}}');}">删除</a>]</td>
             <td>
-              {{if $row.status==0}}<a href='?c=webapp&a=install&step=1&appid={{$row.appid}}&appname={{$row.appname}}&appver={{$row.appver}}&id={{$row.id}}&domain={{$row.domain}}&dir={{$row.dir}}'>未完成，重新安装</a>{{else}}<span class="badge badge-success">成功</span>{{/if}}
+              {{if $row.status==0}}<a href="javascript:epPost('?c=webapp&a=install&step=1&appid={{$row.appid}}&appname={{$row.appname}}&appver={{$row.appver}}&id={{$row.id}}&domain={{$row.domain}}&dir={{$row.dir}}')">未完成，重新安装</a>{{else}}<span class="badge badge-success">成功</span>{{/if}}
             </td>
             <td>{{$row.appname}} V{{$row.appver}}</td>
             <td>{{$row.domain}}</td>

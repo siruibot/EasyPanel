@@ -28,17 +28,15 @@ class SessionControl extends Control
 
 		if ($name) {
 			$r = isset($_REQUEST['r']) && is_scalar($_REQUEST['r']) ? (string) $_REQUEST['r'] : '';
-			$url = isset($_REQUEST['url']) && is_scalar($_REQUEST['url']) ? trim((string) $_REQUEST['url']) : '';
+			$raw = isset($_REQUEST['url']) && is_scalar($_REQUEST['url']) ? trim((string) $_REQUEST['url']) : '';
 
-			/* 目标地址来自查询串，必须显式限定为 http(s) 绝对地址：
-			 * 否则可被用作开放重定向（把带签名的登录参数送到任意站点），
-			 * 控制字符与反斜杠还会污染 Location 头 / 被浏览器当作路径分隔符。 */
-			$parts = $url === '' ? false : parse_url($url);
+			/* 目标地址来自查询串：必须限定为同源相对路径或 setting sso_allowed_hosts
+			 * 配置的受信主机。原实现只校验「是 http(s) 绝对地址」，任意主机都能通过，
+			 * 等于开放重定向——会把带签名（md5(name.r.skey)）的登录参数送到攻击者站点。
+			 * 统一走 ep_sso_safe_redirect()，与 admin/vhost 的 sso 控制器同一白名单口径。 */
+			$url = ep_sso_safe_redirect($raw);
 
-			if (!$parts || empty($parts['host']) || !isset($parts['scheme'])
-				|| !in_array(strtolower($parts['scheme']), array('http', 'https'), true)
-				|| preg_match('#[\x00-\x1F\x7F\\\\]#', $url)
-				|| isset($parts['user']) || isset($parts['pass'])) {
+			if ($url === '') {
 				exit('invalid url');
 			}
 

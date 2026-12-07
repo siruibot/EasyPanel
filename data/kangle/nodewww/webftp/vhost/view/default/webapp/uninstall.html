@@ -20,8 +20,7 @@ function checkUnstallResult() {
           if(uninstall_url!=''){
             msg += '[<a href="'+ uninstall_url +'" target="_blank">点这里继续反安装</a>]';
           }
-          msg += '[<a href="?c=webapp&a=uninstallComplete&id={{$app.id}}';
-          msg += '">点这里返回</a>]';
+          msg += '[<a href="javascript:epPost(\'?c=webapp&a=uninstallComplete&id={{$app.id}}\')">点这里返回</a>]';
           $('msg').innerHTML = msg;
         }else{
           msg = "删除数据出错,错误号=" + code;
