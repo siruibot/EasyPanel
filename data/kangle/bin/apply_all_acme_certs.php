@@ -17,6 +17,79 @@ require_once SYS_ROOT . '/runtime.php';
 
 $acmeHome = '/root/.acme.sh';
 $changed = false;
+/* 部署失败会写入这里，脚本结束前统一通知；同一错误 24 小时内只发一次，
+ * 避免每日 cron 反复刷屏。 */
+$notify_failures = array();
+
+/**
+ * 发送证书部署失败通知（按消息内容去重 24 小时）。
+ * 状态文件存放在 safe_dir（/vhs/kangle/etc），随面板数据持久化。
+ */
+function cert_notify_failures($failures)
+{
+    if (empty($failures) || !is_array($failures)) {
+        return;
+    }
+
+    $base = isset($GLOBALS['safe_dir']) ? rtrim($GLOBALS['safe_dir'], '/\\') : '';
+    if ($base === '') {
+        return;
+    }
+
+    $state_file = $base . '/cert_notify_state.json';
+    $state = array();
+
+    if (is_file($state_file)) {
+        $raw = @file_get_contents($state_file);
+        $tmp = json_decode((string) $raw, true);
+        if (is_array($tmp)) {
+            $state = $tmp;
+        }
+    }
+
+    $now = time();
+    $fresh = array();
+
+    foreach ($failures as $msg) {
+        $msg = (string) $msg;
+        $key = md5($msg);
+        $last = isset($state[$key]) ? intval($state[$key]) : 0;
+
+        if ($last > 0 && $now - $last >= 86400) {
+            unset($state[$key]);
+            $last = 0;
+        }
+
+        if ($last === 0) {
+            $fresh[$key] = $msg;
+        }
+    }
+
+    if (empty($fresh)) {
+        return;
+    }
+
+    $ret = apicall('notify', 'send', array('证书续期部署失败', implode("\n", $fresh)));
+    $sent = is_array($ret) && !empty($ret['success']);
+
+    /* 发送成功才记时间：渠道暂时不可用时下一次 cron 仍会重试；
+     * 未配置渠道时也保持每次尝试，开销仅为查询渠道表。 */
+    if ($sent) {
+        foreach ($fresh as $key => $msg) {
+            $state[$key] = $now;
+        }
+
+        // 顺手清理 7 天前的旧状态，避免文件无限增长。
+        foreach ($state as $key => $ts) {
+            if ($now - intval($ts) > 7 * 86400) {
+                unset($state[$key]);
+            }
+        }
+
+        @file_put_contents($state_file, json_encode($state), LOCK_EX);
+        @chmod($state_file, 0600);
+    }
+}
 
 if (!is_dir($acmeHome)) {
     echo "[apply_all_acme_certs] acme.sh home not found: {$acmeHome}\n";
@@ -98,12 +171,14 @@ while (($entry = readdir($dh)) !== false) {
     $certificate_key = @file_get_contents($keyFile);
     if (!$certificate || !$certificate_key) {
         echo "[apply_all_acme_certs] skip {$domain}: cannot read cert/key\n";
+        $notify_failures[] = "{$domain}: 无法读取 acme 证书/私钥文件";
         continue;
     }
 
     $docRoot = rtrim($user['doc_root'], '/');
     if (!ensureDocRoot($docRoot, $user['uid'], $user['gid'])) {
         echo "[apply_all_acme_certs] skip {$domain}: cannot ensure doc_root\n";
+        $notify_failures[] = "{$domain}: 无法准备站点目录 {$docRoot}";
         continue;
     }
 
@@ -120,6 +195,7 @@ while (($entry = readdir($dh)) !== false) {
         @unlink($crt_tmp);
         @unlink($key_tmp);
         echo "[apply_all_acme_certs] skip {$domain}: write temp cert/key failed\n";
+        $notify_failures[] = "{$domain}: 写入证书临时文件失败（磁盘或权限）";
         continue;
     }
 
@@ -158,6 +234,7 @@ while (($entry = readdir($dh)) !== false) {
             @rename($key_bak, $key_target);
         }
         echo "[apply_all_acme_certs] skip {$domain}: replace cert/key failed\n";
+        $notify_failures[] = "{$domain}: 替换证书/私钥失败（已回滚旧证书）";
         continue;
     }
 
@@ -199,6 +276,8 @@ if ($changed) {
     if ($reload_rc !== 0) {
         echo "[apply_all_acme_certs] WARN: sync_all_vhost 失败(rc={$reload_rc})，证书已写入但 kangle 未重载：\n";
         echo implode("\n", array_slice($reload_out, -20)) . "\n";
+        $notify_failures[] = 'kangle 重载失败（rc=' . $reload_rc . '）：新证书已写入但未生效';
+        cert_notify_failures($notify_failures);
         exit(1);
     }
     echo "[apply_all_acme_certs] kangle reloaded\n";
@@ -206,4 +285,5 @@ if ($changed) {
     echo "[apply_all_acme_certs] no cert changed\n";
 }
 
+cert_notify_failures($notify_failures);
 exit(0);

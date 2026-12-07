@@ -352,6 +352,13 @@ grep -Fq '凭据字段只接受字符串标量' "$ROOT/data/kangle/nodewww/webft
 grep -Fq 'Trying to access array offset on null' "$ROOT/data/kangle/nodewww/webftp/framework/dao/setting.dao.php" \
   && ok "设置表为空时 getAll 返回空数组" \
   || bad "getAll 可能返回 null 导致入口告警"
+if grep -Fq 'cert_notify_failures' "$ROOT/data/kangle/bin/apply_all_acme_certs.php" \
+   && grep -Fq '>= 86400' "$ROOT/data/kangle/bin/apply_all_acme_certs.php" \
+   && grep -Fq "apicall('notify', 'send'" "$ROOT/data/kangle/bin/apply_all_acme_certs.php"; then
+  ok "证书部署失败通知按 24 小时去重"
+else
+  bad "证书部署失败缺少通知或去重"
+fi
 if grep -Fq 'echo /tmp/renew_ssl' "$ROOT/data/kangle/bin/renew_ssl.sh"; then
   bad "renew_ssl 仍回落到可预测的 /tmp 临时文件"
 else
