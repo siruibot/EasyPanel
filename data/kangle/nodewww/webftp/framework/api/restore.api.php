@@ -534,9 +534,15 @@ class RestoreAPI extends API
 
 		$this->process = new Process();
 
+		/* 原实现丢弃每个库的恢复结果，失败分支也只打印不返回，方法恒以 null
+		 * 结束；调用方按 `=== false` 判定，等于任何库恢复失败都算成功。 */
+		$ok = true;
+
 		if ($this->vh) {
 			if ($this->vh['db_name']) {
-				$this->mysqlFullOne($this->vh, $dir);
+				if ($this->mysqlFullOne($this->vh, $dir) === false) {
+					$ok = false;
+				}
 			}
 		}
 		else {
@@ -556,6 +562,7 @@ class RestoreAPI extends API
 				if ($status != 0 && $status != 0 - 1) {
 					echo 'stderr=' . $stderr . "\n";
 					$this->showMsg('error:restoreMysqlSingleFull mysql failed result=' . $result . "\n");
+					$ok = false;
 				}
 			}
 
@@ -568,12 +575,18 @@ class RestoreAPI extends API
 				 * 被历史脏数据污染。标识符内反引号加倍转义后再拼接，避免
 				 * `...` 闭合后注入任意 SQL（该连接以 root 执行）。 */
 				$db_name = str_replace('`', '``', strval($vh['db_name']));
-				$this->pdo->query('CREATE DATABASE IF NOT EXISTS `' . $db_name . '`');
-				$this->mysqlFullOne($vh, $dir);
+				if ($this->pdo->query('CREATE DATABASE IF NOT EXISTS `' . $db_name . '`') === false) {
+					$this->showMsg('create database `' . $vh['db_name'] . "` failed\n");
+					$ok = false;
+				}
+				if ($this->mysqlFullOne($vh, $dir) === false) {
+					$ok = false;
+				}
 			}
 		}
 
 		$this->pdo->query('flush privileges');
+		return $ok;
 	}
 
 	private function mysqlFullOne($vh, $dir)
@@ -608,6 +621,7 @@ class RestoreAPI extends API
 
 		$this->pdo->query('flush privileges');
 		$this->showMsg("+++done\n");
+		return true;
 	}
 
 	/**
@@ -630,19 +644,28 @@ class RestoreAPI extends API
 
 		if ($this->vh) {
 			if ($this->vh['db_name']) {
-				$this->mysqlIncOne($this->vh, $dir);
-				return NULL;
+				return $this->mysqlIncOne($this->vh, $dir);
 			}
-		}
-		else {
-			foreach ($this->vhs as $vh) {
-				if (!$vh['db_name']) {
-					continue;
-				}
 
-				$this->mysqlIncOne($vh, $dir);
+			// 指定站点但没有数据库：无需恢复，属于成功。
+			return true;
+		}
+
+		/* 原实现丢弃每个库的结果并返回 null；调用方按 `=== false` 判定，
+		 * 任何 binlog 恢复失败都会被当成成功。 */
+		$ok = true;
+
+		foreach ($this->vhs as $vh) {
+			if (!$vh['db_name']) {
+				continue;
+			}
+
+			if ($this->mysqlIncOne($vh, $dir) === false) {
+				$ok = false;
 			}
 		}
+
+		return $ok;
 	}
 
 	/**
@@ -675,6 +698,7 @@ class RestoreAPI extends API
 		}
 
 		$this->showMsg("...done\n");
+		return true;
 	}
 
 	/**

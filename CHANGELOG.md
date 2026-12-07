@@ -104,6 +104,10 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- 单库恢复路径 `restoreMysqlSingleFull()` / `restoreMysqlSingleInc()` 丢弃每个库的
+  恢复结果且没有返回值（以 `null` 结束），而 `restoreMysql()` 只按 `=== false`
+  判定，于是任何库恢复失败都被当成成功。现逐库汇总为布尔值返回；`mysqlFullOne()`
+  / `mysqlIncOne()` 成功时显式 `return true`，`CREATE DATABASE` 失败也计入失败。
 - 远程备份过期清理 `delBackupFile()` 的 FTP 分支忽略 `ftp_chdir()` 返回值：进入
   备份目录失败时仍在登录根目录枚举，随后按日期前缀 `ftp_rmdir()`；进入待删子目录
   失败时更会在备份根目录逐项 `ftp_delete()`，可能误删其他备份。现所有 `chdir`

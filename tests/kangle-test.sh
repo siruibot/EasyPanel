@@ -210,6 +210,16 @@ has data/kangle/nodewww/webftp/framework/api/backup.api.php '无法进入 FTP �
   && ok "FTP 子目录切换失败即跳过" || bad "FTP 子目录切换失败仍继续删除"
 grep -Fq '!is_array($dirlist)' "$ROOT/data/kangle/nodewww/webftp/framework/api/backup.api.php" \
   && ok "目录列举结果做数组校验（防 count(false)）" || bad "目录列举结果未防 false/null"
+# 单库/多库恢复必须回传真实结果：调用方按 `=== false` 判定，返回 null 等于静默成功
+has data/kangle/nodewww/webftp/framework/api/restore.api.php 'return $this->mysqlIncOne($this->vh, $dir);' \
+  && ok "单站点 binlog 恢复返回真实结果" || bad "单站点 binlog 恢复丢弃结果"
+has data/kangle/nodewww/webftp/framework/api/restore.api.php 'if ($this->mysqlFullOne($vh, $dir) === false)' \
+  && ok "多库恢复汇总 mysqlFullOne 结果" || bad "多库恢复丢弃 mysqlFullOne 结果"
+if grep -Fq 'return NULL;' "$ROOT/data/kangle/nodewww/webftp/framework/api/restore.api.php"; then
+  bad "恢复流程仍以 return NULL 掩盖失败"
+else
+  ok "恢复流程不再用 return NULL 掩盖失败"
+fi
 # ── 远程备份：WebDAV TLS 默认校验证书（自签需显式开关）──
 if grep -q 'CURLOPT_SSL_VERIFYPEER, false' "$ROOT/data/kangle/nodewww/webftp/framework/api/remotestorage.api.php"; then
   bad "WebDAV 仍无条件关闭证书校验"
