@@ -2,6 +2,13 @@
 function __dispatch_init()
 {
 	global $__core_env;
+	// PHP 8 把数组传给 preg_match() 会抛 TypeError（500），且数组拼进错误消息
+	// 还会触发 "Array to string conversion"。请求参数只可能是字符串或数组，
+	// 非字符串一律按无效控制器拒绝，避免未认证请求即可打崩入口。
+	if (isset($_REQUEST['c']) && !is_string($_REQUEST['c'])) {
+		__dispatch_exit('无效的控制器');
+	}
+
 	if (isset($_REQUEST['c']) && $_REQUEST['c'] != '') {
 		$__core_env['control'] = $_REQUEST['c'];
 
@@ -16,6 +23,11 @@ function __dispatch_init()
 	}
 	else {
 		__dispatch_exit('未指定默认控制器');
+	}
+
+	// 同 c：数组入参在 preg_match() / substr() 上会抛 TypeError。
+	if (isset($_REQUEST['a']) && !is_string($_REQUEST['a'])) {
+		__dispatch_exit('无效的事件');
 	}
 
 	if (isset($_REQUEST['a']) && $_REQUEST['a'] != '') {

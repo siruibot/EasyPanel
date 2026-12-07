@@ -210,6 +210,12 @@ class CdnControl extends Control
 			return array();
 		}
 
+		// 数组入参在 PHP 8 下会让 json_decode() 抛 TypeError（500）；这是客户端
+		// 构造错误，按无效载荷拒绝，而不是让它打崩入口。
+		if (!is_string($_REQUEST[$key])) {
+			whm_return(400, array('error' => 'invalid ' . $key . ' payload'));
+		}
+
 		$value = json_decode($_REQUEST[$key], true);
 
 		if (!is_array($value)) {

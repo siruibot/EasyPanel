@@ -104,6 +104,13 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- 调度入口对 `c` / `a` 未做标量校验：请求 `?c[]=x` 或 `?a[]=x` 会把数组传给
+  `preg_match()`，PHP 8 直接抛 `TypeError` 返回 500，数组拼进错误消息还会触发
+  `Array to string conversion`。现非字符串入参一律按「无效控制器/事件」拒绝，
+  未认证请求无法再借此打崩入口。`tests/kangle-test.sh` 增加对应断言。
+- CDN 同步接口 `json_array()` 对 `sync` / `del` / `url` 直接 `json_decode`：
+  提交 `?sync[]=x` 会触发 PHP 8 `TypeError`（500）。现非字符串载荷按 400
+  「invalid ... payload」拒绝。
 - `framework/shell.php` 用 `@apicall()` 后直接结束，始终以 0 退出：`restore`、
   `backup`、`sync_all_vhost` 返回 `false` 时调用方仍认为成功。`sync_all_vhost`
   本身也未汇总单站失败。现两者都传播失败，`renew_ssl.sh` 的「证书已写入但 kangle

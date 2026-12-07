@@ -139,6 +139,12 @@ has data/kangle/nodewww/webftp/framework/dispatch.php "is_callable(array(\$inst"
   && ok "动作派发只允许公开方法" || bad "动作派发仍可命中私有方法"
 has data/kangle/nodewww/webftp/framework/dispatch.php "无效的控制器" \
   && ok "空控制器名被拒绝" || bad "空控制器名落到基类"
+if grep -Fq "!is_string(\$_REQUEST['c'])" "$ROOT/data/kangle/nodewww/webftp/framework/dispatch.php" \
+  && grep -Fq "!is_string(\$_REQUEST['a'])" "$ROOT/data/kangle/nodewww/webftp/framework/dispatch.php"; then
+  ok "调度拒绝数组型 c/a 入参"
+else
+  bad "调度未拦截数组型 c/a 入参（PHP 8 下 TypeError）"
+fi
 has data/kangle/nodewww/webftp/framework/control.php "catch (Throwable" \
   && ok "模板回退捕获 Throwable" || bad "模板错误仅捕获 Exception"
 has data/kangle/nodewww/webftp/framework/tpl.php "SCRIPT_NAME" \
@@ -2545,6 +2551,9 @@ fi
 grep -Fq 'base64_decode(array) 抛 TypeError' "$ROOT/data/kangle/nodewww/webftp/api/control/cdn.ctl.php" \
   && ok "cdn sync_cdn_access 的 access 参数已防数组 TypeError" \
   || bad "cdn access 参数仍可能触发 base64_decode 数组 TypeError"
+grep -Fq 'json_decode() 抛 TypeError' "$ROOT/data/kangle/nodewww/webftp/api/control/cdn.ctl.php" \
+  && ok "cdn json_array 拒绝数组型 payload" \
+  || bad "cdn json_array 仍可能触发 json_decode 数组 TypeError"
 
 # ── 本轮审计修复回归：路径解析 / 范围收敛 / cron 去重 / 健康检查 / 错误脱敏 / 回滚提示 ──
 grep -Fq '必须用整段精确匹配' "$ROOT/data/kangle/nodewww/webftp/framework/lib/webftp.lib.php" \
