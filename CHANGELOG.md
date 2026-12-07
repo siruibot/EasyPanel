@@ -81,6 +81,11 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- 站点文件管理存在「整站删除」风险：`files[]` 可被构造为嵌套数组（如
+  `files[0][]=x`），元素经 `filterParam()` 归一为空串后被 `getphyfile('')`
+  解析为站点根目录，`rm` 随之删除整站。现新增 `requestFileList()` 只接受非空
+  字符串元素，`rm` / 复制剪切 / 压缩解压统一使用；`parse()` 对会话中已有的
+  非字符串元素同样跳过；`rename` 显式校验新旧文件名均非空。
 - API 入口剩余裸读取收口：`api/control/da.ctl.php`（产品/站点增改、批量暂停删除）、
   `api/control/whm.ctl.php`（改密、启停、查询、数据库用量、迁移导出）、
   `api/control/migrate.ctl.php`（打包站点 Web/SQL）中未加保护的 `$_REQUEST[...]`

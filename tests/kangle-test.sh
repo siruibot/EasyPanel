@@ -893,6 +893,10 @@ grep -Fq "\$ro = isset(\$_REQUEST['ro'])" "$WEBFTP_CTL" \
   && ok "只读操作参数已判空" || bad "只读操作仍直接读 \$_REQUEST"
 grep -Fq "\$name = filterParam(isset(\$_REQUEST['dir'])" "$WEBFTP_CTL" \
   && ok "新建目录校验空名/非法字符" || bad "新建目录参数未校验"
+# files[] 可被构造成嵌套数组，若原样进 getphyfile('') 会解析成站点根，rm 将删整站
+grep -Fq 'private function requestFileList()' "$WEBFTP_CTL" \
+  && grep -Fq 'foreach ($this->requestFileList() as $file)' "$WEBFTP_CTL" \
+  && ok "webftp 文件列表过滤嵌套数组（防整站删除）" || bad "webftp 文件列表未做标量过滤"
 
 # ── 升级 / 自动更新 / 自动同步 ──────────────────────────
 has upgrade.sh 'dotenv_get AUTO_UPDATE "$PROJECT_DIR/.env"' \

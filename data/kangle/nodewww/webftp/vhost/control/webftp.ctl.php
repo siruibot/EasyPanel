@@ -347,6 +347,27 @@ class WebftpControl extends Control
 		}
 	}
 
+	/**
+	 * 读取文件操作的文件列表：只接受非空字符串元素。
+	 *
+	 * files[]=a&files[]=b 是正常用法，但 files[0][]=x 这类嵌套数组会被
+	 * filterParam() 归一为空串，再经 getphyfile('') 解析成站点根目录——
+	 * 删除/压缩就会作用到整站。这里在入口处直接丢弃非字符串元素。
+	 */
+	private function requestFileList()
+	{
+		$raw = isset($_REQUEST['files']) && is_array($_REQUEST['files']) ? $_REQUEST['files'] : array();
+		$out = array();
+
+		foreach ($raw as $file) {
+			if (is_string($file) && $file !== '') {
+				$out[] = $file;
+			}
+		}
+
+		return $out;
+	}
+
 	private function samePath($a, $b)
 	{		return is_win() ? (strcasecmp($a, $b) === 0) : ($a === $b);
 	}
@@ -537,18 +558,16 @@ class WebftpControl extends Control
 		$this->require_post();
 		$success_count = 0;
 
-		if (isset($_REQUEST['files']) && is_array($_REQUEST['files'])) {
-			foreach ($_REQUEST['files'] as $file) {
-				$filename = $this->getphyfile($file);
-				$this->denyLogWrite($filename);
+		foreach ($this->requestFileList() as $file) {
+			$filename = $this->getphyfile($file);
+			$this->denyLogWrite($filename);
 
-				if (is_dir($filename)) {
-					myrmdir($filename, $success_count);
-				}
-				else {
-					if (unlink($filename)) {
-						++$success_count;
-					}
+			if (is_dir($filename)) {
+				myrmdir($filename, $success_count);
+			}
+			else {
+				if (unlink($filename)) {
+					++$success_count;
 				}
 			}
 		}
@@ -600,7 +619,7 @@ class WebftpControl extends Control
 			$dir = '/';
 		}
 
-		$files = (isset($_REQUEST['files']) && is_array($_REQUEST['files'])) ? $_REQUEST['files'] : array();
+		$files = $this->requestFileList();
 		$clip = array('dir' => $dir, 'op' => $op, 'files' => $files);
 		addClip($clip);
 		header('Content-Type: text/xml; charset=utf-8');
@@ -612,13 +631,16 @@ class WebftpControl extends Control
 	public function rename()
 	{
 		$this->require_post();
-		$oldname = $this->getphyfile(isset($_REQUEST['oldname']) ? $_REQUEST['oldname'] : '');
-		$newname = $this->getphyfile(isset($_REQUEST['newname']) ? $_REQUEST['newname'] : '');
+		$old_raw = ep_request_str('oldname', '', null, false);
+		$new_raw = ep_request_str('newname', '', null, false);
 
-		if (filterParam(isset($_REQUEST['newname']) ? $_REQUEST['newname'] : '', 'param') === '') {
-			$this->assign('msg', '新文件名不能为空');
+		if ($old_raw === '' || filterParam($new_raw, 'param') === '') {
+			$this->assign('msg', '文件名不能为空');
 			return $this->index();
 		}
+
+		$oldname = $this->getphyfile($old_raw);
+		$newname = $this->getphyfile($new_raw);
 
 		$this->denyLogWrite($oldname);
 		$this->denyLogWrite($newname);
@@ -646,8 +668,8 @@ class WebftpControl extends Control
 		$op = $clip['op'];
 		$success_count = 0;
 
-		foreach ($clip['files'] as $file) {
-			if ($file == '') {
+		foreach ((array) $clip['files'] as $file) {
+			if (!is_string($file) || $file === '') {
 				continue;
 			}
 
@@ -688,7 +710,7 @@ class WebftpControl extends Control
 	public function compress()
 	{
 		$this->require_post();
-		$files = (isset($_REQUEST['files']) && is_array($_REQUEST['files'])) ? $_REQUEST['files'] : array();
+		$files = $this->requestFileList();
 		$dst = filterParam(isset($_REQUEST['dst']) ? $_REQUEST['dst'] : '', 'param');
 		$password = filterParam(isset($_REQUEST['password']) ? $_REQUEST['password'] : '', 'param');
 		return $this->whmopfile('compress', $files, $dst, array('password' => $password));
@@ -697,7 +719,7 @@ class WebftpControl extends Control
 	public function decompress()
 	{
 		$this->require_post();
-		$files = (isset($_REQUEST['files']) && is_array($_REQUEST['files'])) ? $_REQUEST['files'] : array();
+		$files = $this->requestFileList();
 		$dst = filterParam(isset($_REQUEST['dst']) ? $_REQUEST['dst'] : '', 'param');
 		$password = filterParam(isset($_REQUEST['password']) ? $_REQUEST['password'] : '', 'param');
 		return $this->whmopfile('decompress', $files, $dst, array('password' => $password));
