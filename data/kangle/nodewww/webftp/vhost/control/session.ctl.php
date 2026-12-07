@@ -69,7 +69,7 @@ class SessionControl extends Control
 		$img_width = $number * 25;
 		$display_str = '123456789abcdefghijkmnpqrstuvwxyz';
 
-		if (isset($_REQUEST['action']) && $_REQUEST['action'] == 'init') {
+		if (ep_request_str('action') === 'init') {
 			$i = 0;
 			$str = '';
 
@@ -130,8 +130,8 @@ class SessionControl extends Control
 		}
 
 		$user = apicall('vhost', 'checkPassword', array(
-			filterParam(isset($_REQUEST['username']) ? $_REQUEST['username'] : ''),
-			filterParam(isset($_REQUEST['passwd']) ? $_REQUEST['passwd'] : '')
+			filterParam(ep_request_str('username')),
+			filterParam(ep_request_str('passwd', '', null, false))
 		));
 
 		if (!$user) {
@@ -176,13 +176,13 @@ class SessionControl extends Control
 	{
 		$this->require_post();
 		needRole('vhost');
-		$_REQUEST['passwd'] = filterParam(ep_request_str('passwd', '', null, false));
-		$strlen = strlen($_REQUEST['passwd']);
+		$passwd = filterParam(ep_request_str('passwd', '', null, false));
+		$strlen = strlen($passwd);
 		if (16 < $strlen || $strlen < 4) {
 			exit('失败:密码长度不对，4-16');
 		}
 
-		if (apicall('vhost', 'changePassword', array('localhost', getRole('vhost'), filterParam(ep_request_str('passwd', '', null, false))))) {
+		if (apicall('vhost', 'changePassword', array('localhost', getRole('vhost'), $passwd))) {
 			// 不在响应里回显新密码：它会被浏览器历史/代理日志留存，且直接访问该
 			// URL 时明文口令会以 HTML 呈现。
 			exit('修改密码成功');
@@ -206,14 +206,14 @@ class SessionControl extends Control
 			return NULL;
 		}
 
-		$_REQUEST['passwd'] = filterParam(ep_request_str('passwd', '', null, false));
-		$strlen = strlen($_REQUEST['passwd']);
+		$passwd = filterParam(ep_request_str('passwd', '', null, false));
+		$strlen = strlen($passwd);
 		if ($strlen < 4 || 16 < $strlen) {
 			exit('密码长度不对，长度4-16');
 		}
 
 		$db = apicall('nodes', 'makeDbProduct', array('localhost', $user['db_type']));
-		if ($db && $db->password($user['db_name'], $_REQUEST['passwd'])) {
+		if ($db && $db->password($user['db_name'], $passwd)) {
 			exit('修改数据库密码成功');
 			return NULL;
 		}

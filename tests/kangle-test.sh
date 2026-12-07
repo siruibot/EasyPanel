@@ -440,6 +440,15 @@ fi
 # 管理端登录由节点 WHM 校验口令，不再本地比对哈希；站点端仍必须恒定时间比较。
 has data/kangle/nodewww/webftp/admin/control/session.ctl.php 'getWhmInfo' \
   && ok "管理端登录由节点校验口令" || bad "管理端登录未走节点校验"
+# 预认证登录入口：禁止裸 $_REQUEST 与松散比较（0e 魔术哈希 / 数组入参）
+if grep -Fq "\$_REQUEST['username'] !=" "$ROOT/data/kangle/nodewww/webftp/admin/control/session.ctl.php"; then
+  bad "管理端登录仍使用松散比较"
+else
+  ok "管理端登录已禁止松散比较"
+fi
+grep -Fq '$login_user !== $cfg_user' "$ROOT/data/kangle/nodewww/webftp/admin/control/session.ctl.php" \
+  && grep -Fq "ep_request_str('passwd', '', null, false)" "$ROOT/data/kangle/nodewww/webftp/admin/control/session.ctl.php" \
+  && ok "管理端登录入参已标量化并严格比较" || bad "管理端登录入参未收口"
 has data/kangle/nodewww/webftp/framework/api/vhost.api.php 'hash_equals($stored' \
   && ok "站点端口令比较恒定时间" || bad "站点端口令比较仍非恒定时间"
 # DNS 域名的口令校验同样必须恒定时间，且不能走 `!=` 松散比较

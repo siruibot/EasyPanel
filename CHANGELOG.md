@@ -81,6 +81,14 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- 管理端登录 `admin/control/session.ctl.php` 仍在预认证路径直接使用
+  `$_REQUEST['username'] / ['passwd']`，且与 `node.cfg.php` 中的账号口令用 `!=` 松散比较：
+  两个形如 `0e…` 的字符串会被当作数字相等，存在类型混淆（魔术哈希）绕过风险，数组入参
+  也会触发告警。现统一改为 `ep_request_str()` 读取（口令不 trim），并用
+  `!==` 严格比较；同时移除对 `$_REQUEST` 的原地改写。
+- 站点端登录 `vhost/control/session.ctl.php` 的入参读取与口令写入仍混用裸 `$_REQUEST`：
+  登录校验、改密、改库密码统一改走 `ep_request_str()` + `filterParam()`，不再原地改写
+  超全局变量；`initImg` 的 `action` 判定同样收口。两个登录控制器现已无裸 `$_REQUEST` 读取。
 - 授权域名校验 `access.api.php::checkEntAccess()` 直接读取 `$_SERVER['HTTP_HOST']`：
   CLI 调用会告警，且 Host 头可伪造。现改用 `ep_request_host()` 做主机名白名单过滤，
   非法 Host 直接判定校验失败；`webapp.ctl.php` 的回调地址同样改用它。

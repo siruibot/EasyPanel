@@ -100,7 +100,7 @@ class SessionControl extends Control
 		$img_width = $number * 25;
 		$display_str = '123456789abcdefghijkmnpqrstuvwxyz';
 
-		if (isset($_REQUEST['action']) && $_REQUEST['action'] == 'init') {
+		if (ep_request_str('action') === 'init') {
 			$i = 0;
 			$str = '';
 
@@ -205,7 +205,20 @@ class SessionControl extends Control
 		}
 
 		load_lib('pub:db');
-		$info = apicall('nodes', 'getWhmInfo', array($_REQUEST['username'], $_REQUEST['passwd']));
+
+		/* 预认证路径：只接收标量。用户名 trim；口令保留原文（可能含首尾空格，
+		 * trim 会改掉真实口令导致本可登录的账号失败）。 */
+		$login_user = ep_request_str('username');
+		$login_passwd = ep_request_str('passwd', '', null, false);
+
+		if ($login_user === '' || $login_passwd === '') {
+			$this->_noteLoginFail();
+			ep_login_guard_fail('admin');
+			$this->_tpl->assign('msg', '用户名或密码错误');
+			return $this->_tpl->display('login_error.html');
+		}
+
+		$info = apicall('nodes', 'getWhmInfo', array($login_user, $login_passwd));
 
 		if (!$info) {
 			// 登录失败统一提示账号或密码错误，避免“kangle 通信失败”误导
@@ -267,12 +280,17 @@ class SessionControl extends Control
 			$_SESSION['setup_wizard'] = 1;
 		}
 
-		if ($_REQUEST['username'] != $GLOBALS['node_cfg']['localhost']['user'] || $_REQUEST['passwd'] != $GLOBALS['node_cfg']['localhost']['passwd']) {
+		/* 严格字符串比较：原实现用 `!=`，两个形如 "0e123" 的字符串会被当作
+		 * 数字相等，存在类型混淆（魔术哈希）绕过风险；这里统一强转字符串。 */
+		$cfg_user = isset($GLOBALS['node_cfg']['localhost']['user']) ? (string) $GLOBALS['node_cfg']['localhost']['user'] : '';
+		$cfg_passwd = isset($GLOBALS['node_cfg']['localhost']['passwd']) ? (string) $GLOBALS['node_cfg']['localhost']['passwd'] : '';
+
+		if ($login_user !== $cfg_user || $login_passwd !== $cfg_passwd) {
 			$GLOBALS['node_cfg']['localhost']['win'] = strcasecmp($info->get('os'), 'windows') == 0 ? 1 : 0;
 
 			// 首次登录会生成 node.cfg.php；写失败仍继续安装，重启后管理员
 			// 账号口令会丢失，用户却看不到任何提示。
-			if (!$this->resetAdminInfo($_REQUEST['username'], $_REQUEST['passwd'])) {
+			if (!$this->resetAdminInfo($login_user, $login_passwd)) {
 				exit('无法写入节点配置文件（目录权限或磁盘空间不足），请修复后重试');
 			}
 		}
@@ -313,7 +331,7 @@ class SessionControl extends Control
 
 		/* T05-H4：登录成功即轮换会话 ID（registerRole 内统一执行），消除 Session Fixation。 */
 		ep_login_guard_clear('admin');
-		registerRole('admin', $_REQUEST['username']);
+		registerRole('admin', $login_user);
 		unset($_SESSION['login_fail'], $_SESSION['login_force_captcha'], $_SESSION['login_fail_time']);
 		session_write_close();
 		header('Location: index.php');
