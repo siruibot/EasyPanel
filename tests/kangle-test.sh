@@ -1003,10 +1003,18 @@ grep -Fq './auto-update.sh --remove-schedule' "$ROOT/install.sh" \
 
 # ── PHP 8 数组参数兜底 + 自动更新默认关闭 ──
 grep -Fq 'function ep_normalize_request_arrays' "$ROOT/data/kangle/nodewww/webftp/framework/runtime.php" \
-  && grep -Fq "array('files' => true, 'fields' => true)" "$ROOT/data/kangle/nodewww/webftp/framework/runtime.php" \
+  && grep -Fq "array('files' => true, 'fields' => true, 'name' => true, 'names' => true)" "$ROOT/data/kangle/nodewww/webftp/framework/runtime.php" \
   && grep -Fq 'ep_normalize_request_arrays();' "$ROOT/data/kangle/nodewww/webftp/framework/runtime.php" \
-  && ok "PHP 8 数组参数在入口归一（保留 files/fields，消除 TypeError 500）" \
+  && ok "PHP 8 数组参数在入口归一（保留 files/fields/name/names，消除 TypeError 500）" \
   || bad "缺 PHP 8 数组参数入口兜底"
+# 合法多值表单（name[] / names[]）不能被数组归一清空，否则设置页与批量删除/压缩失效
+has data/kangle/nodewww/webftp/admin/control/health.ctl.php "ep_request_str('name'" \
+  && ok "健康探测标量 name 走统一读取（数组安全）" || bad "健康探测仍直接读取 name"
+if grep -q "trim(strval(\$_REQUEST\['name'\])" "$ROOT/data/kangle/nodewww/webftp/admin/control/health.ctl.php"; then
+  bad "健康探测仍有 name 数组型 TypeError 风险"
+else
+  ok "健康探测无裸 name 强制转换"
+fi
 grep -Fq 'AUTO_UPDATE_ON=0' "$ROOT/install.sh" \
   && grep -Fq -- '--auto-update) AUTO_UPDATE_ON=1' "$ROOT/install.sh" \
   && grep -Fq 'AUTO_UPDATE="$(env_get AUTO_UPDATE 0)"' "$ROOT/auto-update.sh" \

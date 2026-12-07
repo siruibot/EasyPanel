@@ -63,17 +63,19 @@ class HealthControl extends Control
 	public function add()
 	{
 		$this->require_post();
+		/* name 现在允许以数组提交（系统设置页共用该键），标量入口必须走
+		 * ep_request_str()：数组会自动退化为默认值，避免 trim/preg_match 收到数组。 */
 		$row = array(
-			'name' => isset($_REQUEST['name']) ? $_REQUEST['name'] : '',
-			'type' => isset($_REQUEST['type']) ? $_REQUEST['type'] : 'tcp',
-			'host' => isset($_REQUEST['host']) ? $_REQUEST['host'] : '',
-			'port' => isset($_REQUEST['port']) ? $_REQUEST['port'] : 80,
-			'url' => isset($_REQUEST['url']) ? $_REQUEST['url'] : '',
-			'expect' => isset($_REQUEST['expect']) ? $_REQUEST['expect'] : '',
-			'node' => isset($_REQUEST['node']) ? $_REQUEST['node'] : '',
-			'cycle' => isset($_REQUEST['cycle']) ? $_REQUEST['cycle'] : 1,
-			'timeout' => isset($_REQUEST['timeout']) ? $_REQUEST['timeout'] : 3,
-			'enabled' => isset($_REQUEST['enabled']) && $_REQUEST['enabled'] !== '' ? intval($_REQUEST['enabled']) : 1,
+			'name' => ep_request_str('name', '', null, false),
+			'type' => ep_request_str('type', 'tcp'),
+			'host' => ep_request_str('host'),
+			'port' => ep_request_str('port', '80'),
+			'url' => ep_request_str('url'),
+			'expect' => ep_request_str('expect'),
+			'node' => ep_request_str('node'),
+			'cycle' => ep_request_str('cycle', '1'),
+			'timeout' => ep_request_str('timeout', '3'),
+			'enabled' => ep_request_str('enabled') !== '' ? intval(ep_request_str('enabled')) : 1,
 		);
 
 		$return = apicall('healthprobe', 'saveTarget', array($row));
@@ -102,7 +104,7 @@ class HealthControl extends Control
 	public function del()
 	{
 		$this->require_post();
-		$name = isset($_REQUEST['name']) ? trim(strval($_REQUEST['name'])) : '';
+		$name = ep_request_str('name');
 
 		if ($name === '') {
 			$this->_tpl->assign('msg', '缺少名称');
@@ -121,7 +123,7 @@ class HealthControl extends Control
 	public function toggleTarget()
 	{
 		$this->require_post();
-		$name = isset($_REQUEST['name']) ? trim(strval($_REQUEST['name'])) : '';
+		$name = ep_request_str('name');
 		$enabled = isset($_REQUEST['enabled']) && intval($_REQUEST['enabled']) === 1 ? 1 : 0;
 
 		if ($name === '') {
@@ -139,7 +141,7 @@ class HealthControl extends Control
 	public function testOne()
 	{
 		$this->require_post();
-		$name = isset($_REQUEST['name']) ? trim(strval($_REQUEST['name'])) : '';
+		$name = ep_request_str('name');
 		$target = $name === '' ? false : daocall('healthnode', 'get', array($name));
 
 		if (!is_array($target) || !isset($target['name'])) {

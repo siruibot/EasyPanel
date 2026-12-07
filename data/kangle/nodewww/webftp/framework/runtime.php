@@ -110,7 +110,14 @@ function ep_normalize_request_arrays()
 
 	$done = true;
 
-	$allow = array('files' => true, 'fields' => true);
+	/* 白名单只放行「业务确实以数组提交」的字段：
+	 *   files  —— 站点文件管理多选（vhost/control/webftp.ctl.php）
+	 *   fields —— DNS 凭据表单（admin/control/acmessl.ctl.php）
+	 *   name   —— 系统设置页每个配置项一个 `name[]`（admin/view/default/setting/show.html）
+	 *   names  —— 后台文件管理批量删除/压缩（admin/view/default/filemanager/utils.js）
+	 * 其余键保留「数组归一为空串」的兜底，避免任意 `?x[]=y` 把字符串函数打崩。
+	 * 读取这些键的标量入口必须走 ep_request_str()（数组会自动退化为默认值）。 */
+	$allow = array('files' => true, 'fields' => true, 'name' => true, 'names' => true);
 
 	foreach (array('_GET', '_POST', '_REQUEST', '_COOKIE') as $name) {
 		if (!isset($GLOBALS[$name]) || !is_array($GLOBALS[$name])) {

@@ -104,6 +104,13 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- 入口数组归一化误伤合法多值表单：`ep_normalize_request_arrays()` 此前只放行
+  `files` / `fields`，把系统设置的 `name[]`（每个配置项一个隐藏字段）与后台文件管理
+  批量删除/压缩的 `names[]`（jQuery 数组提交）也清成空串，导致「设置」提交恒提示
+  参数错误、批量删除与压缩恒为空操作。现白名单补充 `name` / `names`，并同步把
+  健康探测对 `name` 的裸 `trim(strval($_REQUEST[...]))` 改为 `ep_request_str()`
+  （数组自动退化为默认值），既恢复功能又保持 PHP 8 下不会被数组参数打崩。
+  `tests/kangle-test.sh` 增加对应回归断言。
 - 调度入口对 `c` / `a` 未做标量校验：请求 `?c[]=x` 或 `?a[]=x` 会把数组传给
   `preg_match()`，PHP 8 直接抛 `TypeError` 返回 500，数组拼进错误消息还会触发
   `Array to string conversion`。现非字符串入参一律按「无效控制器/事件」拒绝，
