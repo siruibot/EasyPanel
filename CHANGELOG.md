@@ -95,6 +95,10 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- `framework/shell.php` 用 `@apicall()` 后直接结束，始终以 0 退出：`restore`、
+  `backup`、`sync_all_vhost` 返回 `false` 时调用方仍认为成功。`sync_all_vhost`
+  本身也未汇总单站失败。现两者都传播失败，`renew_ssl.sh` 的「证书已写入但 kangle
+  未重载」判断才真正生效。
 - `renew_ssl.sh` 在 `mktemp` 失败时回落到 `/tmp` 下以进程号命名的可预测路径：
   站点用户可预置同名符号链接，root 的 shell 重定向会跟随链接写入任意文件。
   现仅使用 `mktemp`（O_EXCL、0600）；不可用时直接让 acme 输出到 cron 日志。

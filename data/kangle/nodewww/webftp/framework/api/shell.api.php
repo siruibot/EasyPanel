@@ -438,14 +438,21 @@ class ShellAPI extends API
 			return false;
 		}
 
+		/* 汇总结果：任一站点同步失败都必须反映到返回值，否则 shell.php 以 0
+		 * 退出，证书续期脚本会误判 kangle 已重载成功。 */
+		$ok = true;
+
 		foreach ($vhs as $vh) {
 			if (apicall('vhost', 'resync', array($vh['name']))) {
 				echo 'sync  ' . $vh['name'] . "  success\n";
 			}
 			else {
 				echo 'sync  ' . $vh['name'] . "  failed\n";
+				$ok = false;
 			}
 		}
+
+		return $ok;
 	}
 
 	public function restore($params)

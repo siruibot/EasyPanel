@@ -352,6 +352,12 @@ grep -Fq '凭据字段只接受字符串标量' "$ROOT/data/kangle/nodewww/webft
 grep -Fq 'Trying to access array offset on null' "$ROOT/data/kangle/nodewww/webftp/framework/dao/setting.dao.php" \
   && ok "设置表为空时 getAll 返回空数组" \
   || bad "getAll 可能返回 null 导致入口告警"
+if grep -Fq "exit(\$result === false ? 1 : 0)" "$ROOT/data/kangle/nodewww/webftp/framework/shell.php" \
+   && grep -Fq '$ok = false' "$ROOT/data/kangle/nodewww/webftp/framework/api/shell.api.php"; then
+  ok "shell CLI 退出码反映恢复/重载失败"
+else
+  bad "shell CLI 仍可能把失败退出码吞成 0"
+fi
 if grep -Fq 'cert_notify_failures' "$ROOT/data/kangle/bin/apply_all_acme_certs.php" \
    && grep -Fq '>= 86400' "$ROOT/data/kangle/bin/apply_all_acme_certs.php" \
    && grep -Fq "apicall('notify', 'send'" "$ROOT/data/kangle/bin/apply_all_acme_certs.php"; then
