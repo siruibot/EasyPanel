@@ -2703,6 +2703,13 @@ grep -Fq 'var_export((string) $key, true)' "$WEBROOT/framework/api/utils.api.php
   && grep -Fq "array(strval(\$domain['name']))" "$WEBROOT/framework/api/shell.api.php" \
   && ok "节点/设置配置与 CDN vhost XML 生成均改用安全字面量/转义" \
   || bad "配置源码或 XML 仍直接拼接变量"
+grep -Fq 'path_segments($this->getusrfile($dir, $curdir))' "$WEBROOT/vhost/control/webftp.ctl.php" \
+  && grep -Fq 'if (is_link($walk))' "$WEBROOT/vhost/control/webftp.ctl.php" \
+  && grep -Fq '$this->assertNoSymlinkRel($rel);' "$WEBROOT/vhost/control/webftp.ctl.php" \
+  && grep -Fq 'private function treeHasSymlink' "$WEBROOT/framework/api/filemanager.api.php" \
+  && grep -Fq "(\$attr[0] === 'l'" "$WEBROOT/framework/api/filemanager.api.php" \
+  && ok "站点路径逐段软链校验；压缩/解压均拒绝符号链接" \
+  || bad "文件管理仍可经符号链接越界"
 ! grep -Eq "type:\s*'get'" "$WEBROOT/vhost/view/default/js/banip.js" \
   && ! grep -Eq "type:\s*'get'" "$WEBROOT/vhost/view/default/js/whitelist.js" \
   && ! grep -Eq "type:\s*'get'" "$WEBROOT/vhost/view/default/js/domain.js" \

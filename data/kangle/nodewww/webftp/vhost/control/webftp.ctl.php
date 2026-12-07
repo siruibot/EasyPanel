@@ -256,36 +256,90 @@ class WebftpControl extends Control
 	private function getphyfile($dir, $curdir = null)
 	{
 		$root = rtrim($_SESSION['webftp_docroot'], '/\\');
-		$path = $root . $this->getusrfile($dir, $curdir);
 		$real_root = realpath($root);
 
-		/* 防符号链接穿越：FTP 用户在站点目录内预置 `x -> /etc` 或
-		 * `x -> /vhs/kangle/...` 后，本控制器以站点 uid 直接 fopen，
-		 * 会把站点目录外的文件读出/覆盖。解析真实路径后必须仍在站点根内；
-		 * 目标不存在时（新建文件/上传）校验其父目录。 */
 		if ($real_root === false) {
 			exit('站点目录不存在');
 		}
 
-		$real = realpath($path);
+		$segments = path_segments($this->getusrfile($dir, $curdir));
 
-		if ($real === false) {
-			$real = realpath(dirname($path));
+		/* 防符号链接穿越（逐段检查）：
+		 * 只在最终目标上做 realpath 是不够的——目标尚不存在（新建/上传/编辑新文件）
+		 * 时会退而检查父目录，而父目录本身可能是指向站点外/其他站点的软链，
+		 * 随后 fopen($path) 会跟随软链写入。这里从站点根开始逐段 lstat，
+		 * 任何一段是软链就直接拒绝；已存在目标再返回 realpath 结果，
+		 * 不把原始拼接路径交给文件操作。 */
+		$walk = $real_root;
 
-			if ($real === false || (!$this->samePath($real, $real_root) && !$this->insidePath($real, $real_root))) {
+		foreach ($segments as $seg) {
+			if ($seg === '' || $seg === '.') {
+				continue;
+			}
+
+			$walk .= DIRECTORY_SEPARATOR . $seg;
+
+			if (is_link($walk)) {
 				exit('非法路径');
 			}
 		}
-		else if (!$this->samePath($real, $real_root) && !$this->insidePath($real, $real_root)) {
+
+		$path = $real_root;
+
+		if (!empty($segments)) {
+			$path .= DIRECTORY_SEPARATOR . implode(DIRECTORY_SEPARATOR, $segments);
+		}
+
+		$real = realpath($path);
+
+		if ($real !== false) {
+			if (!$this->samePath($real, $real_root) && !$this->insidePath($real, $real_root)) {
+				exit('非法路径');
+			}
+
+			return $real;
+		}
+
+		// 目标不存在：父目录已逐段确认无软链，返回其真实路径 + 文件名，
+		// 让后续写入落在真实目录里，而不是原始拼接路径。
+		$parent = realpath(dirname($path));
+
+		if ($parent === false || (!$this->samePath($parent, $real_root) && !$this->insidePath($parent, $real_root))) {
 			exit('非法路径');
 		}
 
-		return $path;
+		return $parent . DIRECTORY_SEPARATOR . basename($path);
+	}
+
+	/**
+	 * 相对站点根的路径逐段检查软链（供打包/解压这类不经过 getphyfile 的入口复用）。
+	 * 任一段是软链即拒绝，避免 WHM 以站点身份跟随链接读写站点外文件。
+	 */
+	private function assertNoSymlinkRel($rel)
+	{
+		$root = realpath(rtrim($_SESSION['webftp_docroot'], '/\\'));
+
+		if ($root === false) {
+			exit('站点目录不存在');
+		}
+
+		$walk = $root;
+
+		foreach (path_segments($rel) as $seg) {
+			if ($seg === '' || $seg === '.') {
+				continue;
+			}
+
+			$walk .= DIRECTORY_SEPARATOR . $seg;
+
+			if (is_link($walk)) {
+				exit('非法路径');
+			}
+		}
 	}
 
 	private function samePath($a, $b)
-	{
-		return is_win() ? (strcasecmp($a, $b) === 0) : ($a === $b);
+	{		return is_win() ? (strcasecmp($a, $b) === 0) : ($a === $b);
 	}
 
 	private function insidePath($path, $root)
@@ -647,6 +701,7 @@ class WebftpControl extends Control
 		$whmCall->addParam('vh', getRole('vhost'));
 		$root = rtrim($_SESSION['webftp_docroot'], '/\\');
 		$dstRel = $this->getusrfile($dst);
+		$this->assertNoSymlinkRel($dstRel);
 		$this->denyLogWrite($root . $dstRel);
 		$whmCall->addParam('dst', $dstRel);
 
@@ -660,6 +715,7 @@ class WebftpControl extends Control
 
 		foreach ((array) $files as $file) {
 			$rel = $this->getusrfile($file);
+			$this->assertNoSymlinkRel($rel);
 			$this->denyLogWrite($root . $rel);
 			$whmCall->addParam('file' . $index++, $rel);
 		}

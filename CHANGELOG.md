@@ -66,6 +66,12 @@
   现统一改用 `var_export()` 生成字面量。
 - CDN vhost XML 注入：`shell.api.php::build_vh()` 的节点名、站点名、绑定域名与 dir 属性
   未转义即拼进 kangle XML，脏数据可闭合属性注入配置；现全部经 `xmlencode()`，status 强制取整。
+- 站点文件管理符号链接穿越：`getphyfile()` 原先目标不存在时只校验父目录 realpath，站点用户可放置
+  `l -> 其他站点` 后通过新建/编辑文件跟随软链写入；现从站点根逐段 `is_link` 检查，并返回
+  realpath 解析后的真实路径。打包/解压（`whmopfile`）的 dst 与每个文件同样做逐段软链校验。
+- 管理员文件管理压缩/解压软链：`compress()` 打包前对选中目录整树扫描，发现子链接即拒绝
+  （避免 7z 以 root 递归读取链接目标）；`zipEntriesSafe()` 检查 7z `-slt` 的 Attributes，
+  发现软链条目则整包拒绝解压。
 - 站点端（vhost）文件与备份写操作：`vhost/control/webftp.ctl.php` 的
   editsave/upsave/readonly/rm/mkdir/copy/cut/rename/parse/compress/decompress/fileaccess/syncaccess
   与 `vhost/control/shell.ctl.php` 的 wget/mysqldumpout/remotemysqldumpin/mysqldumpin/bakupweb/restoreweb

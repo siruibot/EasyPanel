@@ -302,6 +302,34 @@ class FilemanagerApi extends API
 	}
 
 	/**
+	 * 递归检查目录树中是否存在符号链接。
+	 *
+	 * RecursiveDirectoryIterator 默认不跟随软链（只有显式 FOLLOW_SYMLINKS 才跟随），
+	 * 因此能把链接本身作为叶子节点枚举出来。遍历失败时按「存在风险」处理，
+	 * 由调用方拒绝操作（fail-closed）。
+	 */
+	private function treeHasSymlink($dir)
+	{
+		try {
+			$it = new RecursiveIteratorIterator(
+				new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS),
+				RecursiveIteratorIterator::SELF_FIRST
+			);
+		}
+		catch (Exception $e) {
+			return true;
+		}
+
+		foreach ($it as $file) {
+			if ($file->isLink()) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
 	 * L3：禁区黑名单（服务端硬校验）
 	 *
 	 * @param string $abs 待判定的绝对路径
@@ -1201,6 +1229,13 @@ class FilemanagerApi extends API
 				continue;
 			}
 
+			// guardRead 只检查目标自身及其路径段。若选中的是真实目录，其内部仍可能
+			// 含指向 /etc 或其他站点的软链子目录，7z 递归打包时会跟进去以 root 读取。
+			// 打包前整棵树扫描一遍，发现软链直接拒绝。
+			if (is_dir($chk) && $this->treeHasSymlink($chk)) {
+				return $this->fail('目录中包含符号链接，已拒绝打包：' . $safe);
+			}
+
 			$args[] = escapeshellarg($safe);
 		}
 
@@ -1254,7 +1289,20 @@ class FilemanagerApi extends API
 				$inEntries = true;
 				continue;
 			}
-			if (!$inEntries || strpos($line, 'Path = ') !== 0) {
+			if (!$inEntries) {
+				continue;
+			}
+			// 7z 对软链条目的 Attributes 以 l 开头（如 " lrwxrwxrwx"）。
+			// 解压软链会以 root 在目标目录创建链接，后续文件可能借它写到目录外，
+			// 因此整包拒绝。
+			if (strpos($line, 'Attributes = ') === 0) {
+				$attr = trim(substr($line, 13));
+
+				if ($attr !== '' && ($attr[0] === 'l' || $attr[0] === 'L')) {
+					return false;
+				}
+			}
+			if (strpos($line, 'Path = ') !== 0) {
 				continue;
 			}
 			$p = str_replace('\\', '/', substr($line, 7));
