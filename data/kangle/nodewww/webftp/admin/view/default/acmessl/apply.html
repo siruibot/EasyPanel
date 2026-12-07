@@ -45,7 +45,7 @@ function updateDomainHint(){
               <select name="vhost" id="vhostSelect" onchange="updateDomainHint();">
                 <option value="">-- 自动根据域名匹配 --</option>
                 {{foreach from=$vhosts item=v}}
-                <option value="{{$v.name}}">{{$v.name}}{{if $v.doc_root}}（{{$v.doc_root}}）{{/if}}</option>
+                <option value="{{$v.name|escape}}">{{$v.name|escape}}{{if $v.doc_root}}（{{$v.doc_root|escape}}）{{/if}}</option>
                 {{/foreach}}
               </select>
               <span class="form-hint" id="domainHint"></span>

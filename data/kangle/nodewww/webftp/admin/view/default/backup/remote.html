@@ -159,11 +159,11 @@ function backup_now_remote()
             <div class="form-group">
               <label>FTP（只读，请前往「备份恢复」页修改）</label>
               <div class="controls">
-                <span class="inline-item"><label>主机:</label><input id="ftp_host_ro" readonly value="{{if $setting.ftp_host}}{{$setting.ftp_host}}{{/if}}"></span>
+                <span class="inline-item"><label>主机:</label><input id="ftp_host_ro" readonly value="{{if $setting.ftp_host}}{{$setting.ftp_host|escape}}{{/if}}"></span>
                 <span class="inline-item"><label>端口:</label><input name="ftp_port" id="ftp_port" size="5" value="{{if $setting.ftp_port}}{{$setting.ftp_port}}{{else}}21{{/if}}"></span>
-                <span class="inline-item"><label>账号:</label><input id="ftp_user_ro" readonly value="{{if $setting.ftp_user}}{{$setting.ftp_user}}{{/if}}"></span>
-                <span class="inline-item"><label>密码:</label><input id="ftp_passwd_ro" readonly type="password" value="{{if $setting.ftp_passwd}}{{$setting.ftp_passwd}}{{/if}}"></span>
-                <span class="inline-item"><label>目录:</label><input id="ftp_dir_ro" readonly value="{{if $setting.ftp_dir}}{{$setting.ftp_dir}}{{/if}}"></span>
+                <span class="inline-item"><label>账号:</label><input id="ftp_user_ro" readonly value="{{if $setting.ftp_user}}{{$setting.ftp_user|escape}}{{/if}}"></span>
+                <span class="inline-item"><label>密码:</label><input id="ftp_passwd_ro" readonly type="password" value="{{if $setting.ftp_passwd}}{{$setting.ftp_passwd|escape}}{{/if}}"></span>
+                <span class="inline-item"><label>目录:</label><input id="ftp_dir_ro" readonly value="{{if $setting.ftp_dir}}{{$setting.ftp_dir|escape}}{{/if}}"></span>
                 <button type="button" class="btn btn-sm" id="test-ftp" onclick="test_remote('ftp');"><i data-lucide="activity"></i> 测试连接</button>
               </div>
             </div>

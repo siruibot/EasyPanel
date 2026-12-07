@@ -24,7 +24,7 @@ function changeProduct()
     <div class="controls">
       <select name='product_id' onChange='changeProduct()' style="width:260px;">
               {{foreach from=$products item=product}}
-              <option value='{{$product.id}}'>{{$product.name}}</option>
+              <option value='{{$product.id}}'>{{$product.name|escape}}</option>
               {{/foreach}}
             </select>
     </div>

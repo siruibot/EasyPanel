@@ -23,7 +23,7 @@ jQuery(document).ready(function(){
         <div class="form-group">
           <label>产品名称:</label>
     <div class="controls">
-            <input name='product_name' type='text' value="{{$vhost.product_name}}" required>
+            <input name='product_name' type='text' value="{{$vhost.product_name|escape}}" required>
             <span class="help-text danger">*必填</span>
           </div>
   </div>
@@ -31,7 +31,7 @@ jQuery(document).ready(function(){
         <div class="form-group">
           <label>默认首页(多个由,分开):</label>
     <div class="controls">
-            <input name='default_index' type='text' value="{{$vhost.default_index}}">
+            <input name='default_index' type='text' value="{{$vhost.default_index|escape}}">
           </div>
   </div>
         <div class="ep-flex ep-gap-2 ep-mt-4">

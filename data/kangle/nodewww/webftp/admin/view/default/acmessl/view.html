@@ -69,7 +69,7 @@ function copyText(id, btn){
               <select name="vhost" required>
                 <option value="">-- 请选择 --</option>
                 {{foreach from=$vhosts item=v}}
-                <option value="{{$v.name}}">{{$v.name}}（{{$v.doc_root}}）</option>
+                <option value="{{$v.name|escape}}">{{$v.name|escape}}（{{$v.doc_root|escape}}）</option>
                 {{/foreach}}
               </select>
               <span class="form-hint">证书将写入网站目录的 ssl.crt 与 ssl.key，并自动通知 Kangle 重载配置。</span>

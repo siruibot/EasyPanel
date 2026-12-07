@@ -136,11 +136,11 @@ function view_ftp(val)
           <div class="form-group" id='ftp' style="display:{{if $setting.backup_save_place =='l'}}none{{/if}}">
             <label>FTP 配置</label>
             <div class="controls">
-              <span class="inline-item"><label>FTP主机地址:</label><input name="ftp_host" id='host' value="{{if $setting.ftp_host}}{{$setting.ftp_host}}{{/if}}"></span>
+              <span class="inline-item"><label>FTP主机地址:</label><input name="ftp_host" id='host' value="{{if $setting.ftp_host}}{{$setting.ftp_host|escape}}{{/if}}"></span>
               <span class="inline-item"><label>FTP端口:</label><input name="ftp_port" id='port' value="{{if $setting.ftp_port}}{{$setting.ftp_port}}{{else}}21{{/if}}"></span>
-              <span class="inline-item"><label>FTP账号:</label><input name="ftp_user" id='user' value="{{if $setting.ftp_user}}{{$setting.ftp_user}}{{/if}}"></span>
-              <span class="inline-item"><label>FTP密码:</label><input name="ftp_passwd" id='passwd' value="{{if $setting.ftp_passwd}}{{$setting.ftp_passwd}}{{/if}}"></span>
-              <span class="inline-item"><label>FTP目录:</label><input name="ftp_dir" id='dir' value="{{if $setting.ftp_dir}}{{$setting.ftp_dir}}{{/if}}"></span>
+              <span class="inline-item"><label>FTP账号:</label><input name="ftp_user" id='user' value="{{if $setting.ftp_user}}{{$setting.ftp_user|escape}}{{/if}}"></span>
+              <span class="inline-item"><label>FTP密码:</label><input name="ftp_passwd" id='passwd' value="{{if $setting.ftp_passwd}}{{$setting.ftp_passwd|escape}}{{/if}}"></span>
+              <span class="inline-item"><label>FTP目录:</label><input name="ftp_dir" id='dir' value="{{if $setting.ftp_dir}}{{$setting.ftp_dir|escape}}{{/if}}"></span>
               <button type='button' class="btn btn-sm" onclick="test_ftp();"><i data-lucide="activity"></i> 测试连接</button>
             </div>
           </div>

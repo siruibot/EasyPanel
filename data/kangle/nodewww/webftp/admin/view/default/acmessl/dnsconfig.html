@@ -297,7 +297,7 @@ document.addEventListener('DOMContentLoaded', function () {
             <select id="applyCred">
               <option value="0">-- 自动（按域名匹配，否则默认凭据）--</option>
               {{foreach from=$creds item=c}}
-              <option value="{{$c.id}}">{{$c.label}} · {{$c.name}}{{if $c.domain}}（{{$c.domain}}）{{/if}}</option>
+              <option value="{{$c.id}}">{{$c.label|escape}} · {{$c.name|escape}}{{if $c.domain}}（{{$c.domain|escape}}）{{/if}}</option>
               {{/foreach}}
             </select>
           </div>

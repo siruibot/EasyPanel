@@ -31,6 +31,9 @@
   统一处理「缺失 / 数组 / 对象」入参，口令等机密字段可关闭 trim；`nodes.ctl.php` 的
   20 余处 `isset + is_scalar + trim(strval())` 与 `notify.ctl.php::param()` 全部改为调用
   该函数，删除重复三元表达式，未定义索引与数组 TypeError 告警一并消除。
+- 模板回显转义：为 ACME 站点/域名、健康节点、产品名、站点名、备份 FTP 配置、节点主机端口、
+  错误页 name/value、域名编辑框等来自数据库/请求的字符串补 `|escape`（Smarty 的 escape
+  使用 `ENT_QUOTES`，单双引号属性上下文均安全），涉及 admin/vhost 共 15 个模板。
 - 清理僵尸模块引用：删除无任何调用方的 `framework/api/money.api.php`、`admin_user.api.php`、
   `user.api.php` 与管理端从未调用的 `SessionControl::checkPassword()`（其依赖的 admin_user
   DAO 在本仓库不存在）；`crontab.api.php::runDay()`、`nodes.api.php::flush()`、
@@ -39,6 +42,10 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- 模板调用 `{{getRole('admin')}}`：Smarty 无法解析未注册的 PHP 函数，编译期直接
+  unknown function，`admin/view/default/changePassword.html`（管理端改密页）与
+  `vhost/view/default/domain/show.html`（CDN 域名回源设置）会 500；改用框架已赋值的
+  `$role.admin` 后两个模板均可正常编译。
 - 每日 cron（`crontab.api.php::runDay()`）调用 `daocall('nodes', 'listNodes')` 指向不存在的
   DAO，Class not found 直接中断，所有节点不再 reload；现遍历 `node.cfg.php` 载入的配置。
 - 管理端「刷新模板」（`whm.api.php::refreshTemplete()`）对缺失的 nodes / vhosttemplete DAO

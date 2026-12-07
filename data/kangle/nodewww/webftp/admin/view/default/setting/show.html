@@ -39,7 +39,7 @@
     <div class="controls">
             <input type='hidden' name='name[]' value='{{$e.name}}'/>
             {{if $e.value.0=='TEXT'}}
-            <input type='text' name='{{$e.name}}' value='{{if !$e.password}}{{$val[$e.name].value}}{{/if}}'>
+            <input type='text' name='{{$e.name}}' value='{{if !$e.password}}{{$val[$e.name].value|escape}}{{/if}}'>
             {{else if $e.value.0=='RADIO'}}
             <div class="ep-flex ep-flex-wrap ep-gap-2">
               {{foreach item=v from=$e.value.1}}

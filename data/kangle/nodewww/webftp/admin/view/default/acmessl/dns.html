@@ -91,7 +91,7 @@ function epDel(btn) {
             <select id="dnsCred">
               <option value="">-- 选择凭据 --</option>
               {{foreach from=$creds item=c}}
-              <option value="{{$c.id}}">{{$c.label}} · {{$c.name}}{{if $c.domain}}（{{$c.domain}}）{{/if}}</option>
+              <option value="{{$c.id}}">{{$c.label|escape}} · {{$c.name|escape}}{{if $c.domain}}（{{$c.domain|escape}}）{{/if}}</option>
               {{/foreach}}
             </select>
           </div>

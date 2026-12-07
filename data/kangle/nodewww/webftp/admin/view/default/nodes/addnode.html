@@ -82,7 +82,7 @@ function testDnsdun()
   <div class="ep-card">
     <div class="ep-card-header"><h3><i data-lucide="settings"></i> 设置服务器信息</h3></div>
     <div class="ep-card-body">
-      <form name='nodeform' action="?c=nodes&a={{$action}}&name={{$node.name}}" method="post" class="ep-form">
+      <form name='nodeform' action="?c=nodes&a={{$action|escape}}&name={{$node.name|escape}}" method="post" class="ep-form">
         <div class="form-section">
           <div class="form-section-title">基础设置</div>
           <div class="form-group">
@@ -119,7 +119,7 @@ function testDnsdun()
           <div class="form-group">
             <label>面板title:</label>
     <div class="controls">
-              <input name='title' value="{{$setting.title}}">
+              <input name='title' value="{{$setting.title|escape}}">
             </div>
   </div>
           <div class="form-group">
@@ -137,8 +137,8 @@ function testDnsdun()
     <div class="controls">
               账号:<input name="db_user" id='db_user' value="{{if $node.db_user}}{{$node.db_user}}{{/if}}" style="width:100px;">
               密码:<input name="db_passwd" type="password" id='db_passwd' value="{{$node.db_passwd}}" autoComplete='off' style="width:100px;">
-              端口:<input name="db_port" id='db_port' value="{{$node.db_port}}" style="width:60px;">
-              主机:<input name="db_host" id='db_host' value="{{$node.db_host}}" style="width:120px;">
+              端口:<input name="db_port" id='db_port' value="{{$node.db_port|escape}}" style="width:60px;">
+              主机:<input name="db_host" id='db_host' value="{{$node.db_host|escape}}" style="width:120px;">
               <label class="ep-checkbox-label"><input name="del_test_database" type='checkbox' value=1 {{if !$node.db_user&&!$node.db_passwd}}checked{{/if}}>删除test数据库</label>
             </div>
   </div>

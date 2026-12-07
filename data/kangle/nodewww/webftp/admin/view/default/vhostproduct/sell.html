@@ -120,7 +120,7 @@ function display_product(va)
         <div class="form-group">
           <label>网站名:</label>
     <div class="controls">
-      <input name="name" type="text" id="name" {{if $edit}}readonly{{/if}} onblur="check_user(this.value)" value="{{$vhost.name}}" style="width:260px;" required>
+      <input name="name" type="text" id="name" {{if $edit}}readonly{{/if}} onblur="check_user(this.value)" value="{{$vhost.name|escape}}" style="width:260px;" required>
             <span style="color:var(--color-danger);" id='check_user_result'>{{if !$edit}}*必填,不支持中文{{/if}}</span>
     </div>
   </div>
@@ -150,7 +150,7 @@ function display_product(va)
             <div style='display:none' id='advance'>
             运行用户:<input type='text' name='uid' value='{{$vhost.uid}}' style="width:120px;"><br>
             组/密码:<input type='text' name='gid' value='{{$vhost.gid}}' style="width:120px;"><br>
-            网站路径:<input type='text' name='doc_root' value='{{$vhost.doc_root}}' style="width:320px;">
+            网站路径:<input type='text' name='doc_root' value='{{$vhost.doc_root|escape}}' style="width:320px;">
             </div>
     </div>
   </div>
@@ -161,7 +161,7 @@ function display_product(va)
               <option value="null">自由类型</option>
               {{foreach from=$products item=product}}
               <option value="{{$product.id}}" {{if $product_id==$product.id}} selected {{/if}}>
-              {{$product.product_name}}
+              {{$product.product_name|escape}}
               </option>
               {{/foreach}}</select>
     </div>

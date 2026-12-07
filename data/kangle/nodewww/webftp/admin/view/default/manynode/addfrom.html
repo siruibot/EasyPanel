@@ -3,35 +3,35 @@
   <div class="ep-card">
     <div class="ep-card-header"><h3>增加辅节点</h3></div>
     <div class="ep-card-body">
-      <form name='manynode' action="?c=manynode&a=add&name={{$node.name}}" method="post" class="ep-form">
+      <form name='manynode' action="?c=manynode&a=add&name={{$node.name|escape}}" method="post" class="ep-form">
         <div class="form-group">
           <label>节点名称:</label>
     <div class="controls">
-    {{if $edit}}{{$node.name}}{{else}}<input name='name' type='text'  required><span style="color:var(--color-danger);">&nbsp;字母，数字的集合</span>{{/if}}
+    {{if $edit}}{{$node.name|escape}}{{else}}<input name='name' type='text'  required><span style="color:var(--color-danger);">&nbsp;字母，数字的集合</span>{{/if}}
   </div>
   </div>
         <div class="form-group">
           <label>节点IP:</label>
     <div class="controls">
-    <input name='host' type='text' value="{{$node.host}}"  required>
+    <input name='host' type='text' value="{{$node.host|escape}}"  required>
   </div>
   </div>
         <div class="form-group">
           <label>节点端口:</label>
     <div class="controls">
-    <input name='port' type='text' value="{{$node.port}}"  required>
+    <input name='port' type='text' value="{{$node.port|escape}}"  required>
   </div>
   </div>
         <div class="form-group">
           <label>节点安全码:</label>
     <div class="controls">
-    <input name='skey' type='text' value="{{$node.skey}}"  required>
+    <input name='skey' type='text' value="{{$node.skey|escape}}"  required>
   </div>
   </div>
         <div class="form-group">
           <label>备注:</label>
     <div class="controls">
-    <textarea name='mem' rows='1' cols='24'>{{$node.mem}}</textarea>
+    <textarea name='mem' rows='1' cols='24'>{{$node.mem|escape}}</textarea>
   </div>
   </div>
         <div class="ep-flex ep-gap-2 ep-mt-4">

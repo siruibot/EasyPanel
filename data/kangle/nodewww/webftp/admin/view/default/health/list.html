@@ -91,7 +91,7 @@
               <select name="node" id="f_node">
                 <option value="">（不关联）</option>
                 {{foreach from=$nodes item=nd}}
-                <option value="{{$nd.name}}">{{$nd.name}}（{{$nd.host}}:{{$nd.port}}）</option>
+                <option value="{{$nd.name|escape}}">{{$nd.name|escape}}（{{$nd.host|escape}}:{{$nd.port}}）</option>
                 {{/foreach}}
               </select>
               <span class="help-text">关联后，判定 down 会向该辅节点发 CDN 清理请求（摘除联动）</span>

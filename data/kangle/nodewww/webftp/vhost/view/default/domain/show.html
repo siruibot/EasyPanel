@@ -33,7 +33,7 @@
         </div>
         <div class="form-group">
           <label>域名</label>
-    <div class="controls"><input type='text' name='domain' id='domain' value="{{$domain.domain}}" /></div>
+    <div class="controls"><input type='text' name='domain' id='domain' value="{{$domain.domain|escape}}" /></div>
   </div>
         {{if $subdir_flag}}
         <div class="form-group">
@@ -47,7 +47,7 @@
             <option value="http">http</option>
             <option value="https">https</option>
             <option value="follow">协议跟随</option>
-            {{if getRole('admin')}}<option value="tcp">tcp</option>{{/if}}
+            {{if $role.admin}}<option value="tcp">tcp</option>{{/if}}
           </select></div>
   </div>
         {{/if}}

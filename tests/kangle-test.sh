@@ -91,6 +91,24 @@ has data/kangle/nodewww/webftp/framework/api/whm.api.php "node_cfg" \
   && ok "whm 模板刷新读取节点配置" || bad "whm 模板刷新仍依赖缺失 DAO"
 has data/kangle/nodewww/webftp/framework/api/crontab.api.php "node_cfg" \
   && ok "每日任务遍历节点配置" || bad "每日任务仍依赖缺失 nodes DAO"
+# ── 模板回显转义（数据库/请求数据进属性上下文）──────────────
+for pair in \
+  'admin/view/default/vhostproduct/sell.html|value="{{$vhost.name|escape}}"' \
+  'vhost/view/default/domain/add.html|value="{{$domain.domain|escape}}"' \
+  'vhost/view/default/info/showErrorPage.html|value="{{$info.name|escape}}"' \
+  'admin/view/default/manynode/addfrom.html|value="{{$node.host|escape}}"' \
+  'admin/view/default/acmessl/view.html|{{$v.name|escape}}' \
+  'admin/view/default/backup/index.html|{{$setting.ftp_passwd|escape}}' \
+  'admin/view/default/health/list.html|{{$nd.name|escape}}'; do
+  f="${pair%%|*}"; pat="${pair#*|}"
+  grep -Fq "$pat" "$ROOT/data/kangle/nodewww/webftp/$f" \
+    && ok "$(basename "$f") 回显已转义" || bad "$(basename "$f") 回显未转义"
+done
+if grep -rq "getRole(" "$ROOT/data/kangle/nodewww/webftp/admin/view" "$ROOT/data/kangle/nodewww/webftp/vhost/view"; then
+  bad "模板仍调用 Smarty 无法解析的 PHP 函数 getRole()"
+else
+  ok "模板统一使用 \$role 变量"
+fi
 # ── 调度 / 模板框架加固 ────────────────────────────────
 has data/kangle/nodewww/webftp/framework/dispatch.php "is_callable(array(\$inst" \
   && ok "动作派发只允许公开方法" || bad "动作派发仍可命中私有方法"

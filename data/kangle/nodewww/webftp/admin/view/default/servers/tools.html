@@ -15,7 +15,7 @@
     <div class="controls">
     <select name='view'>
     {{foreach from=$views item=v}}
-    <option value='{{$v.name}}' {{if $v.name==$view}} selected {{/if}}>{{$v.desc}}</option>
+    <option value='{{$v.name|escape}}' {{if $v.name==$view}} selected {{/if}}>{{$v.desc|escape}}</option>
     {{/foreach}}
     </select>
   </div>

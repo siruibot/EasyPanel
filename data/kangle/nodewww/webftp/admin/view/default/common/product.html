@@ -18,7 +18,7 @@ function list_subtemplete_result() {
         }
         var templete = dataArray[i].firstChild.data;
         insertData += "<option value='" + templete + "' ";
-        if(templete == '{{$vhost.subtemplete}}'){
+        if(templete == '{{$vhost.subtemplete|escape}}'){
           insertData += 'selected';
           templeteMatched = true;
         }
@@ -55,7 +55,7 @@ function list_templete_result() {
       for(i=0;i<dataArrayLen;i++){
         var templete = dataArray[i].firstChild.data;
         insertData += "<option value='" + templete + "' ";
-        if(templete == '{{$vhost.templete}}'){
+        if(templete == '{{$vhost.templete|escape}}'){
           insertData += 'selected';
           templeteMatched = true;
         }
@@ -66,7 +66,7 @@ function list_templete_result() {
       template_html = insertData;
       {{if $vhost.templete!=''}}
       if(!templeteMatched){
-       alert('Warning: The node have not templete : {{$vhost.templete}}');
+       alert('Warning: The node have not templete : {{$vhost.templete|escape}}');
       }
       {{/if}}
       if(nodeform.templete.selectedIndex>=0){
@@ -200,7 +200,7 @@ function check_db(status)
   <div class="form-group cdnpanel">
     <label>默认绑定子目录:</label>
     <div class="controls">
-      <input name="subdir" id='subdir' value="{{if $vhost}}{{$vhost.subdir}}{{else}}wwwroot{{/if}}" style="width:160px;">
+      <input name="subdir" id='subdir' value="{{if $vhost}}{{$vhost.subdir|escape}}{{else}}wwwroot{{/if}}" style="width:160px;">
     </div>
   </div>
   <div class="form-group cdnpanel">
@@ -236,7 +236,7 @@ function check_db(status)
     <div class="form-group" id='envs'>
       <label>独立ip:</label>
     <div class="controls">
-        <input name="ip" id='ip' value="{{$vhost.ip}}" style="width:200px;">
+        <input name="ip" id='ip' value="{{$vhost.ip|escape}}" style="width:200px;">
       </div>
   </div>
     <div class="form-group">
@@ -255,7 +255,7 @@ function check_db(status)
     <div class="form-group">
       <label>管理变量:</label>
     <div class="controls">
-        <input name="envs" value="{{$vhost.envs}}">
+        <input name="envs" value="{{$vhost.envs|escape}}">
       </div>
   </div>
 
