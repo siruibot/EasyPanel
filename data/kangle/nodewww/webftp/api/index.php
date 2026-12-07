@@ -112,7 +112,15 @@ function whm_return($status, $ret = null)
 			}
 		}
 
-		exit(json_encode($json));
+		$out = json_encode($json, defined('JSON_INVALID_UTF8_SUBSTITUTE') ? JSON_INVALID_UTF8_SUBSTITUTE : 0);
+
+		/* 站点名/错误消息可能含非法 UTF-8：json_encode 返回 false 时 exit(false)
+		 * 会输出空响应，主节点无法解析。退化为只带状态码的最小 JSON。 */
+		if ($out === false) {
+			$out = json_encode(array('result' => intval($status)));
+		}
+
+		exit($out);
 	}
 
 	header('Content-Type: text/xml; charset=utf-8');

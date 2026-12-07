@@ -104,6 +104,10 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- 后台文件管理列表在目录含非法 UTF-8 文件名（GBK/BIG5 或损坏名）时整页失效：
+  `json_encode` 返回 `false`，`exit(false)` 输出空响应，前端无法解析。现统一经
+  `jsonOut()` 以 `JSON_INVALID_UTF8_SUBSTITUTE` 输出，坏字节替换为 U+FFFD。
+  节点 API 的 JSON 模式同样兜底，序列化失败时退化为 `{"result":status}`。
 - 后台文件管理在线编辑读取 `content` 时未校验类型：构造 `content[]=x` 后原实现会把它
   当成空串写入，直接把正在编辑的文件清空。现仅接受字符串正文，数组按参数错误拒绝。
   同一原因下批量删除的 `names[]` 可含嵌套数组，元素被转成 `"Array"` 后可能误删同名

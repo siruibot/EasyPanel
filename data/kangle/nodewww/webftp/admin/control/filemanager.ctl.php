@@ -3,6 +3,27 @@ needRole('admin');
 class FilemanagerControl extends Control
 {
 	/**
+	 * 输出 JSON。
+	 *
+	 * 文件系统里的名字可能是任意字节（GBK/BIG5、损坏名），json_encode 遇到
+	 * 非法 UTF-8 会返回 false，exit(false) 直接输出空响应，前端整页无法解析。
+	 * 用 SUBSTITUTE 把坏字节替换成 U+FFFD，保证始终返回合法 JSON。
+	 *
+	 * @param mixed $data
+	 * @return void 不返回
+	 */
+	private function jsonOut($data)
+	{
+		$flags = defined('JSON_INVALID_UTF8_SUBSTITUTE') ? JSON_INVALID_UTF8_SUBSTITUTE : 0;
+		$s = json_encode($data, $flags);
+
+		if ($s === false) {
+			$s = '{"success":false,"msg":"响应序列化失败"}';
+		}
+
+		exit($s);
+	}
+	/**
 	 * 文件管理列表页（T03 / 决策 1：根锚点固定容器内 /home/ftp）
 	 *
 	 * 安全要点（不要在这里做任何越权判断，全部交给 FilemanagerApi 的四层防护）：
@@ -24,7 +45,7 @@ class FilemanagerControl extends Control
 		// trim() 参数加 is_scalar 守卫：PHP 8 下 $_* 可能为数组，trim(array) 抛 TypeError，未定义或数组时降级为空串。
 		$dir = ep_request_str('dir', '/');
 		$r = apicall('filemanager', 'ls', array($dir));
-		exit(json_encode($r));
+		$this->jsonOut($r);
 	}
 
 	/**
@@ -35,7 +56,7 @@ class FilemanagerControl extends Control
 		$dir = ep_request_str('dir', '/');
 		$name = ep_request_str('name');
 		$r = apicall('filemanager', 'readFile', array($dir, $name));
-		exit(json_encode($r));
+		$this->jsonOut($r);
 	}
 
 	/**
@@ -67,11 +88,11 @@ class FilemanagerControl extends Control
 		$content = isset($_REQUEST['content']) ? $_REQUEST['content'] : '';
 
 		if (!is_string($content)) {
-			exit(json_encode(array('success' => false, 'msg' => '文件内容格式非法')));
+			$this->jsonOut(array('success' => false, 'msg' => '文件内容格式非法'));
 		}
 
 		$r = apicall('filemanager', 'writeFile', array($dir, $name, $content));
-		exit(json_encode($r));
+		$this->jsonOut($r);
 	}
 
 	/**
@@ -85,7 +106,7 @@ class FilemanagerControl extends Control
 		$chunkIndex = isset($_REQUEST['chunk']) ? intval($_REQUEST['chunk']) : 0;
 		$totalChunks = isset($_REQUEST['chunks']) ? intval($_REQUEST['chunks']) : 1;
 		$r = apicall('filemanager', 'upload', array($dir, $name, $chunkIndex, $totalChunks));
-		exit(json_encode($r));
+		$this->jsonOut($r);
 	}
 
 	/**
@@ -97,7 +118,7 @@ class FilemanagerControl extends Control
 		$dir = ep_request_str('dir', '/');
 		$name = ep_request_str('name');
 		$r = apicall('filemanager', 'mkdir', array($dir, $name));
-		exit(json_encode($r));
+		$this->jsonOut($r);
 	}
 
 	/**
@@ -110,7 +131,7 @@ class FilemanagerControl extends Control
 		$src = ep_request_str('src');
 		$dst = ep_request_str('dst');
 		$r = apicall('filemanager', 'rename', array($dir, $src, $dst));
-		exit(json_encode($r));
+		$this->jsonOut($r);
 	}
 
 	/**
@@ -123,7 +144,7 @@ class FilemanagerControl extends Control
 		$src = ep_request_str('src');
 		$dst = ep_request_str('dst');
 		$r = apicall('filemanager', 'copy', array($dir, $src, $dst));
-		exit(json_encode($r));
+		$this->jsonOut($r);
 	}
 
 	/**
@@ -136,7 +157,7 @@ class FilemanagerControl extends Control
 		$src = ep_request_str('src');
 		$dst = ep_request_str('dst');
 		$r = apicall('filemanager', 'move', array($dir, $src, $dst));
-		exit(json_encode($r));
+		$this->jsonOut($r);
 	}
 
 	/**
@@ -148,7 +169,7 @@ class FilemanagerControl extends Control
 		$dir = ep_request_str('dir', '/');
 		$name = ep_request_str('name');
 		$r = apicall('filemanager', 'delete', array($dir, $name));
-		exit(json_encode($r));
+		$this->jsonOut($r);
 	}
 
 	/**
@@ -165,7 +186,7 @@ class FilemanagerControl extends Control
 		}
 
 		$r = apicall('filemanager', 'batchDelete', array($dir, $names));
-		exit(json_encode($r));
+		$this->jsonOut($r);
 	}
 
 	/**
@@ -178,7 +199,7 @@ class FilemanagerControl extends Control
 		$name = ep_request_str('name');
 		$mode = ep_request_str('mode');
 		$r = apicall('filemanager', 'chmod', array($dir, $name, $mode));
-		exit(json_encode($r));
+		$this->jsonOut($r);
 	}
 
 	/**
@@ -196,7 +217,7 @@ class FilemanagerControl extends Control
 
 		$zipName = ep_request_str('zipName');
 		$r = apicall('filemanager', 'compress', array($dir, $names, $zipName));
-		exit(json_encode($r));
+		$this->jsonOut($r);
 	}
 
 	/**
@@ -209,7 +230,7 @@ class FilemanagerControl extends Control
 		$name = ep_request_str('name');
 		$dest = ep_request_str('dest');
 		$r = apicall('filemanager', 'extract', array($dir, $name, $dest));
-		exit(json_encode($r));
+		$this->jsonOut($r);
 	}
 }
 ?>

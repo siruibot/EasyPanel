@@ -1725,6 +1725,14 @@ grep -Fq '批量删除只接受非空字符串元素' "$ROOT/data/kangle/nodewww
   && ok "批量删除过滤嵌套数组元素" \
   || bad "batchDelete 仍可能把数组元素拼成 Array 路径"
 
+grep -Fq 'JSON_INVALID_UTF8_SUBSTITUTE' "$ROOT/data/kangle/nodewww/webftp/admin/control/filemanager.ctl.php" \
+  && ok "后台文件列表对非法 UTF-8 文件名仍返回合法 JSON" \
+  || bad "json_encode 失败会输出空响应，文件列表整页失效"
+
+grep -Fq "json_encode(array('result' => intval(\$status)))" "$ROOT/data/kangle/nodewww/webftp/api/index.php" \
+  && ok "节点 API 的 JSON 序列化失败有最小响应兜底" \
+  || bad "节点 API json_encode(false) 时返回空响应"
+
 grep -Fq '引导脚本写入不完整' "$ROOT/data/kangle/nodewww/webftp/framework/api/certtask.api.php" \
   && ok "证书分发引导脚本短写被识别为失败" \
   || bad "certtask_run.php 短写仍报安装成功"
