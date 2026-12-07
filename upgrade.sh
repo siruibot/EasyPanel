@@ -170,7 +170,7 @@ restore_service() {
     # reset 失败（index.lock 残留 / .git 只读 / 权限）时绝不宣称已恢复：
     # 此时代码仍是新版本，容器却按新代码重建，回滚等于没做。
     warn "git reset --hard $BASE_SHORT 失败（工作区可能仍停留在新版本）"
-    warn "请手动执行: git reset --hard $BASE_SHORT && $DC ${COMPOSE_FILES[*]} up -d --build"
+    warn "请手动执行: git reset --hard $BASE_SHORT; $DC ${COMPOSE_FILES[*]} up -d --build"
     return 1
   fi
   if $DC "${COMPOSE_FILES[@]}" up -d --build >/dev/null 2>&1; then
@@ -196,7 +196,7 @@ rollback() {
       warn "升级前的数据备份位于: $BK_FILE"
     fi
     if [[ "$rr" -eq 1 ]]; then
-      die "升级失败，且自动回滚未完成：代码可能仍停留在新版本，数据卷未被改动。请手动执行: git reset --hard $BASE_SHORT && $DC ${COMPOSE_FILES[*]} up -d --build"
+      die "升级失败，且自动回滚未完成：代码可能仍停留在新版本，数据卷未被改动。请手动执行: git reset --hard $BASE_SHORT; $DC ${COMPOSE_FILES[*]} up -d --build"
     fi
     die "升级失败，代码已回退到 $BASE_SHORT，但容器重建失败，服务可能未恢复；数据卷未被改动。请手动执行: $DC ${COMPOSE_FILES[*]} up -d --build"
   fi
@@ -338,7 +338,7 @@ if [[ "$DO_BACKUP" -eq 1 ]]; then
       restore_service || _restore_rc=$?
       if [[ "$_restore_rc" -ne 0 ]]; then
         if [[ "$_restore_rc" -eq 1 ]]; then
-          die "备份失败，且自动恢复未完成：代码可能仍停留在新版本，数据卷未做任何改动。请手动执行: git reset --hard $BASE_SHORT && $DC ${COMPOSE_FILES[*]} up -d --build"
+          die "备份失败，且自动恢复未完成：代码可能仍停留在新版本，数据卷未做任何改动。请手动执行: git reset --hard $BASE_SHORT; $DC ${COMPOSE_FILES[*]} up -d --build"
         fi
         die "备份失败，代码已回退到 $BASE_SHORT，但容器重建失败，服务可能未恢复；数据卷未做任何改动。请手动执行: $DC ${COMPOSE_FILES[*]} up -d --build"
       fi

@@ -191,7 +191,9 @@ if command -v crontab >/dev/null 2>&1; then
     # 子 shell 继承 set -e/pipefail：全新容器 crontab 为空时 `crontab -l | grep -v`
     # 返回非 0，会中断后续 echo，最终用空内容覆盖 crontab，续期任务静默丢失。
     # 因此读取与过滤两步都显式兜底。
-    if ( { crontab -l 2>/dev/null || true; } | grep -v '/vhs/kangle/bin/renew_ssl.sh' || true; echo "$RENEW_SSL_CRON" ) | crontab -; then
+    # 去重：同时过滤 acme.sh 自注册的原生 --cron 行（含 .acme.sh / acme.sh），
+    # 否则已有 acme.sh 续期任务时会被重复写入，一天续两次证书。
+    if ( { crontab -l 2>/dev/null || true; } | grep -vE 'acme\.sh|renew_ssl\.sh' || true; echo "$RENEW_SSL_CRON" ) | crontab -; then
         echo "[entrypoint] acme.sh renewal cron installed"
     else
         echo "[entrypoint] WARN: acme.sh renewal cron install failed, skip"

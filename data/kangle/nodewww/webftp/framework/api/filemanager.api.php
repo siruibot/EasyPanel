@@ -127,7 +127,10 @@ class FilemanagerApi extends API
 	 */
 	private function root()
 	{
-		return ($this->scope() === 'system') ? self::ROOT_SYSTEM : self::ROOT_SITE;
+		// 安全收敛：全盘范围（system）当前没有任何入口调用 setScope()，
+		// $_SESSION 标记也无人设置；一旦接通，写操作会以 root 身份作用于
+		// 整个容器。入口与审计就绪前，根锚点写死为站点目录，杜绝越权写系统盘。
+		return self::ROOT_SITE;
 	}
 
 	/**
@@ -1506,7 +1509,15 @@ class FilemanagerApi extends API
 	private function lastError()
 	{
 		$err = error_get_last();
-		return is_array($err) && isset($err['message']) ? $err['message'] : '未知错误';
+		if (!is_array($err) || !isset($err['message'])) {
+			return '未知错误';
+		}
+		$msg = $err['message'];
+		// 脱敏：PHP 文件操作错误原文带绝对路径（如 file_get_contents(/home/ftp/...)），
+		// 经 fail()/json_encode 回显浏览器即泄露服务器目录结构。剥掉站点根前缀，
+		// 保留错误语义（哪个文件、什么错误）但不暴露绝对路径。
+		$msg = preg_replace('#' . preg_quote(self::ROOT, '#') . '(?=/|$)#', '', $msg);
+		return $msg;
 	}
 
 	/**

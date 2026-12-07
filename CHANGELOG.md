@@ -12,6 +12,30 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
+- `data/kangle/nodewww/webftp/framework/lib/webftp.lib.php`：`splitdir()` 用
+  `strstr($dir, '..')` 子串匹配判定“返回上一层”，合法目录名 `...`/`..x`/`a..b`
+  会被误弹一层，导致路径算错、删除操作作用到错误目录；改为整段精确匹配
+  `$dir === '..'`。
+- `data/kangle/nodewww/webftp/vhost/control/webapp.ctl.php`：`install()` 与
+  `ajaxInstall()` 的安装目录校验同样用 `strstr` 子串匹配，误伤含两个点的合法目录
+  名；改为按路径段精确匹配 `..`（`in_array('..', preg_split(...))`），真正的 `../`
+  穿越仍被拦住。
+- `data/kangle/nodewww/webftp/framework/api/filemanager.api.php`：`root()` 在
+  `scope()==='system'` 时返回全盘根 `/`，但 `setScope()` 全仓库无调用方、`$_SESSION`
+  标记无人设置，入口一旦接通写操作即以 root 身份作用于整个容器；根锚点写死为站点
+  目录 `ROOT_SITE`，消除 latent 越权风险。
+- `data/kangle/nodewww/webftp/framework/api/filemanager.api.php`：`lastError()` 直接
+  返回 `error_get_last()['message']`，其内含绝对路径（如
+  `file_get_contents(/home/ftp/...)`），经 `fail()`/`json_encode` 回显浏览器会泄露
+  服务器目录结构；回显前用 `preg_replace` 剥掉站点根前缀，保留错误语义。
+- `kangle/entrypoint.sh`：acme.sh 续期 cron 写入时 `grep -v` 只过滤自有
+  `renew_ssl.sh` 行，未过滤 acme.sh 原生 `--cron` 行，已存在时会重复写入；改为
+  `grep -vE 'acme\.sh|renew_ssl\.sh'` 同时去重。
+- `kangle/healthcheck.sh`：`http_ok()` 无 curl 时直接 `return 0`，端口挂了也判健康；
+  改为无 curl 时用 bash 内置 `/dev/tcp` 做 TCP 连通性兜底探测。
+- `upgrade.sh`：3 处给用户的手动回滚提示把 `git reset --hard` 与容器重建用 `&&`
+  串联，重置失败时重建不会执行；提示串解耦为 `;`，重建不依赖重置成功（实际
+  `restore_service()` 本就分两步独立判定，仅提示文案误导）。
 - `framework/api/vhost.api.php`、`framework/lib/vhostProduct.lib.php`：默认页下发原用
   `@exec(copy(...))`，`copy()` 返回 bool 被当成 shell 命令执行，恒返回空串（falsy），
   导致复制成功也被判定为失败；改为直接返回 `copy()` 的布尔结果。

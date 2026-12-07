@@ -493,8 +493,8 @@ grep -Fq 'validIpOrCidr' "$ROOT/data/kangle/nodewww/webftp/admin/control/access.
 grep -Fq "is_scalar(\$_REQUEST['c'])" "$ROOT/data/kangle/nodewww/webftp/vhost/index.php" \
   && ok "站点入口对 c/a 做标量兜底" || bad "站点入口直接读取 c/a"
 grep -Fq 'xmlAttr' "$ROOT/data/kangle/nodewww/webftp/vhost/control/webapp.ctl.php" \
-  && grep -Fq "strstr(\$dir, '..')" "$ROOT/data/kangle/nodewww/webftp/vhost/control/webapp.ctl.php" \
-  && ok "应用安装输出转义且拒绝 .. 目录" || bad "应用安装输出/目录校验缺失"
+  && grep -Fq "in_array('..', preg_split" "$ROOT/data/kangle/nodewww/webftp/vhost/control/webapp.ctl.php" \
+  && ok "应用安装输出转义且按段拒绝 .. 穿越（不误伤 .../..x）" || bad "应用安装输出/目录校验缺失"
 
 # ── WHM API：迁移文件路径 / 密码字段 / PHP 8 count(false) ──────
 WHM_CTL="$ROOT/data/kangle/nodewww/webftp/api/control/whm.ctl.php"
@@ -2290,6 +2290,28 @@ fi
 grep -Fq 'base64_decode(array) 抛 TypeError' "$ROOT/data/kangle/nodewww/webftp/api/control/cdn.ctl.php" \
   && ok "cdn sync_cdn_access 的 access 参数已防数组 TypeError" \
   || bad "cdn access 参数仍可能触发 base64_decode 数组 TypeError"
+
+# ── 本轮审计修复回归：路径解析 / 范围收敛 / cron 去重 / 健康检查 / 错误脱敏 / 回滚提示 ──
+grep -Fq '必须用整段精确匹配' "$ROOT/data/kangle/nodewww/webftp/framework/lib/webftp.lib.php" \
+  && ok "splitdir 按整段精确匹配 ..（不误伤 .../..x）" \
+  || bad "splitdir 仍用 strstr 子串匹配 ..，会误弹合法目录名导致路径算错"
+grep -Fq '根锚点写死为站点目录' "$ROOT/data/kangle/nodewww/webftp/framework/api/filemanager.api.php" \
+  && ok "filemanager root() 写死站点根，杜绝全盘范围越权写" \
+  || bad "filemanager root() 仍可切到全盘 ROOT_SYSTEM"
+grep -Fq '过滤 acme.sh 自注册的原生 --cron 行' "$ROOT/kangle/entrypoint.sh" \
+  && ok "entrypoint 续期 cron 同时去重 acme.sh 原生任务" \
+  || bad "entrypoint 可能重复写入 acme 续期 cron，一天续两次证书"
+grep -Fq '无 curl 时不能直接判健康' "$ROOT/kangle/healthcheck.sh" \
+  && ok "healthcheck 无 curl 时用 /dev/tcp 兜底探测端口" \
+  || bad "healthcheck 无 curl 时直接返回健康，端口挂了也报健康"
+grep -Fq '剥掉站点根前缀' "$ROOT/data/kangle/nodewww/webftp/framework/api/filemanager.api.php" \
+  && ok "filemanager lastError() 回显前剥离绝对路径" \
+  || bad "filemanager 错误回显仍带服务器绝对路径"
+if grep -Fq 'git reset --hard $BASE_SHORT &&' "$ROOT/upgrade.sh"; then
+  bad "upgrade 手动回滚提示仍用 && 串联，重置失败时不会重建容器"
+else
+  ok "upgrade 手动回滚提示解耦为 ;，重建不依赖重置成功"
+fi
 
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"

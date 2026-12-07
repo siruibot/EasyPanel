@@ -398,7 +398,9 @@ function splitdir($dir)
 			continue;
 		}
 
-		if (strstr($dir, '..')) {
+		// 必须用整段精确匹配：strstr 是子串匹配，合法目录名 .../..x/a..b
+		// 也会命中 '..' 被弹掉一层，导致路径算错、删除作用到错误目录。
+		if ($dir === '..') {
 			@array_pop($ndir);
 			continue;
 		}

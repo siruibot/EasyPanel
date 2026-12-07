@@ -26,9 +26,23 @@ proc_running()
 http_ok()
 {
     local url="$1" code
-    command -v curl >/dev/null 2>&1 || return 0   # 无 curl 时不就绪判定，避免误杀
-    code="$(curl -sS -m 3 -o /dev/null -w '%{http_code}' "$url" 2>/dev/null)" || code="000"
-    [ "$code" != "000" ]
+    if command -v curl >/dev/null 2>&1; then
+        code="$(curl -sS -m 3 -o /dev/null -w '%{http_code}' "$url" 2>/dev/null)" || code="000"
+        [ "$code" != "000" ]
+        return
+    fi
+    # 无 curl 时不能直接判健康（旧实现 || return 0 会让端口挂了也报健康）。
+    # 用 bash 内置 /dev/tcp 做 TCP 连通性兜底：能建连即认为端口在监听。
+    local host="${url#*://}"
+    host="${host%%/*}"
+    local port="${host##*:}"
+    [ "$port" = "$host" ] && port=80
+    host="${host%:*}"
+    [ -z "$host" ] && host=127.0.0.1
+    if (exec 3<>"/dev/tcp/$host/$port") 2>/dev/null; then
+        return 0
+    fi
+    return 1
 }
 
 if ! proc_running; then
