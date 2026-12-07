@@ -248,6 +248,8 @@ function myrmdir($dir, &$count)
 		return false;
 	}
 
+	$ok = true;
+
 	while (($file = readdir($rd)) !== false) {
 		if ($file == '.' || $file == '..') {
 			continue;
@@ -259,22 +261,40 @@ function myrmdir($dir, &$count)
 		// evil -> /etc 时，面板（root）删除站点目录会递归清空 /etc。
 		// 删除链接本身即可，绝不进入链接目标。
 		if (is_link($file)) {
-			++$count;
-			@unlink($file);
+			if (@unlink($file)) {
+				++$count;
+			}
+			else {
+				$ok = false;
+			}
 		}
 		else if (is_dir($file)) {
-			myrmdir($file, $count);
+			// 子目录删除失败必须向上传播：原实现无条件返回 true，
+			// 父目录 rmdir 失败（仍非空）也会被当成「已删除」。
+			if (!myrmdir($file, $count)) {
+				$ok = false;
+			}
 		}
 		else {
-			++$count;
-			unlink($file);
+			if (@unlink($file)) {
+				++$count;
+			}
+			else {
+				$ok = false;
+			}
 		}
 	}
 
 	closedir($rd);
-	++$count;
-	rmdir($dir);
-	return true;
+
+	if (@rmdir($dir)) {
+		++$count;
+	}
+	else {
+		$ok = false;
+	}
+
+	return $ok;
 }
 
 function toutf8($str, $encoding = null)

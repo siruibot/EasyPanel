@@ -820,7 +820,15 @@ class FilemanagerApi extends API
 			exit(json_encode($this->fail('目录不支持下载，请先打包')));
 		}
 
-		$size = filesize($path);
+		$size = @filesize($path);
+
+		/* guardRead 到 filesize 之间文件可能被删除/替换（站点用户可写自己的目录）。
+		 * filesize 返回 false 时 $size - 1 = -1，会先发出 Content-Length: 0 再读文件。 */
+		if ($size === false || $size < 0) {
+			header('Content-Type: application/json; charset=utf-8');
+			exit(json_encode($this->fail('文件信息读取失败，可能已被移动或删除')));
+		}
+
 		$start = 0;
 		$end = $size - 1;
 

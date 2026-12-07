@@ -104,6 +104,13 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- 文件下载在 `guardRead()` 与 `filesize()` 之间文件被删除/替换时（站点用户可写
+  自己的目录），`filesize` 返回 `false`，`$size - 1` 变成 -1，先发出错误的
+  `Content-Length: 0` 再尝试读取。现在读取失败直接返回明确错误。
+- 递归删除函数 `myrmdir()` 无条件返回 `true`：子文件/子目录 `unlink`/`rmdir` 失败
+  时父目录仍非空、`rmdir` 也失败，但调用方以为整棵树已删除。后台文件管理会显示
+  「已删除」而残留文件仍可被站点访问；站点端删除页也只显示成功数，不提示失败。
+  现逐项记录真实结果并向上传播失败，站点端同时输出失败数量与权限提示。
 - 应用商店安装链路的多处 PHP 8 告警：`getPhyDir()` 直接读取 `$hi[1]`（远端
   `host` 行缺 `|`）与 `$dir[0]`（安装到站点根时 `$dir` 为空串），告警文本会混进
   `text/xml` 响应破坏前端解析；`getInfo()` 也未校验 `status` 属性是否存在。

@@ -608,22 +608,34 @@ class WebftpControl extends Control
 	{
 		$this->require_post();
 		$success_count = 0;
+		$failed = 0;
 
 		foreach ($this->requestFileList() as $file) {
 			$filename = $this->getphyfile($file);
 			$this->denyLogWrite($filename);
 
 			if (is_dir($filename)) {
-				myrmdir($filename, $success_count);
+				if (!myrmdir($filename, $success_count)) {
+					++$failed;
+				}
 			}
 			else {
-				if (unlink($filename)) {
+				if (@unlink($filename)) {
 					++$success_count;
+				}
+				else {
+					++$failed;
 				}
 			}
 		}
 
-		$this->assign('msg', '成功删除文件/目录数:' . $success_count);
+		$msg = '成功删除文件/目录数:' . $success_count;
+
+		if ($failed > 0) {
+			$msg .= '，失败:' . $failed . '（请检查文件权限）';
+		}
+
+		$this->assign('msg', $msg);
 		return $this->index();
 	}
 

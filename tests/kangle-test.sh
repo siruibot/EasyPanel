@@ -833,6 +833,14 @@ grep -Fq 'if (is_link($file)) {' "$WEBFTP_LIB" \
   && ok "myrmdir 先判符号链接" || bad "myrmdir 仍跟随符号链接"
 grep -Fq 'if (is_link($src_file)) {' "$WEBFTP_LIB" \
   && ok "mycopydir 跳过符号链接" || bad "mycopydir 仍跟随符号链接"
+grep -Fq 'if (!myrmdir($file, $count))' "$WEBFTP_LIB" \
+  && ok "myrmdir 向上传播子目录删除失败" || bad "myrmdir 子目录失败仍返回成功"
+grep -Fq '失败:' "$ROOT/data/kangle/nodewww/webftp/vhost/control/webftp.ctl.php" \
+  && ok "站点端删除失败会明确提示" || bad "站点端删除失败仍只显示成功数"
+
+grep -Fq '文件信息读取失败，可能已被移动或删除' "$ROOT/data/kangle/nodewww/webftp/framework/api/filemanager.api.php" \
+  && ok "下载前校验 filesize，竞态删除不再发出错误 Content-Length" \
+  || bad "filesize(false) 仍参与下载范围计算"
 
 if command -v php >/dev/null 2>&1; then
   d=$(mktemp -d 2>/dev/null)
