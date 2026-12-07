@@ -125,8 +125,8 @@ class AnticcControl extends Control
 			exit('清除旧防护规则失败，请重试');
 		}
 
-		$request = intval($_REQUEST['request']);
-		$second = intval($_REQUEST['second']);
+		$request = intval(ep_request_str('request'));
+		$second = intval(ep_request_str('second'));
 		$whiteip = ep_request_str('whiteip', '', null, false);
 		$whiteurl = ep_request_str('whiteurl', '', null, false);
 		$whiteext = ep_request_str('whiteext', '', null, false);
@@ -180,7 +180,7 @@ class AnticcControl extends Control
 	 */
 	public function anticcCheckOn()
 	{
-		$status = intval($_REQUEST['status']);
+		$status = intval(ep_request_str('status'));
 		$chain_ok = true;
 
 		switch ($status) {

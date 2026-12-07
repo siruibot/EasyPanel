@@ -441,8 +441,8 @@ class CdnControl extends Control
 	{
 		// 修复：$_REQUEST['access'] 可能为数组，PHP 8 下 base64_decode(array) 抛 TypeError；未定义/数组时降级为空串，由下方 !$access 拦截。
 		$access = base64_decode(ep_request_str('access', '', null, false));
-		$nodename = trim(strval($_REQUEST['nodename']));
-		$vhost = strval($_REQUEST['vhost']);
+		$nodename = ep_request_str('nodename');
+		$vhost = ep_request_str('vhost', '', null, false);
 
 		// 账号/节点名会直接拼进 access.d 文件名，含 / 或 .. 即目录穿越。
 		if (!preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/', $vhost)

@@ -7,7 +7,7 @@ class ServersControl extends Control
 		$this->require_post();
 		// trim() 参数加 is_scalar 守卫：PHP 8 下 $_* 可能为数组，trim(array) 抛 TypeError，未定义或数组时降级为空串。
 		$arr['server'] = ep_request_str('server');
-		$arr['master'] = intval($_REQUEST['master']);
+		$arr['master'] = intval(ep_request_str('master'));
 		$arr['ns'] = ep_request_str('ns');
 		if ($arr['server'] == '' || $arr['ns'] == '') {
 			exit('名称,ns/不能为空');

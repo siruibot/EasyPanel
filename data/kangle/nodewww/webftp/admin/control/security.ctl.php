@@ -11,7 +11,7 @@ class SecurityControl extends Control
 			$this->_tpl->assign('msg', '更新设置成功');
 		}
 		else if (!empty($_REQUEST['error'])) {
-			$this->_tpl->assign('msg', '保存安全设置失败：' . htmlspecialchars(strval($_REQUEST['error'])) . '（数据库写入异常）');
+			$this->_tpl->assign('msg', '保存安全设置失败：' . htmlspecialchars(ep_request_str('error')) . '（数据库写入异常）');
 		}
 
 		if (!function_exists('imageCreate')) {

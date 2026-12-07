@@ -92,7 +92,7 @@ class AntisqlControl extends Control
 	public function antisqlDel()
 	{
 		$this->require_post();
-		$id = intval($_REQUEST['id']);
+		$id = intval(ep_request_str('id'));
 
 		if ($this->access->delChain(SQL_TABLE_NAME, $id)) {
 			apicall('vhost', 'updateVhostSyncseq', array(getRole('vhost')));
@@ -108,7 +108,7 @@ class AntisqlControl extends Control
 	 */
 	public function antisqlCheckOn()
 	{
-		$status = intval($_REQUEST['status']);
+		$status = intval(ep_request_str('status'));
 		$chain_ok = true;
 
 		switch ($status) {

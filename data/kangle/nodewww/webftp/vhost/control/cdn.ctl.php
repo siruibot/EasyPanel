@@ -64,7 +64,7 @@ class CdnControl extends Control
 	public function switchIp()
 	{
 		$this->require_post();
-		$status = intval($_REQUEST['status']);
+		$status = intval(ep_request_str('status'));
 		$access = new Access(getRole('vhost'));
 
 		if (empty($status)) {
@@ -132,7 +132,7 @@ class CdnControl extends Control
 	public function delBanip()
 	{
 		$this->require_post();
-		$id = intval($_REQUEST['id']);
+		$id = intval(ep_request_str('id'));
 		$access = new Access(getRole('vhost'));
 
 		if (!$access->delChain(DENY_BANIP_TABLE, $id)) {

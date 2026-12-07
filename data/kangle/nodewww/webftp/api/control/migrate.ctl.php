@@ -52,7 +52,7 @@ class MigrateControl extends control
 	public function migrate_hello_vh_web()
 	{
 		$vh = $_REQUEST['vh'];
-		$nolog = intval($_REQUEST['nolog']);
+		$nolog = intval(ep_request_str('nolog'));
 		$save_dir = $GLOBALS['safe_dir'] . '../nodewww/webftp/';
 
 		if ($session = apicall('migrate', 'zipVhWeb', array($vh, $save_dir, $nolog))) {

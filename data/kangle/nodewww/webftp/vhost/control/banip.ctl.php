@@ -98,7 +98,7 @@ class BanipControl extends Control
 	public function switchIp()
 	{
 		$this->require_post();
-		$status = intval($_REQUEST['status']);
+		$status = intval(ep_request_str('status'));
 
 		switch ($status) {
 		case 1:
@@ -246,7 +246,7 @@ class BanipControl extends Control
 	public function delBanip()
 	{
 		$this->require_post();
-		$id = intval($_REQUEST['id']);
+		$id = intval(ep_request_str('id'));
 
 		if (!$this->access->delChain(DENY_BANIP_TABLE, $id)) {
 			exit('删除失败');
@@ -270,7 +270,7 @@ class BanipControl extends Control
 	public function switchUrl()
 	{
 		$this->require_post();
-		$status = intval($_REQUEST['status']);
+		$status = intval(ep_request_str('status'));
 
 		switch ($status) {
 		case 1:
@@ -339,7 +339,7 @@ class BanipControl extends Control
 	public function delBanurl()
 	{
 		$this->require_post();
-		$id = intval($_REQUEST['id']);
+		$id = intval(ep_request_str('id'));
 
 		if (!$this->access->delChain(DENY_BANURL_TABLE, $id)) {
 			exit('删除失败');

@@ -201,7 +201,7 @@ class ProductControl extends Control
 	{
 		$this->require_post();
 		set_time_limit(0);
-		$product_id = intval($_REQUEST['product_id']);
+		$product_id = intval(ep_request_str('product_id'));
 		$product_info = daocall('product', 'getProduct', array($product_id));
 		$vhosts = daocall('vhost', 'getAllVhostByProduct_id', array($product_id));
 

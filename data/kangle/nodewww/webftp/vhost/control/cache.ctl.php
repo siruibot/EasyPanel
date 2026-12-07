@@ -112,7 +112,7 @@ class CacheControl extends Control
 
 	public function cacheCheckOn()
 	{
-		$status = intval($_REQUEST['status']);
+		$status = intval(ep_request_str('status'));
 
 		if ($status == 2) {
 			// 原实现忽略删链结果直接提示成功：删除失败时缓存链仍挂在 BEGIN 上，
@@ -138,7 +138,7 @@ class CacheControl extends Control
 	public function cacheDel()
 	{
 		$this->require_post();
-		$id = intval($_REQUEST['id']);
+		$id = intval(ep_request_str('id'));
 
 		if ($this->access->delChain(CACHE_TABLE, $id)) {
 			apicall('vhost', 'updateVhostSyncseq', array(getRole('vhost')));

@@ -94,10 +94,10 @@ class CertControl extends Control
 	 */
 	public function apply()
 	{
-		$domainRaw = strtolower(trim(strval($_REQUEST['domain'])));
-		$vhostName = trim(strval($_REQUEST['vhost']));
-		$crtRaw = trim(strval($_REQUEST['crt']));
-		$keyRaw = trim(strval($_REQUEST['key']));
+		$domainRaw = strtolower(ep_request_str('domain'));
+		$vhostName = ep_request_str('vhost');
+		$crtRaw = ep_request_str('crt');
+		$keyRaw = ep_request_str('key');
 		$domains = $this->parseDomains($domainRaw);
 		if ($domains === false) {
 			$this->logAudit('apply', $domainRaw, 'error', array('reason' => 'invalid_domain'));
@@ -150,11 +150,11 @@ class CertControl extends Control
 		}
 
 		// 模式判定
-		$credId = intval($_REQUEST['cred']);
-		$providerKey = trim(strval($_REQUEST['provider']));
-		$dnsApi = trim(strval($_REQUEST['dns_api']));
-		$dnsEnvRaw = strval($_REQUEST['dns_env']);
-		$mode = trim(strtolower(strval($_REQUEST['mode'])));
+		$credId = intval(ep_request_str('cred'));
+		$providerKey = ep_request_str('provider');
+		$dnsApi = ep_request_str('dns_api');
+		$dnsEnvRaw = ep_request_str('dns_env', '', null, false);
+		$mode = strtolower(ep_request_str('mode'));
 		if ($mode !== 'http' && $mode !== 'dns') {
 			$mode = ($hasWildcard || $dnsApi !== '' || $dnsEnvRaw !== '' || $credId > 0 || $providerKey !== '') ? 'dns' : 'http';
 		}
@@ -165,15 +165,15 @@ class CertControl extends Control
 		}
 
 		// CA / keytype / email 校验
-		$server = $this->resolveServer(trim(strval($_REQUEST['server'])) !== '' ? trim(strval($_REQUEST['server'])) : trim(strval($_REQUEST['ca'])));
-		$email = trim(strval($_REQUEST['email']));
+		$server = $this->resolveServer(ep_request_str('server') !== '' ? ep_request_str('server') : ep_request_str('ca'));
+		$email = ep_request_str('email');
 		if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
 			$this->logAudit('apply', $guard, 'error', array('reason' => 'bad_email'));
 			whm_return(400, array('msg' => 'email 格式不正确', 'error' => 'bad_email'));
 		}
-		$keytype = (trim(strval($_REQUEST['keytype'])) === 'rsa') ? 'rsa' : 'ecc';
-		$eabKid = trim(strval($_REQUEST['eab_kid']));
-		$eabHmac = trim(strval($_REQUEST['eab_hmac']));
+		$keytype = (ep_request_str('keytype') === 'rsa') ? 'rsa' : 'ecc';
+		$eabKid = ep_request_str('eab_kid');
+		$eabHmac = ep_request_str('eab_hmac');
 		if (($eabKid !== '' && !preg_match('/^[A-Za-z0-9_\-\.=+]{1,128}$/', $eabKid)) || ($eabHmac !== '' && !preg_match('/^[A-Za-z0-9_\-\.=+]{1,256}$/', $eabHmac))) {
 			$this->logAudit('apply', $guard, 'error', array('reason' => 'bad_eab'));
 			whm_return(400, array('msg' => 'eab_kid/eab_hmac 含非法字符', 'error' => 'bad_eab'));
@@ -223,7 +223,7 @@ class CertControl extends Control
 			$args .= ' -d ' . escapeshellarg($d);
 		}
 		// 泛域名默认附带裸域 SAN（对齐 acmessl.include_root 行为，no_root=1 关闭）
-		if ($hasWildcard && $mode === 'dns' && strval($_REQUEST['no_root']) !== '1' && !in_array($guard, $domains, true)) {
+		if ($hasWildcard && $mode === 'dns' && ep_request_str('no_root') !== '1' && !in_array($guard, $domains, true)) {
 			$args .= ' -d ' . escapeshellarg($guard);
 		}
 		if ($mode === 'dns') {
@@ -249,7 +249,7 @@ class CertControl extends Control
 		if ($eabKid !== '' && $eabHmac !== '') {
 			$args .= ' --eab-kid ' . escapeshellarg($eabKid) . ' --eab-hmac-key ' . escapeshellarg($eabHmac);
 		}
-		if (intval($_REQUEST['force']) == 1) {
+		if (intval(ep_request_str('force')) == 1) {
 			$args .= ' --force';
 		}
 		$args .= ' --home ' . escapeshellarg($this->acmeHome);
@@ -323,10 +323,10 @@ class CertControl extends Control
 	 */
 	public function deploy()
 	{
-		$vhostName = trim(strval($_REQUEST['vhost']));
-		$domainRaw = strtolower(trim(strval($_REQUEST['domain'])));
-		$crtRaw = trim(strval($_REQUEST['crt']));
-		$keyRaw = trim(strval($_REQUEST['key']));
+		$vhostName = ep_request_str('vhost');
+		$domainRaw = strtolower(ep_request_str('domain'));
+		$crtRaw = ep_request_str('crt');
+		$keyRaw = ep_request_str('key');
 
 		$domains = $this->parseDomains($domainRaw);
 		if ($domains === false) {
@@ -387,8 +387,8 @@ class CertControl extends Control
 	 */
 	public function get()
 	{
-		$vhostName = trim(strval($_REQUEST['vhost']));
-		$domainRaw = strtolower(trim(strval($_REQUEST['domain'])));
+		$vhostName = ep_request_str('vhost');
+		$domainRaw = strtolower(ep_request_str('domain'));
 
 		$domains = $this->parseDomains($domainRaw);
 		if ($domains === false) {
@@ -467,7 +467,7 @@ class CertControl extends Control
 	 */
 	public function remove()
 	{
-		$domain = strtolower(trim(strval($_REQUEST['domain'])));
+		$domain = strtolower(ep_request_str('domain'));
 		$domains = $this->parseDomains($domain);
 		if ($domains === false || $domain === '') {
 			$this->logAudit('remove', $domain, 'error', array('reason' => 'bad_domain'));

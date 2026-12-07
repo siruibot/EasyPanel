@@ -392,7 +392,7 @@ class IndexControl extends Control
 		$ftp_subdir = str_replace('\\', '/', $ftp_subdir);
 		daocall('vhost', 'updateFtp', array(
 	$vhost,
-	array('ftp' => intval($_REQUEST['ftp']), 'ftp_subdir' => filterParam($ftp_subdir))
+	array('ftp' => intval(ep_request_str('ftp')), 'ftp_subdir' => filterParam($ftp_subdir))
 	));
 		return $this->ftpForm();
 	}

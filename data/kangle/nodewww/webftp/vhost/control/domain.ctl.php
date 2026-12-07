@@ -199,7 +199,7 @@ class DomainControl extends Control
 		$subdir = ep_request_str('subdir');
 		$proto = ep_request_str('proto');
 		$vhost = getRole('vhost');
-		$replace = intval($_REQUEST['replace']);
+		$replace = intval(ep_request_str('replace'));
 		$isreplace = false;
 		if(!$domain)exit('域名不能为空');
 		$domain_bind = daocall('setting', 'get', array('domain_bind'));

@@ -108,7 +108,7 @@ class AntiuploadControl extends Control
 	public function antiuploadDel()
 	{
 		$this->require_post();
-		$id = intval($_REQUEST['id']);
+		$id = intval(ep_request_str('id'));
 
 		if ($this->access->delChain(UPLOAD_TABLE_NAME, $id)) {
 			exit('成功');
@@ -140,7 +140,7 @@ class AntiuploadControl extends Control
 	{
 		$this->require_post();
 		$find_result = $this->access->findChain(BEGIN, UPLOAD_TABLE_NAME);
-		$status = intval($_REQUEST['status']);
+		$status = intval(ep_request_str('status'));
 		$chain_ok = true;
 
 		// 原 case 0 缺少 break：已开启时再次调用会穿透到 case 1 把链删掉，

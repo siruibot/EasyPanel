@@ -36,7 +36,7 @@ class FlowControl extends control
 			break;
 		}
 
-		$page = intval($_REQUEST['page']) ? intval($_REQUEST['page']) : 1;
+		$page = intval(ep_request_str('page')) ?: 1;
 		$count = intval(filterParam(isset($_REQUEST['count']) ? $_REQUEST['count'] : '', 'int'));
 
 		if ($count < 1) {

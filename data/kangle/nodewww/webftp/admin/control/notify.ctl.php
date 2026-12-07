@@ -37,7 +37,7 @@ class NotifyControl extends Control
 	{
 		$this->ready();
 
-		$page = intval($_REQUEST['page']);
+		$page = intval(ep_request_str('page'));
 
 		if ($page <= 0) {
 			$page = 1;
@@ -70,7 +70,7 @@ class NotifyControl extends Control
 	{
 		$this->ready();
 
-		$id = intval($_REQUEST['id']);
+		$id = intval(ep_request_str('id'));
 		$channel = array();
 
 		if ($id > 0) {
@@ -101,7 +101,7 @@ class NotifyControl extends Control
 		$this->require_post();
 		$this->ready();
 
-		$id = intval($_REQUEST['id']);
+		$id = intval(ep_request_str('id'));
 		$name = trim(strval($this->param('name')));
 		$type = trim(strval($this->param('type')));
 		$enabled = $this->param('enabled') === '0' || $this->param('enabled') === '' ? 0 : 1;
@@ -177,7 +177,7 @@ class NotifyControl extends Control
 		$this->require_post();
 		$this->ready();
 
-		$id = intval($_REQUEST['id']);
+		$id = intval(ep_request_str('id'));
 		$channel = daocall($this->daoname, 'get', array($id));
 
 		if (!is_array($channel) || !$channel) {
@@ -201,7 +201,7 @@ class NotifyControl extends Control
 		$this->require_post();
 		$this->ready();
 
-		$id = intval($_REQUEST['id']);
+		$id = intval(ep_request_str('id'));
 		$channel = daocall($this->daoname, 'get', array($id));
 
 		if (!is_array($channel) || !$channel) {
@@ -236,7 +236,7 @@ class NotifyControl extends Control
 
 		$this->ready();
 
-		$id = intval($_REQUEST['id']);
+		$id = intval(ep_request_str('id'));
 
 		if ($id <= 0) {
 			echo $this->json(array(

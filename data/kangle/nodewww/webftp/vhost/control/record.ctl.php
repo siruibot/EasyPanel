@@ -43,7 +43,7 @@ class RecordControl extends Control
 		$type = ep_request_str('type');
 		$value = ep_request_str('value');
 		$view = ep_request_str('view');
-		$ttl = intval($_REQUEST['ttl']);
+		$ttl = intval(ep_request_str('ttl'));
 	}
 
 	public function recordDel()

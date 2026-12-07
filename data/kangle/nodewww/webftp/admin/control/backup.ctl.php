@@ -133,7 +133,7 @@ class BackupControl extends control
 		$this->require_post();
 		// 先完成全部校验再落库：原实现边存边校验，目录含空格等错误发生在中途，
 		// 已经写入了大半设置却直接 exit，形成「部分保存」且没有任何提示。
-		$backup_hour = intval($_REQUEST['backup_hour']);
+		$backup_hour = intval(ep_request_str('backup_hour'));
 
 		if ($backup_hour < 0 || 23 < $backup_hour) {
 			$backup_hour = 0;

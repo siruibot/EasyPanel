@@ -17,6 +17,13 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Changed
+- 剩余数值型入参收口：`notify`、`servers`、`backup`、`flow`、`product`、`security`、
+  `rewrite`、`cdn`、`webapp`、`domain`、`antisql`、`antiupload`、`whitelist`、`banip`、
+  `anticc`、`ssl`、`protection`、`speed`、`cache`、`record`、`shell`、`api/control/cert`、
+  `api/control/whm`、`api/control/migrate`、`api/control/cdn` 中的
+  `intval/strval/trim/filterParam($_REQUEST[...])` 全部改为 `ep_request_str()` 或
+  `intval(ep_request_str())`；证书 PEM 保持不 trim。至此面板自有代码（不含 Smarty）
+  已无未加保护的请求参数直接读取。
 - 管理端 / API 入参收口：`func`、`security`、`product`、`migrate`、`manynode`、`vhost`、
   `access`、`response`、`hostcdn`、`vhostproduct`、`bind`、`views`、`host`、`certdeploy`、
   `slave`、`setting`、`da`、`cdn` 中残留的裸赋值与 `intval($_REQUEST[...])` 改为

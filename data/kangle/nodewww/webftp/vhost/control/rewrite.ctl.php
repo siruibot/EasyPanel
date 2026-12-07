@@ -64,7 +64,7 @@ class RewriteControl extends Control
 		// trim() 参数加 is_scalar 守卫：PHP 8 下 $_* 可能为数组，trim(array) 抛 TypeError，未定义或数组时降级为空串。
 		$src_host = trim((isset($_POST['host']) && is_scalar($_POST['host'])) ? strval($_POST['host']) : '');
 		$dst_host = trim((isset($_POST['dst']) && is_scalar($_POST['dst'])) ? strval($_POST['dst']) : '');
-		$code = intval($_POST['code']);
+		$code = intval(ep_request_str('code'));
 		if ($src_host == '' || $dst_host == '') {
 			exit('域名不能为空');
 		}
@@ -114,7 +114,7 @@ class RewriteControl extends Control
 	public function rewriteDel()
 	{
 		$this->require_post();
-		$id = intval($_REQUEST['id']);
+		$id = intval(ep_request_str('id'));
 
 		if ($this->access->delChain(TABLENAME, $id)) {
 			apicall('vhost', 'updateVhostSyncseq', array(getRole('vhost')));
@@ -126,7 +126,7 @@ class RewriteControl extends Control
 
 	public function rewriteCheckOn()
 	{
-		$status = intval($_REQUEST['status']);
+		$status = intval(ep_request_str('status'));
 
 		switch ($status) {
 		case '2':

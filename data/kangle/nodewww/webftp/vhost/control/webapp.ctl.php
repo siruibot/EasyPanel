@@ -49,7 +49,7 @@ class WebappControl extends Control
 
 	public function install()
 	{
-		$step = intval($_REQUEST['step']);
+		$step = intval(ep_request_str('step'));
 
 		// step=0 只展示域名选择表单（允许 GET）；step>=1 会复制文件/写库，
 		// 必须 POST，避免 <img src="…a=install&step=1…"> 借会话安装应用。
@@ -92,7 +92,7 @@ class WebappControl extends Control
 			$this->require_post();
 			$domain = $req_domain;
 			$dir = $req_dir;
-			$force = intval($_REQUEST['force']);
+			$force = intval(ep_request_str('force'));
 
 			// 仅当某一路径段精确等于 '..' 才拒绝：strstr 子串匹配会误伤
 			// .../..x/a..b 等合法目录名，反而让正常安装失败。
@@ -222,7 +222,7 @@ class WebappControl extends Control
 		$whmcall->addParam('appdir', $appinfo['appdir']);
 		$whmcall->addParam('vh', getRole('vhost'));
 		$whmcall->addParam('phy_dir', $phy_dir);
-		$id = intval($_REQUEST['id']);
+		$id = intval(ep_request_str('id'));
 
 		if ($id == 0) {
 			$id = daocall('vhostwebapp', 'add', array(getRole('vhost'), $appid, $appname, $appver, $domain, $dir, $phy_dir));
@@ -318,14 +318,14 @@ class WebappControl extends Control
 	public function installComplete()
 	{
 		$this->require_post();
-		daocall('vhostwebapp', 'updateApp', array(intval($_REQUEST['id']), getRole('vhost')));
+		daocall('vhostwebapp', 'updateApp', array(intval(ep_request_str('id')), getRole('vhost')));
 		return $this->index();
 	}
 
 	public function uninstallComplete()
 	{
 		$this->require_post();
-		daocall('vhostwebapp', 'remove', array(intval($_REQUEST['id']), getRole('vhost')));
+		daocall('vhostwebapp', 'remove', array(intval(ep_request_str('id')), getRole('vhost')));
 		return $this->index();
 	}
 }

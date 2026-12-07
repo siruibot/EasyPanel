@@ -57,7 +57,7 @@ class ShellControl extends Control
 	public function mysqldumpout()
 	{
 		$this->require_post();
-		$attr['passwd'] = filterParam($_REQUEST['passwd']);
+		$attr['passwd'] = filterParam(ep_request_str('passwd', '', null, false));
 
 		if ($attr['passwd'] == '') {
 			return false;
@@ -74,11 +74,11 @@ class ShellControl extends Control
 	public function remotemysqldumpin()
 	{
 		$this->require_post();
-		$arr['rehost'] = filterParam($_REQUEST['rehost']);
-		$arr['reuser'] = filterParam($_REQUEST['reuser']);
-		$arr['repasswd'] = filterParam($_REQUEST['repasswd']);
-		$arr['redate'] = filterParam($_REQUEST['redate']);
-		$arr['passwd'] = filterParam($_REQUEST['passwd']);
+		$arr['rehost'] = filterParam(ep_request_str('rehost'));
+		$arr['reuser'] = filterParam(ep_request_str('reuser'));
+		$arr['repasswd'] = filterParam(ep_request_str('repasswd', '', null, false));
+		$arr['redate'] = filterParam(ep_request_str('redate'));
+		$arr['passwd'] = filterParam(ep_request_str('passwd', '', null, false));
 		if ($arr['rehost'] == '' || $arr['reuser'] == '' || $arr['repasswd'] == '' || $arr['redate'] == '' || $arr['passwd'] == '') {
 			return false;
 		}
@@ -141,7 +141,7 @@ class ShellControl extends Control
 	public function restoreweb()
 	{
 		$this->require_post();
-		$attr['file'] = filterParam($_REQUEST['file'], 'dir');
+		$attr['file'] = filterParam(ep_request_str('file'), 'dir');
 
 		if ($attr['file'] == '') {
 			return false;

@@ -75,7 +75,7 @@ class ProtectionControl extends Control
 	{
 		$this->require_post();
 		$access = new Access(getRole('vhost'));
-		$id = intval($_REQUEST['id']);
+		$id = intval(ep_request_str('id'));
 
 		if (!$access->delChain(DENY_PATH_TABLE, $id)) {
 			exit('删除规则失败');
@@ -139,7 +139,7 @@ class ProtectionControl extends Control
 		$this->require_post();
 		$this->addProtectionTable();
 		$access = new Access(getRole('vhost'));
-		$status = intval($_REQUEST['status']);
+		$status = intval(ep_request_str('status'));
 
 		switch ($status) {
 		case 0:

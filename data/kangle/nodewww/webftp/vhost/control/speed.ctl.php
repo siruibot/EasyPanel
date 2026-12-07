@@ -86,7 +86,7 @@ class SpeedControl extends Control
 		switch (ep_request_str('mode')) {
 		case 'speed_limit':
 			if ($_REQUEST['min_size']) {
-				$min_size = intval($_REQUEST['min_size']);
+				$min_size = intval(ep_request_str('min_size'));
 			}
 			else {
 				$min_size = 0;
@@ -129,7 +129,7 @@ class SpeedControl extends Control
 	public function speedDel()
 	{
 		$this->require_post();
-		$id = intval($_REQUEST['id']);
+		$id = intval(ep_request_str('id'));
 
 		if ($this->access->delChain(TABLENAME, $id)) {
 			apicall('vhost', 'updateVhostSyncseq', array(getRole('vhost')));
@@ -141,7 +141,7 @@ class SpeedControl extends Control
 
 	public function speedCheckOn()
 	{
-		$status = intval($_REQUEST['status']);
+		$status = intval(ep_request_str('status'));
 		$chain_ok = true;
 
 		switch ($status) {

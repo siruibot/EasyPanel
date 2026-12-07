@@ -275,7 +275,7 @@ class WhmControl extends Control
 
 	public function migrate_product()
 	{
-		$id = intval($_REQUEST['id']);
+		$id = intval(ep_request_str('id'));
 		$product_info = daocall('product', 'getProduct', array($id));
 
 		if (!$product_info) {

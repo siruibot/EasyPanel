@@ -188,7 +188,7 @@ class SslControl extends Control
 	{
 		$this->require_post();
 		$find_result = $this->access->findChain('BEGIN', '!ssl_rewrite');
-		$status = intval($_REQUEST['status']);
+		$status = intval(ep_request_str('status'));
 
 		// 原 switch 的 break 写在 if 内部：status=1 且跳转链已存在时会贯穿到 case 2，
 		// 把刚被判定「已开启」的 !ssl_rewrite 链删掉——再次点击开启反而关闭了跳转。
@@ -425,7 +425,7 @@ class SslControl extends Control
 		}
 		$table_name = '!ssl_rewrite_'.substr(md5($domain),0,6);
 		$find_result = $this->access->findChain('BEGIN', $table_name);
-		$status = intval($_REQUEST['status']);
+		$status = intval(ep_request_str('status'));
 
 		// 与 sslRewrite 同类贯穿问题：break 写在 if 内部，status=1 且单域名跳转链
 		// 已存在时会落入 case 2 将其删除——重复点击「开启」反而关闭跳转。
@@ -459,7 +459,7 @@ class SslControl extends Control
 	public function http2()
 	{
 		$this->require_post();
-		$status = intval($_REQUEST['status']);
+		$status = intval(ep_request_str('status'));
 
 		$vhost = getRole('vhost');
 		$arr = array('http2' => $status);
