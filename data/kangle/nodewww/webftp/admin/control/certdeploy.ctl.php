@@ -133,6 +133,7 @@ class CertdeployControl extends control
 	 */
 	public function create()
 	{
+		$this->require_post();
 		// trim() 参数加 is_scalar 守卫：PHP 8 下 $_* 可能为数组，trim(array) 抛 TypeError，未定义或数组时降级为空串。
 		$vhost = trim((isset($_REQUEST['vhost']) && is_scalar($_REQUEST['vhost'])) ? strval($_REQUEST['vhost']) : '');
 		$node = trim((isset($_REQUEST['node']) && is_scalar($_REQUEST['node'])) ? strval($_REQUEST['node']) : '');
@@ -148,6 +149,7 @@ class CertdeployControl extends control
 	 */
 	public function retry()
 	{
+		$this->require_post();
 		$id = intval($_REQUEST['id']);
 		$ret = apicall('certtask', 'manualRetry', array($id));
 		audit('certdeploy', 'retry', 'task#' . $id, $ret['success'] ? 'success' : 'error', array('msg' => $ret['msg']));
@@ -186,6 +188,7 @@ class CertdeployControl extends control
 	 */
 	public function installCron()
 	{
+		$this->require_post();
 		$ret = apicall('certtask', 'install_cron', array());
 		audit('certdeploy', 'installCron', 'ep_certtask', $ret['success'] ? 'success' : 'error', array('msg' => $ret['msg']));
 		$this->_tpl->assign('msg', $ret['success'] ? ('计划任务已安装：' . $ret['msg']) : ('安装失败：' . $ret['msg']));
@@ -198,6 +201,7 @@ class CertdeployControl extends control
 	 */
 	public function runNow()
 	{
+		$this->require_post();
 		$line = apicall('certtask', 'runOnce', array());
 		audit('certdeploy', 'runNow', '-', 'success', array('summary' => strval($line)));
 

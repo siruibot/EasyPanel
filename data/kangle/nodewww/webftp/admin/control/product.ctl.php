@@ -111,6 +111,7 @@ class ProductControl extends Control
 	 */
 	public function sell()
 	{
+		$this->require_post();
 		$_REQUEST['double_name_as_error'] = 1;
 		$name = trim((isset($_REQUEST['name']) && is_scalar($_REQUEST['name'])) ? strval($_REQUEST['name']) : '');
 
@@ -176,6 +177,7 @@ class ProductControl extends Control
 	 */
 	public function upgrade()
 	{
+		$this->require_post();
 		needRole('admin');
 		$user = getRole('admin');
 		$product = apicall('product', 'newProduct', array($_REQUEST['product_type']));
@@ -196,6 +198,7 @@ class ProductControl extends Control
 	 */
 	public function syncProductAllVhost()
 	{
+		$this->require_post();
 		set_time_limit(0);
 		$product_id = intval($_REQUEST['product_id']);
 		$product_info = daocall('product', 'getProduct', array($product_id));

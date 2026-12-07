@@ -330,6 +330,7 @@ class AcmesslControl extends control
 
 	public function dnsconfigSave()
 	{
+		$this->require_post();
 		$data = array(
 			'id'         => intval($_REQUEST['id']),
 			// trim() 参数加 is_scalar 守卫：PHP 8 下 $_* 可能为数组，trim(array) 抛 TypeError，未定义或数组时降级为空串。
@@ -361,6 +362,7 @@ class AcmesslControl extends control
 
 	public function dnsconfigDefault()
 	{
+		$this->require_post();
 		$ret = apicall('dnsapi', 'setDefault', array(intval($_REQUEST['id'])));
 		$this->outJson($ret);
 	}
@@ -413,6 +415,7 @@ class AcmesslControl extends control
 
 	public function throttleClear()
 	{
+		$this->require_post();
 		$domain = isset($_REQUEST['domain']) ? trim((isset($_REQUEST['domain']) && is_scalar($_REQUEST['domain'])) ? strval($_REQUEST['domain']) : '') : '';
 		$ret = apicall('acmethrottle', 'clear', array($domain));
 		$this->outJson($ret);
@@ -447,6 +450,7 @@ class AcmesslControl extends control
 	 */
 	public function apply()
 	{
+		$this->require_post();
 		$this->ctllog('apply enter');
 		$domain = strtolower(trim((isset($_REQUEST['domain']) && is_scalar($_REQUEST['domain'])) ? strval($_REQUEST['domain']) : ''));
 		$vhostName = trim((isset($_REQUEST['vhost']) && is_scalar($_REQUEST['vhost'])) ? strval($_REQUEST['vhost']) : '');
@@ -701,6 +705,7 @@ class AcmesslControl extends control
 	 */
 	public function renew()
 	{
+		$this->require_post();
 		$domain = strtolower(trim((isset($_REQUEST['domain']) && is_scalar($_REQUEST['domain'])) ? strval($_REQUEST['domain']) : ''));
 		if (empty($domain) || !$this->checkDomainInput($domain)) {
 			$this->failOut('参数错误');
@@ -917,6 +922,7 @@ class AcmesslControl extends control
 	 */
 	public function applyToVhost()
 	{
+		$this->require_post();
 		$domain = trim((isset($_REQUEST['domain']) && is_scalar($_REQUEST['domain'])) ? strval($_REQUEST['domain']) : '');
 		$vhostName = trim((isset($_REQUEST['vhost']) && is_scalar($_REQUEST['vhost'])) ? strval($_REQUEST['vhost']) : '');
 

@@ -114,6 +114,7 @@ class MigrateControl extends Control
 
 	public function add()
 	{
+		$this->require_post();
 		ep_session_start();
 		$migrate_host = $this->_safeMigrateHost(isset($_REQUEST['migrate_host']) ? $_REQUEST['migrate_host'] : '');
 		$migrate_port = isset($_REQUEST['migrate_port']) ? intval($_REQUEST['migrate_port']) : 0;
@@ -161,6 +162,7 @@ class MigrateControl extends Control
 
 	public function migrate()
 	{
+		$this->require_post();
 		/* B5：入口先做账号名白名单（上游 :108 ep_safe_name 等价），
 		 * $vh 会流向 URL 拼接、落盘路径与 shell 参数 */
 		$vh = $this->_safeMigrateName($_REQUEST['vh']);
@@ -497,6 +499,7 @@ class MigrateControl extends Control
 
 	public function migrateComplete($vh = null)
 	{
+		$this->require_post();
 		/* 可被直接请求；先白名单化，再进远程调用与本地清理。 */
 		$vh = $this->_safeMigrateName($vh);
 
@@ -555,6 +558,7 @@ class MigrateControl extends Control
 
 	public function migrateProduct()
 	{
+		$this->require_post();
 		$arr['id'] = trim((isset($_REQUEST['id']) && is_scalar($_REQUEST['id'])) ? strval($_REQUEST['id']) : '');
 
 		if (!$arr['id']) {

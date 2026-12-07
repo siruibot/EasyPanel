@@ -102,6 +102,7 @@ class NotifyControl extends Control
 	 */
 	public function add()
 	{
+		$this->require_post();
 		$this->ready();
 
 		$id = intval($_REQUEST['id']);
@@ -177,6 +178,7 @@ class NotifyControl extends Control
 	 */
 	public function del()
 	{
+		$this->require_post();
 		$this->ready();
 
 		$id = intval($_REQUEST['id']);
@@ -200,6 +202,7 @@ class NotifyControl extends Control
 	 */
 	public function toggle()
 	{
+		$this->require_post();
 		$this->ready();
 
 		$id = intval($_REQUEST['id']);

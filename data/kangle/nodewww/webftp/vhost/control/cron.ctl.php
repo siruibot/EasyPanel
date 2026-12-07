@@ -11,6 +11,7 @@ class CronControl extends Control
 
 	public function add()
 	{
+		$this->require_post();
 		$vhost = getRole('vhost');
 		apicall('cron', 'add', array($vhost, $_REQUEST));
 		return $this->index();
@@ -18,12 +19,14 @@ class CronControl extends Control
 
 	public function del()
 	{
+		$this->require_post();
 		apicall('cron', 'del', array(getRole('vhost'), $_REQUEST['id']));
 		return $this->index();
 	}
 
 	public function sync()
 	{
+		$this->require_post();
 		apicall('cron', 'sync', array(getRole('vhost')));
 		return $this->index();
 	}

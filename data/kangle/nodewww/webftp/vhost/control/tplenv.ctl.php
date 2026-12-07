@@ -27,6 +27,7 @@ class TplenvControl extends Control
 
 	public function setEnv()
 	{
+		$this->require_post();
 		$vhost = getRole('vhost');
 		$user = $_SESSION['user'][$vhost];
 

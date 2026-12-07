@@ -35,6 +35,7 @@ class HostcdnControl extends control
 
 	public function addHostcdn()
 	{
+		$this->require_post();
 		$arr['action'] = 'continue';
 		$v = $_REQUEST['v'];
 		$host = $_REQUEST['host'];

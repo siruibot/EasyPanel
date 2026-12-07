@@ -53,6 +53,7 @@ class BackupremoteControl extends Control
 	 */
 	public function save()
 	{
+		$this->require_post();
 		$type = strtolower(trim($this->req('backup_remote_type')));
 
 		if (!in_array($type, array('ftp', 'sftp', 'webdav', 's3'))) {
@@ -269,6 +270,7 @@ class BackupremoteControl extends Control
 	 */
 	public function backupNow()
 	{
+		$this->require_post();
 		$cmd = apicall('process', 'get_easypanel_shell');
 		$cmd .= ' backup all';
 		$cmd .= ' &';

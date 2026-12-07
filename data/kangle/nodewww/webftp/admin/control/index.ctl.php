@@ -74,6 +74,7 @@ class IndexControl extends Control
 
 	public function rebootSystem()
 	{
+		$this->require_post();
 		apicall('utils', 'reboot_system', array());
 	}
 

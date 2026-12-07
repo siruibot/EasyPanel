@@ -28,6 +28,7 @@ class SecurityControl extends Control
 	 */
 	public function add()
 	{
+		$this->require_post();
 		$settings = array(
 			// trim() 参数加 is_scalar 守卫：PHP 8 下 $_* 可能为数组，trim(array) 抛 TypeError，未定义或数组时降级为空串。
 			'allow_login_ip' => trim((isset($_REQUEST['allow_login_ip']) && is_scalar($_REQUEST['allow_login_ip'])) ? strval($_REQUEST['allow_login_ip']) : ''),
@@ -71,6 +72,7 @@ class SecurityControl extends Control
 
 	public function ssl()
 	{
+		$this->require_post();
 		$crt = $_REQUEST['crt'];
 		$key = $_REQUEST['key'];
 

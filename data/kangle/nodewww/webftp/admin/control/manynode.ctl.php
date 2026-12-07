@@ -109,6 +109,7 @@ class ManynodeControl extends control
 	 */
 	public function add()
 	{
+		$this->require_post();
 		if (!daocall('setting', 'get', array('local_cdn_name'))) {
 			// 5.1.2 #1：原为硬 exit，无引导，用户会卡在「请先增加主节点名称」。
 			// 改为渲染主节点名称设置页并提示，使其能继续完成配置。
@@ -271,6 +272,7 @@ class ManynodeControl extends control
 	 */
 	public function autoSync()
 	{
+		$this->require_post();
 		$status = isset($_REQUEST['status']) ? intval($_REQUEST['status']) : -1;
 
 		if ($status !== 0 && $status !== 1) {

@@ -8,11 +8,13 @@ class FuncControl extends control
 	 */
 	public function syncVhostFrom()
 	{
+		$this->require_post();
 		return $this->_tpl->fetch('func/syncvhost.html');
 	}
 
 	public function syncVhost()
 	{
+		$this->require_post();
 		$db_host = $_REQUEST['db_host'];
 		$db_user = $_REQUEST['db_user'];
 		$db_passwd = $_REQUEST['db_passwd'];
@@ -23,6 +25,7 @@ class FuncControl extends control
 
 	public function resetCrontab()
 	{
+		$this->require_post();
 		$json['code'] = 200;
 		unset($GLOBALS['cmd_run_error']);
 		@apicall('cron', 'system_del', array('ep_sync_flow'));
@@ -43,6 +46,7 @@ class FuncControl extends control
 
 	public function delSmartyCache()
 	{
+		$this->require_post();
 		// 删除失败时旧编译模板仍会被命中，升级后页面可能继续显示旧内容；
 		// 原实现无论结果如何都返回 200，用户无从发现。
 		if (apicall('utils', 'delTempleteFile', array()) === false) {
@@ -91,6 +95,7 @@ class FuncControl extends control
 
 	public function changeFtpConnect()
 	{
+		$this->require_post();
 		$ftp_connect = intval($_REQUEST['ftp_connect']);
 		$arr['ftp_connect'] = $ftp_connect;
 		$where_arr = null;

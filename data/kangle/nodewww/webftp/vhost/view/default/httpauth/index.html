@@ -4,7 +4,7 @@
   <div class="ep-card">
     <div class="ep-card-header">
       <h3>HTTP认证</h3>
-      <a href='?c=httpauth&a=sync' class="btn btn-sm btn-secondary"><i data-lucide="refresh-cw"></i> 重建</a>
+      <a href='javascript:epPost("?c=httpauth&a=sync")' class="btn btn-sm btn-secondary"><i data-lucide="refresh-cw"></i> 重建</a>
     </div>
     <div class="ep-card-body">
       <div class="modal hide" id="changePassword">
@@ -39,7 +39,7 @@
         <tbody>
           {{foreach from=$httpusers item=httpuser}}
           <tr>
-            <td>[<a href='?c=httpauth&a=del&httpuser={{$httpuser.user|escape:'url'}}'>删除</a>]
+            <td>[<a href='javascript:if(confirm("确定删除该用户？")){epPost("?c=httpauth&a=del&httpuser={{$httpuser.user|escape:"url"}}");}'>删除</a>]
               [<a href=# onclick="changePassword('{{$httpuser.user|escape:'javascript'}}')">修改密码</a>]
             </td>
             <td>{{$httpuser.user|escape}}</td>

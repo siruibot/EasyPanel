@@ -65,6 +65,7 @@ class VhostproductControl extends Control
 
 	public function refreshTemplete()
 	{
+		$this->require_post();
 		apicall('whm', 'refreshTemplete', array($_REQUEST['name']));
 		$this->showTemplete();
 	}
@@ -152,6 +153,7 @@ class VhostproductControl extends Control
 
 	public function addProduct()
 	{
+		$this->require_post();
 		if (intval($_REQUEST['cdn']) == 1) {
 			$_REQUEST['subdir_flag'] = 1;
 			$_REQUEST['templete'] = 'html';
@@ -183,6 +185,7 @@ class VhostproductControl extends Control
 
 	public function editProduct()
 	{
+		$this->require_post();
 		if (intval($_REQUEST['cdn']) == 1) {
 			$_REQUEST['subdir_flag'] = 1;
 			$_REQUEST['templete'] = 'html';

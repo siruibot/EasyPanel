@@ -58,6 +58,7 @@ class RewritesControl extends Control
 
 	public function edit()
 	{
+		$this->require_post();
 		$vhost = getRole('vhost');
 		$user = $_SESSION['user'][$vhost];
 		if ($user['cdn'])exit("not support");
@@ -108,6 +109,7 @@ class RewritesControl extends Control
 
 	public function del()
 	{
+		$this->require_post();
 		$vhost = getRole('vhost');
 		$user = $_SESSION['user'][$vhost];
 		if ($user['cdn'])exit("not support");

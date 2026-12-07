@@ -65,6 +65,7 @@ class HstsControl extends Control
 	 */
 	public function setHsts()
 	{
+		$this->require_post();
 		$status = $this->requestStatus();
 		if ($status === false) {
 			exit('参数错误');
@@ -106,6 +107,7 @@ class HstsControl extends Control
 	 */
 	public function setDomainHsts()
 	{
+		$this->require_post();
 		$status = $this->requestStatus();
 		if ($status === false) {
 			exit('参数错误');

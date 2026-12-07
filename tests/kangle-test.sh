@@ -2652,6 +2652,40 @@ COMMON_JS="$ROOT/data/kangle/nodewww/webftp/style/common.js"
 [[ "$(grep -c 'require_post();' "$SH_CTL")" -ge 6 ]] \
   && ok "站点端备份/恢复/数据库导入导出强制 POST" || bad "站点端备份类操作仍可由 GET 触发"
 
+# ── 全量写操作强制 POST：GET 不再能触发有副作用的动作 ──
+WEBROOT="$ROOT/data/kangle/nodewww/webftp"
+grep -A2 'public function setSshPort()' "$WEBROOT/admin/control/host.ctl.php" | grep -Fq '$this->require_post();' \
+  && grep -A2 'public function changeRootPassword()' "$WEBROOT/admin/control/host.ctl.php" | grep -Fq '$this->require_post();' \
+  && grep -A2 'public function save()' "$WEBROOT/admin/control/admincron.ctl.php" | grep -Fq 'requirePost()' \
+  && grep -A2 'public function dnsconfigSave()' "$WEBROOT/admin/control/acmessl.ctl.php" | grep -Fq '$this->require_post();' \
+  && grep -A2 'public function apply()' "$WEBROOT/admin/control/acmessl.ctl.php" | grep -Fq '$this->require_post();' \
+  && ok "宿主/计划任务/证书签发等写操作强制 POST" || bad "仍有高危写操作可经 GET 触发"
+grep -A2 'public function addBanip()' "$WEBROOT/vhost/control/banip.ctl.php" | grep -Fq '$this->require_post();' \
+  && grep -A2 'public function delBanurlAll()' "$WEBROOT/vhost/control/whitelist.ctl.php" | grep -Fq '$this->require_post();' \
+  && grep -A2 'public function add()' "$WEBROOT/vhost/control/domain.ctl.php" | grep -Fq '$this->require_post();' \
+  && grep -A2 'public function save()' "$WEBROOT/vhost/control/realip.ctl.php" | grep -Fq '$this->require_post();' \
+  && ok "站点端防护/域名/真实IP写操作强制 POST" || bad "站点端仍有写操作可经 GET 触发"
+! grep -Eq "type:\s*'get'" "$WEBROOT/vhost/view/default/js/banip.js" \
+  && ! grep -Eq "type:\s*'get'" "$WEBROOT/vhost/view/default/js/whitelist.js" \
+  && ! grep -Eq "type:\s*'get'" "$WEBROOT/vhost/view/default/js/domain.js" \
+  && grep -Fq "jQuery.post('?c=banip&a=addBanip&ajax=1'" "$WEBROOT/vhost/view/default/js/connection.js" \
+  && grep -Fq 'epPost("?c=httpauth&a=sync")' "$WEBROOT/vhost/view/default/httpauth/index.html" \
+  && grep -Fq 'epPost("?c=cron&a=sync")' "$WEBROOT/vhost/view/default/cron/index.html" \
+  && ok "前端写操作全部改为 POST（含连接页封禁/HTTP认证/计划任务）" \
+  || bad "前端仍有 GET 写请求"
+grep -A10 'public function install()' "$WEBROOT/vhost/control/webapp.ctl.php" | grep -Fq 'require_post();' \
+  && grep -A2 'public function refreshDbUsed()' "$WEBROOT/vhost/control/index.ctl.php" | grep -Fq '$this->require_post();' \
+  && grep -Fq '$.post("?c=index&a=refreshDbUsed"' "$WEBROOT/vhost/view/default/kfinfo.html" \
+  && grep -A2 'public function sslRewrite()' "$WEBROOT/vhost/control/ssl.ctl.php" | grep -Fq '$this->require_post();' \
+  && grep -A2 'public function http2()' "$WEBROOT/vhost/control/ssl.ctl.php" | grep -Fq '$this->require_post();' \
+  && grep -A2 'public function rebootSystem()' "$WEBROOT/admin/control/index.ctl.php" | grep -Fq '$this->require_post();' \
+  && grep -Fq 'escapeshellarg($dir)' "$WEBROOT/admin/control/backup.ctl.php" \
+  && grep -Fq 'fetch("?c=nodes&a=reboot",{method:"POST"' "$WEBROOT/admin/control/nodes.ctl.php" \
+  && grep -Fq 'a=sslForm' "$WEBROOT/admin/view/default/security/ssl.html" \
+  && grep -Fq '$.post(url, {}, function(ret)' "$WEBROOT/admin/view/default/migrate/addfrom.html" \
+  && ok "应用安装/SSL开关/容量刷新/重启/备份命令/迁移均走 POST 且转义" \
+  || bad "仍有 GET 写入口或未转义的命令拼接"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

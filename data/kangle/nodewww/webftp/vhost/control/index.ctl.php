@@ -105,6 +105,7 @@ class IndexControl extends Control
 
 	public function sync()
 	{
+		$this->require_post();
 		//apicall('cdn', 'sync_vhost_all', array());
 		exit();
 	}
@@ -242,6 +243,7 @@ class IndexControl extends Control
 
 	public function changeSubtemplete()
 	{
+		$this->require_post();
 		$vhost = getRole('vhost');
 		apicall('vhost', 'changeSubtemplete', array('localhost', $vhost, filterParam($_REQUEST['subtemplete'])));
 		return $this->main();
@@ -395,6 +397,7 @@ class IndexControl extends Control
 
 	public function refreshDbUsed()
 	{
+		$this->require_post();
 		$vhost = getRole('vhost');
 		$user = $_SESSION['user'][$vhost];
 		if($user['status']!=3 || $user['db_quota']==0) exit('无需刷新');

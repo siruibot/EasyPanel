@@ -115,6 +115,7 @@ class CertledgerControl extends Control
 	 */
 	public function add()
 	{
+		$this->require_post();
 		$vhost = getRole('vhost');
 		$pem = isset($_REQUEST['certificate']) ? strval($_REQUEST['certificate']) : '';
 		$domain = filterParam(isset($_REQUEST['domain']) ? $_REQUEST['domain'] : '', 'param');
@@ -200,6 +201,7 @@ class CertledgerControl extends Control
 	 */
 	public function del()
 	{
+		$this->require_post();
 		$vhost = getRole('vhost');
 		$id = intval(isset($_REQUEST['id']) ? $_REQUEST['id'] : 0);
 

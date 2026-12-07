@@ -67,7 +67,7 @@ function domain_import()
 		}
 		$.ajax({
 			url:'?c=domain&a=add',
-			type:'get',
+			type:'POST',
 			data:{
 				domain:domain,subdir:ip,replace:replace?1:!1
 			},

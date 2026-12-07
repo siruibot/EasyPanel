@@ -62,6 +62,7 @@ class HealthControl extends Control
 	 */
 	public function add()
 	{
+		$this->require_post();
 		$row = array(
 			'name' => isset($_REQUEST['name']) ? $_REQUEST['name'] : '',
 			'type' => isset($_REQUEST['type']) ? $_REQUEST['type'] : 'tcp',
@@ -100,6 +101,7 @@ class HealthControl extends Control
 	 */
 	public function del()
 	{
+		$this->require_post();
 		$name = isset($_REQUEST['name']) ? trim(strval($_REQUEST['name'])) : '';
 
 		if ($name === '') {
@@ -118,6 +120,7 @@ class HealthControl extends Control
 	 */
 	public function toggleTarget()
 	{
+		$this->require_post();
 		$name = isset($_REQUEST['name']) ? trim(strval($_REQUEST['name'])) : '';
 		$enabled = isset($_REQUEST['enabled']) && intval($_REQUEST['enabled']) === 1 ? 1 : 0;
 
@@ -135,6 +138,7 @@ class HealthControl extends Control
 	 */
 	public function testOne()
 	{
+		$this->require_post();
 		$name = isset($_REQUEST['name']) ? trim(strval($_REQUEST['name'])) : '';
 		$target = $name === '' ? false : daocall('healthnode', 'get', array($name));
 
@@ -160,6 +164,7 @@ class HealthControl extends Control
 	 */
 	public function checkNow()
 	{
+		$this->require_post();
 		/* run() 在 down/up 翻转时会走摘除/回补联动（cdn.del_node / cdnPrimary.sync_node），
 		 * 这些旧路径在失败分支直接 echo 警告文本（cdnPrimary.api.php 的 get_version/sync_node）。
 		 * 不缓冲会把警告混进本响应的 JSON 前面，前端 $.post 解析失败。 */
@@ -178,6 +183,7 @@ class HealthControl extends Control
 	 */
 	public function setEnabled()
 	{
+		$this->require_post();
 		$on = isset($_REQUEST['enabled']) && intval($_REQUEST['enabled']) === 1 ? 1 : 0;
 		$return = apicall('healthprobe', 'setEnabled', array($on));
 		audit('health', 'setEnabled', 'global', $return ? 'success' : 'error', array('enabled' => $on));
@@ -190,6 +196,7 @@ class HealthControl extends Control
 	 */
 	public function saveSettings()
 	{
+		$this->require_post();
 		$auto = isset($_REQUEST['auto_del']) && intval($_REQUEST['auto_del']) === 1 ? 1 : 0;
 		$notify = isset($_REQUEST['notify']) && intval($_REQUEST['notify']) === 0 ? 0 : 1;
 

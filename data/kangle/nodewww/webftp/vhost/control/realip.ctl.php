@@ -50,6 +50,7 @@ class RealipControl extends Control
 	 */
 	public function save()
 	{
+		$this->require_post();
 		$check_result = apicall('access', 'checkAccess', array());
 
 		if ($check_result !== true) {

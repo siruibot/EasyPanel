@@ -97,6 +97,7 @@ class SettingControl extends Control
 
 	public function add()
 	{
+		$this->require_post();
 		$name = isset($_REQUEST['name']) && is_scalar($_REQUEST['name']) ? strval($_REQUEST['name']) : '';
 		$value = isset($_REQUEST['value']) && is_scalar($_REQUEST['value']) ? strval($_REQUEST['value']) : '';
 
@@ -109,6 +110,7 @@ class SettingControl extends Control
 
 	public function set()
 	{
+		$this->require_post();
 		@load_conf('pub:settingrule');
 
 		$names = isset($_REQUEST['name']) ? $_REQUEST['name'] : array();

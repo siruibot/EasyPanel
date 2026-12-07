@@ -21,6 +21,7 @@ class HostControl extends Control
 	 */
 	public function setSshPort()
 	{
+		$this->require_post();
 		$port = intval($_REQUEST['port']);
 		$r = apicall('host', 'setSshPort', array($port));
 		exit(json_encode($r));
@@ -31,6 +32,7 @@ class HostControl extends Control
 	 */
 	public function toggleSsh()
 	{
+		$this->require_post();
 		$enabled = !empty($_REQUEST['enabled']) ? true : false;
 		$r = apicall('host', 'setSshEnabled', array($enabled));
 		exit(json_encode($r));
@@ -41,6 +43,7 @@ class HostControl extends Control
 	 */
 	public function changeRootPassword()
 	{
+		$this->require_post();
 		$pass = isset($_REQUEST['password']) ? $_REQUEST['password'] : '';
 		$r = apicall('host', 'changeRootPassword', array($pass));
 		exit(json_encode($r));

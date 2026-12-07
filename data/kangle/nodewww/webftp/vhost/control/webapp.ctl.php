@@ -50,6 +50,12 @@ class WebappControl extends Control
 	public function install()
 	{
 		$step = intval($_REQUEST['step']);
+
+		// step=0 只展示域名选择表单（允许 GET）；step>=1 会复制文件/写库，
+		// 必须 POST，避免 <img src="…a=install&step=1…"> 借会话安装应用。
+		if ($step !== 0) {
+			$this->require_post();
+		}
 		$this->_tpl->assign('id', filterParam(isset($_REQUEST['id']) ? $_REQUEST['id'] : '', 'int'));
 
 		/* 这些值会回显到模板的 HTML 属性与 JS 字符串里；先剥离引号/尖括号/

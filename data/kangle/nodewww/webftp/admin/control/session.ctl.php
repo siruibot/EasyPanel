@@ -43,6 +43,7 @@ class SessionControl extends Control
 	 */
 	public function changePassword()
 	{
+		$this->require_post();
 		needRole('admin');
 
 		if ($GLOBALS['demo']) {

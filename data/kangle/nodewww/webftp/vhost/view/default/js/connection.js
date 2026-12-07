@@ -48,8 +48,7 @@
 		if (life_time == "") {
 			life_time = 60;
 		}
-		var url ="?c=banip&a=addBanip&ajax=1&ip=" + ip + "&life_time=" + life_time;
-		jQuery.get(url,function (msg) {
+		jQuery.post('?c=banip&a=addBanip&ajax=1', {ip: ip, life_time: life_time}, function (msg) {
 			if (msg != '成功') {
 				alert(msg);
 			}

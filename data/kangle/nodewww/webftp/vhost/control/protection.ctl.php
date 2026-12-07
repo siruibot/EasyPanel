@@ -73,6 +73,7 @@ class ProtectionControl extends Control
 
 	public function delPath()
 	{
+		$this->require_post();
 		$access = new Access(getRole('vhost'));
 		$id = intval($_REQUEST['id']);
 
@@ -86,6 +87,7 @@ class ProtectionControl extends Control
 
 	public function addPath()
 	{
+		$this->require_post();
 		$path = filterParam($_REQUEST['path'], 'path');
 
 		if ($path == '') {
@@ -118,6 +120,7 @@ class ProtectionControl extends Control
 
 	public function emptyAllSettin()
 	{
+		$this->require_post();
 		$access = new Access(getRole('vhost'));
 		$access->emptyTable(DENY_PATH_TABLE);
 
@@ -133,6 +136,7 @@ class ProtectionControl extends Control
 
 	public function startHotlinking()
 	{
+		$this->require_post();
 		$this->addProtectionTable();
 		$access = new Access(getRole('vhost'));
 		$status = intval($_REQUEST['status']);

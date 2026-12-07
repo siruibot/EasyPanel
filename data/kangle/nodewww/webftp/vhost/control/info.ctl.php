@@ -22,6 +22,7 @@ class InfoControl extends Control
 
 	public function addErrorPage()
 	{
+		$this->require_post();
 		$vhost = getRole('vhost');
 		$name = intval(isset($_REQUEST['name']) ? $_REQUEST['name'] : 0);
 		// 错误页地址是站点内路径：用 dir 过滤拒绝 '..' 与 shell/XML 元字符，

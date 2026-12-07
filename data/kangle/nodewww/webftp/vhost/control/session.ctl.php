@@ -174,6 +174,7 @@ class SessionControl extends Control
 
 	public function changePassword()
 	{
+		$this->require_post();
 		needRole('vhost');
 		$_REQUEST['passwd'] = filterParam($_REQUEST['passwd']);
 		$strlen = strlen($_REQUEST['passwd']);
@@ -193,6 +194,7 @@ class SessionControl extends Control
 
 	public function changeDbPassword()
 	{
+		$this->require_post();
 		needRole('vhost');
 		$vhost = getRole('vhost');
 		// 会话缺失（直接请求 / 会话被裁剪）时回落到数据库，避免 null 下标告警

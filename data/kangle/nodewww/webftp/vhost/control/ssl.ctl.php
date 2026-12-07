@@ -78,6 +78,7 @@ class SslControl extends Control
 
 	public function ssl()
 	{
+		$this->require_post();
 		$certificate = $_REQUEST['certificate'];
 		$certificate_key = $_REQUEST['certificate_key'];
 		$vhost = getRole('vhost');
@@ -185,6 +186,7 @@ class SslControl extends Control
 
 	public function sslRewrite()
 	{
+		$this->require_post();
 		$find_result = $this->access->findChain('BEGIN', '!ssl_rewrite');
 		$status = intval($_REQUEST['status']);
 
@@ -300,6 +302,7 @@ class SslControl extends Control
 
 	public function domainSsl()
 	{
+		$this->require_post();
 		$domain = strtolower(trim((isset($_POST['domain']) && is_scalar($_POST['domain'])) ? strval($_POST['domain']) : ''));
 		$vhost = getRole('vhost');
 		$info = daocall('vhostinfo', 'getInfo', array($vhost, 0, $domain));
@@ -413,6 +416,7 @@ class SslControl extends Control
 
 	public function domainSslRewrite()
 	{
+		$this->require_post();
 		$domain = strtolower(trim((isset($_POST['domain']) && is_scalar($_POST['domain'])) ? strval($_POST['domain']) : ''));
 		$vhost = getRole('vhost');
 		$info = daocall('vhostinfo', 'getInfo', array($vhost, 0, $domain));
@@ -454,6 +458,7 @@ class SslControl extends Control
 
 	public function http2()
 	{
+		$this->require_post();
 		$status = intval($_REQUEST['status']);
 
 		$vhost = getRole('vhost');

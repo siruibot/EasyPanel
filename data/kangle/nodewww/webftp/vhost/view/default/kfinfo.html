@@ -11,7 +11,7 @@ function rebootProcess()
 	}
 }
 function refreshDbUsed(){
-	$.get("?c=index&a=refreshDbUsed", function(data) {
+	$.post("?c=index&a=refreshDbUsed", function(data) {
 		alert(data);
 		window.location.reload();
 	});

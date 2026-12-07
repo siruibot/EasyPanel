@@ -110,7 +110,7 @@ function wl_ip_del_all()
 		return;
 	}
 	$.ajax({
-		type:'get',
+		type:'post',
 		url:'?c=whitelist&a=delBanipAll',
 		success:function(msg){
 			if (msg != "成功") {
@@ -129,7 +129,7 @@ function wl_url_del_all()
 		return;
 	}
 	$.ajax({
-		type:'get',
+		type:'post',
 		url:'?c=whitelist&a=delBanurlAll',
 		success:function(msg){
 			if (msg != "成功") {

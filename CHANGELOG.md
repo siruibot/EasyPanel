@@ -34,6 +34,16 @@
   `require_post()`，避免 `<img src="…&a=del…">` 这类 GET 触发绕过二次确认。
   前端 `common/reauth.js` 新增原生表单接管（`data-ep-reauth`）与 `epReauthGo()`，
   配合 `epPost(url, data)` 以隐藏字段提交口令（不进入 URL / 访问日志），上述删除入口均接入口令弹层。
+- 剩余 GET 型写操作清零：admin 端 host（SSH 端口/开关/root 密码）、acmessl（签发/续签/应用/凭据保存）、
+  admincron.save/run/sync/clearLog、backup（立即备份/时间/新增）、backupremote、certdeploy、func、health、
+  hostcdn、manynode、migrate、nodes、notify、product、security、session、setting、vhostproduct、restore，
+  以及站点端 banip/whitelist/cdn/domain/certledger/cron/geoip/hsts/http3/httpauth/index/info/protection/
+  realip/rewrites/session/tplenv/webapp/ssl 等写操作统一补 `require_post()`；`index.rebootSystem`、
+  `ssl.sslRewrite` / `domainSsl` / `domainSslRewrite` / `http2`、`index.refreshDbUsed` 一并纳入。
+  前端相应把 `jQuery.get` / `type:'get'` / GET 链接改为 POST：连接页封禁、域名批量添加、HTTP 认证与
+  计划任务重建/删除、应用安装 step>=1、数据库容量刷新等。`backup.restore` 的展示命令改用
+  `filterParam(...,'path')` 收敛并以 `escapeshellarg()` 包裹；`nodes` 的 GET 重启信标改为页面内
+  `fetch` POST，name/token 均做 HTML 转义，消除命令拼接与反射型 XSS。
 - 站点端（vhost）文件与备份写操作：`vhost/control/webftp.ctl.php` 的
   editsave/upsave/readonly/rm/mkdir/copy/cut/rename/parse/compress/decompress/fileaccess/syncaccess
   与 `vhost/control/shell.ctl.php` 的 wget/mysqldumpout/remotemysqldumpin/mysqldumpin/bakupweb/restoreweb

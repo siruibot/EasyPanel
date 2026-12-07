@@ -107,7 +107,7 @@ function banip_del_all()
 		return;
 	}
 	$.ajax({
-		type:'get',
+		type:'post',
 		url:'?c=banip&a=delBanipAll',
 		success:function(msg){
 			if (msg != "成功") {
@@ -126,7 +126,7 @@ function banurl_del_all()
 		return;
 	}
 	$.ajax({
-		type:'get',
+		type:'post',
 		url:'?c=banip&a=delBanurlAll',
 		success:function(msg){
 			if (msg != "成功") {

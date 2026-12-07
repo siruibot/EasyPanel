@@ -75,7 +75,7 @@ function migrate_vh(vh,step)
  	var url = '?c=migrate&a=migrate&vh=' + vh + '&step=' + step;
 	run_code = 0 ;
 	cur_session = null;
-	$.getJSON(url,function(ret) {
+	$.post(url, {}, function(ret) {
 		var code = ret['code'];
 		var msg = ret['out'];
 		if (code != 200) {
@@ -95,7 +95,7 @@ function migrate_vh(vh,step)
 			push_line(cur_step + ' 步执行错误:' + msg);
 			next_migrate();
 		}
-	});
+	}, 'json');
 }
 function next_migrate()
 {

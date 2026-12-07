@@ -51,6 +51,7 @@ class Http3Control extends Control
 	 */
 	public function save()
 	{
+		$this->require_post();
 		$vhost = getRole('vhost');
 		$status = isset($_REQUEST['status']) && intval($_REQUEST['status']) === 1 ? 1 : 0;
 

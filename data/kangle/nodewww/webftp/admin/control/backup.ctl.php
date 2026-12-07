@@ -39,8 +39,23 @@ class BackupControl extends control
 		$this->_tpl->assign('backup_dir', $backup_dir);
 		$this->_tpl->assign('backup_save_place', $setting['backup_save_place']);
 
-		if ($_REQUEST['dir']) {
-			$dir = $_REQUEST['dir'];
+		if (!empty($_REQUEST['dir'])) {
+			// 该值会同时写入模板的 JS 字符串与展示用的 shell 命令：
+			// 先按路径白名单收敛（拒绝 .. 与 shell 元字符），命令里再用
+			// escapeshellarg 包裹，避免反射型 XSS 或复制执行时被注入。
+			$dir = filterParam(ep_strip_html_chars($_REQUEST['dir']), 'path');
+
+			if ($dir === '') {
+				return $this->fetch('backup/restore.html');
+			}
+
+			$vhost_arg = '';
+
+			if (!empty($_REQUEST['vhost']) && is_scalar($_REQUEST['vhost'])
+				&& preg_match('/^[A-Za-z0-9._-]+$/', $_REQUEST['vhost'])) {
+				$vhost_arg = ' ' . escapeshellarg($_REQUEST['vhost']);
+			}
+
 			$cmd = '<font color=\'red\'>由于恢复数据时运行时间超过PHP限制，请在命令行下运行以下命令来恢复<a href=javascript:show_vhost()>恢复单个网站</a><br>';
 
 		if (strncasecmp(PHP_OS, 'WIN', 3) != 0) {
@@ -60,11 +75,7 @@ class BackupControl extends control
 		$cmd .= ' -c "/vhs/kangle/ext/tpl_php74/php-templete.ini" ';
 
 			$cmd .= ' -f "';
-			$cmd .= dirname(dirname(dirname(__FILE__))) . '/framework/shell.php"' . ' restore ' . $dir;
-
-			if ($_REQUEST['vhost']) {
-				$cmd .= ' ' . $_REQUEST['vhost'];
-			}
+			$cmd .= dirname(dirname(dirname(__FILE__))) . '/framework/shell.php"' . ' restore ' . escapeshellarg($dir) . $vhost_arg;
 
 			$cmd .= '</font>';
 			$this->_tpl->assign('dir', $dir);
@@ -118,6 +129,7 @@ class BackupControl extends control
 
 	public function add()
 	{
+		$this->require_post();
 		// 先完成全部校验再落库：原实现边存边校验，目录含空格等错误发生在中途，
 		// 已经写入了大半设置却直接 exit，形成「部分保存」且没有任何提示。
 		$backup_hour = intval($_REQUEST['backup_hour']);

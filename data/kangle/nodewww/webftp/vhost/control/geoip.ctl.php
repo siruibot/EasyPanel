@@ -110,6 +110,7 @@ class GeoipControl extends Control
 	 */
 	public function switchGeo()
 	{
+		$this->require_post();
 		$this->requireGeo();
 		$mode = $this->modeParam();
 		$table = $this->tableOf($mode);
@@ -155,6 +156,7 @@ class GeoipControl extends Control
 	 */
 	public function addRegion()
 	{
+		$this->require_post();
 		$this->requireGeo();
 		$mode = $this->modeParam();
 		$table = $this->tableOf($mode);
@@ -211,6 +213,7 @@ class GeoipControl extends Control
 	 */
 	public function addPreset()
 	{
+		$this->require_post();
 		$this->requireGeo();
 		$preset = isset($_REQUEST['preset']) ? strtolower(filterParam($_REQUEST['preset'])) : '';
 
@@ -293,6 +296,7 @@ class GeoipControl extends Control
 	 */
 	public function delRegion()
 	{
+		$this->require_post();
 		$this->requireGeo();
 		$mode = $this->modeParam();
 		$table = $this->tableOf($mode);
@@ -317,6 +321,7 @@ class GeoipControl extends Control
 	 */
 	public function delRegionAll()
 	{
+		$this->require_post();
 		$this->requireGeo();
 		$mode = $this->modeParam();
 		$table = $this->tableOf($mode);

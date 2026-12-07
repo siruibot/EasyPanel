@@ -194,6 +194,7 @@ class DomainControl extends Control
 
 	public function add()
 	{
+		$this->require_post();
 		$domain = strtolower(trim((isset($_REQUEST['domain']) && is_scalar($_REQUEST['domain'])) ? strval($_REQUEST['domain']) : ''));
 		$subdir = trim((isset($_REQUEST['subdir']) && is_scalar($_REQUEST['subdir'])) ? strval($_REQUEST['subdir']) : '');
 		$proto = trim((isset($_REQUEST['proto']) && is_scalar($_REQUEST['proto'])) ? strval($_REQUEST['proto']) : '');
@@ -375,6 +376,7 @@ class DomainControl extends Control
 
 	public function del()
 	{
+		$this->require_post();
 		if ($vhost_domain = daocall('setting', 'get', array('vhost_domain'))) {
 			$find_vhost_domain = strstr($_REQUEST['domain'], $vhost_domain);
 

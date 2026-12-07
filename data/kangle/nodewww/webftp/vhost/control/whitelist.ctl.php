@@ -148,6 +148,7 @@ class WhitelistControl extends Control
 
 	public function switchIp()
 	{
+		$this->require_post();
 		$status = intval($_REQUEST['status']);
 
 		switch ($status) {
@@ -181,6 +182,7 @@ class WhitelistControl extends Control
 
 	public function addBanip()
 	{
+		$this->require_post();
 		$ip = (isset($_REQUEST['ip']) && is_scalar($_REQUEST['ip'])) ? trim(strval($_REQUEST['ip'])) : '';
 
 		if (!$ip) {
@@ -229,6 +231,7 @@ class WhitelistControl extends Control
 	 */
 	public function addBanipBatch()
 	{
+		$this->require_post();
 		$raw = (isset($_REQUEST['ips']) && is_scalar($_REQUEST['ips'])) ? strval($_REQUEST['ips']) : '';
 		$items = preg_split('/[\s,;]+/', trim($raw), -1, PREG_SPLIT_NO_EMPTY);
 
@@ -292,6 +295,7 @@ class WhitelistControl extends Control
 
 	public function delBanip()
 	{
+		$this->require_post();
 		$id = intval($_REQUEST['id']);
 
 		if (!$this->access->delChain(ALLOW_BANIP_TABLE, $id)) {
@@ -307,6 +311,7 @@ class WhitelistControl extends Control
 
 	public function delBanipAll()
 	{
+		$this->require_post();
 		if (!$this->access->emptyTable(ALLOW_BANIP_TABLE)) {
 			exit('删除失败');
 		}
@@ -320,6 +325,7 @@ class WhitelistControl extends Control
 
 	public function switchUrl()
 	{
+		$this->require_post();
 		$status = intval($_REQUEST['status']);
 
 		switch ($status) {
@@ -353,6 +359,7 @@ class WhitelistControl extends Control
 
 	public function addBanurl()
 	{
+		$this->require_post();
 		// trim() 参数加 is_scalar 守卫：PHP 8 下 $_* 可能为数组，trim(array) 抛 TypeError，未定义或数组时降级为空串。
 		$url = trim((isset($_REQUEST['url']) && is_scalar($_REQUEST['url'])) ? strval($_REQUEST['url']) : '');
 		$meth = trim((isset($_REQUEST['meth']) && is_scalar($_REQUEST['meth'])) ? strval($_REQUEST['meth']) : '');
@@ -401,6 +408,7 @@ class WhitelistControl extends Control
 
 	public function delBanurl()
 	{
+		$this->require_post();
 		$id = intval($_REQUEST['id']);
 
 		if (!$this->access->delChain(ALLOW_BANURL_TABLE, $id)) {
@@ -416,6 +424,7 @@ class WhitelistControl extends Control
 
 	public function delBanurlAll()
 	{
+		$this->require_post();
 		if (!$this->access->emptyTable(ALLOW_BANURL_TABLE)) {
 			exit('删除失败');
 		}

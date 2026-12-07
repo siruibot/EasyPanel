@@ -63,6 +63,7 @@ class CdnControl extends Control
 
 	public function switchIp()
 	{
+		$this->require_post();
 		$status = intval($_REQUEST['status']);
 		$access = new Access(getRole('vhost'));
 
@@ -103,6 +104,7 @@ class CdnControl extends Control
 
 	public function addBanip()
 	{
+		$this->require_post();
 		$ip = $_REQUEST['ip'];
 
 		if (!$this->checkIp($ip)) {
@@ -129,6 +131,7 @@ class CdnControl extends Control
 
 	public function delBanip()
 	{
+		$this->require_post();
 		$id = intval($_REQUEST['id']);
 		$access = new Access(getRole('vhost'));
 

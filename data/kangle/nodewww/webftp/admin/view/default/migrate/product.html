@@ -18,12 +18,12 @@ function migrate_product()
 		if(this.name == 'vh') {
 			var url = '?c=migrate&a=migrateProduct&id=' + this.value;
 			var p = this.value;
-			$.getJSON(url,function(ret){
+			$.post(url, {}, function(ret){
 				var code = ret['code'];
 				var msg = ret['out'];
 				$('#status').append('<p>产品ID ' + p + ' ' + msg+'</p>');
 							
-			});
+			}, 'json');
 		}
 	});
 }

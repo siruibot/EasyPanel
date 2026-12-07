@@ -214,6 +214,7 @@ class NodesControl extends Control
 	 */
 	public function edit()
 	{
+		$this->require_post();
 		// name 会拼进多个 Location 头：数组参数在 PHP 8 下 trim 触发 TypeError，
 		// 含 CR/LF 的值可注入响应头；这里强制标量并剔除控制字符，空值直接回表单。
 		$name = (isset($_REQUEST['name']) && is_scalar($_REQUEST['name'])) ? trim(strval($_REQUEST['name'])) : '';
@@ -372,9 +373,10 @@ class NodesControl extends Control
 	 */
 	public function init()
 	{
+		$this->require_post();
 		if (apicall('nodes', 'init', array($_REQUEST['name'], $_REQUEST['config_flag'], $_REQUEST['init_flag'], $_REQUEST['reboot_flag']))) {
 			if ($_REQUEST['reboot_flag'] == 1) {
-				$msg = '<img src=\'?t=' . time() . '&c=nodes&a=reboot&name=' . $_REQUEST['name'] . '\' border=0 width=1 height=1/>';
+				$msg = '<script>(function(){var f=new FormData();f.append("name","' . htmlspecialchars(isset($_REQUEST['name']) && is_scalar($_REQUEST['name']) ? strval($_REQUEST['name']) : '', ENT_QUOTES, 'UTF-8') . '");f.append("_csrf","' . htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8') . '");fetch("?c=nodes&a=reboot",{method:"POST",body:f,credentials:"same-origin"}).catch(function(){});})();</script>';
 			}
 
 			if ($_SESSION['setup_wizard'] == 1) {
@@ -397,6 +399,7 @@ class NodesControl extends Control
 	 */
 	public function reboot()
 	{
+		$this->require_post();
 		apicall('nodes', 'reboot', array($_REQUEST['name']));
 		header('Cache-Control: no-cache');
 		exit();
