@@ -32,7 +32,8 @@
   20 余处 `isset + is_scalar + trim(strval())` 与 `notify.ctl.php::param()` 全部改为调用
   该函数，删除重复三元表达式，未定义索引与数组 TypeError 告警一并消除。
 - 请求层读取收敛（续）：`acmessl.ctl.php`、`api/control/dns.ctl.php`、`filemanager.ctl.php`、
-  `backup.ctl.php`、`slave.ctl.php`、`api/control/cdn.ctl.php` 的 100 余处
+  `backup.ctl.php`、`slave.ctl.php`、`api/control/cdn.ctl.php`、`vhost/control/record.ctl.php`、
+  `admin/control/dnsdomain.ctl.php`、`vhostproduct.ctl.php`、`vhost.ctl.php` 的 130 余处
   `isset + is_scalar + trim(strval())` 全部改为 `ep_request_str()`（`dir` 保留默认 `/`），
   数组入参与未定义索引告警一并消除；`dnsconfigSave` 的 `fields`、批量删除的 `names`
   与上传内容 `content` 仍按原始类型处理，备份恢复的 `vhost` 继续走白名单正则。

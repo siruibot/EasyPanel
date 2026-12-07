@@ -12,8 +12,7 @@ class DnsdomainControl extends Control
 		$this->require_post();
 		$json['code'] = 400;
 		/* 表单字段为 domain；直接读取未提交的键在 PHP 8 会抛 Undefined array key 警告 */
-		$arr['name'] = isset($_REQUEST['domain']) && is_scalar($_REQUEST['domain'])
-			? trim(strval($_REQUEST['domain'])) : '';
+		$arr['name'] = ep_request_str('domain');
 
 		if ($arr['name'] == '') {
 			$json['msg'] = '域名不能为空';
@@ -25,17 +24,18 @@ class DnsdomainControl extends Control
 			exit(json_encode($json));
 		}
 
-		$arr['passwd'] = isset($_REQUEST['passwd']) && is_scalar($_REQUEST['passwd'])
-			? trim(strval($_REQUEST['passwd'])) : '';
-		$arr['max_record'] = isset($_REQUEST['max_record']) ? intval($_REQUEST['max_record']) : 0;
+		$arr['passwd'] = ep_request_str('passwd');
+		$arr['max_record'] = intval(ep_request_str('max_record'));
 		$arr['status'] = 0;
+		$server = ep_request_str('server');
+		$salt = ep_request_str('salt');
 
-		if (!empty($_REQUEST['server']) && is_scalar($_REQUEST['server'])) {
-			$arr['server'] = trim(strval($_REQUEST['server']));
+		if ($server !== '') {
+			$arr['server'] = $server;
 		}
 
-		if (!empty($_REQUEST['salt']) && is_scalar($_REQUEST['salt'])) {
-			$arr['salt'] = trim(strval($_REQUEST['salt']));
+		if ($salt !== '') {
+			$arr['salt'] = $salt;
 		}
 
 		if (@apicall('domain', 'domainAdd', array($arr))) {
@@ -48,7 +48,7 @@ class DnsdomainControl extends Control
 	public function imLoginDomain()
 	{
 		// trim() 参数加 is_scalar 守卫：PHP 8 下 $_* 可能为数组，trim(array) 抛 TypeError，未定义或数组时降级为空串。
-		$domain = trim((isset($_REQUEST['domain']) && is_scalar($_REQUEST['domain'])) ? strval($_REQUEST['domain']) : '');
+		$domain = ep_request_str('domain');
 		registerRole('dns', $domain);
 		header('Location:/dns/index.php');
 		exit();
@@ -56,7 +56,7 @@ class DnsdomainControl extends Control
 
 	public function domainInit()
 	{
-		$domain = trim((isset($_REQUEST['domain']) && is_scalar($_REQUEST['domain'])) ? strval($_REQUEST['domain']) : '');
+		$domain = ep_request_str('domain');
 		$json['code'] = 400;
 
 		if (@apicall('bind', 'writeZoneFile', array($domain))) {
@@ -69,7 +69,7 @@ class DnsdomainControl extends Control
 	public function domainDel()
 	{
 		$this->require_post();
-		$domain = trim((isset($_REQUEST['domain']) && is_scalar($_REQUEST['domain'])) ? strval($_REQUEST['domain']) : '');
+		$domain = ep_request_str('domain');
 		$json['code'] = 400;
 
 		if (@apicall('domain', 'domainDel', array($domain))) {

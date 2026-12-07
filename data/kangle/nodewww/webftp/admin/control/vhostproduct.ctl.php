@@ -35,11 +35,13 @@ class VhostproductControl extends Control
 		$this->_tpl->assign('page_count', $page_count);
 		$this->_tpl->assign('list', $list);
 
-		if (isset($_REQUEST['success']) && is_scalar($_REQUEST['success'])) {
+		$success = ep_request_str('success');
+
+		if ($success !== '') {
 			// 产品名会拼进成功提示并回显到页面：去掉可闭合 JS/HTML 上下文的字符，
 			// 避免 `?success=add&name=</script><script>…` 这类反射型 XSS。
-			$show_name = ep_strip_html_chars(isset($_REQUEST['name']) ? $_REQUEST['name'] : '');
-			switch ($_REQUEST['success']) {
+			$show_name = ep_strip_html_chars(ep_request_str('name'));
+			switch ($success) {
 			case 'add':
 				$this->_tpl->assign('msg', '添加产品 ' . $show_name . ' 成功');
 				break;
@@ -70,7 +72,7 @@ class VhostproductControl extends Control
 	{
 		$this->require_post();
 		// name 来自请求：必须标量，否则会以数组进入 DAO 的字符串拼接。
-		$name = trim((isset($_REQUEST['name']) && is_scalar($_REQUEST['name'])) ? strval($_REQUEST['name']) : '');
+		$name = ep_request_str('name');
 
 		if ($name === '' || !apicall('whm', 'refreshTemplete', array($name))) {
 			trigger_error('刷新模板失败');
@@ -84,8 +86,8 @@ class VhostproductControl extends Control
 
 	public function ajaxListSubTemplete()
 	{
-		$node = trim((isset($_REQUEST['node']) && is_scalar($_REQUEST['node'])) ? strval($_REQUEST['node']) : '');
-		$tpl_name = trim((isset($_REQUEST['templete']) && is_scalar($_REQUEST['templete'])) ? strval($_REQUEST['templete']) : '');
+		$node = ep_request_str('node');
+		$tpl_name = ep_request_str('templete');
 		$templete = apicall('nodes', 'listSubTemplete', array($node, $tpl_name));
 		$templete = is_array($templete) ? $templete : array();
 		header('Content-Type: text/xml; charset=utf-8');
@@ -104,7 +106,7 @@ class VhostproductControl extends Control
 
 	public function ajaxListTemplete()
 	{
-		$node = trim((isset($_REQUEST['node']) && is_scalar($_REQUEST['node'])) ? strval($_REQUEST['node']) : '');
+		$node = ep_request_str('node');
 		$templete = apicall('nodes', 'listTemplete', array($node));
 		$templete = is_array($templete) ? $templete : array();
 		header('Content-Type: text/xml; charset=utf-8');
@@ -124,7 +126,7 @@ class VhostproductControl extends Control
 	public function ajaxCheckUser()
 	{
 		// 数组参数进 checkName 的 preg_match 会抛 TypeError；空值按不可用处理。
-		$name = (isset($_REQUEST['name']) && is_scalar($_REQUEST['name'])) ? trim(strval($_REQUEST['name'])) : '';
+		$name = ep_request_str('name');
 
 		if ($name === '' || apicall('vhost', 'checkName', array($name)) !== true) {
 			exit('1');
@@ -194,7 +196,7 @@ class VhostproductControl extends Control
 			$url .= '&a=addProductFrom&error=1';
 		}
 		else {
-			$url .= '&a=pageListProduct&success=add&name=' . rawurlencode(strval($_REQUEST['product_name']));
+			$url .= '&a=pageListProduct&success=add&name=' . rawurlencode(ep_request_str('product_name'));
 		}
 
 		header('Location:' . $url);

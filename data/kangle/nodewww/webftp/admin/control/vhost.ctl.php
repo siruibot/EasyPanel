@@ -33,7 +33,7 @@ class VhostControl extends Control
 
 		if ($_REQUEST['name']) {
 			// trim() 参数加 is_scalar 守卫：PHP 8 下 $_* 可能为数组，trim(array) 抛 TypeError，未定义或数组时降级为空串。
-			$name = trim((isset($_REQUEST['name']) && is_scalar($_REQUEST['name'])) ? strval($_REQUEST['name']) : '');
+			$name = ep_request_str('name');
 
 			if (strchr($name, '.')) {
 				$domain = daocall('vhostinfo', 'findDomain', array($name));
@@ -105,8 +105,8 @@ class VhostControl extends Control
 	 */
 	public function showVhost()
 	{
-		$user = trim((isset($_REQUEST['user']) && is_scalar($_REQUEST['user'])) ? strval($_REQUEST['user']) : '');
-		$name = trim((isset($_REQUEST['name']) && is_scalar($_REQUEST['name'])) ? strval($_REQUEST['name']) : '');
+		$user = ep_request_str('user');
+		$name = ep_request_str('name');
 
 		// SSO 回跳与 randDbPassword 只带 name；搜索框提交 user。
 		if ($user === '') {
@@ -176,7 +176,7 @@ class VhostControl extends Control
 	public function del()
 	{
 		$this->require_post();
-		$vhost = trim((isset($_REQUEST['name']) && is_scalar($_REQUEST['name'])) ? strval($_REQUEST['name']) : '');
+		$vhost = ep_request_str('name');
 		$json['code'] = 400;
 
 		if (@apicall('vhost', 'del', array('localhost', $vhost))) {
@@ -203,7 +203,7 @@ class VhostControl extends Control
 	public function setStatus()
 	{
 		$this->require_post();
-		$vhost = trim((isset($_REQUEST['name']) && is_scalar($_REQUEST['name'])) ? strval($_REQUEST['name']) : '');
+		$vhost = ep_request_str('name');
 		$json['code'] = 400;
 
 		if (!$vhost) {
@@ -231,7 +231,7 @@ class VhostControl extends Control
 	public function resync()
 	{
 		$this->require_post();
-		$vhost = trim((isset($_REQUEST['name']) && is_scalar($_REQUEST['name'])) ? strval($_REQUEST['name']) : '');
+		$vhost = ep_request_str('name');
 		$json['code'] = 400;
 
 		if (!$vhost) {
