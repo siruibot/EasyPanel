@@ -998,6 +998,18 @@ else
   ok "insert_flow 参数顺序符合 PHP 8 要求"
 fi
 
+# 同一类问题：shell.api 与 DAO 基类的可选参数排在必填参数之前（PHP 8 弃用）
+SHELL_API="$ROOT/data/kangle/nodewww/webftp/framework/api/shell.api.php"
+grep -Fq 'function sync_localhost_flow($db_name, $db_name2, $prefix, $revers = 0)' "$SHELL_API" \
+  && ok "sync_localhost_flow 参数顺序符合 PHP 8 要求" \
+  || bad "sync_localhost_flow 仍存在可选参数在必填参数之前"
+grep -Fq 'function insert_flow($lines, $hour, $day, $month, $db_name)' "$SHELL_API" \
+  && ok "shell.insert_flow 参数顺序符合 PHP 8 要求" \
+  || bad "shell.insert_flow 仍存在可选参数在必填参数之前"
+grep -Fq "function execute(\$host, \$dbname, \$sql, \$type = 'result')" "$ROOT/data/kangle/nodewww/webftp/framework/dao.php" \
+  && ok "DAO::execute 参数顺序符合 PHP 8 要求" \
+  || bad "DAO::execute 仍存在可选参数在必填参数之前"
+
 if command -v php >/dev/null 2>&1; then
   d=$(mktemp -d 2>/dev/null)
   if [[ -n "$d" && -d "$d" ]]; then

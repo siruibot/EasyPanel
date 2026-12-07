@@ -104,6 +104,10 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- `ShellAPI::sync_localhost_flow()` / `ShellAPI::insert_flow()` 与 DAO 基类
+  `DataBase::execute()` 把带默认值的参数声明在必填参数之前，PHP 8 在加载文件时即
+  输出「Optional parameter declared before required parameter」弃用提示，且调用
+  语义被隐式改成必填。现按必填/可选顺序重排，函数体与调用点行为不变。
 - 站点恢复 `restoreWeb()` 直接调用 `apicall('shell','whmshell')` 的返回值：该方法在
   建连 / 构造 WhmCall 失败时返回 `false`，PHP 8 下 `$result->get('session')` 抛
   「Call to a member function get() on bool」致命错误，整轮恢复中断，后续站点不再

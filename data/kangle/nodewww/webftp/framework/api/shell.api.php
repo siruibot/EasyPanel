@@ -347,7 +347,7 @@ class ShellAPI extends API
 	 * 如果是作主节点，主节点的虚拟主机名字没有@打头，则为空，如果是辅节点，则要传入@
 	 * @param $revers 0翻转prefix,1为翻转不是prefix,1为取本机时使用
 	 */
-	public function sync_localhost_flow($db_name, $db_name2 = null, $prefix, $revers = 0)
+	public function sync_localhost_flow($db_name, $db_name2, $prefix, $revers = 0)
 	{
 		$t = date('YmdH', time());
 		$month = substr($t, 0, 6);
@@ -379,7 +379,7 @@ class ShellAPI extends API
 	 * @param $month
 	 * @param $db_name global.db || flow.db
 	 */
-	private function insert_flow($lines = array(), $hour, $day, $month, $db_name)
+	private function insert_flow($lines, $hour, $day, $month, $db_name)
 	{
 		if (!is_array($lines) || count($lines) === 0) {
 			return true;

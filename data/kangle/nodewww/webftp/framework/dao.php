@@ -105,7 +105,7 @@ class DAO
 	 * @param String sql		sql语句
 	 * @param String type		执行类型。row:单条查询；rows:多条查询；result:执行动作
 	 */
-	protected function execute($host = 'vip', $dbname = 'kpanel', $sql, $type = 'result')
+	protected function execute($host, $dbname, $sql, $type = 'result')
 	{
 		$row = db_query($this->connect(), $sql, $type);
 		return $row;
