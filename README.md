@@ -141,7 +141,7 @@ cd /opt/kangle-build
 - 构建并启动服务：`--mode=full` 含 kangle + mysql + phpMyAdmin；`--mode=cdn` 仅含面板与 CDN（无 MySQL / phpMyAdmin）。
 - 自动登录 easypanel 完成首次初始化。
 - 集成 acme.sh 并注册证书续期任务。
-- 按 `.env` 的 `AUTO_UPDATE` 安装每日自动更新任务（默认 04:30）。
+- 仅当 `.env` 的 `AUTO_UPDATE=1`（或安装时加 `--auto-update`）才安装每日自动更新任务（默认 04:30）；默认不安装。
 
 3. 安装完成后，根据终端输出的密码访问面板：
 
@@ -180,7 +180,8 @@ cd /opt/kangle-build
 ./install.sh --dns-set=alidns       # 修改并锁定 DNS：alidns|dnspod|cloudflare|google|114|mixed|custom
 ./install.sh --dns-set=custom --dns-servers=1.1.1.1,9.9.9.9
 ./install.sh --no-registry-mirror   # 不配置 Docker registry 镜像加速
-./install.sh --no-auto-update       # 不安装每日自动更新任务
+./install.sh --auto-update          # 开启每日自动更新（默认关闭）
+./install.sh --no-auto-update       # 关闭每日自动更新（默认行为，兼容旧参数）
 ./install.sh --auto-update-time=05:30  # 自定义自动更新时间（默认 04:30）
 ./install.sh --backup-keep=5        # 升级前备份保留份数（0=不自动清理）
 ./install.sh --site-sync-target=/var/www/site  # 官网发布到指定站点目录
@@ -193,9 +194,9 @@ cd /opt/kangle-build
 >
 > **换源默认自动**：`--mirror` 缺省为 `auto` —— 仅当检测到系统已 EOL 才换源，非 EOL 系统保持官方源（国家局域网用户可显式 `--mirror=alibaba` 提速）。
 
-## 自动更新（默认开启）
+## 自动更新（默认关闭，需显式开启）
 
-安装完成后会注册每日定时任务（systemd timer；无 systemd 时用 cron），默认每天 **04:30**（±10 分钟随机延迟，关机错过会在开机后补跑）检查 `origin` 当前分支：
+默认**不**安装自动更新，避免服务器在夜间被静默升级/重建后难以定位问题。显式开启（安装时加 `--auto-update`，或 `.env` 设 `AUTO_UPDATE=1`）后，才会注册每日定时任务（systemd timer；无 systemd 时用 cron），默认每天 **04:30**（±10 分钟随机延迟，关机错过会在开机后补跑）检查 `origin` 当前分支：
 
 - 只做 fast-forward。本地与远端分叉、工作区有未提交改动、远端不可达时一律跳过，不会破坏现有代码。
 - 升级动作完全复用 `upgrade.sh`：停容器 → 离线一致性备份 → 重建 → 健康检查 → 失败自动回滚。

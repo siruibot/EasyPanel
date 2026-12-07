@@ -91,6 +91,38 @@ function loadSetting($tpl)
  * @param string $type  白名单类型：param|int|alnum|word|dir|path|url|mime|domain
  * @return string 校验通过返回 trim 后的原值；否则返回空字符串
  */
+/* PHP 8 数组参数兜底：PHP 8 起把数组传给 trim()/strval()/md5()/base64_decode()
+ * 等字符串函数会抛 TypeError，直接 500。历史上控制器里大量 `$_REQUEST['x']`
+ * 直接当字符串用，逐个补 is_scalar 难以穷尽。这里在入口统一把「非白名单键」
+ * 的数组型请求参数归一为空串，从根上消除这一类 500；同时保留确实以数组提交的
+ * files（文件管理多选）与 fields（证书字段），业务层显式校验仍原样保留。 */
+function ep_normalize_request_arrays()
+{
+	static $done = false;
+
+	if ($done) {
+		return;
+	}
+
+	$done = true;
+
+	$allow = array('files' => true, 'fields' => true);
+
+	foreach (array('_GET', '_POST', '_REQUEST', '_COOKIE') as $name) {
+		if (!isset($GLOBALS[$name]) || !is_array($GLOBALS[$name])) {
+			continue;
+		}
+
+		foreach (array_keys($GLOBALS[$name]) as $key) {
+			if (is_array($GLOBALS[$name][$key]) && !isset($allow[$key])) {
+				$GLOBALS[$name][$key] = '';
+			}
+		}
+	}
+}
+
+ep_normalize_request_arrays();
+
 function filterParam($param, $type = 'param')
 {
 	if ($param === null || is_array($param) || is_object($param)) {

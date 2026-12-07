@@ -41,6 +41,14 @@
   `Strict`——跨站 GET（含 `<a>`/`location` 顶层跳转）不再携带会话，从系统层封堵该 CSRF 类别；
   同时把近 30 个写操作改为 `require_post()` 强制 POST，前端 AJAX 改 `type:'post'`、链接改
   `epPost()`（`epPost` 下沉到公共 `style/public.js`，管理端/用户端共用），形成纵深防御。
+- `data/kangle/nodewww/webftp/framework/runtime.php`：PHP 8 下请求参数为数组时，
+  `trim()` / `strval()` / `md5()` / `base64_decode()` 等字符串函数会抛 TypeError 导致 500。
+  在入口统一把「非白名单键」的数组型参数归一为空串，保留确实以数组提交的
+  `files`（文件管理多选）与 `fields`（证书字段），从根上消除剩余漏网的数组参数 500。
+- `install.sh`、`upgrade.sh`、`auto-update.sh`、`ep.sh`、`README.md`：每日自动更新由
+  「默认开启」改为「默认关闭、需显式开启」——避免服务器在夜间被静默拉取上游代码并重建，
+  排查故障时误判「昨晚自动更新了」。`--auto-update` 开启、`--no-auto-update` 保持兼容；
+  重跑安装沿用 `.env` 中显式的 0/1，升级与 reconcile 也只在 `AUTO_UPDATE=1` 时才补装调度。
 - `data/kangle/nodewww/webftp/framework/control.php`、`vhost/control/{ssi,response,phpset,info,index,banip}.ctl.php`、
   `vhost/view/default/{ssi.html,response/gzip.html,phpset.html,kfinfo.html,info/showErrorPage.html,cdn/addFrom.html}`：
   同类「GET 型 CSRF」的剩余入口——SSI 规则删除、自定义错误页删除、Gzip 开关、PHP 环境重置、

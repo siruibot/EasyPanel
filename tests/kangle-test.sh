@@ -796,8 +796,8 @@ grep -Fq "\$name = filterParam(isset(\$_REQUEST['dir'])" "$WEBFTP_CTL" \
 # ── 升级 / 自动更新 / 自动同步 ──────────────────────────
 has upgrade.sh 'dotenv_get AUTO_UPDATE "$PROJECT_DIR/.env"' \
   && ok "升级按统一解析读取 AUTO_UPDATE（文件参数正确）" || bad "升级 dotenv_get 参数错误，AUTO_UPDATE=0 会失效"
-grep -Fq 'AU_OFF="${au_off:-1}"' "$ROOT/upgrade.sh" \
-  && ok "AUTO_UPDATE 未配置时默认开启（显式为 0 时尊重关闭）" || bad "AUTO_UPDATE 缺省/关闭语义不明确"
+grep -Fq 'AU_OFF="${au_off:-0}"' "$ROOT/upgrade.sh" \
+  && ok "升级时 AUTO_UPDATE 未配置默认关闭（仅显式 =1 才补装定时任务）" || bad "升级仍会在未配置时默认开启自动更新"
 has upgrade.sh '容器停止失败，继续升级' \
   && ok "停机失败时明确提示备份为热拷贝" || bad "停机失败被静默忽略"
 has auto-update.sh 'MAX_FAILED_RETRIES' \
@@ -814,6 +814,19 @@ grep -Fq 'systemctl restart "${UNIT_NAME}.timer"' "$ROOT/auto-update.sh" \
 # 关闭自动更新时安装流程要移除旧定时任务，保证重复安装可收敛
 grep -Fq './auto-update.sh --remove-schedule' "$ROOT/install.sh" \
   && ok "关闭自动更新时移除既有定时任务" || bad "关闭自动更新后旧定时任务仍存在"
+
+# ── PHP 8 数组参数兜底 + 自动更新默认关闭 ──
+grep -Fq 'function ep_normalize_request_arrays' "$ROOT/data/kangle/nodewww/webftp/framework/runtime.php" \
+  && grep -Fq "array('files' => true, 'fields' => true)" "$ROOT/data/kangle/nodewww/webftp/framework/runtime.php" \
+  && grep -Fq 'ep_normalize_request_arrays();' "$ROOT/data/kangle/nodewww/webftp/framework/runtime.php" \
+  && ok "PHP 8 数组参数在入口归一（保留 files/fields，消除 TypeError 500）" \
+  || bad "缺 PHP 8 数组参数入口兜底"
+grep -Fq 'AUTO_UPDATE_ON=0' "$ROOT/install.sh" \
+  && grep -Fq -- '--auto-update) AUTO_UPDATE_ON=1' "$ROOT/install.sh" \
+  && grep -Fq 'AUTO_UPDATE="$(env_get AUTO_UPDATE 0)"' "$ROOT/auto-update.sh" \
+  && grep -Fq 'dotenv_get AUTO_UPDATE)" == "1"' "$ROOT/ep.sh" \
+  && ok "自动更新默认关闭（--auto-update 开启，install/upgrade/reconcile 口径一致）" \
+  || bad "自动更新默认关闭未收敛"
 # --auto 应真正全自动：自动启用安全基线与 BBR（可用 --no-* 关闭）
 grep -Fq '全自动安装：自动加固' "$ROOT/install.sh" \
   && ok "install --auto 自动启用安全基线/BBR" || bad "install --auto 仍需手工开启加固"

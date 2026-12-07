@@ -71,7 +71,8 @@
 #   ./install.sh --dns-set=alidns             # 修改并锁定 DNS：alidns/dnspod/cloudflare/google/114/mixed/custom
 #   ./install.sh --dns-set=custom --dns-servers=1.1.1.1,9.9.9.9
 #   ./install.sh --no-registry-mirror         # 不配置 Docker 镜像加速
-#   ./install.sh --no-auto-update             # 不安装每日自动更新任务
+#   ./install.sh --auto-update                # 开启每日自动更新（默认关闭）
+#   ./install.sh --no-auto-update             # 确认关闭每日自动更新（默认行为，兼容旧参数）
 #   ./install.sh --auto-update-time=05:30     # 自定义自动更新时间（默认 04:30）
 #   ./install.sh --backup-keep=5              # 升级前备份保留份数（0=不自动清理）
 #   ./install.sh --allow-unsupported          # 允许在 UNSUPPORTED 系统上强制继续
@@ -178,7 +179,7 @@ DNS_SET=""           # 留空 = **不修改 DNS**（默认行为，遵循"默认
 DNS_SERVERS=""       # --dns-set=custom 时的自定义 DNS，逗号分隔
 NO_REGISTRY=0        # 1 = 不配置 Docker registry 镜像加速
 ALLOW_UNSUPPORTED=0  # 1 = 允许在 UNSUPPORTED 系统上强制继续
-AUTO_UPDATE_ON=1     # 1 = 安装每日自动更新任务
+AUTO_UPDATE_ON=0     # 1 = 安装每日自动更新任务（默认关闭，需 --auto-update 显式开启）
 AUTO_UPDATE_TIME="04:30"
 AUTO_UPDATE_DONE=0   # 1 = 本次已成功安装调度（摘要据此如实反映，避免虚报已启用）
 BACKUP_KEEP=5        # 升级前备份保留份数（0=不自动清理）
@@ -216,6 +217,7 @@ while [[ $# -gt 0 ]]; do
     --dns-set=*) DNS_SET="${1#*=}" ;;
     --dns-servers=*) DNS_SERVERS="${1#*=}" ;;
     --no-registry-mirror) NO_REGISTRY=1 ;;
+    --auto-update) AUTO_UPDATE_ON=1; AUTO_UPDATE_SET=1 ;;
     --no-auto-update) AUTO_UPDATE_ON=0; AUTO_UPDATE_SET=1 ;;
     --auto-update-time=*) AUTO_UPDATE_TIME="${1#*=}"; AUTO_UPDATE_TIME_SET=1 ;;
     --backup-keep=*) BACKUP_KEEP="${1#*=}"; BACKUP_KEEP_SET=1 ;;
@@ -293,7 +295,11 @@ if [[ -f "$PROJECT_DIR/.env" ]] && declare -F dotenv_get >/dev/null 2>&1; then
   fi
   if [[ "$AUTO_UPDATE_SET" -eq 0 ]]; then
     _reuse_v="$(dotenv_get AUTO_UPDATE "$ENV_EXISTING" 2>/dev/null || true)"
-    [[ "$_reuse_v" == "0" ]] && AUTO_UPDATE_ON=0
+    # 显式开启/关闭都要沿用：默认改为关闭后，若只识别 "0"，重跑安装会把
+    # 用户之前显式开启的自动更新悄悄关掉。
+    if [[ "$_reuse_v" == "0" || "$_reuse_v" == "1" ]]; then
+      AUTO_UPDATE_ON="$_reuse_v"
+    fi
   fi
   if [[ "$AUTO_UPDATE_TIME_SET" -eq 0 ]]; then
     _reuse_v="$(dotenv_get AUTO_UPDATE_TIME "$ENV_EXISTING" 2>/dev/null || true)"
@@ -928,7 +934,7 @@ if [[ "$AUTO_UPDATE_ON" -eq 1 ]]; then
 else
   # 关闭自动更新必须同时移除已有定时任务，否则重跑安装无法收敛：
   # 历史实现只打印「跳过」，之前装过的 systemd timer / cron 仍会每天执行。
-  log "自动更新为关闭状态（.env AUTO_UPDATE=0 或 --no-auto-update），移除已有定时任务..."
+  log "自动更新为关闭状态（默认关闭 / .env AUTO_UPDATE=0 / --no-auto-update），移除已有定时任务..."
   if [[ -x ./auto-update.sh ]]; then
     if ./auto-update.sh --remove-schedule >/dev/null 2>&1; then
       ok "已确保自动更新定时任务不存在"
@@ -976,7 +982,7 @@ if [[ "$AUTO_UPDATE_ON" -eq 1 ]]; then
     echo "  自动更新: 未完成（定时任务安装失败，可运行 ./auto-update.sh --install-schedule 重试）"
   fi
 else
-  echo "  自动更新: 未启用"
+  echo "  自动更新: 未启用（默认关闭；需要时加 --auto-update 开启，make auto-update-status 可查最近结果）"
 fi
 if [[ -n "$SITE_SYNC_TARGET" ]]; then
   echo "  官网发布: $([[ "$SITE_SYNC_DONE" -eq 1 ]] && echo "已发布到 $SITE_SYNC_TARGET" || echo "未完成（可运行 ./site-sync.sh 重试）")"

@@ -19,7 +19,7 @@
 #   ./auto-update.sh --time=04:30        # 配合 --install-schedule 指定执行时间
 #
 # 配置（写在项目 .env，已被 .gitignore 排除）：
-#   AUTO_UPDATE=1            # 1 开启 / 0 关闭（默认 1）
+#   AUTO_UPDATE=1            # 1 开启 / 0 关闭（默认 0）
 #   AUTO_UPDATE_TIME=04:30   # 每日检查时间（安装定时任务时读取）
 #   AUTO_UPDATE_LOG=/var/log/easypanel-auto-update.log
 #
@@ -93,7 +93,7 @@ env_get() {   # $1=key $2=default
   [[ -n "$v" ]] && printf '%s' "$v" || printf '%s' "$def"
 }
 
-AUTO_UPDATE="$(env_get AUTO_UPDATE 1)"
+AUTO_UPDATE="$(env_get AUTO_UPDATE 0)"
 SCHED_TIME="${SCHED_TIME:-$(env_get AUTO_UPDATE_TIME 04:30)}"
 LOG_FILE="$(env_get AUTO_UPDATE_LOG /var/log/easypanel-auto-update.log)"
 
