@@ -5,8 +5,8 @@ class SlaveControl extends Control
 	public function checkSlave()
 	{
 		// trim() 参数加 is_scalar 守卫：PHP 8 下 $_* 可能为数组，trim(array) 抛 TypeError，未定义或数组时降级为空串。
-		$arr['slave'] = trim((isset($_REQUEST['slave']) && is_scalar($_REQUEST['slave'])) ? strval($_REQUEST['slave']) : '');
-		$arr['server'] = trim((isset($_REQUEST['server']) && is_scalar($_REQUEST['server'])) ? strval($_REQUEST['server']) : '');
+		$arr['slave'] = ep_request_str('slave');
+		$arr['server'] = ep_request_str('server');
 		$slave = daocall('slaves', 'slavesGet', array($arr));
 		$json['code'] = 400;
 
@@ -48,10 +48,10 @@ class SlaveControl extends Control
 	public function slaveAdd()
 	{
 		$this->require_post();
-		$arr['server'] = trim((isset($_REQUEST['server']) && is_scalar($_REQUEST['server'])) ? strval($_REQUEST['server']) : '');
-		$arr['slave'] = trim((isset($_REQUEST['slave']) && is_scalar($_REQUEST['slave'])) ? strval($_REQUEST['slave']) : '');
-		$arr['ns'] = trim((isset($_REQUEST['ns']) && is_scalar($_REQUEST['ns'])) ? strval($_REQUEST['ns']) : '');
-		$arr['skey'] = trim((isset($_REQUEST['skey']) && is_scalar($_REQUEST['skey'])) ? strval($_REQUEST['skey']) : '');
+		$arr['server'] = ep_request_str('server');
+		$arr['slave'] = ep_request_str('slave');
+		$arr['ns'] = ep_request_str('ns');
+		$arr['skey'] = ep_request_str('skey');
 		if ($arr['server'] == '' || $arr['slave'] == '' || $arr['ns'] == '' || $arr['skey'] == '') {
 			exit('参数错误');
 		}
@@ -107,8 +107,8 @@ class SlaveControl extends Control
 	public function slaveDel()
 	{
 		$this->require_post();
-		$server = trim((isset($_REQUEST['server']) && is_scalar($_REQUEST['server'])) ? strval($_REQUEST['server']) : '');
-		$slave = trim((isset($_REQUEST['slave']) && is_scalar($_REQUEST['slave'])) ? strval($_REQUEST['slave']) : '');
+		$server = ep_request_str('server');
+		$slave = ep_request_str('slave');
 		if ($server == '' || $slave == '') {
 			exit('值不能为空');
 		}
@@ -123,10 +123,10 @@ class SlaveControl extends Control
 	public function slaveUpdate()
 	{
 		$this->require_post();
-		$arr['server'] = trim((isset($_REQUEST['server']) && is_scalar($_REQUEST['server'])) ? strval($_REQUEST['server']) : '');
-		$arr['slave'] = trim((isset($_REQUEST['slave']) && is_scalar($_REQUEST['slave'])) ? strval($_REQUEST['slave']) : '');
-		$arr['ns'] = trim((isset($_REQUEST['ns']) && is_scalar($_REQUEST['ns'])) ? strval($_REQUEST['ns']) : '');
-		$arr['skey'] = trim((isset($_REQUEST['skey']) && is_scalar($_REQUEST['skey'])) ? strval($_REQUEST['skey']) : '');
+		$arr['server'] = ep_request_str('server');
+		$arr['slave'] = ep_request_str('slave');
+		$arr['ns'] = ep_request_str('ns');
+		$arr['skey'] = ep_request_str('skey');
 		$oldslave = $_REQUEST['oldslave'];
 
 		if (!$oldslave) {
@@ -154,7 +154,7 @@ class SlaveControl extends Control
 	 */
 	public function slaveGet()
 	{
-		$arr['server'] = trim((isset($_REQUEST['server']) && is_scalar($_REQUEST['server'])) ? strval($_REQUEST['server']) : '');
+		$arr['server'] = ep_request_str('server');
 
 		if (!$arr['server']) {
 			exit('请输入服务器名称');

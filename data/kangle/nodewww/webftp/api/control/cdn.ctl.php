@@ -233,8 +233,8 @@ class CdnControl extends Control
 			whm_return(500, array('error' => '无法创建 CDN 配置目录'));
 		}
 
-		$nodename = (isset($_REQUEST['nodename']) && is_scalar($_REQUEST['nodename'])) ? trim(strval($_REQUEST['nodename'])) : '';
-		$info_raw = (isset($_REQUEST['info']) && is_scalar($_REQUEST['info'])) ? base64_decode(strval($_REQUEST['info'])) : false;
+		$nodename = ep_request_str('nodename');
+		$info_raw = base64_decode(ep_request_str('info', '', null, false));
 		$vhostinfo = is_string($info_raw) ? (array) json_decode($info_raw, true) : array();
 		$vhost_name = (isset($vhostinfo['name']) && is_scalar($vhostinfo['name'])) ? trim(strval($vhostinfo['name'])) : '';
 
@@ -270,12 +270,12 @@ class CdnControl extends Control
 			whm_return(500, array('error' => '创建 CDN 站点失败'));
 		}
 
-		$domain_b64 = (isset($_REQUEST['domain']) && is_scalar($_REQUEST['domain'])) ? base64_decode(strval($_REQUEST['domain'])) : false;
+		$domain_b64 = base64_decode(ep_request_str('domain', '', null, false));
 		$domain_raw = is_string($domain_b64) ? json_decode($domain_b64) : null;
 		// stdClassToArray(null) 会遍历 null 并返回 null，count(null) 在 PHP 8 抛 TypeError。
 		$domain = $this->stdClassToArray(is_array($domain_raw) || is_object($domain_raw) ? $domain_raw : array());
 		$domain = is_array($domain) ? $domain : array();
-		$access = (isset($_REQUEST['access']) && is_scalar($_REQUEST['access'])) ? base64_decode(strval($_REQUEST['access'])) : false;
+		$access = base64_decode(ep_request_str('access', '', null, false));
 
 		if (!is_string($access)) {
 			@unlink($acess_dir . $xmlfilename);
@@ -396,19 +396,19 @@ class CdnControl extends Control
 	{
 		$info = (array) json_decode($_REQUEST['info']);
 		// trim() 参数加 is_scalar 守卫：PHP 8 下 $_* 可能为数组，trim(array) 抛 TypeError，未定义或数组时降级为空串。
-		$prefix = trim((isset($_REQUEST['nodename']) && is_scalar($_REQUEST['nodename'])) ? strval($_REQUEST['nodename']) : '') . '_';
+		$prefix = ep_request_str('nodename') . '_';
 
 		if (!$info) {
 			exit("info is empty\r\n");
 		}
 
-		$vhost = trim((isset($_REQUEST['vhost']) && is_scalar($_REQUEST['vhost'])) ? strval($_REQUEST['vhost']) : '');
+		$vhost = ep_request_str('vhost');
 
 		if (!$vhost) {
 			exit("vhost is empty\r\n");
 		}
 
-		$mode = trim((isset($_REQUEST['mode']) && is_scalar($_REQUEST['mode'])) ? strval($_REQUEST['mode']) : '');
+		$mode = ep_request_str('mode');
 		$check_value = apicall('utils', 'is_ipv4', array($info['value']));
 		$infovalue = $info['value'];
 
@@ -440,7 +440,7 @@ class CdnControl extends Control
 	public function sync_cdn_access()
 	{
 		// 修复：$_REQUEST['access'] 可能为数组，PHP 8 下 base64_decode(array) 抛 TypeError；未定义/数组时降级为空串，由下方 !$access 拦截。
-		$access = base64_decode((isset($_REQUEST['access']) && is_scalar($_REQUEST['access'])) ? strval($_REQUEST['access']) : '');
+		$access = base64_decode(ep_request_str('access', '', null, false));
 		$nodename = trim(strval($_REQUEST['nodename']));
 		$vhost = strval($_REQUEST['vhost']);
 
