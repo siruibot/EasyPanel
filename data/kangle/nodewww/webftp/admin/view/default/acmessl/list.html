@@ -78,7 +78,7 @@ function epRenew(domain, btn) {
                 <div class="ep-flex ep-gap-2 ep-flex-wrap">
                   <a href="javascript:void(0)" class="btn btn-sm" onclick="epRenew('{{$cert.domain|escape:'javascript'}}', this)"><i data-lucide="refresh-cw"></i> 续签</a>
                   <a href="?c=acmessl&amp;a=view&amp;domain={{$cert.domain|escape:'url'}}" class="btn btn-sm btn-secondary"><i data-lucide="eye"></i> 查看/复制</a>
-                  <a href="javascript:if(confirm('确定删除 {{$cert.domain|escape:'javascript'}} 的证书？')){epPost('?c=acmessl&a=remove&domain={{$cert.domain|escape:'url'}}');}" class="btn btn-sm btn-danger"><i data-lucide="trash"></i> 删除</a>
+                  <a href="javascript:epReauthGo({title:'安全确认 · 删除证书', message:'即将删除 {{$cert.domain|escape:'javascript'}} 的证书，该操作不可撤销。请输入面板管理员密码以确认。'}, '?c=acmessl&a=remove&domain={{$cert.domain|escape:'url'}}');" class="btn btn-sm btn-danger"><i data-lucide="trash"></i> 删除</a>
                 </div>
                 <div class="renew-tip" style="font-size:12px;margin-top:4px;"></div>
               </td>

@@ -28,6 +28,12 @@
   `<img src="…&a=delete…">` 这类 GET 触发；filemanager 的 `delete`/`batchDelete`/`extract`
   由 `CSRF_REAUTH_GRACE` 升为 `CSRF_REAUTH_STRICT`，并在 `filemanager/utils.js` 接入
   `epReauthPost()` 口令弹层，真正拦截而不是只做标记。
+- 二次确认宽限档清理：`CSRF_REAUTH_GRACE` 已整体移除，不再存在「未提供口令也放行」的路径。
+  `acmessl` 的 dnsconfigDelete / dnsRecordDel / remove、`manynode` 的 del / toggle、
+  `certdeploy.del`、`admincron.del` 全部升为 `CSRF_REAUTH_STRICT`；对应控制器补
+  `require_post()`，避免 `<img src="…&a=del…">` 这类 GET 触发绕过二次确认。
+  前端 `common/reauth.js` 新增原生表单接管（`data-ep-reauth`）与 `epReauthGo()`，
+  配合 `epPost(url, data)` 以隐藏字段提交口令（不进入 URL / 访问日志），上述删除入口均接入口令弹层。
 - 站点端（vhost）文件与备份写操作：`vhost/control/webftp.ctl.php` 的
   editsave/upsave/readonly/rm/mkdir/copy/cut/rename/parse/compress/decompress/fileaccess/syncaccess
   与 `vhost/control/shell.ctl.php` 的 wget/mysqldumpout/remotemysqldumpin/mysqldumpin/bakupweb/restoreweb

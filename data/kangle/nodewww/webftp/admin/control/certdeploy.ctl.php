@@ -171,6 +171,7 @@ class CertdeployControl extends control
 	 */
 	public function del()
 	{
+		$this->require_post();
 		$id = intval($_REQUEST['id']);
 		$task = daocall('certtask', 'get', array($id));
 		$ok = apicall('certtask', 'deleteTask', array($id));

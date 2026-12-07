@@ -997,19 +997,6 @@ if (!defined('CSRF_REAUTH_NONE')) {
 	/** 二次密码确认强度：不需要 */
 	define('CSRF_REAUTH_NONE', 0);
 }
-if (!defined('CSRF_REAUTH_GRACE')) {
-	/**
-	 * 二次密码确认强度：需要，但处于「前端尚未落地口令弹层」的宽限期。
-	 * 传了但错误 → 403 拒绝；完全没传 → 放行，但写审计 result='observe'
-	 * 并回 X-EP-CSRF: reauth-pending，便于下一轮按命中量翻转为 STRICT。
-	 *
-	 * 为什么需要这一档：ENFORCE 清单里 acmessl.remove / manynode.del /
-	 * manynode.toggle 要求二次确认，但本轮（T01-T05）没有任何任务为它们
-	 * 做前端口令弹层。若直接按 STRICT 阻断，这三项功能会永久不可用。
-	 * GRACE 档让「语义已声明、强制尚未生效、去向可度量」三者兼得。
-	 */
-	define('CSRF_REAUTH_GRACE', 1);
-}
 if (!defined('CSRF_REAUTH_STRICT')) {
 	/** 二次密码确认强度：需要且强制，未提供或错误一律 403 */
 	define('CSRF_REAUTH_STRICT', 2);
@@ -1387,18 +1374,18 @@ function csrf_enforce_level($c, $a)
 			'deployCertToDomain' => CSRF_REAUTH_NONE,  // 写宿主证书（本轮新增）
 			'renew'              => CSRF_REAUTH_NONE,  // DNS-01 续签（同 apply，有 CA 配额风险）
 			'dnsconfigSave'      => CSRF_REAUTH_NONE,  // 写 DNS API 凭据
-			'dnsconfigDelete'    => CSRF_REAUTH_GRACE, // 删凭据（不可逆，但只影响面板侧）
+			'dnsconfigDelete'    => CSRF_REAUTH_STRICT, // 删凭据（不可逆）
 			'dnsconfigTest'      => CSRF_REAUTH_NONE,  // 只读探测（出网请求）
 			'dnsconfigDefault'   => CSRF_REAUTH_NONE,  // 切默认凭据
-			'dnsRecordDel'       => CSRF_REAUTH_GRACE, // 直删服务商真实解析记录
+			'dnsRecordDel'       => CSRF_REAUTH_STRICT, // 直删服务商真实解析记录
 			'throttleClear'      => CSRF_REAUTH_NONE,  // 解除节流（解除后仍受 fail 计数自然复封）
-			'remove'             => CSRF_REAUTH_GRACE, // 删除证书
+			'remove'             => CSRF_REAUTH_STRICT, // 删除证书
 		),
 		'manynode' => array(
 			'add'          => CSRF_REAUTH_NONE,   // 变更全网同步拓扑
 			'setLocalName' => CSRF_REAUTH_NONE,   // 变更主节点标识
-			'del'          => CSRF_REAUTH_GRACE,  // 变更全网同步拓扑
-			'toggle'       => CSRF_REAUTH_GRACE,  // 停用/启用多节点（本轮新增）
+			'del'          => CSRF_REAUTH_STRICT, // 变更全网同步拓扑
+			'toggle'       => CSRF_REAUTH_STRICT, // 停用/启用多节点
 		),
 		// cert-renewal-cdn-distribution：证书分发写动作入强制清单
 		'certdeploy' => array(
@@ -1406,12 +1393,12 @@ function csrf_enforce_level($c, $a)
 			'retry'       => CSRF_REAUTH_NONE,
 			'runNow'      => CSRF_REAUTH_NONE,
 			'installCron' => CSRF_REAUTH_NONE,
-			'del'         => CSRF_REAUTH_GRACE,
+			'del'         => CSRF_REAUTH_STRICT,
 		),
 		// admin-system-cron：计划任务写动作入强制清单
 		'admincron' => array(
 			'save'      => CSRF_REAUTH_NONE,
-			'del'       => CSRF_REAUTH_GRACE,  // 不可逆删除任务+日志
+			'del'       => CSRF_REAUTH_STRICT, // 不可逆删除任务+日志
 			'toggle'    => CSRF_REAUTH_NONE,
 			'run'       => CSRF_REAUTH_NONE,
 			'sync'      => CSRF_REAUTH_NONE,
@@ -1736,27 +1723,15 @@ function csrf_guard()
 			csrf_deny('CSRF 校验失败', 'token');
 		}
 
-		// token 通过后再看二次密码确认
+		// token 通过后再看二次密码确认。强制清单内一律要求：未提供与错误都拒绝，
+		// 不再保留「未提供也放行」的宽限档——那等于把口令弹层当成可选装饰。
 		$level = csrf_reauth_level($c, $a);
 
 		if ($level > CSRF_REAUTH_NONE) {
 			$ret = csrf_reauth_check($c, $a);
 
-			if ($ret === 0) {
-				csrf_deny('二次密码确认失败', 'reauth');
-			}
-
-			if ($ret === 2 && $level === CSRF_REAUTH_STRICT) {
-				csrf_deny('二次密码确认失败', 'reauth-missing');
-			}
-
-			if ($ret === 2 && $level === CSRF_REAUTH_GRACE) {
-				// 前端口令弹层尚未落地 → 放行但留痕，下一轮据此翻转为 STRICT
-				csrf_audit_result('observe', array('reason' => 'reauth-pending', 'c' => $c, 'a' => $a));
-
-				if (!headers_sent()) {
-					header('X-EP-CSRF: reauth-pending');
-				}
+			if ($ret !== 1) {
+				csrf_deny('二次密码确认失败', $ret === 2 ? 'reauth-missing' : 'reauth');
 			}
 		}
 

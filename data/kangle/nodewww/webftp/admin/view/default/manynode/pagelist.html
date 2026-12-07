@@ -20,7 +20,7 @@
             自动同步：{{if $auto_sync}}已开启（{{$auto_sync_interval}} 分钟）{{if $auto_sync_cron==0}} · 待重建{{/if}}{{else}}已关闭{{/if}}
           </button>
         </form>
-        <form action="?c=manynode&a=toggle" method="post" style="display:inline;margin-left:8px;" onsubmit="return confirm('确认停用多节点？将移除全部辅节点，此操作不可撤销。');">
+        <form action="?c=manynode&a=toggle" method="post" style="display:inline;margin-left:8px;" data-ep-reauth-title="安全确认 · 停用多节点" data-ep-reauth="确认停用多节点？将移除全部辅节点，此操作不可撤销。请输入面板管理员密码以确认。">
           <button type="submit" class="btn btn-sm btn-danger"><i data-lucide="power"></i> 停用多节点</button>
         </form>
       </div>
@@ -59,7 +59,7 @@
             <tr>
               <td>
                 <div class="btn-group">
-                  <form action="?c=manynode&a=del" method="post" style="display:inline;" onsubmit="return confirm('确定删除辅节点 「{{$row.name|escape:'javascript'}}」？此操作不可撤销。');">
+                  <form action="?c=manynode&a=del" method="post" style="display:inline;" data-ep-reauth-title="安全确认 · 删除辅节点" data-ep-reauth="确定删除辅节点 「{{$row.name|escape}}」？此操作不可撤销。请输入面板管理员密码以确认。">
                     <button type="submit" class="btn btn-sm btn-danger"><i data-lucide="trash"></i> 删除</button>
                   </form>
                   <a href="?c=manynode&a=addFrom&name={{$row.name|escape:'url'}}" class="btn btn-sm"><i data-lucide="edit"></i> 修改</a>

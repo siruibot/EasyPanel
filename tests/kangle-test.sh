@@ -2591,6 +2591,34 @@ grep -Fq "'delete'      => CSRF_REAUTH_STRICT" "$RT" \
   && grep -Fq 'function reauthPost' "$ROOT/data/kangle/nodewww/webftp/admin/view/default/filemanager/utils.js" \
   && ok "文件删除/解压升级为强制口令确认并接入口令弹层" || bad "文件删除/解压仍为不拦截的 GRACE 档"
 
+# ── DNS/证书/多节点/证书分发/计划任务删除：强制口令确认 + 只接受 POST ──
+ACME_CTL="$ROOT/data/kangle/nodewww/webftp/admin/control/acmessl.ctl.php"
+MANYNODE_CTL="$ROOT/data/kangle/nodewww/webftp/admin/control/manynode.ctl.php"
+CERTDEPLOY_CTL="$ROOT/data/kangle/nodewww/webftp/admin/control/certdeploy.ctl.php"
+! grep -Fq 'CSRF_REAUTH_GRACE' "$RT" \
+  && grep -Fq "'dnsconfigDelete'    => CSRF_REAUTH_STRICT" "$RT" \
+  && grep -Fq "'dnsRecordDel'       => CSRF_REAUTH_STRICT" "$RT" \
+  && grep -Fq "'remove'             => CSRF_REAUTH_STRICT" "$RT" \
+  && grep -Fq "'del'          => CSRF_REAUTH_STRICT" "$RT" \
+  && grep -Fq "'toggle'       => CSRF_REAUTH_STRICT" "$RT" \
+  && ok "宽限档已移除，DNS/证书/多节点删除动作全部强制二次确认" \
+  || bad "仍有删除动作处于「未提供口令也放行」的宽限档"
+grep -A2 'public function dnsconfigDelete()' "$ACME_CTL" | grep -Fq '$this->require_post();' \
+  && grep -A2 'public function dnsRecordDel()' "$ACME_CTL" | grep -Fq '$this->require_post();' \
+  && grep -A2 'public function del()' "$MANYNODE_CTL" | grep -Fq '$this->require_post();' \
+  && grep -A2 'public function toggle()' "$MANYNODE_CTL" | grep -Fq '$this->require_post();' \
+  && grep -A2 'public function del()' "$CERTDEPLOY_CTL" | grep -Fq '$this->require_post();' \
+  && ok "DNS/证书/多节点/分发删除动作强制 POST（GET 不能绕过口令）" \
+  || bad "仍有删除动作可由 GET 触发，绕过二次确认"
+grep -Fq 'data-ep-reauth' "$ROOT/data/kangle/nodewww/webftp/admin/view/default/manynode/pagelist.html" \
+  && grep -Fq 'data-ep-reauth' "$ROOT/data/kangle/nodewww/webftp/admin/view/default/certdeploy/list.html" \
+  && grep -Fq 'function bindFormReauth' "$ROOT/data/kangle/nodewww/webftp/admin/view/default/common/reauth.js" \
+  && grep -Fq 'window.epReauthGo' "$ROOT/data/kangle/nodewww/webftp/admin/view/default/common/reauth.js" \
+  && grep -Fq 'window.epReauthPost' "$ROOT/data/kangle/nodewww/webftp/admin/view/default/acmessl/dnsconfig.html" \
+  && grep -Fq 'window.epReauthPost' "$ROOT/data/kangle/nodewww/webftp/admin/view/default/acmessl/dns.html" \
+  && grep -Fq 'window.epReauthPost' "$ROOT/data/kangle/nodewww/webftp/admin/view/default/admincron/list.html" \
+  && ok "删除类操作前端全部接入口令弹层" || bad "仍有前端入口未弹口令"
+
 # ── API 签名防重放 + 可选 HTTPS 强制 ──
 grep -Fq 'ep_api_nonce_consume' "$ROOT/data/kangle/nodewww/webftp/api/index.php" \
   && grep -Fq 'abs(time() - $ts) > 300' "$ROOT/data/kangle/nodewww/webftp/api/index.php" \

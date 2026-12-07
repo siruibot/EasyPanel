@@ -348,6 +348,7 @@ class AcmesslControl extends control
 
 	public function dnsconfigDelete()
 	{
+		$this->require_post();
 		$ret = apicall('dnsapi', 'deleteCredential', array(intval($_REQUEST['id'])));
 		$this->outJson($ret);
 	}
@@ -386,6 +387,7 @@ class AcmesslControl extends control
 
 	public function dnsRecordDel()
 	{
+		$this->require_post();
 		$cred = intval($_REQUEST['cred']);
 		$zone = trim((isset($_REQUEST['zone']) && is_scalar($_REQUEST['zone'])) ? strval($_REQUEST['zone']) : '');
 		$rid = trim((isset($_REQUEST['record_id']) && is_scalar($_REQUEST['record_id'])) ? strval($_REQUEST['record_id']) : '');

@@ -10,13 +10,28 @@ function show_sync()
 
 /* 以 POST 提交到指定 URL：把「删除 / 重置 / 开关」这类 GET 写操作改为 POST，
    显式携带 CSRF token。注意：form.submit() 不会触发 submit 事件，csrf.js 的
-   捕获注入对它无效，必须在这里自己补 _csrf，否则 enforce 档会 403。 */
-function epPost(url)
+   捕获注入对它无效，必须在这里自己补 _csrf，否则 enforce 档会 403。
+   data 为可选的对象字段，用于口令确认等附加参数（如 reauth_pass）。 */
+function epPost(url, data)
 {
 	var f = document.createElement('form');
 	f.method = 'POST';
 	f.action = url;
 	f.style.display = 'none';
+
+	if (data && typeof data === 'object') {
+		for (var k in data) {
+			if (!Object.prototype.hasOwnProperty.call(data, k)) {
+				continue;
+			}
+
+			var extra = document.createElement('input');
+			extra.type = 'hidden';
+			extra.name = k;
+			extra.value = data[k] === undefined || data[k] === null ? '' : String(data[k]);
+			f.appendChild(extra);
+		}
+	}
 
 	var token = '';
 

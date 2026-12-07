@@ -48,12 +48,26 @@ function epDel(btn) {
   var cred = document.getElementById('dnsCred').value;
   var zone = btn.getAttribute('data-zone');
   var rid = btn.getAttribute('data-rid');
-  if (!confirm('确定删除记录 ' + rid + '（zone: ' + zone + '）？\n注意：正在进行的证书签发依赖 _acme-challenge TXT，勿手动删除进行中的验证记录。')) return;
-  btn.disabled = true;
-  $.post('?c=acmessl&a=dnsRecordDel', {cred: cred, zone: zone, record_id: rid}, function (r) {
+  var url = '?c=acmessl&a=dnsRecordDel';
+  var data = {cred: cred, zone: zone, record_id: rid};
+  var done = function (r) {
     if (typeof r === 'string') { try { r = JSON.parse(r); } catch (e) {} }
     if (r.code == 0) epLoad(); else { btn.disabled = false; alert(r.msg || '删除失败'); }
-  }, 'json').fail(function () { btn.disabled = false; alert('请求失败'); });
+  };
+  var fail = function () { btn.disabled = false; alert('请求失败'); };
+
+  btn.disabled = true;
+
+  if (typeof window.epReauthPost === 'function') {
+    window.epReauthPost({
+      title: '安全确认 · 删除 DNS 记录',
+      message: '即将删除记录 ' + rid + '（zone: ' + zone + '）。若该记录用于进行中的证书验证，删除会导致签发失败。请输入面板管理员密码以确认。',
+      onCancel: function () { btn.disabled = false; }
+    }, url, data, done, fail);
+    return;
+  }
+
+  $.post(url, data, done, 'json').fail(fail);
 }
 </script>
 <div class="ep-content">

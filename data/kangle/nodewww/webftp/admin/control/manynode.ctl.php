@@ -172,6 +172,7 @@ class ManynodeControl extends control
 	 */
 	public function del()
 	{
+		$this->require_post();
 		$name = $_REQUEST['name'];
 		$node = daocall('manynode', 'get', array($name));
 		$return = daocall($this->daoname, 'del', array($name));
@@ -306,6 +307,7 @@ class ManynodeControl extends control
 	 */
 	public function toggle()
 	{
+		$this->require_post();
 		$nodes = daocall($this->daoname, 'get', array());
 
 		if (!empty($nodes)) {

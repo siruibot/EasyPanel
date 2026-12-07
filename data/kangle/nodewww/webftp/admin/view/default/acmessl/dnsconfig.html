@@ -69,11 +69,23 @@ function epSaveCred(btn) {
 }
 
 function epDelCred(id, name) {
-  if (!confirm('确定删除凭据「' + name + '」？依赖它的续签不受影响（acme.sh 已存有账号级配置），但面板将无法再用它签发新证书。')) return;
-  $.post('?c=acmessl&a=dnsconfigDelete', {id: id}, function (r) {
+  var url = '?c=acmessl&a=dnsconfigDelete';
+  var data = {id: id};
+  var done = function (r) {
     if (typeof r === 'string') { try { r = JSON.parse(r); } catch (e) {} }
     if (r.code == 0) location.reload(); else alert(r.msg || '删除失败');
-  }, 'json');
+  };
+  var fail = function () { alert('请求失败'); };
+
+  if (typeof window.epReauthPost === 'function') {
+    window.epReauthPost({
+      title: '安全确认 · 删除 DNS 凭据',
+      message: '即将删除凭据「' + name + '」，面板将无法再用它签发新证书。请输入面板管理员密码以确认。'
+    }, url, data, done, fail);
+    return;
+  }
+
+  $.post(url, data, done, 'json').fail(fail);
 }
 
 function epSetDefault(id) {

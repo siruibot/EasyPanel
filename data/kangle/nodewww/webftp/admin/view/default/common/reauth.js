@@ -90,6 +90,8 @@
 		card.appendChild(footer);
 		overlay.appendChild(card);
 
+		var confirmed = false;
+
 		function close() {
 			if (opened) {
 				opened = false;
@@ -99,7 +101,7 @@
 				overlay.parentNode.removeChild(overlay);
 			}
 			if (typeof onClose === 'function') {
-				onClose();
+				onClose(confirmed);
 			}
 		}
 
@@ -115,6 +117,8 @@
 
 			ok.disabled = true;
 			ok.textContent = '校验中…';
+			// 先标记「已确认」再关闭，供 onClose 区分「确认提交」与「取消」
+			confirmed = true;
 			close();
 			onConfirm(value);
 		}
@@ -158,8 +162,13 @@
 
 		opened = true;
 
-		var overlay = build(opts || {}, callback, function () {
+		var overlay = build(opts || {}, callback, function (confirmed) {
 			opened = false;
+
+			// 用户取消/ESC/点遮罩关闭时通知调用方，便于恢复按钮等 UI 状态
+			if (!confirmed && opts && typeof opts.onCancel === 'function') {
+				opts.onCancel();
+			}
 		});
 
 		(document.body || document.documentElement).appendChild(overlay);
@@ -223,4 +232,89 @@
 			}
 		});
 	};
+
+	/**
+	 * 给原生 <form> 接管二次确认
+	 *
+	 * 用法：<form method="post" data-ep-reauth="确认文案" data-ep-reauth-title="标题">
+	 *   - 模板不再写 onsubmit=confirm(...)，避免「系统确认框」与「口令弹层」
+	 *     同时出现、互相抢焦点；
+	 *   - 提交时先阻止默认行为，弹出密码框，确认后写入 reauth_pass 再真正提交；
+	 *   - 用户取消则不提交，表单保持原状。
+	 *
+	 * 为什么在捕获阶段：业务代码可能在冒泡阶段挂 submit 处理器，捕获阶段先
+	 * preventDefault 能保证弹层与后续提交的先后顺序稳定。
+	 */
+	function bindFormReauth() {
+		document.addEventListener('submit', function (event) {
+			var form = event.target;
+
+			if (!form || form.nodeName !== 'FORM' || !form.hasAttribute('data-ep-reauth')) {
+				return;
+			}
+
+			// 已通过口令确认的表单放行，避免 requestSubmit 再次触发弹层
+			if (form.getAttribute('data-ep-reauth-done') === '1') {
+				return;
+			}
+
+			event.preventDefault();
+			event.stopPropagation();
+
+			var message = form.getAttribute('data-ep-reauth') || '请输入面板管理员密码以确认。';
+			var title = form.getAttribute('data-ep-reauth-title') || '安全确认';
+
+			window.epReauth({ title: title, message: message }, function (password) {
+				var input = form.querySelector('input[name="reauth_pass"]');
+
+				if (!input) {
+					input = document.createElement('input');
+					input.type = 'hidden';
+					input.name = 'reauth_pass';
+					form.appendChild(input);
+				}
+
+				input.value = password;
+				form.setAttribute('data-ep-reauth-done', '1');
+
+				try {
+					// requestSubmit 会保留原生校验与其它 submit 处理器；不支持时退回 submit
+					if (typeof form.requestSubmit === 'function') {
+						form.requestSubmit();
+					} else {
+						form.submit();
+					}
+				} finally {
+					// 提交是同步发起的，立即清除标记：避免 bfcache 恢复页面后
+					// 再次提交时跳过口令确认（服务端虽仍会 403，但体验会变成报错）
+					form.removeAttribute('data-ep-reauth-done');
+				}
+			});
+		}, true);
+	}
+
+	/**
+	 * 跳转型操作（<a href="javascript:..."> 里调用 epPost）的二次确认封装
+	 *
+	 * 口令通过隐藏表单字段提交，不拼进 URL，避免出现在访问日志 / 浏览器历史。
+	 *
+	 * @param {Object} opts   { title, message }
+	 * @param {string} url    提交地址
+	 * @param {Object} data   业务参数（本函数会追加 reauth_pass）
+	 * @returns {void}
+	 */
+	window.epReauthGo = function (opts, url, data) {
+		window.epReauth(opts, function (password) {
+			if (typeof window.epPost !== 'function') {
+				return;
+			}
+
+			var payload = data || {};
+			payload.reauth_pass = password;
+
+			window.epPost(url, payload);
+		});
+	};
+
+	bindFormReauth();
 }(window, document));
