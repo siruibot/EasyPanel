@@ -212,7 +212,7 @@ class DomainControl extends Control
 					$vhostinfo = daocall('vhost', 'getVhost', array($ret['vhost']));
 					if($vhostinfo['status']==1){
 						//如果是已暂停的用户，可以强制取消绑定域名
-						if (!apicall('vhost', 'delInfo', array($ret['vhost'], $_REQUEST['domain'], 0, null))) {
+						if (!apicall('vhost', 'delInfo', array($ret['vhost'], $domain, 0, null))) {
 							exit('该域名已被他人绑定，请联系管理员(del)');
 						}
 						$isreplace = false;
@@ -233,7 +233,7 @@ class DomainControl extends Control
 					if (($ret['vhost'] != $vhost)) {
 						$vhostinfo = daocall('vhost', 'getVhost', array($ret['vhost']));
 						if($vhostinfo['status']==1){
-							if (!apicall('vhost', 'delInfo', array($ret['vhost'], $_REQUEST['domain'], 0, null))) {
+							if (!apicall('vhost', 'delInfo', array($ret['vhost'], $domain, 0, null))) {
 								exit('该域名已被他人绑定，请联系管理员(del)');
 							}
 							$isreplace = false;
@@ -377,11 +377,21 @@ class DomainControl extends Control
 	public function del()
 	{
 		$this->require_post();
+		/* domain 会拼进 doc_root 下的证书文件名并 unlink，必须与绑定时的校验口径
+		 * 一致：否则 ?domain=../../xxx 可让 CDN 站点用户删除站点目录外、以
+		 * .crt/.key 结尾的任意文件。'*' 为管理员可绑定的通配符占位，单独放行。 */
+		$domain = strtolower(trim((isset($_REQUEST['domain']) && is_scalar($_REQUEST['domain'])) ? strval($_REQUEST['domain']) : ''));
+
+		if ($domain === '' || ($domain !== '*' && !checkDomain($domain))) {
+			exit('域名不合法');
+		}
+
+		$vhost = getRole('vhost');
+
 		if ($vhost_domain = daocall('setting', 'get', array('vhost_domain'))) {
-			$find_vhost_domain = strstr($_REQUEST['domain'], $vhost_domain);
+			$find_vhost_domain = strstr($domain, $vhost_domain);
 
 			if ($find_vhost_domain) {
-				$vhost = getRole('vhost');
 				$vhostinfo = daocall('vhost', 'getVhost', array($vhost));
 
 				if (0 < $vhostinfo['recordid']) {
@@ -390,15 +400,14 @@ class DomainControl extends Control
 			}
 		}
 
-		if (!apicall('vhost', 'delInfo', array(getRole('vhost'), $_REQUEST['domain'], 0, null))) {
+		if (!apicall('vhost', 'delInfo', array($vhost, $domain, 0, null))) {
 			exit('删除域名失败');
 		}
 
-		$vhost = getRole('vhost');
 		$user = $_SESSION['user'][$vhost];
 		if ($user['cdn']){
-			$file = $user['doc_root'] . '/' . $_REQUEST['domain'] . '.crt';
-			$keyfile = $user['doc_root'] . '/' . $_REQUEST['domain'] . '.key';
+			$file = $user['doc_root'] . '/' . $domain . '.crt';
+			$keyfile = $user['doc_root'] . '/' . $domain . '.key';
 			if(file_exists($file)){
 				unlink($file);
 			}

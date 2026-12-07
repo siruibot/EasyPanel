@@ -17,19 +17,33 @@ class ShellControl extends Control
 	public function wget()
 	{
 		$this->require_post();
-		$arr['url'] = filterParam($_REQUEST['url'], 'url');
+		$arr['url'] = filterParam(isset($_REQUEST['url']) ? $_REQUEST['url'] : '', 'url');
 
 		if ($arr['url'] == '') {
 			exit('请输入下载地址');
 		}
 
-		if ($_REQUEST['filename'] == '') {
+		/* filename 会拼成站点内的落盘路径：必须限制为单段文件名，
+		 * 否则 ../ 可让站点用户把下载内容写到站点目录之外。 */
+		$filename = (isset($_REQUEST['filename']) && is_scalar($_REQUEST['filename'])) ? trim(strval($_REQUEST['filename'])) : '';
+
+		if ($filename === '') {
 			exit('请输入存放文件名');
 		}
 
-		$arr['file'] = filterParam($_REQUEST['dir'], 'dir') . '/' . filterParam($_REQUEST['filename']);
+		if (basename($filename) !== $filename || strpos($filename, '..') !== false || preg_match('#[\\\\/]#', $filename)) {
+			exit('文件名不合法');
+		}
 
-		if ($_REQUEST['-c']) {
+		$dir = filterParam(isset($_REQUEST['dir']) ? $_REQUEST['dir'] : '', 'dir');
+
+		if ($dir === '') {
+			exit('目录不合法');
+		}
+
+		$arr['file'] = $dir . '/' . $filename;
+
+		if (isset($_REQUEST['-c']) && $_REQUEST['-c']) {
 			$arr['ext_arg'] = '-c';
 		}
 
@@ -80,14 +94,16 @@ class ShellControl extends Control
 	public function mysqldumpin()
 	{
 		$this->require_post();
-		$attr['passwd'] = filterParam($_REQUEST['passwd']);
-		$attr['file'] = filterParam($_REQUEST['file']);
+		$attr['passwd'] = filterParam(isset($_REQUEST['passwd']) ? $_REQUEST['passwd'] : '');
+		// file 用于定位服务器上的备份包，按路径类型收敛（拒绝 '..'），
+		// 避免站点用户借用 .. 读取/导入站点目录之外的压缩包。
+		$attr['file'] = filterParam(isset($_REQUEST['file']) ? $_REQUEST['file'] : '', 'path');
 		if ($attr['passwd'] == '' || $attr['file'] == '') {
 			return false;
 		}
 
 		$attr['host'] = 'localhost';
-		if (substr($_REQUEST['file'], 0 - 3) == '.7z' || substr($_REQUEST['file'], 0 - 4) == '.zip') {
+		if (substr($attr['file'], 0 - 3) == '.7z' || substr($attr['file'], 0 - 4) == '.zip') {
 			return $this->whmshell('mysql_dump_in_compress', $attr);
 		}
 

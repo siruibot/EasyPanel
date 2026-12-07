@@ -2820,6 +2820,22 @@ grep -A10 'public function install()' "$WEBROOT/vhost/control/webapp.ctl.php" | 
   && ok "应用安装/SSL开关/容量刷新/重启/备份命令/迁移均走 POST 且转义" \
   || bad "仍有 GET 写入口或未转义的命令拼接"
 
+# 站点端删除绑定域名：domain 会拼进 doc_root 下的 .crt/.key 路径并 unlink，
+# 必须先按绑定口径校验，不能拿原始请求参数直接拼路径（../ 可删除站点外文件）。
+grep -A24 'public function del()' "$WEBROOT/vhost/control/domain.ctl.php" | grep -Fq 'checkDomain($domain)' \
+  && ! grep -Fq "\$user['doc_root'] . '/' . \$_REQUEST['domain'] . '.crt'" "$WEBROOT/vhost/control/domain.ctl.php" \
+  && ok "删除绑定域名前校验域名，证书路径不再使用原始请求参数" \
+  || bad "删除绑定域名仍可用 ../ 删除站点外 .crt/.key"
+grep -Fq "(isset(\$_REQUEST['certificate']) && is_scalar(\$_REQUEST['certificate']))" "$WEBROOT/vhost/control/ssl.ctl.php" \
+  && ok "SSL 证书入参数组兜底（防 PHP 8 TypeError 500）" \
+  || bad "SSL 证书入参仍可能以数组触发 500"
+
+# 文件管理远程下载 / 数据库导入：请求参数会拼进服务器文件路径。
+grep -Fq 'basename($filename) !== $filename' "$WEBROOT/vhost/control/shell.ctl.php" \
+  && grep -Fq "filterParam(isset(\$_REQUEST['file']) ? \$_REQUEST['file'] : '', 'path')" "$WEBROOT/vhost/control/shell.ctl.php" \
+  && ok "下载文件名限单段、数据库导入路径拒绝 .." \
+  || bad "shell 下载/导入仍可借 ../ 越出站点目录"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

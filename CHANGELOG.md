@@ -17,6 +17,14 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
+- 站点端路径穿越：`vhost/control/domain.ctl.php` 的 `del()` 把原始 `domain` 参数拼进
+  `doc_root/<domain>.crt|.key` 后 `unlink()`，CDN 站点用户可传 `../../…` 删除站点目录外
+  以 `.crt/.key` 结尾的任意文件；现先按 `checkDomain()` 校验，并统一使用校验后的 `$domain`。
+- 文件管理远程下载 / 数据库导入：`vhost/control/shell.ctl.php` 的 `wget()` 文件名未限制
+  单段（`../` 可写出站点目录），`mysqldumpin()` 备份包路径未拒绝 `..`；现分别限制为单段
+  文件名、按 `path` 类型收敛，并对数组入参做标量兜底。
+- `vhost/control/ssl.ctl.php` 证书/私钥入参补 `is_scalar` 判断，数组提交不再触发 PHP 8
+  TypeError 500。
 - 越权 / GET 型 CSRF：`vhost/control/phpset.ctl.php` 的 `change()`、`edit()` 原未强制 POST，
   且只校验「已登录任意站点」；任何站点账号都能通过 GET 链接触发 PHP 版本切换与扩展开关。
   现改为 `require_post()`，新增 `assertTargetIsSelf()`（提交的 `vhost`/`site` 必须等于会话站点，
