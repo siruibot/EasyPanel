@@ -123,6 +123,26 @@ function ep_normalize_request_arrays()
 
 ep_normalize_request_arrays();
 
+/**
+ * 剥离会破坏 HTML 属性 / JS 字符串的字符（用于把请求参数回显到模板）。
+ *
+ * 为什么需要：Smarty 未开启全局 escape_html（开启会破坏 {{$csrf_field}} 等
+ * 刻意输出 HTML 的变量），模板里的 {{$var}} 是原样输出。请求参数若含引号、
+ * 尖括号、反斜杠，就能在 `attr='{{$v}}'` 或 `var x='{{$v}}'` 中闭合上下文，
+ * 形成反射型 XSS。这里统一去掉危险字符，保留其余可见内容。
+ *
+ * @param mixed $v
+ * @return string
+ */
+function ep_strip_html_chars($v)
+{
+	if (!is_scalar($v)) {
+		return '';
+	}
+
+	return preg_replace('/[<>"\'`\\\\\x00-\x1F\x7F]/', '', strval($v));
+}
+
 function filterParam($param, $type = 'param')
 {
 	if ($param === null || is_array($param) || is_object($param)) {

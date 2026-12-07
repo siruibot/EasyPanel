@@ -33,11 +33,18 @@ class ServersControl extends Control
 
 	public function tools()
 	{
-		$this->assign('server', $_REQUEST['server']);
-		$this->assign('domain', $_REQUEST['domain']);
+		/* 这些值会回显到 form action / input value 的 HTML 属性里，先剥离
+		   引号、尖括号、反斜杠与控制字符，避免反射型 XSS 与属性注入。 */
+		$server = ep_strip_html_chars(isset($_REQUEST['server']) ? $_REQUEST['server'] : '');
+		$domain = ep_strip_html_chars(isset($_REQUEST['domain']) ? $_REQUEST['domain'] : '');
+		$view = ep_strip_html_chars(isset($_REQUEST['view']) ? $_REQUEST['view'] : '');
+		$node = ep_strip_html_chars(isset($_REQUEST['node']) ? $_REQUEST['node'] : '');
+
+		$this->assign('server', $server);
+		$this->assign('domain', $domain);
 		$views = daocall('views', 'viewsList', array());
 		$slaves = daocall('slaves', 'slavesGet', array(
-	array('server' => $_REQUEST['server'])
+	array('server' => $server)
 	));
 		$nodes = array('localhost');
 		// DAO 失败返回 false，foreach(false) 在 PHP 8 触发告警且节点下拉缺失。
@@ -49,8 +56,8 @@ class ServersControl extends Control
 
 		$this->assign('nodes', $nodes);
 		$this->assign('views', $views);
-		$this->assign('view', $_REQUEST['view']);
-		$this->assign('node', $_REQUEST['node']);
+		$this->assign('view', $view);
+		$this->assign('node', $node);
 		return $this->fetch('servers/tools.html');
 	}
 

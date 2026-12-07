@@ -62,6 +62,14 @@
   `onChange='frm.submit()'`、动态建表单后 `.submit()` 等），enforce 后会 403。
   重写 `HTMLFormElement.prototype.submit` 在原生提交前注入 `_csrf`，并让 `epPost()`
   显式携带 token，覆盖所有程序化提交。
+- `framework/runtime.php`、`admin/control/product.ctl.php`、`admin/control/servers.ctl.php`、
+  `admin/control/nodes.ctl.php`、`vhost/control/webapp.ctl.php`：新增
+  `ep_strip_html_chars()`，对回显到模板的请求参数（appid/appname/appver/dir/domain/
+  server/view/node/name）剥离引号、尖括号、反斜杠与控制字符；`product_list.js`
+  的 `target` 改为窗口引用白名单。修复 `?appname=';alert(1)//`、`?target=alert(1);`
+  等反射型 XSS。
+- 模板 `servers/tools.html`、`nodes/init.html`、`vhostproduct/showVhost.html`、
+  `vhostproduct/pageListProduct.html` 按上下文增加 `|escape` / `|escape:'javascript'`。
 - `data/kangle/nodewww/webftp/framework/control.php`、`vhost/control/{ssi,response,phpset,info,index,banip}.ctl.php`、
   `vhost/view/default/{ssi.html,response/gzip.html,phpset.html,kfinfo.html,info/showErrorPage.html,cdn/addFrom.html}`：
   同类「GET 型 CSRF」的剩余入口——SSI 规则删除、自定义错误页删除、Gzip 开关、PHP 环境重置、

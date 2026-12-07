@@ -2492,6 +2492,20 @@ grep -Fq 'HTMLFormElement.prototype.submit' "$ROOT/data/kangle/nodewww/webftp/st
 grep -Fq "input.name = window.EP_CSRF_FIELD_NAME || '_csrf'" "$ROOT/data/kangle/nodewww/webftp/style/public.js" \
   && ok "epPost 显式携带 _csrf（不依赖 submit 事件）" || bad "epPost 可能递交无 token 的 POST"
 
+# ── 反射型 XSS：请求参数回显统一转义 ──
+grep -Fq 'function ep_strip_html_chars' "$RT" \
+  && grep -Fq 'ep_strip_html_chars' "$ROOT/data/kangle/nodewww/webftp/admin/control/servers.ctl.php" \
+  && grep -Fq 'ep_strip_html_chars' "$ROOT/data/kangle/nodewww/webftp/admin/control/nodes.ctl.php" \
+  && grep -Fq 'ep_strip_html_chars' "$ROOT/data/kangle/nodewww/webftp/vhost/control/webapp.ctl.php" \
+  && ok "请求参数回显前剥离 HTML/JS 危险字符" || bad "仍有请求参数原样回显到模板"
+grep -Fq "in_array(\$target, array('self'" "$ROOT/data/kangle/nodewww/webftp/admin/control/product.ctl.php" \
+  && ok "product_list.js 的 target 使用窗口引用白名单" || bad "product_list.js 的 target 可注入 JS"
+grep -Fq '{{$msg|escape}}' "$ROOT/data/kangle/nodewww/webftp/admin/view/default/vhostproduct/showVhost.html" \
+  && grep -Fq "{{\$msg|escape:'javascript'}}" "$ROOT/data/kangle/nodewww/webftp/admin/view/default/vhostproduct/pageListProduct.html" \
+  && grep -Fq '{{$server|escape}}' "$ROOT/data/kangle/nodewww/webftp/admin/view/default/servers/tools.html" \
+  && grep -Fq '{{$name|escape}}' "$ROOT/data/kangle/nodewww/webftp/admin/view/default/nodes/init.html" \
+  && ok "关键回显模板已按上下文转义" || bad "仍有模板原样输出请求参数"
+
 # ── 3313 端口注释与实际组件一致（phpMyAdmin 仍在 full 模式运行）────
 # 取证：config.xml 监听 3313、dbadmin/mysql 内置 PMA、admin 链接 :3313、
 # install.sh 在 full 模式提示、security.sh 对非 cdn 放行——故端口/提示/防火墙均正确，

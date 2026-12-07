@@ -203,7 +203,7 @@ class NodesControl extends Control
 	 */
 	public function initForm()
 	{
-		$this->_tpl->assign('name', $_REQUEST['name']);
+		$this->_tpl->assign('name', ep_strip_html_chars(isset($_REQUEST['name']) ? $_REQUEST['name'] : ''));
 		$dev = $GLOBALS['node_cfg']['localhost']['dev'];
 		$this->_tpl->assign('dev', $dev);
 		$this->_tpl->display('nodes/init.html');

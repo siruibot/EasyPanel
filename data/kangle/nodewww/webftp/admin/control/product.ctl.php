@@ -38,7 +38,15 @@ class ProductControl extends Control
 		}
 
 		$this->_tpl->assign('products', $products);
-		$this->_tpl->assign('target', $_REQUEST['target']);
+		/* target 会被原样拼成 `{{$target}}.window.location=...` 的 JS 前缀，
+		   只允许固定的窗口引用，杜绝 ?target=alert(1); 这类反射型 JS 注入。 */
+		$target = (isset($_REQUEST['target']) && is_scalar($_REQUEST['target'])) ? strval($_REQUEST['target']) : 'self';
+
+		if (!in_array($target, array('self', 'top', 'parent', 'window', 'window.self', 'window.top', 'window.parent'), true)) {
+			$target = 'self';
+		}
+
+		$this->_tpl->assign('target', $target);
 		$this->_tpl->display('product/product_list.js');
 		exit();
 	}

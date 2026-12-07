@@ -52,11 +52,19 @@ class WebappControl extends Control
 		$step = intval($_REQUEST['step']);
 		$this->_tpl->assign('id', filterParam($_REQUEST['id']));
 
+		/* 这些值会回显到模板的 HTML 属性与 JS 字符串里；先剥离引号/尖括号/
+		   反斜杠/控制字符，避免 ?appname=';alert(1)// 之类的反射型 XSS。 */
+		$appid = ep_strip_html_chars(isset($_REQUEST['appid']) ? $_REQUEST['appid'] : '');
+		$appname = ep_strip_html_chars(isset($_REQUEST['appname']) ? $_REQUEST['appname'] : '');
+		$appver = ep_strip_html_chars(isset($_REQUEST['appver']) ? $_REQUEST['appver'] : '');
+		$req_dir = ep_strip_html_chars(isset($_REQUEST['dir']) ? $_REQUEST['dir'] : '');
+		$req_domain = ep_strip_html_chars(isset($_REQUEST['domain']) ? $_REQUEST['domain'] : '');
+
 		if ($step == 0) {
-			$this->_tpl->assign('appid', $_REQUEST['appid']);
-			$this->_tpl->assign('appname', $_REQUEST['appname']);
-			$this->_tpl->assign('appver', $_REQUEST['appver']);
-			$this->_tpl->assign('dir', $_REQUEST['dir']);
+			$this->_tpl->assign('appid', $appid);
+			$this->_tpl->assign('appname', $appname);
+			$this->_tpl->assign('appver', $appver);
+			$this->_tpl->assign('dir', $req_dir);
 			$result = apicall('webapp', 'getDomainInfo', array(getRole('vhost')));
 
 			if (!$result) {
@@ -76,11 +84,8 @@ class WebappControl extends Control
 
 		if ($step == 1) {
 			$this->require_post();
-			$appid = $_REQUEST['appid'];
-			$appname = $_REQUEST['appname'];
-			$appver = $_REQUEST['appver'];
-			$domain = $_REQUEST['domain'];
-			$dir = $_REQUEST['dir'];
+			$domain = $req_domain;
+			$dir = $req_dir;
 			$force = intval($_REQUEST['force']);
 
 			// 仅当某一路径段精确等于 '..' 才拒绝：strstr 子串匹配会误伤
@@ -89,9 +94,9 @@ class WebappControl extends Control
 				exit('安装目录不合法');
 			}
 
-			$this->_tpl->assign('appid', $_REQUEST['appid']);
-			$this->_tpl->assign('appname', $_REQUEST['appname']);
-			$this->_tpl->assign('appver', $_REQUEST['appver']);
+			$this->_tpl->assign('appid', $appid);
+			$this->_tpl->assign('appname', $appname);
+			$this->_tpl->assign('appver', $appver);
 			$this->_tpl->assign('dir', $dir);
 			$this->_tpl->assign('domain', $domain);
 
