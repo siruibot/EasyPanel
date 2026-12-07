@@ -21,6 +21,9 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Changed
+- `sync_all_vhost.sh` 不再硬传 `/vhs/kangle/ext/tpl_php74/php-templete.ini`：自定义
+  镜像未安装该模板时 `php -c` 会直接失败，证书续期后的重载步骤随之报错。现仅在
+  文件存在时传 `-c`，否则使用运行时默认配置。
 - 证书自动部署失败改为走通知渠道：`apply_all_acme_certs.php` 收集「读证书失败 /
   站点目录不可用 / 临时文件写入失败 / 证书替换失败 / kangle 重载失败」，结束时
   调用 `notify::send` 推送；同一错误 24 小时内只通知一次，状态存

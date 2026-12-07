@@ -1358,6 +1358,11 @@ grep -Fq 'chmod($crt_tmp, 0644)' "$ROOT/data/kangle/bin/apply_all_acme_certs.php
 grep -Fq 'replace cert/key failed' "$ROOT/data/kangle/bin/apply_all_acme_certs.php" \
   && ok "acme 续期部署按临时文件+rename 原子替换（失败保留旧证书）" \
   || bad "续期仍先删旧证书再写，写入失败会让站点 HTTPS 中断"
+if grep -Fq 'if [ -f "$INI" ]' "$ROOT/data/kangle/bin/sync_all_vhost.sh"; then
+  ok "重载脚本按存在性决定是否传 php ini"
+else
+  bad "重载脚本硬传可能不存在的 -c ini"
+fi
 grep -Fq 'sync_all_vhost 失败' "$ROOT/data/kangle/bin/apply_all_acme_certs.php" \
   && ok "acme 续期部署回读 kangle 重载结果" \
   || bad "sync_all_vhost 失败仍以 0 退出，新证书未生效却无告警"
