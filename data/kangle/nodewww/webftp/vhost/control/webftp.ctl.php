@@ -491,7 +491,12 @@ class WebftpControl extends Control
 		$total_count = 0;
 
 		foreach ($_FILES as $file) {
-			if ($file['tmp_name'] == '') {
+			/* 多文件字段（myfile[]）会让 tmp_name/name 变成数组，
+			 * fopen()/fwrite() 在 PHP 8 收到数组会抛 TypeError；
+			 * 只处理真正的单文件上传结构。 */
+			if (!is_array($file) || !isset($file['tmp_name'], $file['name'])
+				|| !is_string($file['tmp_name']) || !is_string($file['name'])
+				|| $file['tmp_name'] === '') {
 				continue;
 			}
 
@@ -499,7 +504,7 @@ class WebftpControl extends Control
 			$this->denyLogWrite($dest);
 
 			if (my_copy_upfile($file['tmp_name'], $dest)) {
-				$total_size += $file['size'];
+				$total_size += intval(isset($file['size']) ? $file['size'] : 0);
 				++$total_count;
 			}
 		}

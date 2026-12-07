@@ -28,7 +28,10 @@ class AccessControl extends Control
 
 	public function readFile()
 	{
-		if (!isset($_FILES['upfile']['tmp_name']) || !is_uploaded_file($_FILES['upfile']['tmp_name'])) {
+		/* upfile[] 会让 tmp_name 变成数组，is_uploaded_file()/file() 在 PHP 8
+		 * 直接抛 TypeError。先限定为字符串。 */
+		if (!isset($_FILES['upfile']['tmp_name']) || !is_string($_FILES['upfile']['tmp_name'])
+			|| !is_uploaded_file($_FILES['upfile']['tmp_name'])) {
 			exit('非法的上传来源');
 		}
 

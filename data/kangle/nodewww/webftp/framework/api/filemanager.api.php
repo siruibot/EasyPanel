@@ -642,7 +642,11 @@ class FilemanagerApi extends API
 
 		$f = $_FILES['file'];
 
-		if (!is_array($f) || empty($f['tmp_name']) || !is_uploaded_file($f['tmp_name'])) {
+		/* 上传字段被构造成 file[] 时 $_FILES['file']['tmp_name'] 是数组：
+		 * is_uploaded_file()/move_uploaded_file() 在 PHP 8 会抛 TypeError。
+		 * 必须要求 tmp_name 是字符串，而不仅仅是非空。 */
+		if (!is_array($f) || !isset($f['tmp_name']) || !is_string($f['tmp_name'])
+			|| $f['tmp_name'] === '' || !is_uploaded_file($f['tmp_name'])) {
 			return $this->fail('非法的上传来源');
 		}
 

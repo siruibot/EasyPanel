@@ -104,6 +104,11 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- 上传入口未防数组型文件字段：把表单字段构造成 `file[]` / `upfile[]` / `myfile[]`
+  时，`$_FILES[...]['tmp_name']` 变成数组，`is_uploaded_file()` / `fopen()` /
+  `move_uploaded_file()` 在 PHP 8 直接抛 `TypeError` 返回 500。后台文件管理、
+  访问过滤规则导入、站点文件上传三处均改为先校验 `tmp_name` / `name` 为字符串，
+  嵌套结构按跳过处理；站点上传的 `size` 同步 `intval`，避免数组参与数值累加。
 - 入口数组归一化误伤合法多值表单：`ep_normalize_request_arrays()` 此前只放行
   `files` / `fields`，把系统设置的 `name[]`（每个配置项一个隐藏字段）与后台文件管理
   批量删除/压缩的 `names[]`（jQuery 数组提交）也清成空串，导致「设置」提交恒提示

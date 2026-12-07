@@ -189,6 +189,14 @@ has data/kangle/nodewww/webftp/admin/control/backupremote.ctl.php 'webdav_insecu
 has data/kangle/nodewww/webftp/admin/view/default/backup/remote.html 'webdav_insecure' && ok "远程备份页提供自签证书开关" || bad "远程备份页缺自签证书开关"
 # ── 面板私有缓存：不得使用 /tmp 可预测路径 ───────────────
 has data/kangle/nodewww/webftp/framework/api/filemanager.api.php 'is_link($target)' && ok "文件写入拒绝符号链接目标" || bad "文件写入未防符号链接写穿"
+# 上传字段可被构造成数组（file[] / upfile[] / myfile[]）：PHP 8 下
+# is_uploaded_file()/fopen()/fwrite() 收到数组直接 TypeError，必须先限定字符串。
+grep -Fq "!is_string(\$f['tmp_name'])" "$ROOT/data/kangle/nodewww/webftp/framework/api/filemanager.api.php" \
+  && ok "后台上传拒绝数组型 tmp_name" || bad "后台上传未防数组型 tmp_name"
+grep -Fq "!is_string(\$_FILES['upfile']['tmp_name'])" "$ROOT/data/kangle/nodewww/webftp/admin/control/access.ctl.php" \
+  && ok "过滤规则导入拒绝数组型 tmp_name" || bad "过滤规则导入未防数组型 tmp_name"
+grep -Fq "!is_string(\$file['tmp_name'])" "$ROOT/data/kangle/nodewww/webftp/vhost/control/webftp.ctl.php" \
+  && ok "站点上传跳过数组型文件项" || bad "站点上传未防数组型文件项"
 if grep -Fq '/tmp/ep_fpm_exts_' "$ROOT/data/kangle/nodewww/webftp/vhost/control/phpset.ctl.php"; then
   bad "PHP 扩展缓存仍用 /tmp 可预测路径"
 else
