@@ -381,7 +381,10 @@ class UtilsAPI extends API
 
 	private function writeItemConfig($fp, $node, $keyname, $cfg_name)
 	{
-		$str = '$GLOBALS[\'' . $cfg_name . '_cfg\'][\'' . $node[$keyname] . '\']=array(';
+		// 键名/键值都可能来自管理端表单，直接拼进 PHP 源码时含引号即可注入代码。
+		// 统一交给 var_export：既保留原值（含 $、反斜杠），又生成合法字面量。
+		$str = '$GLOBALS[' . var_export($cfg_name . '_cfg', true) . ']['
+			. var_export((string) $node[$keyname], true) . ']=array(';
 		$item = '';
 		$keys = array_keys($node);
 		$i = 0;
@@ -394,7 +397,8 @@ class UtilsAPI extends API
 				$item .= ',';
 			}
 
-			$item .= '\'' . $key . '\'=>"' . addcslashes($value, '\\"$') . '"';
+			$item .= var_export((string) $key, true) . '=>'
+				. var_export(is_scalar($value) ? (string) $value : '', true);
 			++$i;
 		}
 

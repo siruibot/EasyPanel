@@ -61,6 +61,11 @@
   `|escape`，同时杜绝存储型 XSS。
 - `manynode.addLocalname` 补 `require_post()` 并收敛名称字符；`pageList` 对
   `local_cdn_name` 的写入仅允许 POST，避免 GET 打开列表页即修改配置。
+- 节点/设置/产品配置文件代码注入：`utils.api.php::writeItemConfig()` 原先把配置键名与键值
+  直接拼进生成的 PHP 源码（键值仅 `addcslashes` 后嵌入双引号），键名含 `'` 即可写入任意语句；
+  现统一改用 `var_export()` 生成字面量。
+- CDN vhost XML 注入：`shell.api.php::build_vh()` 的节点名、站点名、绑定域名与 dir 属性
+  未转义即拼进 kangle XML，脏数据可闭合属性注入配置；现全部经 `xmlencode()`，status 强制取整。
 - 站点端（vhost）文件与备份写操作：`vhost/control/webftp.ctl.php` 的
   editsave/upsave/readonly/rm/mkdir/copy/cut/rename/parse/compress/decompress/fileaccess/syncaccess
   与 `vhost/control/shell.ctl.php` 的 wget/mysqldumpout/remotemysqldumpin/mysqldumpin/bakupweb/restoreweb

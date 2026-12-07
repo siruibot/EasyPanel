@@ -2697,6 +2697,12 @@ grep -A2 'public function addLocalname()' "$WEBROOT/admin/control/manynode.ctl.p
   && grep -Fq '{{$row|escape}}' "$WEBROOT/admin/view/default/domain/domainfrom.html" \
   && ok "保留域名配置写入改用 var_export，名称入口/回显均已收敛" \
   || bad "保留域名仍可注入配置源码或页面"
+grep -Fq 'var_export((string) $key, true)' "$WEBROOT/framework/api/utils.api.php" \
+  && grep -Fq 'var_export((string) $node[$keyname], true)' "$WEBROOT/framework/api/utils.api.php" \
+  && grep -Fq "array(strval(\$vh['name']))" "$WEBROOT/framework/api/shell.api.php" \
+  && grep -Fq "array(strval(\$domain['name']))" "$WEBROOT/framework/api/shell.api.php" \
+  && ok "节点/设置配置与 CDN vhost XML 生成均改用安全字面量/转义" \
+  || bad "配置源码或 XML 仍直接拼接变量"
 ! grep -Eq "type:\s*'get'" "$WEBROOT/vhost/view/default/js/banip.js" \
   && ! grep -Eq "type:\s*'get'" "$WEBROOT/vhost/view/default/js/whitelist.js" \
   && ! grep -Eq "type:\s*'get'" "$WEBROOT/vhost/view/default/js/domain.js" \

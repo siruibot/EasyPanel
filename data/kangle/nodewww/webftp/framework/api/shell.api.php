@@ -126,7 +126,12 @@ class ShellAPI extends API
 		}
 
 		$domains = daocall('vhostinfo', 'getDomain', array($vh['name']));
-		$str = '<vh name=\'@' . $local_name . ':' . $vh['name'] . '\' doc_root=\'www\' status=\'' . $vh['status'] . "' inherit='off'>\n";
+		// 节点名 / 站点名 / 域名 / 目录都会拼进 kangle XML：历史脏数据或未来
+		// 放宽的命名规则可能带引号，未转义即可闭合属性注入额外配置。
+		$node_name = apicall('utils', 'xmlencode', array(strval($local_name)));
+		$vh_name = apicall('utils', 'xmlencode', array(strval($vh['name'])));
+		$vh_status = intval($vh['status']);
+		$str = '<vh name=\'@' . $node_name . ':' . $vh_name . '\' doc_root=\'www\' status=\'' . $vh_status . "' inherit='off'>\n";
 
 		if (is_array($domains)) {
 			foreach ($domains as $domain) {
@@ -136,7 +141,8 @@ class ShellAPI extends API
 					$value = 'http://' . $self_ip . '/';
 				}
 
-				$str .= '	<host dir=\'' . $value . '\'>' . $domain['name'] . "</host>\n";
+				$str .= '	<host dir=\'' . apicall('utils', 'xmlencode', array(strval($value)))
+					. '\'>' . apicall('utils', 'xmlencode', array(strval($domain['name']))) . "</host>\n";
 			}
 		}
 
