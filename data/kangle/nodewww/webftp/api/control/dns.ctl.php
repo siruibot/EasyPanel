@@ -11,8 +11,7 @@ class DnsControl extends Control
 
 	public function sync_record()
 	{
-		$raw = (isset($_REQUEST['info']) && is_scalar($_REQUEST['info']))
-			? base64_decode(strval($_REQUEST['info']), true) : false;
+		$raw = base64_decode(ep_request_str('info', '', null, false), true);
 		$info = is_string($raw) ? json_decode($raw, true) : null;
 		$domains = is_array($info) && isset($info['domains']) && is_array($info['domains'])
 			? $info['domains'] : null;
@@ -33,7 +32,7 @@ class DnsControl extends Control
 	public function test_dns()
 	{
 		$bind_dir = apicall('bind', 'getBindDir', array());
-		$t = $_REQUEST['t'];
+		$t = ep_request_str('t');
 		$lt = time();
 
 		if (300 < abs($t - $lt)) {
@@ -59,7 +58,7 @@ class DnsControl extends Control
 	public function domain_update()
 	{
 		$json['status'] = 400;
-		$name = (isset($_REQUEST['name']) && is_scalar($_REQUEST['name'])) ? trim(strval($_REQUEST['name'])) : '';
+		$name = ep_request_str('name');
 
 		if (!$name) {
 			$json['msg'] = 'params(name) empty';
@@ -89,24 +88,28 @@ class DnsControl extends Control
 	public function domain_add()
 	{
 		$json['status'] = 400;
-		$arr['name'] = (isset($_REQUEST['name']) && is_scalar($_REQUEST['name'])) ? trim(strval($_REQUEST['name'])) : '';
+		$arr['name'] = ep_request_str('name');
 
 		if (!$arr['name']) {
 			$json['msg'] = 'name 域名不能为空';
 			exit(json_encode($json));
 		}
 
-		$arr['passwd'] = (isset($_REQUEST['passwd']) && is_scalar($_REQUEST['passwd']) && $_REQUEST['passwd'] !== '') ? trim(strval($_REQUEST['passwd'])) : $this->get_salt(6);
-		$arr['max_record'] = !empty($_REQUEST['max_record']) ? intval($_REQUEST['max_record']) : 10;
-		$arr['status'] = !empty($_REQUEST['status']) ? intval($_REQUEST['status']) : '0';
-		$arr['server'] = (isset($_REQUEST['server']) && is_scalar($_REQUEST['server'])) ? trim(strval($_REQUEST['server'])) : '';
+		$passwd = ep_request_str('passwd');
+		$arr['passwd'] = $passwd !== '' ? $passwd : $this->get_salt(6);
+		$max_record = ep_request_str('max_record');
+		$domain_status = ep_request_str('status');
+		$arr['max_record'] = !empty($max_record) ? intval($max_record) : 10;
+		$arr['status'] = !empty($domain_status) ? intval($domain_status) : '0';
+		$arr['server'] = ep_request_str('server');
 
 		if (!$arr['server']) {
 			$json['msg'] = 'server 解析服务器不能为空';
 			exit(json_encode($json));
 		}
 
-		$arr['salt'] = (isset($_REQUEST['salt']) && is_scalar($_REQUEST['salt']) && $_REQUEST['salt'] !== '') ? trim(strval($_REQUEST['salt'])) : $this->get_salt();
+		$salt = ep_request_str('salt');
+		$arr['salt'] = $salt !== '' ? $salt : $this->get_salt();
 		$result = apicall('domain', 'domainAdd', array($arr));
 
 		if ($result) {
@@ -142,7 +145,7 @@ class DnsControl extends Control
 	 */
 	public function domain_del()
 	{
-		$name = (isset($_REQUEST['name']) && is_scalar($_REQUEST['name'])) ? trim(strval($_REQUEST['name'])) : '';
+		$name = ep_request_str('name');
 		$json['status'] = 400;
 
 		if (!$name) {
@@ -192,16 +195,20 @@ class DnsControl extends Control
 			}
 		}
 
-		if (!empty($_REQUEST['id'])) {
-			$arr['id'] = intval($_REQUEST['id']);
+		$id = ep_request_str('id');
+		$domain = ep_request_str('domain');
+		$name = ep_request_str('name');
+
+		if ($id !== '') {
+			$arr['id'] = intval($id);
 		}
 
-		if (isset($_REQUEST['domain']) && strval($_REQUEST['domain']) !== '') {
-			$arr['domain'] = trim(strval($_REQUEST['domain']));
+		if ($domain !== '') {
+			$arr['domain'] = $domain;
 		}
 
-		if (isset($_REQUEST['name']) && strval($_REQUEST['name']) !== '') {
-			$arr['name'] = trim(strval($_REQUEST['name']));
+		if ($name !== '') {
+			$arr['name'] = $name;
 		}
 
 		if (!$arr) {
@@ -237,16 +244,20 @@ class DnsControl extends Control
 			}
 		}
 
-		if (!empty($_REQUEST['id'])) {
-			$arr['id'] = intval($_REQUEST['id']);
+		$id = ep_request_str('id');
+		$domain = ep_request_str('domain');
+		$name = ep_request_str('name');
+
+		if ($id !== '') {
+			$arr['id'] = intval($id);
 		}
 
-		if (isset($_REQUEST['domain']) && strval($_REQUEST['domain']) !== '') {
-			$arr['domain'] = trim(strval($_REQUEST['domain']));
+		if ($domain !== '') {
+			$arr['domain'] = $domain;
 		}
 
-		if (isset($_REQUEST['name']) && strval($_REQUEST['name']) !== '') {
-			$arr['name'] = trim(strval($_REQUEST['name']));
+		if ($name !== '') {
+			$arr['name'] = $name;
 		}
 
 		if (!$arr) {
@@ -273,27 +284,33 @@ class DnsControl extends Control
 	public function record_add()
 	{
 		$json['status'] = 400;
-		$arr['domain'] = (isset($_REQUEST['domain']) && is_scalar($_REQUEST['domain'])) ? trim(strval($_REQUEST['domain'])) : '';
+		$arr['domain'] = ep_request_str('domain');
 
 		if (!$arr['domain']) {
 			$json['msg'] = 'domain 域名不能为空';
 			exit(json_encode($json));
 		}
 
-		$arr['name'] = (isset($_REQUEST['name']) && is_scalar($_REQUEST['name']) && $_REQUEST['name'] !== '') ? trim(strval($_REQUEST['name'])) : '@';
-		$arr['type'] = (isset($_REQUEST['type']) && is_scalar($_REQUEST['type']) && $_REQUEST['type'] !== '') ? trim(strval($_REQUEST['type'])) : 'A';
-		$arr['value'] = (isset($_REQUEST['value']) && is_scalar($_REQUEST['value'])) ? trim(strval($_REQUEST['value'])) : '';
+		$rec_name = ep_request_str('name');
+		$rec_type = ep_request_str('type');
+		$arr['name'] = $rec_name !== '' ? $rec_name : '@';
+		$arr['type'] = $rec_type !== '' ? $rec_type : 'A';
+		$arr['value'] = ep_request_str('value');
 
 		if (!$arr['value']) {
 			$json['msg'] = 'value 解析值不能为空';
 			exit(json_encode($json));
 		}
 
-		$arr['ttl'] = !empty($_REQUEST['ttl']) ? intval($_REQUEST['ttl']) : 3600;
-		$arr['view'] = (isset($_REQUEST['view']) && is_scalar($_REQUEST['view']) && $_REQUEST['view'] !== '') ? trim(strval($_REQUEST['view'])) : 'any';
+		$ttl = ep_request_str('ttl');
+		$arr['ttl'] = !empty($ttl) ? intval($ttl) : 3600;
+		$rec_view = ep_request_str('view');
+		$arr['view'] = $rec_view !== '' ? $rec_view : 'any';
 
-		if (!empty($_REQUEST['prio'])) {
-			$arr['prio'] = intval($_REQUEST['prio']);
+		$prio = ep_request_str('prio');
+
+		if (!empty($prio)) {
+			$arr['prio'] = intval($prio);
 		}
 
 		$attr['name'] = $arr['domain'];
@@ -335,7 +352,7 @@ class DnsControl extends Control
 
 	public function sync_init()
 	{
-		$info_b64 = (isset($_REQUEST['info']) && is_scalar($_REQUEST['info'])) ? base64_decode(strval($_REQUEST['info'])) : false;
+		$info_b64 = base64_decode(ep_request_str('info', '', null, false));
 		$info = is_string($info_b64) ? (array) json_decode($info_b64) : array();
 		// views 缺失时原实现直接 count(null)（PHP 8 TypeError）且 $info['ip'] 未定义告警。
 		$views = isset($info['views']) ? (array) $info['views'] : array();

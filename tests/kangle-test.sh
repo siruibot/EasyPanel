@@ -74,11 +74,13 @@ has data/kangle/nodewww/webftp/framework/runtime.php 'chmod($file, 0600)' && ok 
 # ── 请求参数读取收敛 ───────────────────────────────────
 has data/kangle/nodewww/webftp/framework/runtime.php 'function ep_request_str' \
   && ok "提供统一请求参数读取函数" || bad "缺少 ep_request_str"
-if grep -q 'is_scalar(\$_REQUEST\[' "$ROOT/data/kangle/nodewww/webftp/admin/control/nodes.ctl.php"; then
-  bad "nodes 控制器仍有重复 is_scalar 读取"
-else
-  ok "nodes 控制器统一使用 ep_request_str"
-fi
+for ctl in admin/control/nodes.ctl.php admin/control/acmessl.ctl.php api/control/dns.ctl.php; do
+  if grep -q "is_scalar(\$_REQUEST\['" "$ROOT/data/kangle/nodewww/webftp/$ctl"; then
+    bad "$ctl 仍有重复 is_scalar 读取"
+  else
+    ok "$(basename "$ctl") 统一使用 ep_request_str"
+  fi
+done
 has data/kangle/nodewww/webftp/admin/control/notify.ctl.php 'ep_request_str($key, $default, null, false)' \
   && ok "notify 参数读取委托统一函数" || bad "notify 仍重复实现参数读取"
 # ── 僵尸 DAO 引用清理（缺失文件会让 daocall 直接 Class not found）──
