@@ -77,6 +77,14 @@ class AcmesslControl extends control
 	private function getCertDir($domain)
 	{
 		$domain = trim($domain);
+
+		/* 域名直接参与拼接证书目录：只接受普通域名或 *.domain 形式，
+		 * 杜绝 `../../` 之类穿越到 acmeHome 之外读取其他目录的证书。 */
+		if (!preg_match('/^(\*\.)?[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$/', $domain)
+			|| strpos($domain, '..') !== false) {
+			return false;
+		}
+
 		$candidates = array(
 			$this->acmeHome . '/' . $domain,
 			$this->acmeHome . '/' . $domain . '_ecc',

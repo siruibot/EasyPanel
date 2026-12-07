@@ -35,18 +35,21 @@ class VhostproductControl extends Control
 		$this->_tpl->assign('page_count', $page_count);
 		$this->_tpl->assign('list', $list);
 
-		if ($_REQUEST['success']) {
+		if (isset($_REQUEST['success']) && is_scalar($_REQUEST['success'])) {
+			// 产品名会拼进成功提示并回显到页面：去掉可闭合 JS/HTML 上下文的字符，
+			// 避免 `?success=add&name=</script><script>…` 这类反射型 XSS。
+			$show_name = ep_strip_html_chars(isset($_REQUEST['name']) ? $_REQUEST['name'] : '');
 			switch ($_REQUEST['success']) {
 			case 'add':
-				$this->_tpl->assign('msg', '添加产品 ' . $_REQUEST['name'] . ' 成功');
+				$this->_tpl->assign('msg', '添加产品 ' . $show_name . ' 成功');
 				break;
 
 			case 'del':
-				$this->_tpl->assign('msg', '删除产品 ' . $_REQUEST['name'] . ' 成功');
+				$this->_tpl->assign('msg', '删除产品 ' . $show_name . ' 成功');
 				break;
 
 			case 'edit':
-				$this->_tpl->assign('msg', '修改产品 ' . $_REQUEST['name'] . ' 成功');
+				$this->_tpl->assign('msg', '修改产品 ' . $show_name . ' 成功');
 				break;
 
 			default:
@@ -56,7 +59,7 @@ class VhostproductControl extends Control
 			$this->_tpl->assign('success', 1);
 		}
 
-		if ($_REQUEST['error'] && isset($_SESSION['last_error'])) {
+		if (isset($_REQUEST['error']) && $_REQUEST['error'] && isset($_SESSION['last_error'])) {
 			$this->_tpl->assign('msg', $_SESSION['last_error']);
 		}
 
@@ -176,7 +179,7 @@ class VhostproductControl extends Control
 			$url .= '&a=addProductFrom&error=1';
 		}
 		else {
-			$url .= '&a=pageListProduct&success=add&name=' . $_REQUEST['product_name'];
+			$url .= '&a=pageListProduct&success=add&name=' . rawurlencode(strval($_REQUEST['product_name']));
 		}
 
 		header('Location:' . $url);
@@ -233,7 +236,7 @@ class VhostproductControl extends Control
 			exit();
 		}
 
-		header('Location:?c=vhostproduct&a=pageListProduct&success=del&name=' . $productinfo['product_name']);
+		header('Location:?c=vhostproduct&a=pageListProduct&success=del&name=' . rawurlencode(strval($productinfo['product_name'])));
 		exit();
 	}
 

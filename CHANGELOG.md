@@ -84,6 +84,11 @@
   管理时同样重新归一化，避免 `..` / 尾斜杠使逐段软链校验的基准失效。
 - `site-sync.sh` 目标目录校验顺序：项目常位于 `/opt`、`/home` 等系统目录之下，原来先命中
   “系统目录”规则会给出误导性提示；现先判“目标包含项目目录 / 位于项目内”，再判系统目录。
+- 产品列表成功提示原样拼接 `name` 请求参数，可构造 `?success=add&name=</script>…`
+  形成反射型 XSS；现经 `ep_strip_html_chars()` 过滤，回跳 URL 中的产品名改用
+  `rawurlencode()`。
+- ACME 证书目录 `getCertDir()` 直接拼接域名参数，`../../` 可穿越到 `acmeHome` 之外；
+  现先校验域名格式（普通域名或 `*.domain`）并拒绝 `..` 片段。
 - 站点端（vhost）文件与备份写操作：`vhost/control/webftp.ctl.php` 的
   editsave/upsave/readonly/rm/mkdir/copy/cut/rename/parse/compress/decompress/fileaccess/syncaccess
   与 `vhost/control/shell.ctl.php` 的 wget/mysqldumpout/remotemysqldumpin/mysqldumpin/bakupweb/restoreweb

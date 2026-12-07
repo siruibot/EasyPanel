@@ -2414,6 +2414,13 @@ if [ -n "$sline" ] && [ -n "$rline" ] && [ "$sline" -lt "$rline" ]; then
 else
   bad "软链检查仍在存在性检查之后"
 fi
+grep -Fq "ep_strip_html_chars(isset(\$_REQUEST['name']) ? \$_REQUEST['name'] : '')" "$ROOT/data/kangle/nodewww/webftp/admin/control/vhostproduct.ctl.php" \
+  && grep -Fq "rawurlencode(strval(\$_REQUEST['product_name']))" "$ROOT/data/kangle/nodewww/webftp/admin/control/vhostproduct.ctl.php" \
+  && ok "产品成功提示过滤请求参数并按 URL 编码回跳" \
+  || bad "产品名可反射注入提示或污染 Location"
+grep -Fq "strpos(\$domain, '..') !== false" "$ROOT/data/kangle/nodewww/webftp/admin/control/acmessl.ctl.php" \
+  && ok "证书目录拼接前校验域名格式，拒绝路径穿越" \
+  || bad "证书目录可由域名参数穿越"
 
 # ── vhost session.sso 开放重定向：跳转目标走 sso_allowed_hosts 白名单 ──
 grep -Fq 'function ep_sso_safe_redirect' "$ROOT/data/kangle/nodewww/webftp/framework/runtime.php" \
