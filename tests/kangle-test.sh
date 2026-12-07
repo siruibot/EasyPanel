@@ -1019,6 +1019,17 @@ grep -Fq 'if ($result && $result->getCode() == 201) {' "$WEBAPP_CTL" \
 grep -Fq "ep_request_str('appid')" "$WEBAPP_CTL" \
   && ok "应用安装/查询参数走请求层，数组入参不再告警" || bad "appid 仍直接 strval(\$_REQUEST)"
 
+# 节点操作：makeWhm() 缺配置返回 false，不得直接 ->call()；call() 失败不得 ->getAll()
+NODES_API="$ROOT/data/kangle/nodewww/webftp/framework/api/nodes.api.php"
+grep -Fq '重启请求变 500' "$NODES_API" \
+  && ok "节点重启校验 makeWhm 返回值" || bad "reboot 仍直接调用 makeWhm 结果"
+grep -Fq '同 reboot()' "$NODES_API" \
+  && ok "节点初始化校验 makeWhm 返回值" || bad "init 仍直接调用 makeWhm 结果"
+grep -Fq '迁移流程中断且前端只得到空的 500' "$ROOT/data/kangle/nodewww/webftp/admin/control/migrate.ctl.php" \
+  && ok "迁移取模板校验 call 返回值" || bad "list_gtvh 失败仍 ->getAll()"
+grep -Fq '代理接口直接 500' "$ROOT/data/kangle/nodewww/webftp/api/control/whm.ctl.php" \
+  && ok "WHM 代理校验 makeWhm 返回值" || bad "proxy_call 仍直接调用 makeWhm 结果"
+
 if command -v php >/dev/null 2>&1; then
   d=$(mktemp -d 2>/dev/null)
   if [[ -n "$d" && -d "$d" ]]; then

@@ -25,6 +25,13 @@ function proxy_call($whm_package = 'core.whm', $info = null)
 {
 	$whm_call = ep_request_str('a');
 	$whm = apicall('nodes', 'makeWhm', array('localhost'));
+
+	/* 本地节点配置缺失时 makeWhm() 返回 false，原实现随后 ->call() 在 PHP 8
+	 * 抛致命错误，代理接口直接 500 且没有可读结果。 */
+	if (!$whm) {
+		whm_return(500, array());
+	}
+
 	$whmCall = new WhmCall($whm_package, $whm_call);
 
 	foreach ($_REQUEST as $name => $value) {

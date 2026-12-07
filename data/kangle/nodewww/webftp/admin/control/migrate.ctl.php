@@ -362,6 +362,13 @@ class MigrateControl extends Control
 
 		$whmCall = new WhmCall('core.whm', 'list_gtvh');
 		$result = $whm->call($whmCall);
+
+		// call() 连接失败返回 false，原实现直接 ->getAll() 在 PHP 8 致命，
+		// 迁移流程中断且前端只得到空的 500。
+		if (!$result) {
+			$this->migrate_result(500, '获取模板失败');
+		}
+
 		$templete_name = (array) $result->getAll('name');
 		$templete_check = false;
 

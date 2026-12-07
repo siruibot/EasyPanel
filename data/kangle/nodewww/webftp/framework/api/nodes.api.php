@@ -237,6 +237,13 @@ class NodesAPI extends API
 	public function reboot($node)
 	{
 		$whm = $this->makeWhm($node);
+
+		/* 节点配置缺失时 makeWhm() 返回 false，原实现直接 ->call() 在 PHP 8
+		 * 抛「Call to a member function call() on bool」，重启请求变 500。 */
+		if (!$whm) {
+			return false;
+		}
+
 		$whmCall = new WhmCall('core.whm', 'reboot');
 		// 返回真实结果：调用方原先拿不到失败信号，只能无条件提示「保存成功」。
 		return $whm->call($whmCall);
@@ -254,6 +261,12 @@ class NodesAPI extends API
 	{
 		$node_cfg = $GLOBALS['node_cfg'][$node];
 		$whm = $this->makeWhm($node);
+
+		// 同 reboot()：节点配置缺失时 makeWhm() 返回 false，后续 ->call() 会致命。
+		if (!$whm) {
+			return false;
+		}
+
 		$result = true;
 		// 生成的关键配置文件（vh_db / 模板 / 数据库连接 / FTP 启动脚本）
 		// 写失败时不能继续宣称节点初始化成功。

@@ -104,6 +104,12 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- 节点缺配置时 `NodesAPI::makeWhm()` 返回 `false`，`reboot()`、`init()` 与 WHM 代理
+  `proxy_call()` 仍直接 `->call()`，PHP 8 抛「Call to a member function call() on
+  bool」，重启/初始化/代理接口直接 500。现统一判空并返回失败。
+- 迁移流程 `migrate.ctl.php` 取本地模板列表时未判 `$whm->call()` 结果：连接失败
+  `false->getAll()` 在 PHP 8 致命，迁移中断且前端只得到空 500。现先判空并给出
+  「获取模板失败」。
 - 站点端应用市场（`webapp.ctl.php`）多处直接解引用 `makeWhm()` / `call()` 的返回值：
   节点配置缺失或握手失败时它们返回 `false`，`$whm->call()` 与 `false->getCode()`
   在 PHP 8 抛致命错误，安装/卸载/查询接口只返回截断的 XML。现统一判空，
