@@ -317,6 +317,8 @@ class IndexControl extends Control
 			'path' => '/',
 			'httponly' => true,
 			'samesite' => 'Lax',
+			// HTTPS 下禁止浏览器通过明文连接回传令牌。
+			'secure' => is_https(),
 		));
 
 		$proto = is_https() ? 'https' : 'http';

@@ -446,6 +446,11 @@ grep -Fq 'function ep_is_public_http_url' "$ROOT/data/kangle/nodewww/webftp/fram
   && grep -Fq 'FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE' "$ROOT/data/kangle/nodewww/webftp/framework/runtime.php" \
   && grep -Fq "array('http', 'https')" "$ROOT/data/kangle/nodewww/webftp/framework/runtime.php" \
   && ok "下载地址限定 http(s) 并拒绝内网" || bad "下载地址仍可 SSRF / 读取本地文件"
+# Host 头不可信：授权校验与对外链接统一使用过滤后的主机名
+grep -Fq 'ep_request_host()' "$ROOT/data/kangle/nodewww/webftp/framework/api/access.api.php" \
+  && ok "授权校验使用过滤后的 Host" || bad "授权校验仍直接信任 HTTP_HOST"
+grep -Fq "'secure' => is_https()" "$ROOT/data/kangle/nodewww/webftp/vhost/control/index.ctl.php" \
+  && ok "phpMyAdmin 令牌 Cookie 在 HTTPS 下加 Secure" || bad "phpMyAdmin 令牌 Cookie 缺 Secure"
 grep -Fq 'ep_is_public_http_url($arr' "$ROOT/data/kangle/nodewww/webftp/vhost/control/shell.ctl.php" \
   && grep -Fq "ep_is_public_http_url(isset(\$appinfo['url'])" "$ROOT/data/kangle/nodewww/webftp/vhost/control/webapp.ctl.php" \
   && ok "站点下载与应用安装均校验下载地址" || bad "仍有下载入口未校验地址"

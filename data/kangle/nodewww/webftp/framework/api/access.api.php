@@ -20,7 +20,9 @@ class AccessAPI extends API
 
 	public function checkEntAccess()
 	{
-		$host = $_SERVER['HTTP_HOST'];
+		// Host 头不可信且 CLI 下可能不存在：统一走 ep_request_host()，
+		// 避免未定义索引告警，并防止伪造 Host 绕过授权域名校验。
+		$host = ep_request_host();
 		$hostarr = explode(':', $host);
 		$host = $hostarr[0];
 

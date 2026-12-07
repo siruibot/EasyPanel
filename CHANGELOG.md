@@ -57,6 +57,11 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- 授权域名校验 `access.api.php::checkEntAccess()` 直接读取 `$_SERVER['HTTP_HOST']`：
+  CLI 调用会告警，且 Host 头可伪造。现改用 `ep_request_host()` 做主机名白名单过滤，
+  非法 Host 直接判定校验失败；`webapp.ctl.php` 的回调地址同样改用它。
+- 站点端 phpMyAdmin 单点登录 Cookie `pma_sso_token` 已有 HttpOnly / SameSite，
+  但缺 Secure；HTTPS 部署下可能被明文连接回传，现按 `is_https()` 动态设置。
 - 站点端「URL 下载」SSRF / 本地文件读取：`vhost/control/shell.ctl.php::wget()` 仅用
   `FILTER_VALIDATE_URL` 过滤，接受 `file://` 等非 HTTP 协议，也不限制内网地址；而下载
   由节点 `wget` 执行。现新增 `runtime.php::ep_is_public_http_url()`：只允许 http/https、

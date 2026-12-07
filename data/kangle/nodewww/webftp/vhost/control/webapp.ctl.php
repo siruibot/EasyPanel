@@ -23,7 +23,7 @@ class WebappControl extends Control
 
 		$https = isset($_SERVER['HTTPS']) ? strval($_SERVER['HTTPS']) : '';
 		$url = strcasecmp($https, 'ON') == 0 ? 'https://' : 'http://';
-		$url .= $_SERVER['HTTP_HOST'];
+		$url .= ep_request_host();
 		$url .= $_SERVER['PHP_SELF'];
 		$url .= '?c=webapp';
 		$webapp_url = daocall('setting', 'get', array('webapp_url'));
