@@ -189,6 +189,13 @@ fi
 grep -Fq "' -p' . escapeshellarg(\$this->db_passwd)" "$ROOT/data/kangle/nodewww/webftp/framework/api/restore.api.php" \
   && grep -Fq "' -p' . escapeshellarg(\$this->db_passwd)" "$ROOT/data/kangle/nodewww/webftp/framework/api/backup.api.php" \
   && ok "Windows MySQL 口令参数做 shell 转义" || bad "Windows 口令仍裸拼进命令"
+# 恢复流程的 chmod 必须只作用于备份目录：旧写法 `chmod 700 <dir> -R *` 会改当前目录全部文件
+if grep -Fq "chmod 700 ' . \$this->backup_dir . ' -R \*'" "$ROOT/data/kangle/nodewww/webftp/framework/api/restore.api.php"; then
+  bad "restore 的 chmod 仍作用于当前目录"
+else
+  grep -Fq "chmod -R 700 ' . escapeshellarg(\$this->backup_dir)" "$ROOT/data/kangle/nodewww/webftp/framework/api/restore.api.php" \
+    && ok "restore 只递归收紧备份目录权限" || bad "restore 权限命令缺失或未转义"
+fi
 # ── 远程备份：WebDAV TLS 默认校验证书（自签需显式开关）──
 if grep -q 'CURLOPT_SSL_VERIFYPEER, false' "$ROOT/data/kangle/nodewww/webftp/framework/api/remotestorage.api.php"; then
   bad "WebDAV 仍无条件关闭证书校验"

@@ -1294,10 +1294,12 @@ class RestoreAPI extends API
 	private function restoreCompetence()
 	{
 		if ($this->os == 'lin') {
-			$cmd = 'chmod 700 ' . $this->backup_dir . ' -R *';
+			/* 原写法 `chmod 700 <dir> -R *` 会递归修改「当前工作目录」下所有文件；
+			 * 备份目录路径含空格时还会被拆成多个参数。现只对备份目录本身递归收紧。 */
+			$cmd = 'chmod -R 700 ' . escapeshellarg($this->backup_dir);
 		}
 		else {
-			$cmd = 'cacls ' . $this->backup_dir . ' /E /D  users';
+			$cmd = 'cacls ' . escapeshellarg($this->backup_dir) . ' /E /D users';
 		}
 
 		exec($cmd);
@@ -1306,10 +1308,10 @@ class RestoreAPI extends API
 	private function changeCompetence()
 	{
 		if ($this->os != 'win') {
-			$cmd = 'chmod  755 ' . $this->backup_dir . ' -R *';
+			$cmd = 'chmod -R 755 ' . escapeshellarg($this->backup_dir);
 		}
 		else {
-			$cmd = 'cacls ' . $this->backup_dir . ' /t /E /g users:r';
+			$cmd = 'cacls ' . escapeshellarg($this->backup_dir) . ' /t /E /g users:r';
 		}
 
 		exec($cmd);

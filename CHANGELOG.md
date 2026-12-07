@@ -104,6 +104,10 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- 恢复流程 `restoreCompetence()` / `changeCompetence()` 的 Linux 命令写成
+  `chmod 700 <dir> -R *`：`*` 由 shell 展开为「当前工作目录」下的全部文件，
+  实际会递归改掉面板根目录（而非备份目录）的权限，可能让 Web 服务失去读权限。
+  现改为 `chmod -R 700|755 <escapeshellarg(dir)>`，Windows 的 `cacls` 路径同样转义。
 - 备份/恢复命令在 Windows 分支把数据库口令与 `-h` 主机直接拼进 shell 命令行：
   口令或 DB 主机含空格、`&`、`$()` 时会被拆成多个参数甚至注入额外命令。现统一
   `escapeshellarg()`（Linux 仍走 `MYSQL_PWD`，口令不进 argv）；恢复解压的 7z
