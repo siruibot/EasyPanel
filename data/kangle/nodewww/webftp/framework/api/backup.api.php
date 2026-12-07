@@ -1514,7 +1514,7 @@ class BackupAPI extends API
 
 			$dirlist = $storage->listDirs('');
 
-			if ($dirlist === false) {
+			if (!is_array($dirlist)) {
 				$this->showMsg('远程目录列举失败：' . $storage->getError() . "\n");
 				return false;
 			}
@@ -1545,10 +1545,20 @@ class BackupAPI extends API
 		}
 
 		$ret = ftp_pasv($ftpcon, true);
-		ftp_chdir($ftpcon, $this->setting['ftp_dir']);
+
+		/* 进入配置的备份根目录失败时必须中止：否则下面枚举的是 FTP 登录根目录，
+		 * 后续会按日期前缀删除与备份无关的同名目录。 */
+		if (!@ftp_chdir($ftpcon, $this->setting['ftp_dir'])) {
+			$this->showMsg('无法进入 FTP 备份目录 ' . $this->setting['ftp_dir'] . "\n");
+			ftp_close($ftpcon);
+			return false;
+		}
+
 		$dirlist = ftp_nlist($ftpcon, '.');
 
-		if (count($dirlist) <= 0) {
+		// ftp_nlist() 失败返回 false，PHP 8 下 count(false) 是 TypeError。
+		if (!is_array($dirlist) || count($dirlist) <= 0) {
+			ftp_close($ftpcon);
 			return false;
 		}
 
@@ -1558,14 +1568,27 @@ class BackupAPI extends API
 			}
 
 			if (substr($d, 0, 8) < $ddate) {
-				ftp_chdir($ftpcon, $d);
-				$dellist = ftp_nlist($ftpcon, '.');
-
-				foreach ($dellist as $df) {
-					ftp_delete($ftpcon, $df);
+				/* 切换进待删目录失败时绝不能继续：此时工作目录仍是备份根目录，
+				 * 枚举后逐个 ftp_delete 会把根目录下的其他备份一并删掉。 */
+				if (!@ftp_chdir($ftpcon, $d)) {
+					$this->showMsg('无法进入 FTP 目录 ' . $d . "，跳过清理\n");
+					continue;
 				}
 
-				ftp_chdir($ftpcon, $this->setting['ftp_dir']);
+				$dellist = ftp_nlist($ftpcon, '.');
+
+				if (is_array($dellist)) {
+					foreach ($dellist as $df) {
+						ftp_delete($ftpcon, $df);
+					}
+				}
+
+				// 回不到备份根目录说明连接异常，后续 rmdir 会对错误目录操作。
+				if (!@ftp_chdir($ftpcon, $this->setting['ftp_dir'])) {
+					$this->showMsg("FTP 目录回退失败，停止清理\n");
+					break;
+				}
+
 				ftp_rmdir($ftpcon, $d);
 			}
 		}

@@ -203,6 +203,13 @@ else
   grep -Fq "chmod -R 700 ' . escapeshellarg(\$this->backup_dir)" "$ROOT/data/kangle/nodewww/webftp/framework/api/restore.api.php" \
     && ok "restore 只递归收紧备份目录权限" || bad "restore 权限命令缺失或未转义"
 fi
+# FTP 过期清理：chdir 失败时必须中止，否则会在错误目录里删除文件
+has data/kangle/nodewww/webftp/framework/api/backup.api.php '无法进入 FTP 备份目录' \
+  && ok "FTP 清理前校验进入备份根目录" || bad "FTP 清理未校验 chdir"
+has data/kangle/nodewww/webftp/framework/api/backup.api.php '无法进入 FTP 目录 ' \
+  && ok "FTP 子目录切换失败即跳过" || bad "FTP 子目录切换失败仍继续删除"
+grep -Fq '!is_array($dirlist)' "$ROOT/data/kangle/nodewww/webftp/framework/api/backup.api.php" \
+  && ok "目录列举结果做数组校验（防 count(false)）" || bad "目录列举结果未防 false/null"
 # ── 远程备份：WebDAV TLS 默认校验证书（自签需显式开关）──
 if grep -q 'CURLOPT_SSL_VERIFYPEER, false' "$ROOT/data/kangle/nodewww/webftp/framework/api/remotestorage.api.php"; then
   bad "WebDAV 仍无条件关闭证书校验"

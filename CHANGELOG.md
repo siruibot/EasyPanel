@@ -104,6 +104,11 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- 远程备份过期清理 `delBackupFile()` 的 FTP 分支忽略 `ftp_chdir()` 返回值：进入
+  备份目录失败时仍在登录根目录枚举，随后按日期前缀 `ftp_rmdir()`；进入待删子目录
+  失败时更会在备份根目录逐项 `ftp_delete()`，可能误删其他备份。现所有 `chdir`
+  必须成功才继续，`ftp_nlist()` 返回 `false` 也先做 `is_array()` 判断（PHP 8 下
+  `count(false)` 是 `TypeError`）。
 - 恢复 `etc.7z` 的 `restoreEtc()` 自建了一份 7z 命令，其备份密码仍裸拼：
   `-p` 后直接接用户设置的密码，含空格、`$()` 或引号时会被 shell 拆参数甚至注入。
   `get7zCmd()` 上一轮已转义，但这段复制逻辑漏改，导致「备份能加密、恢复却打不开」。
