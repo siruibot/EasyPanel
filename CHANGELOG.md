@@ -104,6 +104,10 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- 网站备份的递归扫描 `listFileEx()` 跟随符号链接：站点用户对自己目录有写权限，
+  可建 `doc_root/x -> /`，以 root 运行的备份会递归读取整个文件系统；软链成环时
+  还会无限循环并撑爆备份盘。现用 `is_link()` 跳过软链并逐条记录，避免生成
+  「成功但缺内容」的备份。
 - `Process::result()` 只在 `$stdout` / `$stderr` 为真时才读取对应管道：恢复流程
   以 `null` 传入 stdout 后，子进程输出（7z 解出的 SQL）很快写满约 64KB 的管道
   缓冲区而阻塞，`proc_close()` 永久等待，大数据库恢复直接卡死；stdin 无内容时

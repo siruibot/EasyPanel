@@ -1726,7 +1726,18 @@ class BackupAPI extends API
 				}
 			}
 
-			$info = @stat($dir . '/' . $file);
+			$path = $dir . '/' . $file;
+
+			/* 站点用户对自己目录有写权限，可创建指向 / 或上级目录的软链。
+			 * opendir/stat 默认跟随软链，备份进程又以 root 运行，递归会读出
+			 * 整个文件系统（软链成环时还会无限循环、撑爆备份盘）。直接跳过
+			 * 软链，并明确记录，避免生成「成功但缺内容」的备份。 */
+			if (is_link($path)) {
+				$this->showMsg('skip symlink ' . $path . "\n");
+				continue;
+			}
+
+			$info = @stat($path);
 
 			if ($info === false) {
 				$ok = false;
@@ -1734,14 +1745,14 @@ class BackupAPI extends API
 			}
 
 			if ($info[2] & S_IFDIR) {
-				if ($this->listFileEx($result, $dir . '/' . $file, $ctime, $level + 1) === false) {
+				if ($this->listFileEx($result, $path, $ctime, $level + 1) === false) {
 					$ok = false;
 				}
 			}
 			else {
-				$result[0][] = $dir . '/' . $file;
+				$result[0][] = $path;
 				if ($ctime < $info[9] || $ctime < $info[10]) {
-					$result[1][] = $dir . '/' . $file;
+					$result[1][] = $path;
 				}
 			}
 		}

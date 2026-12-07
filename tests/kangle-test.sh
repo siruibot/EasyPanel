@@ -242,6 +242,9 @@ else
     && grep -Fq 'if (is_resource($pipes[2]))' "$ROOT/data/kangle/nodewww/webftp/framework/lib/process.lib.php" \
     && ok "Process::result 无条件排空 stdout/stderr" || bad "Process::result 管道排空逻辑缺失"
 fi
+# 备份递归不得跟随软链：站点用户可借此让 root 备份遍历整个文件系统
+has data/kangle/nodewww/webftp/framework/api/backup.api.php 'skip symlink ' \
+  && ok "备份跳过站点目录中的软链" || bad "备份递归未防软链逃逸"
 # ── 远程备份：WebDAV TLS 默认校验证书（自签需显式开关）──
 if grep -q 'CURLOPT_SSL_VERIFYPEER, false' "$ROOT/data/kangle/nodewww/webftp/framework/api/remotestorage.api.php"; then
   bad "WebDAV 仍无条件关闭证书校验"
