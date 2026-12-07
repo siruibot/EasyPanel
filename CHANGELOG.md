@@ -21,6 +21,10 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Changed
+- 设置读取增加请求级缓存：`SettingDAO::getAll()/get()` 在同一请求内只查一次设置表，
+  登录页、备份页等原先重复 `SELECT` 的入口减少数据库往返；`add()` 与
+  `_setStackValue()` 写入后立即失效，保证同一请求内写后读一致。静态缓存随
+  PHP 请求结束释放，不跨请求保留。
 - `SettingDAO::getAll()` 在设置表为空时返回 `null`，而 29 处调用方都直接按数组取值；
   全新安装或升级后首次请求会在 PHP 8 触发 “Trying to access array offset on null”。
   现统一返回空数组，入口不再产生告警。
