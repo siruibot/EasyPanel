@@ -103,6 +103,8 @@ class SessionControl extends Control
 
 	public function login()
 	{
+		/* 只接受 POST：避免口令出现在 URL/访问日志，并阻断跨站 GET 触发登录（登录 CSRF）。 */
+		$this->require_post();
 		ep_session_start();
 		$setting = daocall('setting', 'getAll', array());
 

@@ -454,6 +454,10 @@ fi
 grep -Fq '$login_user !== $cfg_user' "$ROOT/data/kangle/nodewww/webftp/admin/control/session.ctl.php" \
   && grep -Fq "ep_request_str('passwd', '', null, false)" "$ROOT/data/kangle/nodewww/webftp/admin/control/session.ctl.php" \
   && ok "管理端登录入参已标量化并严格比较" || bad "管理端登录入参未收口"
+# 登录只接受 POST：避免口令进 URL/日志，并阻断登录 CSRF
+grep -A3 'public function login()' "$ROOT/data/kangle/nodewww/webftp/admin/control/session.ctl.php" | grep -Fq 'require_post();' \
+  && grep -A3 'public function login()' "$ROOT/data/kangle/nodewww/webftp/vhost/control/session.ctl.php" | grep -Fq 'require_post();' \
+  && ok "管理端/站点端登录强制 POST" || bad "登录仍可由 GET 触发"
 has data/kangle/nodewww/webftp/framework/api/vhost.api.php 'hash_equals($stored' \
   && ok "站点端口令比较恒定时间" || bad "站点端口令比较仍非恒定时间"
 # DNS 域名的口令校验同样必须恒定时间，且不能走 `!=` 松散比较

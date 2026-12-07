@@ -106,6 +106,9 @@
   （PHP 版本切换）、`modules/php/php.php`、`api/control/da.ctl.php`、`api/control/whm.ctl.php`
   中直接参与 `== / !=` 的 `$_REQUEST[...]` 改为 `ep_request_str()` 取值后再判定，
   消除缺参时的未定义索引告警，同时保持原有开关语义。
+- 管理端与站点端登录入口 `session.ctl.php::login()` 未限制请求方法：GET 携带账号口令会被
+  写入访问日志/浏览器历史，也可被跨站 GET 触发登录（登录 CSRF）。现统一要求 POST
+  （表单本就以 POST 提交，行为不变）。
 - 管理端登录 `admin/control/session.ctl.php` 仍在预认证路径直接使用
   `$_REQUEST['username'] / ['passwd']`，且与 `node.cfg.php` 中的账号口令用 `!=` 松散比较：
   两个形如 `0e…` 的字符串会被当作数字相等，存在类型混淆（魔术哈希）绕过风险，数组入参
