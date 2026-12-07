@@ -81,7 +81,8 @@ class SpeedControl extends Control
 
 		$limit *= 1024;
 
-		switch (trim($_REQUEST['mode'])) {
+		// trim() 参数加 is_scalar 守卫：PHP 8 下 $_* 可能为数组，trim(array) 抛 TypeError，未定义或数组时降级为空串。
+		switch (trim((isset($_REQUEST['mode']) && is_scalar($_REQUEST['mode'])) ? strval($_REQUEST['mode']) : '')) {
 		case 'speed_limit':
 			if ($_REQUEST['min_size']) {
 				$min_size = intval($_REQUEST['min_size']);

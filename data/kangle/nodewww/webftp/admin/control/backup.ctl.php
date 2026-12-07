@@ -125,7 +125,8 @@ class BackupControl extends control
 			$backup_hour = 0;
 		}
 
-		$backsavedir = trim($_REQUEST['backup_dir']);
+		// trim() 参数加 is_scalar 守卫：PHP 8 下 $_* 可能为数组，trim(array) 抛 TypeError，未定义或数组时降级为空串。
+		$backsavedir = trim((isset($_REQUEST['backup_dir']) && is_scalar($_REQUEST['backup_dir'])) ? strval($_REQUEST['backup_dir']) : '');
 
 		if (substr($backsavedir, 0 - 1) == '\\') {
 			$len = strlen($backsavedir);
@@ -144,7 +145,7 @@ class BackupControl extends control
 			exit('远程目录未设置');
 		}
 
-		$ftp_dir = trim($_REQUEST['ftp_dir']);
+		$ftp_dir = trim((isset($_REQUEST['ftp_dir']) && is_scalar($_REQUEST['ftp_dir'])) ? strval($_REQUEST['ftp_dir']) : '');
 		$ftp_dir = trim($ftp_dir);
 		$ftp_dir = trim($ftp_dir, '/');
 		$ftp_dir = trim($ftp_dir, '\\');
@@ -154,11 +155,11 @@ class BackupControl extends control
 		}
 
 		$settings = array(
-			'backup' => trim($_REQUEST['backup']),
-			'ftp_host' => trim($_REQUEST['ftp_host']),
-			'ftp_port' => trim($_REQUEST['ftp_port']),
-			'ftp_user' => trim($_REQUEST['ftp_user']),
-			'ftp_passwd' => trim($_REQUEST['ftp_passwd']),
+			'backup' => trim((isset($_REQUEST['backup']) && is_scalar($_REQUEST['backup'])) ? strval($_REQUEST['backup']) : ''),
+			'ftp_host' => trim((isset($_REQUEST['ftp_host']) && is_scalar($_REQUEST['ftp_host'])) ? strval($_REQUEST['ftp_host']) : ''),
+			'ftp_port' => trim((isset($_REQUEST['ftp_port']) && is_scalar($_REQUEST['ftp_port'])) ? strval($_REQUEST['ftp_port']) : ''),
+			'ftp_user' => trim((isset($_REQUEST['ftp_user']) && is_scalar($_REQUEST['ftp_user'])) ? strval($_REQUEST['ftp_user']) : ''),
+			'ftp_passwd' => trim((isset($_REQUEST['ftp_passwd']) && is_scalar($_REQUEST['ftp_passwd'])) ? strval($_REQUEST['ftp_passwd']) : ''),
 			'backup_all_date' => intval($_REQUEST['backup_all_date']),
 			'backup_date' => intval($_REQUEST['backup_date']),
 			'volumn_size' => $_REQUEST['volumn_size'] ? $_REQUEST['volumn_size'] : '200',
@@ -169,8 +170,8 @@ class BackupControl extends control
 			'backup_dir' => $backsavedir,
 			'ftp_dir' => $ftp_dir,
 			'backup_mysql' => intval($_REQUEST['backup_mysql']),
-			'backup_passwd' => trim($_REQUEST['backup_passwd']),
-			'backup_save_day' => trim($_REQUEST['backup_save_day']),
+			'backup_passwd' => trim((isset($_REQUEST['backup_passwd']) && is_scalar($_REQUEST['backup_passwd'])) ? strval($_REQUEST['backup_passwd']) : ''),
+			'backup_save_day' => trim((isset($_REQUEST['backup_save_day']) && is_scalar($_REQUEST['backup_save_day'])) ? strval($_REQUEST['backup_save_day']) : ''),
 			'backup_web' => intval($_REQUEST['backup_web']),
 		);
 
@@ -187,10 +188,10 @@ class BackupControl extends control
 
 	public function testFtp()
 	{
-		$user = trim($_REQUEST['user']);
-		$host = trim($_REQUEST['host']);
-		$passwd = trim($_REQUEST['passwd']);
-		$port = trim($_REQUEST['port']);
+		$user = trim((isset($_REQUEST['user']) && is_scalar($_REQUEST['user'])) ? strval($_REQUEST['user']) : '');
+		$host = trim((isset($_REQUEST['host']) && is_scalar($_REQUEST['host'])) ? strval($_REQUEST['host']) : '');
+		$passwd = trim((isset($_REQUEST['passwd']) && is_scalar($_REQUEST['passwd'])) ? strval($_REQUEST['passwd']) : '');
+		$port = trim((isset($_REQUEST['port']) && is_scalar($_REQUEST['port'])) ? strval($_REQUEST['port']) : '');
 
 		// 连接失败时 ftp_connect 返回 false，原实现继续把 false 传给 ftp_login，
 		// PHP 8 直接抛 TypeError（500），前端只能显示异常而不是「failed」。

@@ -69,7 +69,8 @@ class AntiuploadControl extends Control
 
 	public function antiuploadAdd()
 	{
-		$filename_str = trim($_REQUEST['filename']);
+		// trim() 参数加 is_scalar 守卫：PHP 8 下 $_* 可能为数组，trim(array) 抛 TypeError，未定义或数组时降级为空串。
+		$filename_str = trim((isset($_REQUEST['filename']) && is_scalar($_REQUEST['filename'])) ? strval($_REQUEST['filename']) : '');
 
 		if ($filename_str == '') {
 			return $this->show_msg('文件名不能为空');

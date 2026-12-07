@@ -119,7 +119,8 @@ class BackupremoteControl extends Control
 		$s3_timeout = $this->cleanTimeout('s3_timeout');
 
 		// ---- 按类型做必填校验（仅当备份会用到远程时才强制，本地保存允许留空） ----
-		$save_place = isset($_REQUEST['backup_save_place']) ? trim($_REQUEST['backup_save_place']) : '';
+		// trim() 参数加 is_scalar 守卫：PHP 8 下 $_* 可能为数组，trim(array) 抛 TypeError，未定义或数组时降级为空串。
+		$save_place = isset($_REQUEST['backup_save_place']) ? trim((isset($_REQUEST['backup_save_place']) && is_scalar($_REQUEST['backup_save_place'])) ? strval($_REQUEST['backup_save_place']) : '') : '';
 
 		if ($save_place === 'l' || $save_place === 'r' || $save_place === 'lr') {
 			$need_remote = ($save_place !== 'l');

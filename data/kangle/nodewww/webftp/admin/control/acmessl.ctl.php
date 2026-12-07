@@ -332,10 +332,11 @@ class AcmesslControl extends control
 	{
 		$data = array(
 			'id'         => intval($_REQUEST['id']),
-			'provider'   => trim($_REQUEST['provider']),
-			'name'       => isset($_REQUEST['name']) ? trim($_REQUEST['name']) : '',
-			'domain'     => isset($_REQUEST['domain']) ? trim($_REQUEST['domain']) : '',
-			'remark'     => isset($_REQUEST['remark']) ? trim($_REQUEST['remark']) : '',
+			// trim() 参数加 is_scalar 守卫：PHP 8 下 $_* 可能为数组，trim(array) 抛 TypeError，未定义或数组时降级为空串。
+			'provider'   => trim((isset($_REQUEST['provider']) && is_scalar($_REQUEST['provider'])) ? strval($_REQUEST['provider']) : ''),
+			'name'       => isset($_REQUEST['name']) ? trim((isset($_REQUEST['name']) && is_scalar($_REQUEST['name'])) ? strval($_REQUEST['name']) : '') : '',
+			'domain'     => isset($_REQUEST['domain']) ? trim((isset($_REQUEST['domain']) && is_scalar($_REQUEST['domain'])) ? strval($_REQUEST['domain']) : '') : '',
+			'remark'     => isset($_REQUEST['remark']) ? trim((isset($_REQUEST['remark']) && is_scalar($_REQUEST['remark'])) ? strval($_REQUEST['remark']) : '') : '',
 			'credential' => isset($_REQUEST['fields']) && is_array($_REQUEST['fields']) ? $_REQUEST['fields'] : array(),
 		);
 		$ret = apicall('dnsapi', 'saveCredential', array($data));
@@ -374,8 +375,8 @@ class AcmesslControl extends control
 	public function dnsList()
 	{
 		$cred = intval($_REQUEST['cred']);
-		$domain = trim($_REQUEST['domain']);
-		$filter = isset($_REQUEST['host']) ? trim($_REQUEST['host']) : '';
+		$domain = trim((isset($_REQUEST['domain']) && is_scalar($_REQUEST['domain'])) ? strval($_REQUEST['domain']) : '');
+		$filter = isset($_REQUEST['host']) ? trim((isset($_REQUEST['host']) && is_scalar($_REQUEST['host'])) ? strval($_REQUEST['host']) : '') : '';
 		if ($cred <= 0) {
 			$this->outJson(array('code' => 1, 'msg' => '请选择 DNS 凭据', 'rows' => array()));
 		}
@@ -386,8 +387,8 @@ class AcmesslControl extends control
 	public function dnsRecordDel()
 	{
 		$cred = intval($_REQUEST['cred']);
-		$zone = trim($_REQUEST['zone']);
-		$rid = trim($_REQUEST['record_id']);
+		$zone = trim((isset($_REQUEST['zone']) && is_scalar($_REQUEST['zone'])) ? strval($_REQUEST['zone']) : '');
+		$rid = trim((isset($_REQUEST['record_id']) && is_scalar($_REQUEST['record_id'])) ? strval($_REQUEST['record_id']) : '');
 		$ret = apicall('dnsapi', 'deleteRecord', array($cred, $zone, $rid));
 		if ($ret['code'] == 0) {
 			audit('acmessl', 'dnsRecordDel', $zone . '#' . $rid, 'success', array('cred' => $cred));
@@ -399,7 +400,7 @@ class AcmesslControl extends control
 
 	public function throttleStatus()
 	{
-		$domain = isset($_REQUEST['domain']) ? trim($_REQUEST['domain']) : '';
+		$domain = isset($_REQUEST['domain']) ? trim((isset($_REQUEST['domain']) && is_scalar($_REQUEST['domain'])) ? strval($_REQUEST['domain']) : '') : '';
 		if ($domain === '') {
 			$this->outJson(array('code' => 0, 'blocked' => apicall('acmethrottle', 'listBlocked', array())));
 		}
@@ -410,7 +411,7 @@ class AcmesslControl extends control
 
 	public function throttleClear()
 	{
-		$domain = isset($_REQUEST['domain']) ? trim($_REQUEST['domain']) : '';
+		$domain = isset($_REQUEST['domain']) ? trim((isset($_REQUEST['domain']) && is_scalar($_REQUEST['domain'])) ? strval($_REQUEST['domain']) : '') : '';
 		$ret = apicall('acmethrottle', 'clear', array($domain));
 		$this->outJson($ret);
 	}
@@ -445,11 +446,11 @@ class AcmesslControl extends control
 	public function apply()
 	{
 		$this->ctllog('apply enter');
-		$domain = strtolower(trim($_REQUEST['domain']));
-		$vhostName = trim($_REQUEST['vhost']);
+		$domain = strtolower(trim((isset($_REQUEST['domain']) && is_scalar($_REQUEST['domain'])) ? strval($_REQUEST['domain']) : ''));
+		$vhostName = trim((isset($_REQUEST['vhost']) && is_scalar($_REQUEST['vhost'])) ? strval($_REQUEST['vhost']) : '');
 		$mode = isset($_REQUEST['mode']) && $_REQUEST['mode'] === 'dns' ? 'dns' : 'http';
 		$ca = $this->caServerArg(isset($_REQUEST['ca']) ? $_REQUEST['ca'] : '');
-		$email = isset($_REQUEST['email']) ? trim($_REQUEST['email']) : '';
+		$email = isset($_REQUEST['email']) ? trim((isset($_REQUEST['email']) && is_scalar($_REQUEST['email'])) ? strval($_REQUEST['email']) : '') : '';
 		$keytype = isset($_REQUEST['keytype']) && $_REQUEST['keytype'] === 'rsa' ? 'rsa' : 'ecc';
 		$include_root = !isset($_REQUEST['no_root']) || $_REQUEST['no_root'] != '1';
 		$cred_id = intval($_REQUEST['cred']);
@@ -698,7 +699,7 @@ class AcmesslControl extends control
 	 */
 	public function renew()
 	{
-		$domain = strtolower(trim($_REQUEST['domain']));
+		$domain = strtolower(trim((isset($_REQUEST['domain']) && is_scalar($_REQUEST['domain'])) ? strval($_REQUEST['domain']) : ''));
 		if (empty($domain) || !$this->checkDomainInput($domain)) {
 			$this->failOut('参数错误');
 		}
@@ -776,7 +777,7 @@ class AcmesslControl extends control
 	 */
 	public function view()
 	{
-		$domain = trim($_GET['domain']);
+		$domain = trim((isset($_GET['domain']) && is_scalar($_GET['domain'])) ? strval($_GET['domain']) : '');
 		$certDir = $this->getCertDir($domain);
 		if (!$certDir) {
 			$this->alertGo('证书不存在', '?c=acmessl&a=index');
@@ -914,8 +915,8 @@ class AcmesslControl extends control
 	 */
 	public function applyToVhost()
 	{
-		$domain = trim($_REQUEST['domain']);
-		$vhostName = trim($_REQUEST['vhost']);
+		$domain = trim((isset($_REQUEST['domain']) && is_scalar($_REQUEST['domain'])) ? strval($_REQUEST['domain']) : '');
+		$vhostName = trim((isset($_REQUEST['vhost']) && is_scalar($_REQUEST['vhost'])) ? strval($_REQUEST['vhost']) : '');
 
 		// domain 会参与拼出 acme.sh 证书目录（$acmeHome/$domain）并读取私钥，
 		// 必须与申请/续期入口使用同一套域名白名单，禁止 ../ 之类的路径穿越。
@@ -938,7 +939,7 @@ class AcmesslControl extends control
 	 */
 	public function remove()
 	{
-		$domain = trim($_REQUEST['domain']);
+		$domain = trim((isset($_REQUEST['domain']) && is_scalar($_REQUEST['domain'])) ? strval($_REQUEST['domain']) : '');
 		if (empty($domain) || !$this->checkDomainInput($domain)) {
 			$this->failOut('参数错误');
 		}

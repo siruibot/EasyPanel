@@ -353,8 +353,9 @@ class WhitelistControl extends Control
 
 	public function addBanurl()
 	{
-		$url = trim($_REQUEST['url']);
-		$meth = trim($_REQUEST['meth']);
+		// trim() 参数加 is_scalar 守卫：PHP 8 下 $_* 可能为数组，trim(array) 抛 TypeError，未定义或数组时降级为空串。
+		$url = trim((isset($_REQUEST['url']) && is_scalar($_REQUEST['url'])) ? strval($_REQUEST['url']) : '');
+		$meth = trim((isset($_REQUEST['meth']) && is_scalar($_REQUEST['meth'])) ? strval($_REQUEST['meth']) : '');
 
 		if (!$url) {
 			exit('URL不能为空');

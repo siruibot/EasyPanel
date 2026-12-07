@@ -133,8 +133,9 @@ class CertdeployControl extends control
 	 */
 	public function create()
 	{
-		$vhost = trim($_REQUEST['vhost']);
-		$node = trim($_REQUEST['node']);
+		// trim() 参数加 is_scalar 守卫：PHP 8 下 $_* 可能为数组，trim(array) 抛 TypeError，未定义或数组时降级为空串。
+		$vhost = trim((isset($_REQUEST['vhost']) && is_scalar($_REQUEST['vhost'])) ? strval($_REQUEST['vhost']) : '');
+		$node = trim((isset($_REQUEST['node']) && is_scalar($_REQUEST['node'])) ? strval($_REQUEST['node']) : '');
 		$ret = apicall('certtask', 'createTask', array($vhost, $node));
 		audit('certdeploy', 'create', $vhost . '@' . $node, $ret['success'] ? 'success' : 'error', array('msg' => $ret['msg']));
 		$this->_tpl->assign('msg', $ret['msg']);

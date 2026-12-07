@@ -12,6 +12,15 @@
   消费这些接口，格式损坏会导致采集失败）。
 
 ### Fixed
+- `framework/api/vhost.api.php`、`framework/lib/vhostProduct.lib.php`：默认页下发原用
+  `@exec(copy(...))`，`copy()` 返回 bool 被当成 shell 命令执行，恒返回空串（falsy），
+  导致复制成功也被判定为失败；改为直接返回 `copy()` 的布尔结果。
+- `admin/control/*`、`vhost/control/*`、`api/control/*`、`modules/php/php.php` 等 34 个文件
+  共 163 处 `trim($_REQUEST/$_POST/$_GET[...])`：PHP 8 下请求参数为数组时 `trim(array)`
+  抛 `TypeError` 致接口 500（`isset` 守卫对数组仍为 true，不足以防护）；统一改为
+  `trim((isset(...) && is_scalar(...)) ? strval(...) : '')`，参数未定义或为数组时降级为空串。
+- `api/control/cdn.ctl.php`：`sync_cdn_access()` 的 `base64_decode($_REQUEST['access'])`
+  在参数为数组时抛 `TypeError`；加 `is_scalar` 守卫降级为空串，由下游 `!$access` 拦截。
 - `framework/api/vhost.api.php`：`check_ssl()` 与 `getQuota()` 在 kangle 不可达
   时 `makeWhm` 返回 false，原实现直接 `->call` 触发 PHP 8 Error 使 SSL/配额页 500；
   现降级返回 `null`/`false`。`changeStatus()` 原忽略 `noticeChange()` 结果，数据库

@@ -124,7 +124,8 @@ class WhmControl extends Control
 
 	public function del_vh()
 	{
-		$name = trim($_REQUEST['name']);
+		// trim() 参数加 is_scalar 守卫：PHP 8 下 $_* 可能为数组，trim(array) 抛 TypeError，未定义或数组时降级为空串。
+		$name = trim((isset($_REQUEST['name']) && is_scalar($_REQUEST['name'])) ? strval($_REQUEST['name']) : '');
 		$result = apicall('vhost', 'del', array('localhost', $name));
 		whm_return($result ? 200 : 500);
 	}
@@ -170,7 +171,7 @@ class WhmControl extends Control
 
 	public function add_vh()
 	{
-		if (trim($_REQUEST['name']) == '') {
+		if (trim((isset($_REQUEST['name']) && is_scalar($_REQUEST['name'])) ? strval($_REQUEST['name']) : '') == '') {
 			whm_return('500 name is empty or Presence');
 			return false;
 		}

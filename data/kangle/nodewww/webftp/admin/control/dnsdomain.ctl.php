@@ -46,7 +46,8 @@ class DnsdomainControl extends Control
 
 	public function imLoginDomain()
 	{
-		$domain = trim($_REQUEST['domain']);
+		// trim() 参数加 is_scalar 守卫：PHP 8 下 $_* 可能为数组，trim(array) 抛 TypeError，未定义或数组时降级为空串。
+		$domain = trim((isset($_REQUEST['domain']) && is_scalar($_REQUEST['domain'])) ? strval($_REQUEST['domain']) : '');
 		registerRole('dns', $domain);
 		header('Location:/dns/index.php');
 		exit();
@@ -54,7 +55,7 @@ class DnsdomainControl extends Control
 
 	public function domainInit()
 	{
-		$domain = trim($_REQUEST['domain']);
+		$domain = trim((isset($_REQUEST['domain']) && is_scalar($_REQUEST['domain'])) ? strval($_REQUEST['domain']) : '');
 		$json['code'] = 400;
 
 		if (@apicall('bind', 'writeZoneFile', array($domain))) {
@@ -66,7 +67,7 @@ class DnsdomainControl extends Control
 
 	public function domainDel()
 	{
-		$domain = trim($_REQUEST['domain']);
+		$domain = trim((isset($_REQUEST['domain']) && is_scalar($_REQUEST['domain'])) ? strval($_REQUEST['domain']) : '');
 		$json['code'] = 400;
 
 		if (@apicall('domain', 'domainDel', array($domain))) {

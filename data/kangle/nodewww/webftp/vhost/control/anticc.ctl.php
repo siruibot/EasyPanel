@@ -111,7 +111,8 @@ class AnticcControl extends Control
 			exit($check_result);
 		}
 
-		$mode = trim($_REQUEST['mode']);
+		// trim() 参数加 is_scalar 守卫：PHP 8 下 $_* 可能为数组，trim(array) 抛 TypeError，未定义或数组时降级为空串。
+		$mode = trim((isset($_REQUEST['mode']) && is_scalar($_REQUEST['mode'])) ? strval($_REQUEST['mode']) : '');
 		$mode_list = $this->anticc_mode();
 		if(!array_key_exists($mode, $mode_list))exit('未知防护模式');
 		$msg = $mode_list[$mode]['html'];

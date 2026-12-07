@@ -49,8 +49,9 @@ class AntisqlControl extends Control
 			return $this->_tpl->fetch('msg.html');
 		}
 
-		$param_value = trim($_REQUEST['param_value']);
-		$charset = $_REQUEST['charset'] ? trim($_REQUEST['charset']) : 'utf-8';
+		// trim() 参数加 is_scalar 守卫：PHP 8 下 $_* 可能为数组，trim(array) 抛 TypeError，未定义或数组时降级为空串。
+		$param_value = trim((isset($_REQUEST['param_value']) && is_scalar($_REQUEST['param_value'])) ? strval($_REQUEST['param_value']) : '');
+		$charset = $_REQUEST['charset'] ? trim((isset($_REQUEST['charset']) && is_scalar($_REQUEST['charset'])) ? strval($_REQUEST['charset']) : '') : 'utf-8';
 		$param_get = 1;
 		$param_post = 1;
 		$arr['action'] = 'deny';

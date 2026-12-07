@@ -4,9 +4,10 @@ class ServersControl extends Control
 {
 	public function serverAdd()
 	{
-		$arr['server'] = trim($_REQUEST['server']);
+		// trim() 参数加 is_scalar 守卫：PHP 8 下 $_* 可能为数组，trim(array) 抛 TypeError，未定义或数组时降级为空串。
+		$arr['server'] = trim((isset($_REQUEST['server']) && is_scalar($_REQUEST['server'])) ? strval($_REQUEST['server']) : '');
 		$arr['master'] = intval($_REQUEST['master']);
-		$arr['ns'] = trim($_REQUEST['ns']);
+		$arr['ns'] = trim((isset($_REQUEST['ns']) && is_scalar($_REQUEST['ns'])) ? strval($_REQUEST['ns']) : '');
 		if ($arr['server'] == '' || $arr['ns'] == '') {
 			exit('名称,ns/不能为空');
 		}
@@ -66,11 +67,11 @@ class ServersControl extends Control
 
 	public function serverUpdate()
 	{
-		$arr['ns'] = trim($_REQUEST['ns']);
-		$oldserver = trim($_REQUEST['oldserver']);
+		$arr['ns'] = trim((isset($_REQUEST['ns']) && is_scalar($_REQUEST['ns'])) ? strval($_REQUEST['ns']) : '');
+		$oldserver = trim((isset($_REQUEST['oldserver']) && is_scalar($_REQUEST['oldserver'])) ? strval($_REQUEST['oldserver']) : '');
 
 		if ($_REQUEST['newserver']) {
-			$arr['server'] = trim($_REQUEST['newserver']);
+			$arr['server'] = trim((isset($_REQUEST['newserver']) && is_scalar($_REQUEST['newserver'])) ? strval($_REQUEST['newserver']) : '');
 		}
 
 		if (!$arr['ns']) {
@@ -138,7 +139,7 @@ class ServersControl extends Control
 
 	public function serverDel()
 	{
-		$server = trim($_REQUEST['server']);
+		$server = trim((isset($_REQUEST['server']) && is_scalar($_REQUEST['server'])) ? strval($_REQUEST['server']) : '');
 
 		if ($server == '') {
 			exit('error');

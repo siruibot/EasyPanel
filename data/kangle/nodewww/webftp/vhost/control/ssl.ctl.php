@@ -219,7 +219,8 @@ class SslControl extends Control
 
 	public function domainSslForm()
 	{
-		$domain = strtolower(trim($_GET['domain']));
+		// trim() 参数加 is_scalar 守卫：PHP 8 下 $_* 可能为数组，trim(array) 抛 TypeError，未定义或数组时降级为空串。
+		$domain = strtolower(trim((isset($_GET['domain']) && is_scalar($_GET['domain'])) ? strval($_GET['domain']) : ''));
 		$vhost = getRole('vhost');
 		$info = daocall('vhostinfo', 'getInfo', array($vhost, 0, $domain));
 		if(!$info){
@@ -299,7 +300,7 @@ class SslControl extends Control
 
 	public function domainSsl()
 	{
-		$domain = strtolower(trim($_POST['domain']));
+		$domain = strtolower(trim((isset($_POST['domain']) && is_scalar($_POST['domain'])) ? strval($_POST['domain']) : ''));
 		$vhost = getRole('vhost');
 		$info = daocall('vhostinfo', 'getInfo', array($vhost, 0, $domain));
 		if(!$info){
@@ -412,7 +413,7 @@ class SslControl extends Control
 
 	public function domainSslRewrite()
 	{
-		$domain = strtolower(trim($_POST['domain']));
+		$domain = strtolower(trim((isset($_POST['domain']) && is_scalar($_POST['domain'])) ? strval($_POST['domain']) : ''));
 		$vhost = getRole('vhost');
 		$info = daocall('vhostinfo', 'getInfo', array($vhost, 0, $domain));
 		if(!$info){

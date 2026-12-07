@@ -115,15 +115,16 @@ class ManynodeControl extends control
 			return $this->_tpl->fetch('manynode/addlocal.html');
 		}
 
-		$name = trim($_REQUEST['name']);
+		// trim() 参数加 is_scalar 守卫：PHP 8 下 $_* 可能为数组，trim(array) 抛 TypeError，未定义或数组时降级为空串。
+		$name = trim((isset($_REQUEST['name']) && is_scalar($_REQUEST['name'])) ? strval($_REQUEST['name']) : '');
 
 		if (!preg_match('/^[0-9a-z]{2,15}$/', $name)) {
 			exit('节点名称请用数字和字母的集合');
 		}
 
-		$host = trim($_REQUEST['host']);
+		$host = trim((isset($_REQUEST['host']) && is_scalar($_REQUEST['host'])) ? strval($_REQUEST['host']) : '');
 		$port = intval($_REQUEST['port']);
-		$skey = trim($_REQUEST['skey']);
+		$skey = trim((isset($_REQUEST['skey']) && is_scalar($_REQUEST['skey'])) ? strval($_REQUEST['skey']) : '');
 		$mem = $_REQUEST['mem'];
 		if (!$name || !$host) {
 			return $this->pageList();
@@ -219,7 +220,7 @@ class ManynodeControl extends control
 			// 原实现忽略写入结果：数据库异常时页面照常渲染列表，看起来已保存，
 			// 实际 local_cdn_name 仍是旧值，后续 add() 的「是否已设置主节点」判断
 			// 与同步标识都基于旧名称。
-			if (!daocall('setting', 'add', array('local_cdn_name', trim($_REQUEST['local_cdn_name'])))) {
+			if (!daocall('setting', 'add', array('local_cdn_name', trim((isset($_REQUEST['local_cdn_name']) && is_scalar($_REQUEST['local_cdn_name'])) ? strval($_REQUEST['local_cdn_name']) : '')))) {
 				$this->_tpl->assign('msg', '主节点名称保存失败（数据库写入异常），设置未生效。');
 			}
 		}

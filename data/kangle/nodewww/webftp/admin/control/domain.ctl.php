@@ -41,7 +41,8 @@ class DomainControl extends Control
 
 	public function domainAdd()
 	{
-		$domain_name = trim($_REQUEST['domain_name']);
+		// trim() 参数加 is_scalar 守卫：PHP 8 下 $_* 可能为数组，trim(array) 抛 TypeError，未定义或数组时降级为空串。
+		$domain_name = trim((isset($_REQUEST['domain_name']) && is_scalar($_REQUEST['domain_name'])) ? strval($_REQUEST['domain_name']) : '');
 
 		if (is_array($GLOBALS['reserv_domain'])) {
 			$GLOBALS['reserv_domain'][] = $domain_name;
@@ -57,7 +58,7 @@ class DomainControl extends Control
 
 	public function domainDel()
 	{
-		$del_domain_name = trim($_REQUEST['domain_name']);
+		$del_domain_name = trim((isset($_REQUEST['domain_name']) && is_scalar($_REQUEST['domain_name'])) ? strval($_REQUEST['domain_name']) : '');
 
 		if (!$this->persistDomains(array_unique($GLOBALS['reserv_domain']), $del_domain_name)) {
 			exit('保存保留域名失败：配置文件不可写或磁盘空间不足');

@@ -2263,6 +2263,34 @@ grep -Fq '含 CR/LF 的值可注入响应头' "$ROOT/data/kangle/nodewww/webftp/
   && ok "nodes edit 的 name 拒绝数组并剔除控制字符" \
   || bad "nodes edit name 存在数组 TypeError 与头注入"
 
+# ===== 本轮：exec(copy()) 逻辑错误与 trim/base64_decode 数组参数 TypeError =====
+grep -Fq 'copy() 返回 bool' "$ROOT/data/kangle/nodewww/webftp/framework/api/vhost.api.php" \
+  && ok "vhost.api 不再用 exec(copy()) 把复制成功误判为失败" \
+  || bad "vhost.api 仍存在 exec(copy()) 逻辑错误"
+
+grep -Fq 'copy() 返回 bool' "$ROOT/data/kangle/nodewww/webftp/framework/lib/vhostProduct.lib.php" \
+  && ok "vhostProduct 不再用 exec(copy()) 把复制成功误判为失败" \
+  || bad "vhostProduct 仍存在 exec(copy()) 逻辑错误"
+
+# 只匹配真实代码 exec(copy($变量...)，注释中的 "exec(copy(...))" 不含 $ 不会命中
+if grep -rEn --include='*.php' 'exec\(copy\([[:space:]]*\$' "$ROOT/data/kangle/nodewww/webftp" 2>/dev/null | grep -q .; then
+  bad "仍残留 exec(copy() 调用（copy 返回 bool 被当 shell 命令执行）"
+else
+  ok "webftp 全仓库已无 exec(copy() 逻辑错误"
+fi
+
+if grep -rEn --include='*.php' 'trim\([[:space:]]*\$_(REQUEST|POST|GET)' \
+    "$ROOT/data/kangle/nodewww/webftp" 2>/dev/null \
+    | grep -v '/smarty/' | grep -vE 'is_scalar|is_string' | grep -q .; then
+  bad "仍存在未守卫的 trim(\$_*)，PHP 8 数组参数会抛 TypeError"
+else
+  ok "webftp 下所有 trim(\$_*) 均已加 is_scalar/is_string 守卫"
+fi
+
+grep -Fq 'base64_decode(array) 抛 TypeError' "$ROOT/data/kangle/nodewww/webftp/api/control/cdn.ctl.php" \
+  && ok "cdn sync_cdn_access 的 access 参数已防数组 TypeError" \
+  || bad "cdn access 参数仍可能触发 base64_decode 数组 TypeError"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

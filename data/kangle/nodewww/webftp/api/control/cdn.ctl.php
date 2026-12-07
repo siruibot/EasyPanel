@@ -395,19 +395,20 @@ class CdnControl extends Control
 	public function sync_cdn_domain()
 	{
 		$info = (array) json_decode($_REQUEST['info']);
-		$prefix = trim($_REQUEST['nodename']) . '_';
+		// trim() 参数加 is_scalar 守卫：PHP 8 下 $_* 可能为数组，trim(array) 抛 TypeError，未定义或数组时降级为空串。
+		$prefix = trim((isset($_REQUEST['nodename']) && is_scalar($_REQUEST['nodename'])) ? strval($_REQUEST['nodename']) : '') . '_';
 
 		if (!$info) {
 			exit("info is empty\r\n");
 		}
 
-		$vhost = trim($_REQUEST['vhost']);
+		$vhost = trim((isset($_REQUEST['vhost']) && is_scalar($_REQUEST['vhost'])) ? strval($_REQUEST['vhost']) : '');
 
 		if (!$vhost) {
 			exit("vhost is empty\r\n");
 		}
 
-		$mode = trim($_REQUEST['mode']);
+		$mode = trim((isset($_REQUEST['mode']) && is_scalar($_REQUEST['mode'])) ? strval($_REQUEST['mode']) : '');
 		$check_value = apicall('utils', 'is_ipv4', array($info['value']));
 		$infovalue = $info['value'];
 
@@ -438,7 +439,8 @@ class CdnControl extends Control
 	 */
 	public function sync_cdn_access()
 	{
-		$access = base64_decode($_REQUEST['access']);
+		// 修复：$_REQUEST['access'] 可能为数组，PHP 8 下 base64_decode(array) 抛 TypeError；未定义/数组时降级为空串，由下方 !$access 拦截。
+		$access = base64_decode((isset($_REQUEST['access']) && is_scalar($_REQUEST['access'])) ? strval($_REQUEST['access']) : '');
 		$nodename = trim(strval($_REQUEST['nodename']));
 		$vhost = strval($_REQUEST['vhost']);
 

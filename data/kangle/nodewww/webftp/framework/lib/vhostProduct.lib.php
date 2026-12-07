@@ -243,7 +243,9 @@ class VhostProduct extends Product
 			return true;
 		}
 
-		return @exec(copy($file, $filename));
+		// 修复：copy() 返回 bool，原 @exec(copy(...)) 把布尔值当 shell 命令执行，恒返回空串（falsy），
+		// 导致复制成功也被判定为失败；直接返回 copy() 的布尔结果。
+		return copy($file, $filename);
 	}
 
 	public function checkParam($username, $suser)

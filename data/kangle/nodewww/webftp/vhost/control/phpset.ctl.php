@@ -508,7 +508,8 @@ class PhpsetControl extends Control
 	{
 		$vhost = $this->currentVhost();
 		$versions = modcall('php', 'php_get_version');
-		$v = trim($_REQUEST['v']);
+		// trim() 参数加 is_scalar 守卫：PHP 8 下 $_* 可能为数组，trim(array) 抛 TypeError，未定义或数组时降级为空串。
+		$v = trim((isset($_REQUEST['v']) && is_scalar($_REQUEST['v'])) ? strval($_REQUEST['v']) : '');
 		if(empty($v) || !array_key_exists($v, $versions))exit('参数错误');
 
 		// 先切换版本再清理旧 ini：原实现先 @unlink 且不看结果，updateInfo 失败时

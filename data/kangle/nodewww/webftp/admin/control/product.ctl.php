@@ -77,7 +77,8 @@ class ProductControl extends Control
 	public function check()
 	{
 		$product_type = $_REQUEST['product_type'];
-		$name = trim($_REQUEST['name']);
+		// trim() 参数加 is_scalar 守卫：PHP 8 下 $_* 可能为数组，trim(array) 抛 TypeError，未定义或数组时降级为空串。
+		$name = trim((isset($_REQUEST['name']) && is_scalar($_REQUEST['name'])) ? strval($_REQUEST['name']) : '');
 		$this->_tpl->assign('product_type', $product_type);
 		$this->_tpl->assign('param', $name);
 
@@ -103,7 +104,7 @@ class ProductControl extends Control
 	public function sell()
 	{
 		$_REQUEST['double_name_as_error'] = 1;
-		$name = trim($_REQUEST['name']);
+		$name = trim((isset($_REQUEST['name']) && is_scalar($_REQUEST['name'])) ? strval($_REQUEST['name']) : '');
 
 		if (!$name) {
 			return $this->displayMyMsg('账号不能为空');

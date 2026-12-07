@@ -455,7 +455,8 @@ class MigrateControl extends Control
 
 	public function whmQuery()
 	{
-		$arr['session'] = $session = trim($_REQUEST['session']);
+		// trim() 参数加 is_scalar 守卫：PHP 8 下 $_* 可能为数组，trim(array) 抛 TypeError，未定义或数组时降级为空串。
+		$arr['session'] = $session = trim((isset($_REQUEST['session']) && is_scalar($_REQUEST['session'])) ? strval($_REQUEST['session']) : '');
 		/* B5（上游 :375 对齐）：$vh 进 callWhm 参数与 shell query，白名单化 */
 		$arr['vh'] = $vh = $this->_safeMigrateName($_REQUEST['vh']);
 		$step = $_REQUEST['step'];
@@ -552,7 +553,7 @@ class MigrateControl extends Control
 
 	public function migrateProduct()
 	{
-		$arr['id'] = trim($_REQUEST['id']);
+		$arr['id'] = trim((isset($_REQUEST['id']) && is_scalar($_REQUEST['id'])) ? strval($_REQUEST['id']) : '');
 
 		if (!$arr['id']) {
 			$this->migrate_result(500, '产品ID不能为空');

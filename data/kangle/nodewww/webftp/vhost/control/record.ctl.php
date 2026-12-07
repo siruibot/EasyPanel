@@ -11,10 +11,11 @@ class RecordControl extends Control
 	 */
 	public function recordAddFrom()
 	{
-		$domain = trim($_REQUEST['domain']);
+		// trim() 参数加 is_scalar 守卫：PHP 8 下 $_* 可能为数组，trim(array) 抛 TypeError，未定义或数组时降级为空串。
+		$domain = trim((isset($_REQUEST['domain']) && is_scalar($_REQUEST['domain'])) ? strval($_REQUEST['domain']) : '');
 
 		if (!$domain) {
-			$domain = trim($_REQUEST['name']);
+			$domain = trim((isset($_REQUEST['name']) && is_scalar($_REQUEST['name'])) ? strval($_REQUEST['name']) : '');
 		}
 
 		if (!$domain) {
@@ -31,16 +32,16 @@ class RecordControl extends Control
 
 	public function recordAdd()
 	{
-		$domain = trim($_REQUEST['domain']);
-		$name = trim($_REQUEST['name']);
+		$domain = trim((isset($_REQUEST['domain']) && is_scalar($_REQUEST['domain'])) ? strval($_REQUEST['domain']) : '');
+		$name = trim((isset($_REQUEST['name']) && is_scalar($_REQUEST['name'])) ? strval($_REQUEST['name']) : '');
 
 		if (!$name) {
 			$name = '@';
 		}
 
-		$type = trim($_REQUEST['type']);
-		$value = trim($_REQUEST['value']);
-		$view = trim($_REQUEST['view']);
+		$type = trim((isset($_REQUEST['type']) && is_scalar($_REQUEST['type'])) ? strval($_REQUEST['type']) : '');
+		$value = trim((isset($_REQUEST['value']) && is_scalar($_REQUEST['value'])) ? strval($_REQUEST['value']) : '');
+		$view = trim((isset($_REQUEST['view']) && is_scalar($_REQUEST['view'])) ? strval($_REQUEST['view']) : '');
 		$ttl = intval($_REQUEST['ttl']);
 	}
 

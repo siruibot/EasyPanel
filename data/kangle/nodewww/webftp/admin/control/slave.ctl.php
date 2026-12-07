@@ -4,8 +4,9 @@ class SlaveControl extends Control
 {
 	public function checkSlave()
 	{
-		$arr['slave'] = trim($_REQUEST['slave']);
-		$arr['server'] = trim($_REQUEST['server']);
+		// trim() 参数加 is_scalar 守卫：PHP 8 下 $_* 可能为数组，trim(array) 抛 TypeError，未定义或数组时降级为空串。
+		$arr['slave'] = trim((isset($_REQUEST['slave']) && is_scalar($_REQUEST['slave'])) ? strval($_REQUEST['slave']) : '');
+		$arr['server'] = trim((isset($_REQUEST['server']) && is_scalar($_REQUEST['server'])) ? strval($_REQUEST['server']) : '');
 		$slave = daocall('slaves', 'slavesGet', array($arr));
 		$json['code'] = 400;
 
@@ -46,10 +47,10 @@ class SlaveControl extends Control
 
 	public function slaveAdd()
 	{
-		$arr['server'] = trim($_REQUEST['server']);
-		$arr['slave'] = trim($_REQUEST['slave']);
-		$arr['ns'] = trim($_REQUEST['ns']);
-		$arr['skey'] = trim($_REQUEST['skey']);
+		$arr['server'] = trim((isset($_REQUEST['server']) && is_scalar($_REQUEST['server'])) ? strval($_REQUEST['server']) : '');
+		$arr['slave'] = trim((isset($_REQUEST['slave']) && is_scalar($_REQUEST['slave'])) ? strval($_REQUEST['slave']) : '');
+		$arr['ns'] = trim((isset($_REQUEST['ns']) && is_scalar($_REQUEST['ns'])) ? strval($_REQUEST['ns']) : '');
+		$arr['skey'] = trim((isset($_REQUEST['skey']) && is_scalar($_REQUEST['skey'])) ? strval($_REQUEST['skey']) : '');
 		if ($arr['server'] == '' || $arr['slave'] == '' || $arr['ns'] == '' || $arr['skey'] == '') {
 			exit('参数错误');
 		}
@@ -104,8 +105,8 @@ class SlaveControl extends Control
 
 	public function slaveDel()
 	{
-		$server = trim($_REQUEST['server']);
-		$slave = trim($_REQUEST['slave']);
+		$server = trim((isset($_REQUEST['server']) && is_scalar($_REQUEST['server'])) ? strval($_REQUEST['server']) : '');
+		$slave = trim((isset($_REQUEST['slave']) && is_scalar($_REQUEST['slave'])) ? strval($_REQUEST['slave']) : '');
 		if ($server == '' || $slave == '') {
 			exit('值不能为空');
 		}
@@ -119,10 +120,10 @@ class SlaveControl extends Control
 
 	public function slaveUpdate()
 	{
-		$arr['server'] = trim($_REQUEST['server']);
-		$arr['slave'] = trim($_REQUEST['slave']);
-		$arr['ns'] = trim($_REQUEST['ns']);
-		$arr['skey'] = trim($_REQUEST['skey']);
+		$arr['server'] = trim((isset($_REQUEST['server']) && is_scalar($_REQUEST['server'])) ? strval($_REQUEST['server']) : '');
+		$arr['slave'] = trim((isset($_REQUEST['slave']) && is_scalar($_REQUEST['slave'])) ? strval($_REQUEST['slave']) : '');
+		$arr['ns'] = trim((isset($_REQUEST['ns']) && is_scalar($_REQUEST['ns'])) ? strval($_REQUEST['ns']) : '');
+		$arr['skey'] = trim((isset($_REQUEST['skey']) && is_scalar($_REQUEST['skey'])) ? strval($_REQUEST['skey']) : '');
 		$oldslave = $_REQUEST['oldslave'];
 
 		if (!$oldslave) {
@@ -150,7 +151,7 @@ class SlaveControl extends Control
 	 */
 	public function slaveGet()
 	{
-		$arr['server'] = trim($_REQUEST['server']);
+		$arr['server'] = trim((isset($_REQUEST['server']) && is_scalar($_REQUEST['server'])) ? strval($_REQUEST['server']) : '');
 
 		if (!$arr['server']) {
 			exit('请输入服务器名称');

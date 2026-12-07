@@ -147,7 +147,8 @@ class DomainControl extends Control
 	{
 		$vhost = getRole('vhost');
 		$user = $_SESSION['user'][$vhost];
-		$domain = strtolower(trim($_REQUEST['domain']));
+		// trim() 参数加 is_scalar 守卫：PHP 8 下 $_* 可能为数组，trim(array) 抛 TypeError，未定义或数组时降级为空串。
+		$domain = strtolower(trim((isset($_REQUEST['domain']) && is_scalar($_REQUEST['domain'])) ? strval($_REQUEST['domain']) : ''));
 		$ret = daocall('vhostinfo', 'getInfo', array($vhost, 0, $domain));
 		if($ret[0]){
 			$result['code'] = 0;
@@ -193,9 +194,9 @@ class DomainControl extends Control
 
 	public function add()
 	{
-		$domain = strtolower(trim($_REQUEST['domain']));
-		$subdir = trim($_REQUEST['subdir']);
-		$proto = trim($_REQUEST['proto']);
+		$domain = strtolower(trim((isset($_REQUEST['domain']) && is_scalar($_REQUEST['domain'])) ? strval($_REQUEST['domain']) : ''));
+		$subdir = trim((isset($_REQUEST['subdir']) && is_scalar($_REQUEST['subdir'])) ? strval($_REQUEST['subdir']) : '');
+		$proto = trim((isset($_REQUEST['proto']) && is_scalar($_REQUEST['proto'])) ? strval($_REQUEST['proto']) : '');
 		$vhost = getRole('vhost');
 		$replace = intval($_REQUEST['replace']);
 		$isreplace = false;

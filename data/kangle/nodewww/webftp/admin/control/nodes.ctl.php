@@ -69,7 +69,8 @@ class NodesControl extends Control
 	 */
 	public function ajaxCheckNode()
 	{
-		$node = isset($_REQUEST['node']) ? trim($_REQUEST['node']) : '';
+		// trim() 参数加 is_scalar 守卫：PHP 8 下 $_* 可能为数组，trim(array) 抛 TypeError，未定义或数组时降级为空串。
+		$node = isset($_REQUEST['node']) ? trim((isset($_REQUEST['node']) && is_scalar($_REQUEST['node'])) ? strval($_REQUEST['node']) : '') : '';
 
 		// 缺少 node 参数时返回 JSON 错误，避免裸 500
 		if ($node === '') {
@@ -109,7 +110,7 @@ class NodesControl extends Control
 	 */
 	public function editForm()
 	{
-		$name = isset($_REQUEST['name']) ? trim($_REQUEST['name']) : '';
+		$name = isset($_REQUEST['name']) ? trim((isset($_REQUEST['name']) && is_scalar($_REQUEST['name'])) ? strval($_REQUEST['name']) : '') : '';
 		$node = (isset($GLOBALS['node_cfg'][$name]) && is_array($GLOBALS['node_cfg'][$name])) ? $GLOBALS['node_cfg'][$name] : array();
 
 		// 未提供有效节点名称时，给出友好提示并渲染默认表单，避免裸 500
@@ -232,14 +233,14 @@ class NodesControl extends Control
 		// 「更新成功」，实际设置仍是旧值。
 		$settings = array(
 			'logs_day' => intval($_REQUEST['logs_day']),
-			'view_dir' => trim($_REQUEST['view_dir']),
+			'view_dir' => trim((isset($_REQUEST['view_dir']) && is_scalar($_REQUEST['view_dir'])) ? strval($_REQUEST['view_dir']) : ''),
 			'domain_note' => $_REQUEST['domain_note'],
 			'footer' => $_REQUEST['footer'],
-			'ftp_port' => trim($_REQUEST['ftp_port']),
-			'ftp_pasv_port' => trim($_REQUEST['ftp_pasv_port']),
+			'ftp_port' => trim((isset($_REQUEST['ftp_port']) && is_scalar($_REQUEST['ftp_port'])) ? strval($_REQUEST['ftp_port']) : ''),
+			'ftp_pasv_port' => trim((isset($_REQUEST['ftp_pasv_port']) && is_scalar($_REQUEST['ftp_pasv_port'])) ? strval($_REQUEST['ftp_pasv_port']) : ''),
 			'no_del_data' => intval($_REQUEST['no_del_data']),
 			'webalizer' => $_REQUEST['webalizer'],
-			'vhost_domain' => trim($_REQUEST['vhost_domain']),
+			'vhost_domain' => trim((isset($_REQUEST['vhost_domain']) && is_scalar($_REQUEST['vhost_domain'])) ? strval($_REQUEST['vhost_domain']) : ''),
 			'dnsdundomain' => $_REQUEST['dnsdundomain'],
 			'dnsdundomainkey' => $_REQUEST['dnsdundomainkey'],
 			'cname_host' => $_REQUEST['cname_host'],
@@ -250,7 +251,7 @@ class NodesControl extends Control
 		);
 
 		if ($_REQUEST['skey']) {
-			$settings['skey'] = trim($_REQUEST['skey']);
+			$settings['skey'] = trim((isset($_REQUEST['skey']) && is_scalar($_REQUEST['skey'])) ? strval($_REQUEST['skey']) : '');
 		}
 
 		foreach ($settings as $setting_name => $setting_value) {
@@ -276,13 +277,13 @@ class NodesControl extends Control
 			}
 		}
 
-		$GLOBALS['node_cfg'][$name]['db_user'] = trim($_REQUEST['db_user']);
-		$GLOBALS['node_cfg'][$name]['dev'] = trim($_REQUEST['dev']);
-		$GLOBALS['node_cfg'][$name]['ep_port'] = $_REQUEST['ep_port'] ? trim($_REQUEST['ep_port']) : '3312';
-		$GLOBALS['node_cfg'][$name]['port'] = $_REQUEST['port'] ? trim($_REQUEST['port']) : '3311';
-		$GLOBALS['node_cfg'][$name]['db_port'] = $_REQUEST['db_port'] ? trim($_REQUEST['db_port']) : '3306';
-		$GLOBALS['node_cfg'][$name]['db_host'] = $_REQUEST['db_host'] ? trim($_REQUEST['db_host']) : 'localhost';
-		$db_result = apicall('utils', 'fixPriv', array($_REQUEST['db_host'], trim($_REQUEST['db_user']), $GLOBALS['node_cfg'][$name]['db_passwd'], $_REQUEST['db_passwd']));
+		$GLOBALS['node_cfg'][$name]['db_user'] = trim((isset($_REQUEST['db_user']) && is_scalar($_REQUEST['db_user'])) ? strval($_REQUEST['db_user']) : '');
+		$GLOBALS['node_cfg'][$name]['dev'] = trim((isset($_REQUEST['dev']) && is_scalar($_REQUEST['dev'])) ? strval($_REQUEST['dev']) : '');
+		$GLOBALS['node_cfg'][$name]['ep_port'] = $_REQUEST['ep_port'] ? trim((isset($_REQUEST['ep_port']) && is_scalar($_REQUEST['ep_port'])) ? strval($_REQUEST['ep_port']) : '') : '3312';
+		$GLOBALS['node_cfg'][$name]['port'] = $_REQUEST['port'] ? trim((isset($_REQUEST['port']) && is_scalar($_REQUEST['port'])) ? strval($_REQUEST['port']) : '') : '3311';
+		$GLOBALS['node_cfg'][$name]['db_port'] = $_REQUEST['db_port'] ? trim((isset($_REQUEST['db_port']) && is_scalar($_REQUEST['db_port'])) ? strval($_REQUEST['db_port']) : '') : '3306';
+		$GLOBALS['node_cfg'][$name]['db_host'] = $_REQUEST['db_host'] ? trim((isset($_REQUEST['db_host']) && is_scalar($_REQUEST['db_host'])) ? strval($_REQUEST['db_host']) : '') : 'localhost';
+		$db_result = apicall('utils', 'fixPriv', array($_REQUEST['db_host'], trim((isset($_REQUEST['db_user']) && is_scalar($_REQUEST['db_user'])) ? strval($_REQUEST['db_user']) : ''), $GLOBALS['node_cfg'][$name]['db_passwd'], $_REQUEST['db_passwd']));
 
 		if ($db_result) {
 			$GLOBALS['node_cfg'][$name]['db_passwd'] = $_REQUEST['db_passwd'];
@@ -298,9 +299,9 @@ class NodesControl extends Control
 			apicall('nodes', 'delMysqlTestDatabase', array('localhost'));
 		}
 
-		$GLOBALS['node_cfg'][$name]['sqlsrv_user'] = trim($_REQUEST['sqlsrv_user']);
+		$GLOBALS['node_cfg'][$name]['sqlsrv_user'] = trim((isset($_REQUEST['sqlsrv_user']) && is_scalar($_REQUEST['sqlsrv_user'])) ? strval($_REQUEST['sqlsrv_user']) : '');
 		$GLOBALS['node_cfg'][$name]['sqlsrv_passwd'] = $_REQUEST['sqlsrv_passwd'];
-		$GLOBALS['node_cfg'][$name]['sqlsrv_port'] = $_REQUEST['sqlsrv_port'] ? trim($_REQUEST['sqlsrv_port']) : '1433';
+		$GLOBALS['node_cfg'][$name]['sqlsrv_port'] = $_REQUEST['sqlsrv_port'] ? trim((isset($_REQUEST['sqlsrv_port']) && is_scalar($_REQUEST['sqlsrv_port'])) ? strval($_REQUEST['sqlsrv_port']) : '') : '1433';
 		$result = apicall('utils', 'writeConfig', array($GLOBALS['node_cfg'], 'name', 'node', $GLOBALS['safe_dir']));
 
 		if (!$result) {
