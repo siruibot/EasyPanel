@@ -104,6 +104,16 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- 节点编辑页枚举视图目录时 `$view_dir` 未初始化、`opendir()` 失败后仍 `readdir(false)`，
+  且兜底条件写成 `count(...) < 0`（永远不成立）：目录不存在/不可读时 PHP 8 直接
+  `TypeError`/`count(null)` 500。现预置空数组、`opendir` 失败回退、空目录补 `default`，
+  `php_get_version()` 返回非数组时同步兜底。
+- MIME 列表与删除 DNS 服务器前的辅节点查询直接 `count(daocall(...))`：DAO 失败返回
+  `false` 时 PHP 8 `count(false)` 抛 `TypeError`，页面/接口 500。现统一判 `is_array`
+  后降级为空数组。
+- 面板初始化生成的 `config.php` 直接拼接 kangle 握手返回的 `kangle_home`：
+  该值含单引号或反斜杠时可闭合单引号字符串，向 `config.php` 注入任意 PHP 代码。
+  现按单引号 PHP 字符串规则转义（反斜杠先转义），非标量按空串处理。
 - WHM 代理转发未校验请求键名与值类型：`proxy_call()` 把 `$_REQUEST` 逐项塞进
   `WhmCall::addParam()`，参数名不编码就拼进发往 kangle 的表单体（键名经 `%26`
   解码后可注入 `x&whm_call=...` 额外参数），而数组值（`files[]` / `fields[]` /

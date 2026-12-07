@@ -239,7 +239,12 @@ class SessionControl extends Control
 			$str .= '$GLOBALS[\'safe_dir\'] = ';
 
 			if ($kangle_home) {
-				$str .= '\'' . $kangle_home . 'etc/\'';
+				/* kangle_home 来自远端 kangle 的握手响应，会拼进单引号 PHP 字符串：
+				 * 含 `'` 或 `\` 时会闭合字符串并注入任意 PHP 代码到 config.php。
+				 * 先做单引号字符串转义（反斜杠必须先处理）；非标量按空串处理。 */
+				$kangle_home = is_scalar($kangle_home) ? strval($kangle_home) : '';
+				$kangle_home_php = str_replace(array('\\', "'"), array('\\\\', "\\'"), $kangle_home);
+				$str .= '\'' . $kangle_home_php . 'etc/\'';
 			}
 			else {
 				$str .= 'dirname(__FILE__).\'/../../etc/\'';

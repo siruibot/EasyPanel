@@ -225,6 +225,10 @@ done
 # ── 登录节流目录不可被 /tmp 预置，验证码严格比较 ──────
 has data/kangle/nodewww/webftp/framework/login_guard.php 'owner !== $uid' && ok "登录节流目录校验属主" || bad "登录节流目录可能被预置"
 has data/kangle/nodewww/webftp/admin/control/session.ctl.php 'img_input !== $img_expected' && ok "管理端验证码严格比较" || bad "管理端验证码仍用宽松比较"
+# 初始化 config.php 时 kangle_home 来自远端握手响应，必须转义才能拼进单引号 PHP 字符串
+grep -Fq '$kangle_home_php = str_replace(' "$ROOT/data/kangle/nodewww/webftp/admin/control/session.ctl.php" \
+  && grep -Fq 'is_scalar($kangle_home)' "$ROOT/data/kangle/nodewww/webftp/admin/control/session.ctl.php" \
+  && ok "config.php 写入转义 kangle_home" || bad "kangle_home 未转义可注入 config.php"
 has data/kangle/nodewww/webftp/vhost/control/session.ctl.php 'img_input !== $img_expected' && ok "用户端验证码严格比较" || bad "用户端验证码仍用宽松比较"
 grep -Fq "unset(\$_SESSION['admin_img_number'])" "$ROOT/data/kangle/nodewww/webftp/admin/control/session.ctl.php" && ok "管理端验证码一次性使用" || bad "管理端验证码可重放"
 grep -Fq "unset(\$_SESSION['vhost_img_number'])" "$ROOT/data/kangle/nodewww/webftp/vhost/control/session.ctl.php" && ok "用户端验证码一次性使用" || bad "用户端验证码可重放"
@@ -2248,6 +2252,21 @@ grep -Fq '产品下拉框整页 500' "$ROOT/data/kangle/nodewww/webftp/framework
 grep -Fq '联动下拉直接 500' "$ROOT/data/kangle/nodewww/webftp/admin/control/slave.ctl.php" \
   && ok "辅节点列表查询失败不再 count(false) 崩溃" \
   || bad "slaveGetAll 仍直接 count(daocall 结果)"
+
+grep -Fq "DAO 失败返回 false，count(false) 在 PHP 8 抛 TypeError，MIME 页 500" \
+  "$ROOT/data/kangle/nodewww/webftp/vhost/control/mime.ctl.php" \
+  && ok "MIME 列表查询失败不再 count(false) 崩溃" \
+  || bad "mimeFrom 仍直接 count(daocall 结果)"
+grep -Fq 'DAO 失败返回 false，count(false) 在 PHP 8 抛 TypeError。' \
+  "$ROOT/data/kangle/nodewww/webftp/framework/api/server.api.php" \
+  && ok "删除 DNS 服务器前辅节点查询有数组兜底" \
+  || bad "serverDel 仍直接 count(daocall 结果)"
+# 视图目录不可读/为空时：opendir(false) 与未定义变量 count 都会在 PHP 8 致命
+grep -Fq '$view_dir = array();' "$ROOT/data/kangle/nodewww/webftp/admin/control/nodes.ctl.php" \
+  && grep -Fq 'if ($op !== false) {' "$ROOT/data/kangle/nodewww/webftp/admin/control/nodes.ctl.php" \
+  && grep -Fq 'if (count($view_dir) === 0) {' "$ROOT/data/kangle/nodewww/webftp/admin/control/nodes.ctl.php" \
+  && ok "视图目录枚举对 opendir/空目录有兜底" \
+  || bad "节点编辑页视图目录枚举可能 count(未定义)/readdir(false)"
 
 grep -Fq '反而关闭了跳转' "$ROOT/data/kangle/nodewww/webftp/vhost/control/ssl.ctl.php" \
   && grep -Fq '$result = true;' "$ROOT/data/kangle/nodewww/webftp/vhost/control/ssl.ctl.php" \
