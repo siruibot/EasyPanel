@@ -27,6 +27,10 @@
 - `api/index.php` 的 `whm_return()` / `$whm_call` 改为 `isset + is_scalar` 读取，数组或
   缺失参数不再产生 PHP 8 告警；`migrate.api.php` 清理 `zipVh()` 的不可达语句与空方法，
   并给 `vh` 参数补 `path_is_safe_subpath()` 校验（拼接临时目录后 `unlink`）。
+- 请求层读取收敛：`framework/runtime.php` 新增 `ep_request_str($key, $default, $src, $trim)`，
+  统一处理「缺失 / 数组 / 对象」入参，口令等机密字段可关闭 trim；`nodes.ctl.php` 的
+  20 余处 `isset + is_scalar + trim(strval())` 与 `notify.ctl.php::param()` 全部改为调用
+  该函数，删除重复三元表达式，未定义索引与数组 TypeError 告警一并消除。
 
 ### Fixed
 - 站点端路径穿越：`vhost/control/domain.ctl.php` 的 `del()` 把原始 `domain` 参数拼进

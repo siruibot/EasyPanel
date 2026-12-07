@@ -71,6 +71,16 @@ has data/kangle/nodewww/webftp/framework/runtime.php '非法模块名' && ok "lo
 has data/kangle/nodewww/webftp/framework/runtime.php 'is_file($model_file)' && ok "load_mod 只 include 存在的文件" || bad "load_mod 文件校验缺失"
 has data/kangle/nodewww/webftp/framework/runtime.php 'ep_session_dir' && ok "会话目录有兜底创建" || bad "会话目录无兜底"
 has data/kangle/nodewww/webftp/framework/runtime.php 'chmod($file, 0600)' && ok "错误日志仅属主可读" || bad "错误日志权限未收紧"
+# ── 请求参数读取收敛 ───────────────────────────────────
+has data/kangle/nodewww/webftp/framework/runtime.php 'function ep_request_str' \
+  && ok "提供统一请求参数读取函数" || bad "缺少 ep_request_str"
+if grep -q 'is_scalar(\$_REQUEST\[' "$ROOT/data/kangle/nodewww/webftp/admin/control/nodes.ctl.php"; then
+  bad "nodes 控制器仍有重复 is_scalar 读取"
+else
+  ok "nodes 控制器统一使用 ep_request_str"
+fi
+has data/kangle/nodewww/webftp/admin/control/notify.ctl.php 'ep_request_str($key, $default, null, false)' \
+  && ok "notify 参数读取委托统一函数" || bad "notify 仍重复实现参数读取"
 # ── 调度 / 模板框架加固 ────────────────────────────────
 has data/kangle/nodewww/webftp/framework/dispatch.php "is_callable(array(\$inst" \
   && ok "动作派发只允许公开方法" || bad "动作派发仍可命中私有方法"
@@ -2323,7 +2333,7 @@ grep -Fq "htmlspecialchars(\$node, ENT_QUOTES | ENT_XML1" "$ROOT/data/kangle/nod
   && ok "模板列表 XML 对 node/模板名做 XML 转义" \
   || bad "模板列表 XML 可被请求参数注入"
 
-grep -Fq '含 CR/LF 的值可注入响应头' "$ROOT/data/kangle/nodewww/webftp/admin/control/nodes.ctl.php" \
+grep -Fq "preg_replace('/[\x00-\x1F\x7F]/', '', ep_request_str('name'))" "$ROOT/data/kangle/nodewww/webftp/admin/control/nodes.ctl.php" \
   && ok "nodes edit 的 name 拒绝数组并剔除控制字符" \
   || bad "nodes edit name 存在数组 TypeError 与头注入"
 

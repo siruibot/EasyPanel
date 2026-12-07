@@ -82,8 +82,8 @@ class NotifyControl extends Control
 		}
 
 		if (empty($channel)) {
-			$defType = (isset($_REQUEST['type']) && in_array($_REQUEST['type'], $this->types, true))
-				? strval($_REQUEST['type']) : 'webhook';
+			$defType = $this->param('type');
+			$defType = in_array($defType, $this->types, true) ? $defType : 'webhook';
 			$channel = $this->blankChannel($defType);
 		}
 
@@ -305,7 +305,7 @@ class NotifyControl extends Control
 
 	private function param($key, $default = '')
 	{
-		return isset($_REQUEST[$key]) && is_scalar($_REQUEST[$key]) ? strval($_REQUEST[$key]) : $default;
+		return ep_request_str($key, $default, null, false);
 	}
 
 	/**

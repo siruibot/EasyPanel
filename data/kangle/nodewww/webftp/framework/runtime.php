@@ -176,6 +176,39 @@ function ep_normalize_docroot($root)
 	return $root;
 }
 
+/**
+ * 统一读取请求参数为字符串（请求层收敛）
+ *
+ * 为什么需要：控制器里大量重复 `isset($_REQUEST['x']) && is_scalar(...) ? trim(strval(...)) : ''`
+ * 的三元表达式，写法冗长且极易漏掉 is_scalar —— PHP 8 下数组参数进入 trim()/strval()
+ * 会抛 TypeError 直接 500。集中到这里后，调用点只表达「取哪个键、缺省值是什么」。
+ *
+ * 安全边界说明：本函数只做「类型与缺省值归一」，**不做 HTML/SQL/shell 转义**。
+ * 需要回显到模板、拼进路径、写入响应头或命令的调用方，仍需分别使用
+ * ep_strip_html_chars() / path_is_safe_subpath() / escapeshellarg() 等收紧。
+ * 口令、签名等机密字段传 $trim = false，避免空格被悄悄改写导致校验失败。
+ *
+ * @param string     $key     参数名
+ * @param string     $default 缺失或非标量（数组/对象）时返回的默认值
+ * @param array|null $src     来源数组，默认 $_REQUEST；也可显式传 $_GET / $_POST
+ * @param bool       $trim    是否去掉首尾空白，默认 true
+ * @return string
+ */
+function ep_request_str($key, $default = '', $src = null, $trim = true)
+{
+	if ($src === null) {
+		$src = isset($_REQUEST) ? $_REQUEST : array();
+	}
+
+	if (!is_array($src) || !isset($src[$key]) || !is_scalar($src[$key])) {
+		return $default;
+	}
+
+	$value = strval($src[$key]);
+
+	return $trim ? trim($value) : $value;
+}
+
 function filterParam($param, $type = 'param')
 {
 	if ($param === null || is_array($param) || is_object($param)) {

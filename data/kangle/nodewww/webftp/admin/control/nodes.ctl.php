@@ -16,8 +16,8 @@ class NodesControl extends Control
 	{
 		$this->require_post();
 		$json['code'] = 400;
-		$domain = $_REQUEST['domain'] ? $_REQUEST['domain'] : null;
-		$domainkey = $_REQUEST['domainkey'] ? $_REQUEST['domainkey'] : null;
+		$domain = ep_request_str('domain');
+		$domainkey = ep_request_str('domainkey', '', null, false);
 
 		if (apicall('record', 'test', array($domain, $domainkey))) {
 			$json['code'] = 200;
@@ -70,8 +70,8 @@ class NodesControl extends Control
 	 */
 	public function ajaxCheckNode()
 	{
-		// trim() 参数加 is_scalar 守卫：PHP 8 下 $_* 可能为数组，trim(array) 抛 TypeError，未定义或数组时降级为空串。
-		$node = isset($_REQUEST['node']) ? trim((isset($_REQUEST['node']) && is_scalar($_REQUEST['node'])) ? strval($_REQUEST['node']) : '') : '';
+		// 统一走 ep_request_str：未定义或数组参数都安全降级为空串，避免 PHP 8 TypeError。
+		$node = ep_request_str('node');
 
 		// 缺少 node 参数时返回 JSON 错误，避免裸 500
 		if ($node === '') {
@@ -111,7 +111,7 @@ class NodesControl extends Control
 	 */
 	public function editForm()
 	{
-		$name = isset($_REQUEST['name']) ? trim((isset($_REQUEST['name']) && is_scalar($_REQUEST['name'])) ? strval($_REQUEST['name']) : '') : '';
+		$name = ep_request_str('name');
 		$node = (isset($GLOBALS['node_cfg'][$name]) && is_array($GLOBALS['node_cfg'][$name])) ? $GLOBALS['node_cfg'][$name] : array();
 
 		// 未提供有效节点名称时，给出友好提示并渲染默认表单，避免裸 500
@@ -122,7 +122,7 @@ class NodesControl extends Control
 			$this->assign('msg', '没有这个节点,请重开浏览器再试');
 		}
 
-		switch ($_REQUEST['e']) {
+		switch (ep_request_str('e')) {
 		case 'dev':
 			$this->assign('msg', '磁盘不能为空');
 			break;
@@ -139,7 +139,7 @@ class NodesControl extends Control
 			break;
 		}
 
-		if ($_REQUEST['success'] == 1) {
+		if (ep_request_str('success') === '1') {
 			$this->assign('msg', '更新成功,需要重新初始化服务器,<a href=?c=nodes&a=initForm&name=localhost><b class=red>点击进入</b></a>');
 		}
 
@@ -204,7 +204,7 @@ class NodesControl extends Control
 	 */
 	public function initForm()
 	{
-		$this->_tpl->assign('name', ep_strip_html_chars(isset($_REQUEST['name']) ? $_REQUEST['name'] : ''));
+		$this->_tpl->assign('name', ep_strip_html_chars(ep_request_str('name')));
 		$dev = $GLOBALS['node_cfg']['localhost']['dev'];
 		$this->_tpl->assign('dev', $dev);
 		$this->_tpl->display('nodes/init.html');
@@ -216,17 +216,16 @@ class NodesControl extends Control
 	public function edit()
 	{
 		$this->require_post();
-		// name 会拼进多个 Location 头：数组参数在 PHP 8 下 trim 触发 TypeError，
-		// 含 CR/LF 的值可注入响应头；这里强制标量并剔除控制字符，空值直接回表单。
-		$name = (isset($_REQUEST['name']) && is_scalar($_REQUEST['name'])) ? trim(strval($_REQUEST['name'])) : '';
-		$name = preg_replace('/[\x00-\x1F\x7F]/', '', $name);
+		// name 会拼进多个 Location 头：ep_request_str 已处理数组/缺失，
+		// 这里再剔除控制字符，防止 CR/LF 注入响应头；空值直接回表单。
+		$name = preg_replace('/[\x00-\x1F\x7F]/', '', ep_request_str('name'));
 
 		if ($name === '') {
 			header('Location:?c=nodes&a=editForm&e=name');
 			exit();
 		}
 
-		if (!isset($_REQUEST['dev']) || !$_REQUEST['dev']) {
+		if (ep_request_str('dev') === '') {
 			header('Location:?c=nodes&a=editForm&e=dev&name=' . $name);
 			exit();
 		}
@@ -234,26 +233,27 @@ class NodesControl extends Control
 		// 逐项检查写入结果：原实现忽略所有 daocall 返回值，数据库异常时仍跳转
 		// 「更新成功」，实际设置仍是旧值。
 		$settings = array(
-			'logs_day' => intval($_REQUEST['logs_day']),
-			'view_dir' => trim((isset($_REQUEST['view_dir']) && is_scalar($_REQUEST['view_dir'])) ? strval($_REQUEST['view_dir']) : ''),
-			'domain_note' => $_REQUEST['domain_note'],
-			'footer' => $_REQUEST['footer'],
-			'ftp_port' => trim((isset($_REQUEST['ftp_port']) && is_scalar($_REQUEST['ftp_port'])) ? strval($_REQUEST['ftp_port']) : ''),
-			'ftp_pasv_port' => trim((isset($_REQUEST['ftp_pasv_port']) && is_scalar($_REQUEST['ftp_pasv_port'])) ? strval($_REQUEST['ftp_pasv_port']) : ''),
-			'no_del_data' => intval($_REQUEST['no_del_data']),
-			'webalizer' => $_REQUEST['webalizer'],
-			'vhost_domain' => trim((isset($_REQUEST['vhost_domain']) && is_scalar($_REQUEST['vhost_domain'])) ? strval($_REQUEST['vhost_domain']) : ''),
-			'dnsdundomain' => $_REQUEST['dnsdundomain'],
-			'dnsdundomainkey' => $_REQUEST['dnsdundomainkey'],
-			'cname_host' => $_REQUEST['cname_host'],
-			'domain_bind' => $_REQUEST['domain_bind'],
-			'default_version' => $_REQUEST['default_version'],
-			'phpcli_version' => $_REQUEST['phpcli_version'],
-			'file_encoding' => $_REQUEST['file_encoding'],
+			'logs_day' => intval(ep_request_str('logs_day')),
+			'view_dir' => ep_request_str('view_dir'),
+			'domain_note' => ep_request_str('domain_note', '', null, false),
+			'footer' => ep_request_str('footer', '', null, false),
+			'ftp_port' => ep_request_str('ftp_port'),
+			'ftp_pasv_port' => ep_request_str('ftp_pasv_port'),
+			'no_del_data' => intval(ep_request_str('no_del_data')),
+			'webalizer' => ep_request_str('webalizer', '', null, false),
+			'vhost_domain' => ep_request_str('vhost_domain'),
+			'dnsdundomain' => ep_request_str('dnsdundomain', '', null, false),
+			'dnsdundomainkey' => ep_request_str('dnsdundomainkey', '', null, false),
+			'cname_host' => ep_request_str('cname_host', '', null, false),
+			'domain_bind' => ep_request_str('domain_bind', '', null, false),
+			'default_version' => ep_request_str('default_version', '', null, false),
+			'phpcli_version' => ep_request_str('phpcli_version', '', null, false),
+			'file_encoding' => ep_request_str('file_encoding', '', null, false),
 		);
 
-		if ($_REQUEST['skey']) {
-			$settings['skey'] = trim((isset($_REQUEST['skey']) && is_scalar($_REQUEST['skey'])) ? strval($_REQUEST['skey']) : '');
+		$skey = ep_request_str('skey', '', null, false);
+		if ($skey !== '') {
+			$settings['skey'] = $skey;
 		}
 
 		foreach ($settings as $setting_name => $setting_value) {
@@ -265,30 +265,33 @@ class NodesControl extends Control
 		}
 
 		// 原实现忽略切换结果：/usr/bin 只读时软链未建立，界面仍提示更新成功。
-		if (!modcall('php', 'php_set_cli_version', array($_REQUEST['phpcli_version']))) {
+		if (!modcall('php', 'php_set_cli_version', array($settings['phpcli_version']))) {
 			$GLOBALS['last_error'] = '：PHP CLI 版本切换失败（/usr/bin 不可写或 php74 缺失）';
 			header('Location:?c=nodes&a=editForm&e=flushconfig&name=' . $name);
 			exit();
 		}
 
 		if (daocall('setting', 'get', array('kangle_type')) == 'enterprise') {
-			if (!daocall('setting', 'add', array('title', $_REQUEST['title']))) {
+			if (!daocall('setting', 'add', array('title', ep_request_str('title', '', null, false)))) {
 				$GLOBALS['last_error'] = '：title 保存失败';
 				header('Location:?c=nodes&a=editForm&e=flushconfig&name=' . $name);
 				exit();
 			}
 		}
 
-		$GLOBALS['node_cfg'][$name]['db_user'] = trim((isset($_REQUEST['db_user']) && is_scalar($_REQUEST['db_user'])) ? strval($_REQUEST['db_user']) : '');
-		$GLOBALS['node_cfg'][$name]['dev'] = trim((isset($_REQUEST['dev']) && is_scalar($_REQUEST['dev'])) ? strval($_REQUEST['dev']) : '');
-		$GLOBALS['node_cfg'][$name]['ep_port'] = $_REQUEST['ep_port'] ? trim((isset($_REQUEST['ep_port']) && is_scalar($_REQUEST['ep_port'])) ? strval($_REQUEST['ep_port']) : '') : '3312';
-		$GLOBALS['node_cfg'][$name]['port'] = $_REQUEST['port'] ? trim((isset($_REQUEST['port']) && is_scalar($_REQUEST['port'])) ? strval($_REQUEST['port']) : '') : '3311';
-		$GLOBALS['node_cfg'][$name]['db_port'] = $_REQUEST['db_port'] ? trim((isset($_REQUEST['db_port']) && is_scalar($_REQUEST['db_port'])) ? strval($_REQUEST['db_port']) : '') : '3306';
-		$GLOBALS['node_cfg'][$name]['db_host'] = $_REQUEST['db_host'] ? trim((isset($_REQUEST['db_host']) && is_scalar($_REQUEST['db_host'])) ? strval($_REQUEST['db_host']) : '') : 'localhost';
-		$db_result = apicall('utils', 'fixPriv', array($_REQUEST['db_host'], trim((isset($_REQUEST['db_user']) && is_scalar($_REQUEST['db_user'])) ? strval($_REQUEST['db_user']) : ''), $GLOBALS['node_cfg'][$name]['db_passwd'], $_REQUEST['db_passwd']));
+		$db_host = ep_request_str('db_host');
+		$db_user = ep_request_str('db_user');
+		$db_passwd = ep_request_str('db_passwd', '', null, false);
+		$GLOBALS['node_cfg'][$name]['db_user'] = $db_user;
+		$GLOBALS['node_cfg'][$name]['dev'] = ep_request_str('dev');
+		$GLOBALS['node_cfg'][$name]['ep_port'] = ep_request_str('ep_port') ?: '3312';
+		$GLOBALS['node_cfg'][$name]['port'] = ep_request_str('port') ?: '3311';
+		$GLOBALS['node_cfg'][$name]['db_port'] = ep_request_str('db_port') ?: '3306';
+		$GLOBALS['node_cfg'][$name]['db_host'] = $db_host ?: 'localhost';
+		$db_result = apicall('utils', 'fixPriv', array($db_host, $db_user, $GLOBALS['node_cfg'][$name]['db_passwd'], $db_passwd));
 
 		if ($db_result) {
-			$GLOBALS['node_cfg'][$name]['db_passwd'] = $_REQUEST['db_passwd'];
+			$GLOBALS['node_cfg'][$name]['db_passwd'] = $db_passwd;
 		}
 		else {
 			// 填了数据库账号却连不上：口令并未变更，继续写配置并跳转「更新成功」
@@ -297,13 +300,13 @@ class NodesControl extends Control
 			exit();
 		}
 
-		if ($_REQUEST['db_user'] && $_REQUEST['db_passwd'] && $_REQUEST['del_test_database']) {
+		if ($db_user !== '' && $db_passwd !== '' && ep_request_str('del_test_database') !== '') {
 			apicall('nodes', 'delMysqlTestDatabase', array('localhost'));
 		}
 
-		$GLOBALS['node_cfg'][$name]['sqlsrv_user'] = trim((isset($_REQUEST['sqlsrv_user']) && is_scalar($_REQUEST['sqlsrv_user'])) ? strval($_REQUEST['sqlsrv_user']) : '');
-		$GLOBALS['node_cfg'][$name]['sqlsrv_passwd'] = $_REQUEST['sqlsrv_passwd'];
-		$GLOBALS['node_cfg'][$name]['sqlsrv_port'] = $_REQUEST['sqlsrv_port'] ? trim((isset($_REQUEST['sqlsrv_port']) && is_scalar($_REQUEST['sqlsrv_port'])) ? strval($_REQUEST['sqlsrv_port']) : '') : '1433';
+		$GLOBALS['node_cfg'][$name]['sqlsrv_user'] = ep_request_str('sqlsrv_user');
+		$GLOBALS['node_cfg'][$name]['sqlsrv_passwd'] = ep_request_str('sqlsrv_passwd', '', null, false);
+		$GLOBALS['node_cfg'][$name]['sqlsrv_port'] = ep_request_str('sqlsrv_port') ?: '1433';
 		$result = apicall('utils', 'writeConfig', array($GLOBALS['node_cfg'], 'name', 'node', $GLOBALS['safe_dir']));
 
 		if (!$result) {
@@ -360,7 +363,7 @@ class NodesControl extends Control
 			exit();
 		}
 
-		if ($_SESSION['setup_wizard'] == 1) {
+		if (isset($_SESSION['setup_wizard']) && $_SESSION['setup_wizard'] == 1) {
 			return $this->initForm();
 		}
 
@@ -375,12 +378,17 @@ class NodesControl extends Control
 	public function init()
 	{
 		$this->require_post();
-		if (apicall('nodes', 'init', array($_REQUEST['name'], $_REQUEST['config_flag'], $_REQUEST['init_flag'], $_REQUEST['reboot_flag']))) {
-			if ($_REQUEST['reboot_flag'] == 1) {
-				$msg = '<script>(function(){var f=new FormData();f.append("name","' . htmlspecialchars(isset($_REQUEST['name']) && is_scalar($_REQUEST['name']) ? strval($_REQUEST['name']) : '', ENT_QUOTES, 'UTF-8') . '");f.append("_csrf","' . htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8') . '");fetch("?c=nodes&a=reboot",{method:"POST",body:f,credentials:"same-origin"}).catch(function(){});})();</script>';
+		$name = ep_request_str('name');
+		$config_flag = ep_request_str('config_flag');
+		$init_flag = ep_request_str('init_flag');
+		$reboot_flag = ep_request_str('reboot_flag');
+
+		if (apicall('nodes', 'init', array($name, $config_flag, $init_flag, $reboot_flag))) {
+			if ($reboot_flag === '1') {
+				$msg = '<script>(function(){var f=new FormData();f.append("name","' . htmlspecialchars($name, ENT_QUOTES, 'UTF-8') . '");f.append("_csrf","' . htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8') . '");fetch("?c=nodes&a=reboot",{method:"POST",body:f,credentials:"same-origin"}).catch(function(){});})();</script>';
 			}
 
-			if ($_SESSION['setup_wizard'] == 1) {
+			if (isset($_SESSION['setup_wizard']) && $_SESSION['setup_wizard'] == 1) {
 				$_SESSION['setup_wizard'] = 0;
 				$this->assign('msg', '设置成功，<a href="?c=product&a=sellForm&product=vhost">点这里现在可以增加网站了</a>.' . $msg);
 			}
@@ -401,7 +409,7 @@ class NodesControl extends Control
 	public function reboot()
 	{
 		$this->require_post();
-		apicall('nodes', 'reboot', array($_REQUEST['name']));
+		apicall('nodes', 'reboot', array(ep_request_str('name')));
 		header('Cache-Control: no-cache');
 		exit();
 	}
