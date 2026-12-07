@@ -86,6 +86,13 @@ class InstallAPI extends API
 	public function getInstallVersion()
 	{
 		$line = @file($GLOBALS['lock_file']);
+
+		/* 首次安装时 install.lock 尚不存在，file() 返回 false；直接取 $line[0]
+		 * 会触发未定义下标，再 trim(null) 在 PHP 8.1+ 产生弃用提示。 */
+		if (!is_array($line) || !isset($line[0])) {
+			return '';
+		}
+
 		return trim($line[0]);
 	}
 }

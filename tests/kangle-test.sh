@@ -245,6 +245,9 @@ fi
 # 备份递归不得跟随软链：站点用户可借此让 root 备份遍历整个文件系统
 has data/kangle/nodewww/webftp/framework/api/backup.api.php 'skip symlink ' \
   && ok "备份跳过站点目录中的软链" || bad "备份递归未防软链逃逸"
+# 站点备份的清单是相对 doc_root 的，7z 必须在站点根下执行
+grep -Fq "chdir to ' . \$fdir" "$ROOT/data/kangle/nodewww/webftp/framework/api/backup.api.php" \
+  && ok "站点备份校验 chdir 结果" || bad "站点备份忽略 chdir 失败（会打包错目录）"
 # 下载：打开/定位文件必须先于发送 Content-Length；流式读取按实际字节计数
 grep -Fq '$sent += strlen($buf);' "$ROOT/data/kangle/nodewww/webftp/framework/api/filemanager.api.php" \
   && ok "下载流按实际读取字节计数" || bad "下载流按请求长度计数（截断后长度不符）"
@@ -2170,6 +2173,17 @@ grep -Fq 'CDN 访问配置写入不完整' "$ROOT/data/kangle/nodewww/webftp/api
 grep -Fq '执行状态写入数据库失败' "$ROOT/data/kangle/nodewww/webftp/framework/api/admincron.api.php" \
   && ok "计划任务执行状态写回失败会在任务日志留痕" \
   || bad "admincron run() 仍忽略 updateById 结果"
+
+# 任务日志轮转必须与追加处于同一临界区，否则并发追加的行会被截断重写丢掉
+grep -Fq "fopen(\$file, 'c+b')" "$ROOT/data/kangle/nodewww/webftp/framework/api/admincron.api.php" \
+  && grep -Fq 'ftruncate($fp, 0)' "$ROOT/data/kangle/nodewww/webftp/framework/api/admincron.api.php" \
+  && ok "任务日志追加与轮转在同一把锁内" \
+  || bad "任务日志轮转存在并发丢行"
+grep -Fq 'flock($fp, LOCK_SH)' "$ROOT/data/kangle/nodewww/webftp/framework/api/admincron.api.php" \
+  && ok "读取任务日志与轮转互斥" || bad "读取任务日志可能读到截断内容"
+# 首次安装 install.lock 不存在时不能对 file() 的结果直接取下标
+grep -Fq 'isset($line[0])' "$ROOT/data/kangle/nodewww/webftp/framework/api/install.api.php" \
+  && ok "安装版本读取兼容文件缺失" || bad "install.lock 缺失时读取未定义下标"
 
 grep -Fq 'getDomain 在无记录或查询失败时返回 false / null' "$ROOT/data/kangle/nodewww/webftp/vhost/control/cacheclean.ctl.php" \
   && ok "缓存清理域名列表为空时不再对 false 做 foreach" \

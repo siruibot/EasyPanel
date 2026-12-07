@@ -355,7 +355,6 @@ class AdmincronAPI extends API
 			return '';
 		}
 
-		$size = @filesize($file);
 		$max = 8192;
 		$fp = @fopen($file, 'rb');
 
@@ -363,11 +362,18 @@ class AdmincronAPI extends API
 			return '';
 		}
 
+		/* 与 appendLog() 的写锁互斥：轮转是「截断再写末尾」，不加锁可能读到
+		 * 截断后尚未重写的空/半截内容。持有共享锁后再取大小，避免 stat 与
+		 * 读取之间文件被轮转而 fseek 到负偏移。 */
+		flock($fp, LOCK_SH);
+		$size = @filesize($file);
+
 		if ($size > $max) {
 			fseek($fp, 0 - $max, SEEK_END);
 		}
 
 		$log = fread($fp, $max);
+		flock($fp, LOCK_UN);
 		fclose($fp);
 		$log = preg_replace('/^[\x80-\xBF]+/', '', $log);
 
@@ -386,7 +392,19 @@ class AdmincronAPI extends API
 			return '';
 		}
 
-		return (string) @file_get_contents($file);
+		$fp = @fopen($file, 'rb');
+
+		if (!$fp) {
+			return '';
+		}
+
+		// 同 getLog()：共享锁避免与 appendLog() 的轮转截断交错
+		flock($fp, LOCK_SH);
+		$log = stream_get_contents($fp);
+		flock($fp, LOCK_UN);
+		fclose($fp);
+
+		return $log === false ? '' : $log;
 	}
 
 	public function clearLog($id)
@@ -807,23 +825,35 @@ class AdmincronAPI extends API
 
 	private function appendLog($file, $text)
 	{
-		@file_put_contents($file, $text, FILE_APPEND | LOCK_EX);
-		clearstatcache();
-		$size = @filesize($file);
-
-		if ($size === false || $size <= self::LOG_MAX_SIZE) {
-			return;
-		}
-
-		$fp = @fopen($file, 'rb');
+		/* 追加与轮转必须在同一个 flock 临界区内完成。
+		 * 原实现用 file_put_contents(APPEND) 追加、再单独读末尾、再
+		 * file_put_contents 截断重写：两次加锁之间若有另一个进程（手动运行与
+		 * cron 可能并发）追加了一行，截断重写会把它直接丢掉。 */
+		$fp = @fopen($file, 'c+b');
 
 		if (!$fp) {
 			return;
 		}
 
-		fseek($fp, 0 - self::LOG_KEEP_SIZE, SEEK_END);
-		$tail = fread($fp, self::LOG_KEEP_SIZE);
-		fclose($fp);
+		if (!flock($fp, LOCK_EX)) {
+			fclose($fp);
+			return;
+		}
+
+		fseek($fp, 0, SEEK_END);
+		$written = @fwrite($fp, $text);
+		$size = ftell($fp);
+
+		// 未超限或本次写入失败（磁盘满）时保持原样，不能截断已有日志
+		if ($written === false || $size === false || $size <= self::LOG_MAX_SIZE) {
+			fflush($fp);
+			flock($fp, LOCK_UN);
+			fclose($fp);
+			return;
+		}
+
+		fseek($fp, $size - self::LOG_KEEP_SIZE, SEEK_SET);
+		$tail = stream_get_contents($fp);
 		$tail = preg_replace('/^[\x80-\xBF]+/', '', $tail);
 		$pos = strpos($tail, "\n");
 
@@ -831,7 +861,13 @@ class AdmincronAPI extends API
 			$tail = substr($tail, $pos + 1);
 		}
 
-		@file_put_contents($file, $tail, LOCK_EX);
+		if (@ftruncate($fp, 0) && fseek($fp, 0, SEEK_SET) === 0) {
+			@fwrite($fp, $tail);
+		}
+
+		fflush($fp);
+		flock($fp, LOCK_UN);
+		fclose($fp);
 	}
 
 	private function tailText($text, $max)

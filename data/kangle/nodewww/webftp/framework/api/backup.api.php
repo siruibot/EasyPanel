@@ -411,7 +411,16 @@ class BackupAPI extends API
 		}
 
 		$filename = $this->getFilename($vh['name'] . '.nb');
-		chdir($fdir);
+
+		/* 清单里的路径是相对 doc_root 的，7z 必须在站点根下执行。chdir 失败
+		 * 时原实现继续用上一个工作目录（甚至是 /），备份会打包错文件或直接
+		 * 失败；这里直接中止并清掉刚写的清单。 */
+		if (!@chdir($fdir)) {
+			$this->showMsg('chdir to ' . $fdir . " failed\n");
+			@unlink($txt);
+			@unlink($nbtxt);
+			return false;
+		}
 		/* T05-M6：vhost 名参与拼命令，转义后作为单个 7z 参数，防止命令注入。
 		 * T-BRI：命令内用转义串，返回值改为未转义的真实路径 —— 此前返回
 		 * escapeshellarg() 结果，带引号的路径让分卷探测 file_exists() 永远
