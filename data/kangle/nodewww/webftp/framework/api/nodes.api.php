@@ -35,10 +35,15 @@ class NodesAPI extends API
 
 	public function getInfo($node)
 	{
-		$node_cfg = $GLOBALS['node_cfg'][$node];
+		// $GLOBALS['node_cfg'] 未定义（尚未安装 / node.cfg.php 缺失）时直接取下标会报
+		// "Undefined global variable" + "Trying to access array offset on null"。
+		$node_cfg = isset($GLOBALS['node_cfg'][$node]) && is_array($GLOBALS['node_cfg'][$node]) ? $GLOBALS['node_cfg'][$node] : null;
 
 		if (!is_array($node_cfg)) {
-			return trigger_error('没有节点' . $node . '的配置文件，请更新配置文件');
+			trigger_error('没有节点' . $node . '的配置文件，请更新配置文件');
+			// trigger_error() 返回 bool true，旧实现让调用方把 true 当节点数组使用
+			// （$info['host'] 告警 / if (!$node) 失效）。缺失配置必须回 false。
+			return false;
 		}
 
 		return $node_cfg;
@@ -193,10 +198,12 @@ class NodesAPI extends API
 
 	public function makeDbProduct($node, $db_type = 'mysql')
 	{
-		$node_cfg = $GLOBALS['node_cfg'][$node];
+		$node_cfg = isset($GLOBALS['node_cfg'][$node]) && is_array($GLOBALS['node_cfg'][$node]) ? $GLOBALS['node_cfg'][$node] : null;
 
 		if (!is_array($node_cfg)) {
-			return trigger_error('没有节点' . $node . '的配置文件，请更新配置文件');
+			trigger_error('没有节点' . $node . '的配置文件，请更新配置文件');
+			// 返回 true 会被 delMysqlTestDatabase() 的 if (!$db) 放过，随后 ->delTestDatabase() 致命。
+			return false;
 		}
 
 		load_lib('pub:dbProduct');
@@ -219,10 +226,12 @@ class NodesAPI extends API
 
 	public function makeWhm($node = 'localhost')
 	{
-		$node_cfg = $GLOBALS['node_cfg'][$node];
+		$node_cfg = isset($GLOBALS['node_cfg'][$node]) && is_array($GLOBALS['node_cfg'][$node]) ? $GLOBALS['node_cfg'][$node] : null;
 
 		if (!is_array($node_cfg)) {
-			return trigger_error('没有节点' . $node . '的配置文件，请更新配置文件');
+			trigger_error('没有节点' . $node . '的配置文件，请更新配置文件');
+			// 全项目有 30+ 处 if (!$whm) 守卫，均假定缺失配置返回 false。
+			return false;
 		}
 
 		return $this->makeWhm2($node_cfg['host'], $node_cfg['port'], $node_cfg['user'], $node_cfg['passwd']);
@@ -230,13 +239,15 @@ class NodesAPI extends API
 
 	public function isWindows($node)
 	{
-		$node_cfg = $GLOBALS['node_cfg'][$node];
+		$node_cfg = isset($GLOBALS['node_cfg'][$node]) && is_array($GLOBALS['node_cfg'][$node]) ? $GLOBALS['node_cfg'][$node] : null;
 
 		if (!is_array($node_cfg)) {
-			return trigger_error('没有节点' . $node . '的配置文件，请更新配置文件');
+			trigger_error('没有节点' . $node . '的配置文件，请更新配置文件');
+			// 返回 true 会让缺失配置被误判成 Windows 节点，走错路径/用户列分支。
+			return false;
 		}
 
-		return $node_cfg['win'] == 1;
+		return isset($node_cfg['win']) && $node_cfg['win'] == 1;
 	}
 
 	public function reboot($node)
@@ -264,7 +275,7 @@ class NodesAPI extends API
 	 */
 	public function init($node, $config_flag, $init_flag, $reboot_flag)
 	{
-		$node_cfg = $GLOBALS['node_cfg'][$node];
+		$node_cfg = isset($GLOBALS['node_cfg'][$node]) && is_array($GLOBALS['node_cfg'][$node]) ? $GLOBALS['node_cfg'][$node] : array();
 		$whm = $this->makeWhm($node);
 
 		// 同 reboot()：节点配置缺失时 makeWhm() 返回 false，后续 ->call() 会致命。
@@ -501,9 +512,9 @@ class NodesAPI extends API
 			}
 		}
 
-		$node_cfg = $GLOBALS['node_cfg'][$node];
+		$node_cfg = isset($GLOBALS['node_cfg'][$node]) && is_array($GLOBALS['node_cfg'][$node]) ? $GLOBALS['node_cfg'][$node] : array();
 
-		if ($node_cfg['db_user'] != '') {
+		if (isset($node_cfg['db_user']) && $node_cfg['db_user'] != '') {
 			$db = $this->makeDbProduct($node, 'mysql');
 
 			if ($db) {
@@ -517,7 +528,7 @@ class NodesAPI extends API
 			$ret['db'] = 2;
 		}
 
-		if ($node_cfg['sqlsrv_user']) {
+		if (!empty($node_cfg['sqlsrv_user'])) {
 			$db = $this->makeDbProduct($node, 'sqlsrv');
 
 			if ($db) {
@@ -536,7 +547,7 @@ class NodesAPI extends API
 
 	public function checkNodes()
 	{
-		$node_cfgs = $GLOBALS['node_cfg'];
+		$node_cfgs = isset($GLOBALS['node_cfg']) && is_array($GLOBALS['node_cfg']) ? $GLOBALS['node_cfg'] : array();
 		$nodes = array();
 		$keys = array_keys($node_cfgs);
 		$i = 0;

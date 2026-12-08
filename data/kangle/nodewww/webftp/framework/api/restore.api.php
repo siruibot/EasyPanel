@@ -1155,7 +1155,10 @@ class RestoreAPI extends API
 	{
 		$result = apicall('shell', 'query', array($session, $vh));
 
-		if ($result === false) {
+		/* shell.query() 连接失败返回 false，XML 解析失败返回 null；只判 false
+		 * 会让 null 落到 $result->getCode()，PHP 8 抛「Call to a member function
+		 * getCode() on null」致命错误，整轮恢复中断。 */
+		if (!is_object($result)) {
 			return false;
 		}
 

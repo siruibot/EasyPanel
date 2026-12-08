@@ -3937,6 +3937,23 @@ if [ -n "$_missed_req" ]; then
 else
   ok "控制器无 strval(isset(\$_*)) 数组退化直读"
 fi
+# 节点配置缺失（node.cfg.php 尚未生成）时：makeWhm/makeDbProduct/isWindows/getInfo
+# 旧实现 `return trigger_error(...)`，而 trigger_error() 返回 bool true，导致全项目
+# 30+ 处 if (!$whm) 守卫失效，后续 ->call() / 下标访问在 PHP 8 致命。
+grep -Fq "isset(\$GLOBALS['node_cfg'][\$node]) && is_array(\$GLOBALS['node_cfg'][\$node]) ? \$GLOBALS['node_cfg'][\$node] : null" "$WEBROOT/framework/api/nodes.api.php" \
+  && ! grep -Fq "return trigger_error(" "$WEBROOT/framework/api/nodes.api.php" \
+  && ok "节点 API 缺配置返回 false（不再返回 trigger_error 的 true）" \
+  || bad "nodes.api 缺配置仍返回 true，绕过 if (!\$whm) 守卫"
+# checkNodes() 直接 $GLOBALS['node_cfg'] 再 array_keys()：未定义时 array_keys(null)
+# 在 PHP 8 抛 TypeError，必须归一为空数组。
+grep -Fq "isset(\$GLOBALS['node_cfg']) && is_array(\$GLOBALS['node_cfg']) ? \$GLOBALS['node_cfg'] : array()" "$WEBROOT/framework/api/nodes.api.php" \
+  && ok "checkNodes 归一 node_cfg（避免 array_keys(null) 致命）" \
+  || bad "checkNodes 仍可能 array_keys(null)"
+# restore.api::shellResult()：shell.query() 连接失败返回 false、XML 解析失败返回 null；
+# 只判 === false 会让 null->getCode() 在 PHP 8 致命，整轮恢复中断。
+grep -A12 "private function shellResult" "$WEBROOT/framework/api/restore.api.php" | grep -Fq "!is_object(\$result)" \
+  && ok "恢复 shellResult 校验对象（避免 null->getCode 致命）" \
+  || bad "恢复 shellResult 仍可能对 null 调 getCode()"
 
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"

@@ -7,6 +7,12 @@
 ## [Unreleased]
 
 ### Tests
+- 新增 3 条静态断言：`NodesAPI` 的 `makeWhm` / `makeDbProduct` / `isWindows` /
+  `getInfo` 在节点配置缺失时必须返回 `false`（不得 `return trigger_error(...)`，
+  其返回值为 `true`，会绕过全项目 30+ 处 `if (!$whm)` 守卫）；`checkNodes()`
+  必须先归一 `$GLOBALS['node_cfg']`（否则 `array_keys(null)` 在 PHP 8 抛
+  TypeError）；`RestoreAPI::shellResult()` 必须用 `is_object()` 校验
+  `shell.query()` 结果（XML 解析失败返回 `null`，`null->getCode()` 致命）。
 - 新增 1 条反向静态断言：控制器中不得出现 `strval(isset($_X['k']) ? ... : '')`
   这类嵌套直读（数组入参会使 `strval(array)` 告警并退化成 `"Array"`），统一走
   `ep_request_str()`。
@@ -177,6 +183,20 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- `framework/api/nodes.api.php` 的 `makeWhm()` / `makeDbProduct()` / `isWindows()` /
+  `getInfo()` 在节点配置缺失（`node.cfg.php` 未生成或节点键不存在）时用
+  `return trigger_error(...)` 报错，而 PHP 的 `trigger_error()` 返回 `bool true`。
+  于是全项目 30+ 处 `if (!$whm)` 守卫被绕过，紧接着 `$whm->call()` /
+  `$db->delTestDatabase()` / `$info['host']` 在 PHP 8 抛致命错误；`isWindows()`
+  还会把缺失节点误判成 Windows，走错路径/用户列分支。现先 `isset` 归一
+  `$GLOBALS['node_cfg'][$node]`，缺失时明确 `return false`。`checkNode()` 同样
+  归一节点配置；`checkNodes()` 对 `$GLOBALS['node_cfg']` 直接 `array_keys()`
+  在未定义时是 `array_keys(null)` TypeError，现归一为空数组。
+- `framework/api/restore.api.php::shellResult()` 只判断 `shell.query()` 返回
+  `=== false`，但 `WhmClient::call()` 在 XML 解析失败时返回 `null`（连接失败才是
+  `false`）。`null->getCode()` 在 PHP 8 抛「Call to a member function getCode()
+  on null」致命错误，整轮恢复中断且后续站点不再处理。现改用 `!is_object()`
+  统一拦截 `false` / `null`，与原失败分支一致返回 `false`。
 - 4 处控制器仍用 `trim(strval(isset($_REQUEST['k']) ? ... : ''))` 读取标量参数
   （`admincron.ctl.php` 的 `keyword`×2 / `msg`、`hsts.ctl.php` 的 `domain`）：
   `?k[]=x` 这类数组入参会让 `strval(array)` 告警并变成 `"Array"`，进而写入
