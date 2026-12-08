@@ -7,6 +7,9 @@
 ## [Unreleased]
 
 ### Tests
+- 新增 1 条静态断言：`createDnsDb()` 必须对 `domains/records/views` 使用
+  `CREATE TABLE IF NOT EXISTS`，且不得再以 `file_exists($dns_file)` 作为唯一
+  建表条件（空库/半套库需能自动补齐）。
 - 新增 3 条静态断言：`Flow::upgrade()` 必须按 `PRAGMA table_info` 只补缺失列
   且不得再无条件下发 `ALTER TABLE ... add column flow_cache`；用户端
   `index.ctl.php` 不得再暴露无模板的 `controltop/controlleft`。
@@ -205,6 +208,12 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- **DNS 页面全部 500（空 dns.db 无法自愈）**：`UtilsAPI::createDnsDb()` 只在
+  `dns.db` 不存在时建表，而 DAO 首次连接 SQLite 就会创建空文件；一旦这个空库
+  （或上次初始化未完成留下的半套库）先出现，函数此后永远跳过，`domains` /
+  `records` / `servers` / `slaves` / `views` 缺失，域名、解析、DNS 线路等页面
+  持续 `PDOException: no such table`。现改为每次执行
+  `CREATE TABLE IF NOT EXISTS`，已有表与数据不受影响。
 - **流量统计页/用户首页第二次访问必 500**：`Flow::__construct()` 对已存在的
   `global.db` 每次都调用 `upgrade()`，而无条件执行
   `ALTER TABLE flow_* ADD COLUMN flow_cache`；`init()` 建表时已包含该列，

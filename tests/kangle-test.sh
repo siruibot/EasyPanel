@@ -3518,6 +3518,15 @@ grep -Fq 'PRAGMA table_info(' "$FLOWLIB" \
   && ok "用户端已移除无模板的 controltop/controlleft" \
   || bad "用户端 controltop/controlleft 仍会 500"
 
+# DAO 首次连接会创建空 dns.db；createDnsDb 若只看 file_exists 就永远跳过建表。
+UTILSAPI="$WEBROOT/framework/api/utils.api.php"
+grep -Fq 'CREATE TABLE IF NOT EXISTS [domains]' "$UTILSAPI" \
+  && grep -Fq 'CREATE TABLE IF NOT EXISTS [records]' "$UTILSAPI" \
+  && grep -Fq 'CREATE TABLE IF NOT EXISTS [views]' "$UTILSAPI" \
+  && ! grep -Fq 'if (!file_exists($dns_file))' "$UTILSAPI" \
+  && ok "DNS 库建表幂等（空库/半套库可自动补齐）" \
+  || bad "空 dns.db 存在时仍跳过建表，DNS 页面持续 500"
+
 # 认证用户查询失败若写成空 htpasswd，会把站点全部认证用户清空。
 grep -Fq '读取 HTTP 认证用户失败' "$WEBROOT/framework/api/httpauth.api.php" \
   && ok "认证用户查询失败不覆盖 htpasswd" \
