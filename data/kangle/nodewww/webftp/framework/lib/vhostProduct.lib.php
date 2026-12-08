@@ -291,7 +291,21 @@ class VhostProduct extends Product
 
 	public function checkParam($username, $suser)
 	{
-		return apicall('vhost', 'checkName', array($suser['name']));
+		/* checkName() 校验失败时返回的是错误文案（非空字符串），直接作为
+		 * 布尔值返回会被 sell() 的 if (!$this->checkParam(...)) 判为通过，
+		 * 非法/重复站点名会继续落库。这里按其余调用方的 `!== true` 契约收敛，
+		 * 同时保留错误文案供迁移等入口写日志。 */
+		$msg = apicall('vhost', 'checkName', array($suser['name']));
+
+		if ($msg !== true) {
+			if (is_string($msg) && $msg !== '') {
+				setLastError($msg);
+			}
+
+			return false;
+		}
+
+		return true;
 	}
 
 	public function getDocRoot($name)

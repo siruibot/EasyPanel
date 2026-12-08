@@ -7,13 +7,14 @@
 ## [Unreleased]
 
 ### Tests
-- 新增 5 条静态断言：`addDomains()` 判断 `vhost_domains` 必须用 `!empty()`，
+- 新增 6 条静态断言：`addDomains()` 判断 `vhost_domains` 必须用 `!empty()`，
   `initCommonParams()` 写 `init` 前必须 `isset()` 归一。重新同步传入的是
   vhost 行（无 `vhost_domains`），单站恢复以 `init=false` 同步（无 `init`），
   两处直接取下标在 E_ALL 下会告警；DA API 不带产品（`package` 为空）建站时
   `sync()` 必须先把配额/目录键归一再用。重复删除或 DA 删除不存在的账号时
   `del()` 必须对空站点行判空；整库备份清单（`$vh=null`）必须先判定再取
-  `doc_root/name`。
+  `doc_root/name`；`VhostProduct::checkParam()` 必须按 `checkName()` 的
+  `!== true` 契约返回布尔值（失败文案是非空字符串，直接布尔化恒为真）。
 
 - 新增 4 条静态断言：`makeDbProduct()` 必须先用 `is_file()` 判断数据库产品库
   是否存在、`class_exists()` 判断类是否已定义后再 `new`；`addVhost()` 不得直接
@@ -296,6 +297,14 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- **`VhostProduct::checkParam()` 把错误文案当成功，非法/重复站点名可继续落库**：
+  `vhost.api.php::checkName()` 失败时返回错误消息字符串（如「该用户名已使用」），
+  而 `checkParam()` 原样返回给 `Product::sell()` 的 `if (!$this->checkParam(...))`；
+  非空字符串布尔值为真，守卫永远不生效。实际建站入口虽另有 `!== true` 预检，
+  但迁移等直接调用 `sell()` 的链路仍会放行非法名（重复名最终靠 UNIQUE 约束
+  失败，格式非法的名字则会真正落库）。现按其余调用方的 `!== true` 契约收敛，
+  并把错误文案写入 `last_error` 供日志使用。
+
 - **站点重新同步/单站恢复的 PHP 8 未定义键告警**：`vhostProduct.lib.php::sync()`
   在编辑站点、备份恢复、DA 改套餐等场景拿到的是 `vhost` 行，`addDomains()`
   直接读取该行不存在的 `vhost_domains` 键；单站恢复以 `init=false` 调用

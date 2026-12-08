@@ -4418,6 +4418,13 @@ grep -Fq '$dir = strval($this->mysql_data_dir);' "$WEBROOT/framework/api/backup.
   && ! grep -Fq '$dir = $vh[' "$WEBROOT/framework/api/backup.api.php" \
   && ok "备份清单写入先判定空站点参数" \
   || bad "备份清单写入仍先读取空站点参数"
+# checkName() 失败时返回错误文案（非空字符串，布尔为真），checkParam 必须按
+# `!== true` 收敛，否则 sell() 的 if (!checkParam()) 会放行非法/重复站点名。
+grep -Fq '$msg !== true' "$WEBROOT/framework/lib/vhostProduct.lib.php" \
+  && ! grep -Fq "return apicall('vhost', 'checkName', array(\$suser['name']));" \
+       "$WEBROOT/framework/lib/vhostProduct.lib.php" \
+  && ok "checkParam 按严格 true 判定站点名" \
+  || bad "checkParam 仍把错误文案当成功"
 
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
