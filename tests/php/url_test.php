@@ -66,6 +66,10 @@ foreach (array(
 	'http://100.127.255.255/',
 	'http://0.0.0.0/',
 	'http://0.1.2.3/',
+	'http://[::1]/',
+	'http://[fe80::1]/',
+	'http://[fc00::1]/',
+	'http://[::ffff:127.0.0.1]/',
 ) as $u) {
 	check('内网/保留地址被拒绝: ' . $u, ep_is_public_http_url($u), false);
 }
@@ -76,6 +80,8 @@ foreach (array(
 	'https://1.1.1.1/x',
 	'HTTP://8.8.8.8/',
 	'https://8.8.4.4:8443/path?q=1',
+	'https://[2606:4700:4700::1111]/',
+	'http://[2001:4860:4860::8888]/x',
 ) as $u) {
 	check('公网地址放行: ' . $u, ep_is_public_http_url($u), true);
 }

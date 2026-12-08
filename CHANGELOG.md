@@ -22,6 +22,10 @@
   惰性 `ALTER TABLE` 自愈，避免未执行 `upgrade.sql` 的环境因缺列整页 500。
 
 ### Tests
+- `tests/php/url_test.php` 新增 6 条 IPv6 用例：公网 IPv6 放行，回环、
+  链路本地、ULA、IPv4-mapped 回环全部拒绝；另加 1 条静态断言锁定
+  方括号剥离逻辑。
+
 - 新增 1 条静态断言：CDN 解析检查在 `gethostbynamel()` 前跳过含 `*`
   的泛域名，避免全部误报「解析失败」。
 
@@ -473,6 +477,12 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- **公网 IPv6 URL 被误拒**：`parse_url()` 返回的 IPv6 host 带方括号
+  （`[2606:...]`），`filter_var()` 判为非法后直接落入 DNS 分支；同时
+  `ip2long()` 对 IPv6 恒为 false。结果是所有 IPv6 公网下载地址被拒绝。
+  现先剥离方括号，IPv6 仅用 `FILTER_FLAG_NO_PRIV_RANGE|NO_RES_RANGE`
+  判定并按 `continue` 跳过 IPv4 专用检查；无 A 记录时补查 AAAA。
+
 - **CDN 解析检查误报泛域名**：`checkResolution()` 对 `*.example.com`
   直接调用 `gethostbynamel()`，该函数对通配符恒返回 false，导致每个泛解析
   域名都被计入「解析失败」。现跳过含 `*` 的记录，不再污染检查结果。

@@ -42,16 +42,38 @@ function ep_is_public_http_url($url)
 		return false;
 	}
 
+	$host = $parts['host'];
+
+	/* parse_url 对 IPv6 字面量保留方括号（https://[2001:db8::1]/ 的 host
+	 * 是 "[2001:db8::1]"），直接交给 filter_var 会判为非法，导致所有 IPv6
+	 * 公网地址被静默拒绝。先去掉方括号再按 IP 校验。 */
+	if (strlen($host) > 2 && $host[0] === '[' && substr($host, -1) === ']') {
+		$host = substr($host, 1, -1);
+	}
+
 	$ips = array();
 
-	if (filter_var($parts['host'], FILTER_VALIDATE_IP)) {
-		$ips[] = $parts['host'];
+	if (filter_var($host, FILTER_VALIDATE_IP)) {
+		$ips[] = $host;
 	}
 	else {
-		$resolved = @gethostbynamel($parts['host']);
+		$resolved = @gethostbynamel($host);
 
 		if (is_array($resolved)) {
 			$ips = $resolved;
+		}
+
+		/* 仅解析 A 记录会让 IPv6-only 公网站点被误拒；补一次 AAAA。 */
+		if (empty($ips) && function_exists('dns_get_record')) {
+			$aaaa = @dns_get_record($host, DNS_AAAA);
+
+			if (is_array($aaaa)) {
+				foreach ($aaaa as $record) {
+					if (is_array($record) && isset($record['ipv6']) && $record['ipv6'] !== '') {
+						$ips[] = $record['ipv6'];
+					}
+				}
+			}
 		}
 	}
 
@@ -62,6 +84,12 @@ function ep_is_public_http_url($url)
 	foreach ($ips as $ip) {
 		if (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
 			return false;
+		}
+
+		/* IPv6 没有 ip2long 表示，私有/保留/链路本地已由上面的 FILTER_FLAG_*
+		 * 覆盖，直接放行；下面的 100.64/10、0.0.0.0/8 只针对 IPv4。 */
+		if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
+			continue;
 		}
 
 		$long = ip2long($ip);

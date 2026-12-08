@@ -759,6 +759,8 @@ grep -Fq 'hash_equals($stored, md5((string) $passwd))' "$ROOT/data/kangle/nodeww
   && ok "DNS 域口令恒定时间比较" || bad "DNS 域口令仍用松散比较"
 # 远程下载地址只允许 http/https，且拒绝内网/保留网段（面板转发给节点执行，防 SSRF）
 # 纯函数已抽到零依赖 urlguard.php，由 tests/php/url_test.php 直接执行覆盖语义。
+grep -Fq "substr(\$host, 1, -1)" "$ROOT/data/kangle/nodewww/webftp/framework/lib/urlguard.php" \
+  && ok "urlguard 剥离 IPv6 方括号" || bad "IPv6 URL 仍被方括号误拒"
 grep -Fq 'function ep_is_public_http_url' "$ROOT/data/kangle/nodewww/webftp/framework/lib/urlguard.php" \
   && grep -Fq 'FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE' "$ROOT/data/kangle/nodewww/webftp/framework/lib/urlguard.php" \
   && grep -Fq "array('http', 'https')" "$ROOT/data/kangle/nodewww/webftp/framework/lib/urlguard.php" \
