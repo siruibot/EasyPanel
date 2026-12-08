@@ -7,6 +7,10 @@
 ## [Unreleased]
 
 ### Tests
+- 新增/改写 1 条静态断言：DA API 读取 `package` 必须走 `ep_request_str()`
+  且不得再套 `intval()`（产品名是非数字中文时会被截断成 0），同时保留
+  `username` 原始值读取的断言。
+
 - 新增 2 条静态断言：数据迁移主页预置 `migrate_change_uid`/`migrate_nolog`，
   迁移产品页始终赋值 `products`。
 
@@ -275,6 +279,13 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- **DA API 修改站点套餐永远提示 product not found**：`CMD_API_MODIFY_USER`
+  把请求参数 `package` 先 `intval()` 再按产品名查询，而套餐名可以是任意字符串
+  （默认产品即为「默认产品」），转成 0 后 `getProductByName(0)` 必然落空。
+  同文件的 `CMD_API_ACCOUNT_USER` / `CMD_API_MANAGE_USER_PACKAGES` 均按产品名
+  字符串处理。现改为直接 `ep_request_str('package')`（数组入参仍会归一为空串），
+  非数字套餐名可正常匹配。
+
 - **数据迁移页未初始化会话标志位与产品列表**：`admin/control/migrate.ctl.php`
   的构造函数只预置 `migrate_host/skey/prefix`，而 `migrate/index.html` 还直接读
   `$smarty.session.migrate_change_uid` / `migrate_nolog`，首次进入或未勾选时

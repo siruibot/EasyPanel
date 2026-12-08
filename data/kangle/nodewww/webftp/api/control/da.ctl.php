@@ -171,7 +171,11 @@ class DaControl extends Control
 	public function CMD_API_MODIFY_USER()
 	{
 		$this->checkAuth();
-		$product_name = intval(ep_request_str('package'));
+		/* package 是「产品名」而不是产品 ID：同文件的 CMD_API_ACCOUNT_USER 以及
+		 * CMD_API_MANAGE_USER_PACKAGES 都以 product_name 字符串落库。原实现在这里
+		 * 套了一层 intval()，非数字产品名（如默认的「默认产品」）会被转成 0，
+		 * 查询必然落空，DA 客户端改套餐永远收到 product not found。 */
+		$product_name = ep_request_str('package');
 		$product_info = daocall('product', 'getProductByName', array($product_name));
 
 		if (!$product_info) {

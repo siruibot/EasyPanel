@@ -600,10 +600,11 @@ for fn in CMD_API_MODIFY_USER CMD_API_MANAGE_RESELLER_PACKAGES CMD_ACCOUNT_RESEL
   fi
 done
 if grep -Fq "ep_request_str('username', '', null, false)" "$ROOT/data/kangle/nodewww/webftp/api/control/da.ctl.php" \
-   && grep -Fq "intval(ep_request_str('package'))" "$ROOT/data/kangle/nodewww/webftp/api/control/da.ctl.php"; then
-  ok "DA API 关键参数标量校验"
+   && grep -Fq "ep_request_str('package')" "$ROOT/data/kangle/nodewww/webftp/api/control/da.ctl.php" \
+   && ! grep -Fq "intval(ep_request_str('package'))" "$ROOT/data/kangle/nodewww/webftp/api/control/da.ctl.php"; then
+  ok "DA API 关键参数标量校验且不把产品名转整数"
 else
-  bad "DA API 关键参数未做标量校验"
+  bad "DA API 关键参数未做标量校验或产品名被 intval 截断"
 fi
 for f in api/index.php; do
   if grep -Fq 'hash_equals(md5($urls), $s)' "$ROOT/data/kangle/nodewww/webftp/$f" \
