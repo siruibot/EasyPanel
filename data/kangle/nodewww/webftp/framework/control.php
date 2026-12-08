@@ -87,7 +87,10 @@ class Control
 		$locale = 'zh_CN';
 		$lang = get_lang();
 
-		if (is_array($GLOBALS['lang'][$locale])) {
+		// $GLOBALS['lang'] 依赖可选的语言包（本仓库未随包发布），缺失时直接
+		// 取下标会先报 "Undefined global variable" 再报 "array offset on null"，
+		// 每次页面渲染都会触发。先 isset 守卫，行为与 is_array(null)=false 一致。
+		if (isset($GLOBALS['lang'][$locale]) && is_array($GLOBALS['lang'][$locale])) {
 			$lang = array_merge($lang, $GLOBALS['lang'][$locale]);
 		}
 

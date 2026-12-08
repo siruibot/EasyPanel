@@ -7,6 +7,9 @@
 ## [Unreleased]
 
 ### Tests
+- 新增 1 条静态断言：可选语言包 / 模板环境配置（`$GLOBALS['lang']`、
+  `$GLOBALS['tplenv']`）缺失时，`Control::fetch()`、`setting` 保存提示与
+  `TplenvAPI::setEnv()` 必须先 `isset` 归一，避免未定义全局变量告警。
 - 新增 1 条静态断言：`WebappAPI::$err_msg` 与 `BackupAPI::$log_bin` 必须显式声明
   属性，防止 PHP 8.2+ 写入未声明属性触发 "Creation of dynamic property" 弃用告警。
 - 新增 3 条静态断言：`Container::getInstance()` 必须声明为 `static`（否则
@@ -169,6 +172,16 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- `framework/control.php::fetch()` 直接读取 `$GLOBALS['lang'][$locale]`，而
+  `$GLOBALS['lang']` 在本仓库从未被赋值（语言包不随包发布，`get_lang()` 只返回
+  基础数组）。每次页面渲染都会触发 "Undefined global variable" +
+  "Trying to access array offset on null" 两条告警。现加 `isset` 守卫；
+  `admin/control/setting.ctl.php` 的保存失败提示同样补 `isset`（缺省空串，
+  输出与原 null 拼接一致）。
+- `framework/api/tplenv.api.php::setEnv()` 直接读取 `$GLOBALS['tplenv'][...]`，
+  而 `tplenv.cfg.php` 不随包发布（同文件 `hasEnv()` / `getEnv()` 已守卫）。
+  站点面板「设置模板环境变量」每次提交都会产生 4 条未定义变量/空下标告警；
+  现与 `getEnv()` 一致先归一为空数组，行为不变。
 - `framework/api/webapp.api.php::WebappAPI` 与 `framework/api/backup.api.php::BackupAPI`
   在失败/探测分支写入未声明的 `$this->err_msg` / `$this->log_bin`。PHP 8.2 起
   写入未声明属性触发 `Creation of dynamic property ... is deprecated`，且远端

@@ -3914,6 +3914,14 @@ grep -Fq "public \$err_msg = '';" "$WEBROOT/framework/api/webapp.api.php" \
   && grep -Fq "private \$log_bin;" "$WEBROOT/framework/api/backup.api.php" \
   && ok "WebappAPI/BackupAPI 动态属性已声明（PHP 8.2+ 兼容）" \
   || bad "存在未声明的动态属性写入（PHP 8.2+ 弃用告警）"
+# 可选语言包/模板环境配置缺失时：$GLOBALS['tplenv']、$GLOBALS['lang'] 未定义。
+# 直接取下标会报 "Undefined global variable" + "array offset on null"；
+# Control::fetch() 每次渲染都会命中，必须 isset 守卫后再取。
+grep -Fq "(array) (isset(\$env[\$key]) ? \$env[\$key] : array())" "$WEBROOT/framework/api/tplenv.api.php" \
+  && grep -Fq "isset(\$GLOBALS['lang'][\$locale]) && is_array(\$GLOBALS['lang'][\$locale])" "$WEBROOT/framework/control.php" \
+  && grep -Fq "isset(\$GLOBALS['lang']['zh_CN'][\$name])" "$WEBROOT/admin/control/setting.ctl.php" \
+  && ok "可选语言包/模板环境配置缺省守卫" \
+  || bad "仍直接读取可能缺失的 lang/tplenv 全局变量"
 
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"

@@ -45,10 +45,17 @@ class TplenvAPI extends API
 
 	public function setEnv($vhost, $templete, $subtemplete, $name, $value)
 	{
-		$ret = $this->checkEnv($name, $value, (array) $GLOBALS['tplenv'][$templete . ':' . $subtemplete]);
+		// tplenv.cfg.php 缺失或模板名不在配置里时，直接读 $GLOBALS['tplenv'][...]
+		// 会产生 "Undefined global variable" 与 "Trying to access array offset on null"
+		// 双重告警；与 getEnv()/hasEnv() 保持一致，先归一为空数组再取下标。
+		$env = (isset($GLOBALS['tplenv']) && is_array($GLOBALS['tplenv'])) ? $GLOBALS['tplenv'] : array();
+		$templete = is_scalar($templete) ? strval($templete) : '';
+		$subtemplete = is_scalar($subtemplete) ? strval($subtemplete) : '';
+		$key = $templete . ':' . $subtemplete;
+		$ret = $this->checkEnv($name, $value, (array) (isset($env[$key]) ? $env[$key] : array()));
 
 		if ($ret == ENV_CHECK_NOT_FOUND) {
-			$ret = $this->checkEnv($name, $value, (array) $GLOBALS['tplenv'][$templete]);
+			$ret = $this->checkEnv($name, $value, (array) (isset($env[$templete]) ? $env[$templete] : array()));
 		}
 
 		if ($ret != ENV_CHECK_SUCCESS) {

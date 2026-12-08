@@ -146,7 +146,9 @@ class SettingControl extends Control
 			$ret = apicall('tplenv', 'checkEnv', array($name, $value, $GLOBALS['settingrule'][$sub]));
 
 			if ($ret != ENV_CHECK_SUCCESS) {
-				$this->_tpl->assign('msg', '设置:' . $GLOBALS['lang']['zh_CN'][$name] . ' 失败');
+				// 语言包可选，缺失时取下标会告警；缺省空串，与原 null 拼接结果一致。
+				$label = isset($GLOBALS['lang']['zh_CN'][$name]) ? $GLOBALS['lang']['zh_CN'][$name] : '';
+				$this->_tpl->assign('msg', '设置:' . $label . ' 失败');
 				$list = daocall('setting', 'getAll');
 				apicall('utils', 'writeConfig', array($list, 'name', 'setting'));
 				return $this->index();
