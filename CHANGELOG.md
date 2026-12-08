@@ -7,6 +7,10 @@
 ## [Unreleased]
 
 ### Tests
+- 新增 7 条静态断言：覆盖 `S_IFDIR` 两处判重、后台恢复向导 `dir/cmd`、
+  站点错误页 `info`、伪静态 `res/at`、模板环境 `msg`、主节点名称
+  `local_cdn_name`、数据迁移 `vhs/scr`、管理员查站 `row/msg` 的初始化。
+
 - 新增 1 条静态断言：域名编辑回填 `domain.info()` 对不完整的
   `server://` 回源串必须先判断 `strpos` 的 `false` 再回显原值。
 
@@ -265,6 +269,26 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- **多处在正常访问下产生「未定义变量」告警**：真实错误日志
+  （`data/kangle/var/log/php-error.log`）确认以下模板在无对应数据时直接输出
+  控制器从未赋值的变量，PHP 8 每次打开页面都会告警（生产 `error_reporting`
+  掩盖，PHP 9 将更严格）。均改为渲染前预置空值，不改变页面展示：
+  - `backup.ctl.php::restore()`：`backup/restore.html` 的 `dir` / `cmd`
+    （后台「自动恢复向导」入口本就链接到不带 `dir` 的地址）。
+  - `info.ctl.php::showErrorPage()`：`info/showErrorPage.html` 的 `info`。
+  - `rewrite.ctl.php::rewriteFrom()`：`rewrite/rewritefrom.html` 的 `at` / `res`
+    （站点尚无伪静态规则时）。
+  - `tplenv.ctl.php::index()`：`tplenv.html` 的 `msg`。
+  - `manynode.ctl.php::addFrom()` / `addLocalNameFrom()`：`addlocal.html` 的
+    `local_cdn_name`（未配置主节点名时）。
+  - `migrate.ctl.php::addFrom()`：`migrate/addfrom.html` 的 `vhs` / `scr`
+    （未配置迁移主机或连接失败时）。
+  - `vhost.ctl.php::showVhost()`：`vhostproduct/showVhost.html` 的 `row` / `msg`。
+- **重复定义内置常量 `S_IFDIR`**：`framework/runtime.php` 与
+  `framework/lib/webftp.lib.php` 都无条件 `define('S_IFDIR', 16384)`，后者在
+  runtime 之后加载时触发「Constant S_IFDIR already defined, this will be an
+  error in PHP 9」告警。两处均改为 `if (!defined('S_IFDIR'))` 判重，普通站点
+  使用网页 FTP 时不再告警，同时保留 Windows 无该常量时的兜底。
 - **域名编辑弹窗把不完整的回源串解析成乱码**：`vhost/control/domain.ctl.php`
   的 `info()`（`?c=domain&a=info`，域名修改时回填编辑框）在解析
   `server://nodes=...` 时，`strpos()` 找不到 `:` 会返回 `false`，原实现直接

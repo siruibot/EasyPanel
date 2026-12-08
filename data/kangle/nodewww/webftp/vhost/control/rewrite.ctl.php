@@ -18,6 +18,9 @@ class RewriteControl extends Control
 	{
 		$this->rewriteAddTable();
 		$result = $this->access->listChain(TABLENAME);
+		/* rewritefrom.html 的 {{if $at==0}} 与 {{foreach from=$res}} 在站点
+		 * 尚无伪静态规则时无对应赋值，PHP 8 会告警。先给空集合/0 兜底。 */
+		$res = array();
 
 		if ($result) {
 			$id = 0;
@@ -47,13 +50,10 @@ class RewriteControl extends Control
 
 				++$id;
 			}
-
-			$this->_tpl->assign('res', $res);
 		}
 
-		if ($this->access->findChain(BEGIN, TABLENAME)) {
-			$this->_tpl->assign('at', 1);
-		}
+		$this->_tpl->assign('res', $res);
+		$this->_tpl->assign('at', $this->access->findChain(BEGIN, TABLENAME) ? 1 : 0);
 
 		return $this->_tpl->fetch('rewrite/rewritefrom.html');
 	}

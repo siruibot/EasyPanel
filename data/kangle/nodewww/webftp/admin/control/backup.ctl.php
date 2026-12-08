@@ -41,6 +41,12 @@ class BackupControl extends control
 		$this->_tpl->assign('listdir', $listdir);
 		$this->_tpl->assign('backup_dir', $backup_dir);
 		$this->_tpl->assign('backup_save_place', $backup_save_place);
+		/* backup/restore.html 直接输出 {{$dir}} 与 {{$cmd}}。从 backup/index.html
+		 * 的「自动恢复向导」进入时不带 dir 参数，或 dir 被过滤为空直接返回时，
+		 * 原实现都不会赋值，PHP 8 报 Undefined array key / property on null。
+		 * 先给空串兜底，携带 dir 的分支再覆盖。 */
+		$this->_tpl->assign('dir', '');
+		$this->_tpl->assign('cmd', '');
 
 		if (!empty($_REQUEST['dir'])) {
 			// 该值会同时写入模板的 JS 字符串与展示用的 shell 命令：

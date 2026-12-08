@@ -11,6 +11,10 @@ class InfoControl extends Control
 		$this->_tpl->assign('sum', $sum);
 		$this->_tpl->assign('list', $list);
 		$this->_tpl->assign('action', 'add');
+		/* showErrorPage.html 同时内嵌「新增错误页」表单并直接输出
+		 * {{$info.name}} / {{$info.value}}；本方法不会赋值 $info，PHP 8 报
+		 * Undefined array key / property on null。与 addErrorPageForm() 同口径兜底。 */
+		$this->_tpl->assign('info', array('name' => '', 'value' => ''));
 		return $this->_tpl->fetch('info/showErrorPage.html');
 	}
 

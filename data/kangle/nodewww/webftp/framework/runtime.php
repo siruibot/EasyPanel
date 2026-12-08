@@ -2219,7 +2219,12 @@ define('EASYPANEL_VERSION', '2.6.30');
 define('PHP_DEFAULT_VERSION', 'php74');
 define('IIS_DEFAULT_VERSION', 'v2.0.50727');
 define('ASDF_10_BVCX', 'ZHNhZmRqb2ozbzBqZmQwb2p1WzA0LTIzOT0yMy09aWUtZmpvc2lkZ');
-define('S_IFDIR', 16384);
+/* S_IFDIR 在部分 SAPI/扩展下已是内置常量，无条件 define 会触发
+ * 「Constant S_IFDIR already defined，PHP 9 将报错」告警；webftp.lib.php
+ * 也有同名定义，两处都需判重。 */
+if (!defined('S_IFDIR')) {
+	define('S_IFDIR', 16384);
+}
 @set_time_limit(0);
 
 if (!defined('SYS_ROOT')) {

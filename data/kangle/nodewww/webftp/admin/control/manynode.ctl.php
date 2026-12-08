@@ -13,6 +13,9 @@ class ManynodeControl extends control
 		$local_cdn_name = daocall('setting', 'get', array('local_cdn_name'));
 
 		if (!$local_cdn_name) {
+			/* addlocal.html 直接输出 {{$local_cdn_name}}；未配置主节点名时不赋值
+			 * 会触发 PHP 8 未定义变量告警。 */
+			$this->_tpl->assign('local_cdn_name', '');
 			return $this->_tpl->fetch('manynode/addlocal.html');
 		}
 
@@ -71,10 +74,8 @@ class ManynodeControl extends control
 	public function addLocalNameFrom()
 	{
 		$local_cdn_name = daocall('setting', 'get', array('local_cdn_name'));
-
-		if ($local_cdn_name) {
-			$this->_tpl->assign('local_cdn_name', $local_cdn_name);
-		}
+		// addlocal.html 直接输出该变量；未配置时也要给空串，避免 PHP 8 告警。
+		$this->_tpl->assign('local_cdn_name', $local_cdn_name ? $local_cdn_name : '');
 
 		return $this->_tpl->fetch('manynode/addlocal.html');
 	}

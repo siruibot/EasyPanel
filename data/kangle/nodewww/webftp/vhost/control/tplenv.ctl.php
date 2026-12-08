@@ -27,6 +27,8 @@ class TplenvControl extends Control
 		}
 
 		$this->assign('val', $val);
+		/* tplenv.html 首屏 {{if $msg}} 读取提示信息；index() 不赋值时 PHP 8 告警。 */
+		$this->assign('msg', '');
 		return $this->fetch('tplenv.html');
 	}
 

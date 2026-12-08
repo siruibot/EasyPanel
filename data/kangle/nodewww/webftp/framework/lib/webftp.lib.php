@@ -595,7 +595,11 @@ function my_copy_upfile($src, $dest)
 	return $ok;
 }
 
-define('S_IFDIR', 16384);
+/* runtime.php 已定义 S_IFDIR；本文件可由 filemanager.api 单独加载，保留
+ * 兜底定义，但必须判重：重复 define 在 PHP 8 会告警、PHP 9 将致命。 */
+if (!defined('S_IFDIR')) {
+	define('S_IFDIR', 16384);
+}
 define('S_IWRITE', 512);
 define('FILE_ACCESS_TABLE', '!file_access');
 

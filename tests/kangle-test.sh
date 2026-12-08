@@ -4281,6 +4281,58 @@ grep -Fq "\$start = \$npos === false ? false : \$npos + 6;" \
   && ok "域名编辑回填对不完整 server:// 回源串有守卫" \
   || bad "domain info() 仍把不完整回源串解析成乱码"
 
+# S_IFDIR 在部分 SAPI/扩展下是内置常量；runtime 与 webftp.lib 两处无条件 define
+# 会触发「Constant already defined，PHP 9 将报错」告警，两处都必须判重。
+grep -Fq "if (!defined('S_IFDIR')) {" \
+  "$WEBROOT/framework/runtime.php" \
+  && grep -Fq "if (!defined('S_IFDIR')) {" \
+  "$WEBROOT/framework/lib/webftp.lib.php" \
+  && ok "S_IFDIR 两处定义均判重（不再重复 define 告警）" \
+  || bad "S_IFDIR 仍可能被重复 define"
+
+# 后台「自动恢复向导」入口不带 dir：restore() 不赋值 $dir/$cmd 就渲染模板，
+# backup/restore.html 直接输出两者，PHP 8 报 Undefined array key。
+grep -Fq "\$this->_tpl->assign('dir', '');" "$WEBROOT/admin/control/backup.ctl.php" \
+  && grep -Fq "\$this->_tpl->assign('cmd', '');" "$WEBROOT/admin/control/backup.ctl.php" \
+  && ok "恢复向导预置 dir/cmd 空值" \
+  || bad "恢复向导仍可能读取未定义的 dir/cmd"
+
+# 站点错误页：showErrorPage.html 内嵌新增表单直接输出 $info.name/value。
+grep -Fq "\$this->_tpl->assign('info', array('name' => '', 'value' => ''));" \
+  "$WEBROOT/vhost/control/info.ctl.php" \
+  && ok "站点错误页预置 info 空值" \
+  || bad "站点错误页仍读取未定义的 info"
+
+# 站点伪静态：无规则时 $res/$at 未赋值。
+grep -Fq "\$this->_tpl->assign('res', \$res);" "$WEBROOT/vhost/control/rewrite.ctl.php" \
+  && grep -Fq "\$this->_tpl->assign('at', \$this->access->findChain(BEGIN, TABLENAME) ? 1 : 0);" \
+     "$WEBROOT/vhost/control/rewrite.ctl.php" \
+  && ok "伪静态页无论有无规则都赋值 res/at" \
+  || bad "伪静态页仍可能读取未定义的 res/at"
+
+# 模板环境页首行 {{if $msg}} 读提示。
+grep -Fq "\$this->assign('msg', '');" "$WEBROOT/vhost/control/tplenv.ctl.php" \
+  && ok "模板环境页预置 msg" \
+  || bad "模板环境页仍读取未定义的 msg"
+
+# 多节点主域名页：addlocal.html 直接输出 $local_cdn_name。
+grep -Fq "\$this->_tpl->assign('local_cdn_name', '');" "$WEBROOT/admin/control/manynode.ctl.php" \
+  && grep -Fq "\$this->_tpl->assign('local_cdn_name', \$local_cdn_name ? \$local_cdn_name : '');" \
+     "$WEBROOT/admin/control/manynode.ctl.php" \
+  && ok "主节点名称页两个入口都赋值 local_cdn_name" \
+  || bad "主节点名称页仍可能读取未定义的 local_cdn_name"
+
+# 数据迁移选站页：未配置迁移主机时 $vhs/$scr 未赋值。
+grep -Fq "\$this->_tpl->assign('vhs', array());" "$WEBROOT/admin/control/migrate.ctl.php" \
+  && grep -Fq "\$this->_tpl->assign('scr', '');" "$WEBROOT/admin/control/migrate.ctl.php" \
+  && ok "数据迁移选站页预置 vhs/scr" \
+  || bad "数据迁移选站页仍可能读取未定义的 vhs/scr"
+
+# 管理员查站页：showVhost.html 无条件 {{if $msg}} / {{if $row}}。
+grep -Fq "\$this->assign('row', array());" "$WEBROOT/admin/control/vhost.ctl.php" \
+  && ok "管理员查站页预置 row/msg" \
+  || bad "管理员查站页仍可能读取未定义的 row"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

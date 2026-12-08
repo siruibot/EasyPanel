@@ -115,7 +115,13 @@ class VhostControl extends Control
 			$user = $name;
 		}
 
-		$this->assign('user', ep_strip_html_chars($user));
+		$user = ep_strip_html_chars($user);
+		/* showVhost.html 无条件渲染 {{if $msg}} 与 {{if $row}}；命中站点时
+		 * 才由 getUser() 赋值 row，失败分支才赋值 msg，另一项仍会告警。 */
+		$this->assign('msg', '');
+		$this->assign('row', array());
+
+		$this->assign('user', $user);
 
 		if ($user === '') {
 			$this->assign('msg', '请输入 FTP 用户名、#uid 或域名');
