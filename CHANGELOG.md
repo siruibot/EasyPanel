@@ -48,6 +48,8 @@
   IP 封禁列表始终赋值、CDN 链子节点与表列表判空。
 - 新增 4 条静态断言：bind 初始化失败原因读取判空且统一走 `errMsg()`、
   从服务器节点计数判空、线路同步安装目录判空。
+- 新增 4 条静态断言：产品新增与站点同步的 `last_error` 读取判空、节点页
+  错误信息读取判空、恢复流程重建失败原因判空。
 
 ### Security
 - 通知通道（Webhook / SMTP）不再关闭 TLS 证书校验：推送正文含告警详情、Webhook
@@ -133,6 +135,13 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- 多处失败分支在 `$GLOBALS['last_error']` 可能未设置时直接读取，PHP 8 下把
+  「Undefined array key」写进日志、覆盖真实原因：
+  `vhostproduct.ctl.php::addProduct()` 上一行刚 `unset` 该全局；
+  `vhostProduct.lib.php::sync()` 同样在入口清空后于 `whm->call` 失败分支拼接；
+  `nodes.ctl.php` 的 DNS 测试、授权检查与 `flushconfig` 提示；
+  `restore.api.php` 在 `resync()` 直接返回 `false`（站点行缺失）时打印
+  `error=` 空尾。现统一先 `isset` 再取值，缺失时给出可读兜底文案。
 - `admin/control/bind.ctl.php::init()` 的 7 个失败分支都直接读取
   `$GLOBALS['bind_error_msg']`：成功路径上该全局可能从未设置，PHP 8 报
   Undefined array key，真正的失败原因被一条告警取代。现统一走 `errMsg()`，

@@ -189,7 +189,9 @@ class VhostproductControl extends Control
 		unset($GLOBALS['last_error']);
 
 		if (!apicall('vhostproduct', 'add', array($_REQUEST))) {
-			if ($GLOBALS['last_error']) {
+			// 上面刚 unset 了该全局，失败分支直接读取在 PHP 8 告警，
+			// 且会把一条「Undefined array key」写进会话错误区。
+			if (isset($GLOBALS['last_error']) && $GLOBALS['last_error']) {
 				$_SESSION['last_error'] = $GLOBALS['last_error'];
 			}
 

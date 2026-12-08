@@ -23,7 +23,8 @@ class NodesControl extends Control
 			$json['code'] = 200;
 		}
 		else {
-			$json['msg'] = $GLOBALS['last_error'];
+			// API 失败不一定写入 last_error，直接读取在 PHP 8 会告警。
+			$json['msg'] = isset($GLOBALS['last_error']) ? strval($GLOBALS['last_error']) : '';
 		}
 
 		exit(json_encode($json));
@@ -41,7 +42,7 @@ class NodesControl extends Control
 		$ret = apicall('access', 'checkEntAccess', array());
 
 		if (!$ret) {
-			$json['message'] = $GLOBALS['last_error'];
+			$json['message'] = isset($GLOBALS['last_error']) ? strval($GLOBALS['last_error']) : '';
 			exit(json_encode($json));
 		}
 
@@ -132,7 +133,7 @@ class NodesControl extends Control
 			break;
 
 		case 'flushconfig':
-			$this->assign('msg', '更新配置文件失败' . $GLOBALS['last_error']);
+			$this->assign('msg', '更新配置文件失败' . (isset($GLOBALS['last_error']) ? strval($GLOBALS['last_error']) : ''));
 			break;
 
 		default:

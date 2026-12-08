@@ -134,7 +134,11 @@ class VhostProduct extends Product
 		}
 
 		if (!$whm->call($whmCall)) {
-			setLastError('sync whm->call result failed error=' . $GLOBALS['last_error']);
+			/* 进入 sync() 时刚清空 last_error，失败分支直接拼接该全局会触发
+			 * PHP 8 未定义下标，提示只剩 "error=" 尾巴。 */
+			$detail = isset($GLOBALS['last_error']) && $GLOBALS['last_error']
+				? strval($GLOBALS['last_error']) : 'whm 调用无返回';
+			setLastError('sync whm->call result failed error=' . $detail);
 			return false;
 		}
 

@@ -3708,6 +3708,21 @@ grep -Fq "\$bind_dir === '' || !file_exists(\$bind_dir . 'sbin/named')" "$WEBROO
   && ok "线路同步安装目录判空" \
   || bad "viewsSync 仍拼接 false 安装目录"
 
+# last_error 在读取前可能被 unset 或从未设置，失败分支必须判空。
+grep -Fq "unset(\$GLOBALS['last_error']);" "$WEBROOT/admin/control/vhostproduct.ctl.php" \
+  && grep -Fq "isset(\$GLOBALS['last_error']) && \$GLOBALS['last_error']" "$WEBROOT/admin/control/vhostproduct.ctl.php" \
+  && ok "产品新增失败原因读取判空" \
+  || bad "vhostproduct 新增失败仍读取已 unset 的全局"
+grep -Fq "\$detail = isset(\$GLOBALS['last_error'])" "$WEBROOT/framework/lib/vhostProduct.lib.php" \
+  && ok "站点同步失败原因读取判空" \
+  || bad "vhostProduct::sync 仍拼接未定义 last_error"
+grep -Fq "isset(\$GLOBALS['last_error']) ? strval(\$GLOBALS['last_error']) : ''" "$WEBROOT/admin/control/nodes.ctl.php" \
+  && ok "节点页错误信息读取判空" \
+  || bad "nodes.ctl 仍直接读取 last_error"
+grep -Fq "\$err = isset(\$GLOBALS['last_error'])" "$WEBROOT/framework/api/restore.api.php" \
+  && ok "恢复流程重建失败原因判空" \
+  || bad "restore.api 仍直接读取 last_error"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

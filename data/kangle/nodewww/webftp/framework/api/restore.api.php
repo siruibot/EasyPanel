@@ -208,7 +208,9 @@ class RestoreAPI extends API
 				$this->showMsg('restoreing vh ' . $vh['name'] . ' (' . $i . '/' . $count . ").........\n");
 
 				if (!apicall('vhost', 'resync', array($vh['name']))) {
-					$this->showMsg('resync vhost ' . $vh['name'] . ' failed error=' . $GLOBALS['last_error'] . ", retry\n");
+					// resync 在站点行缺失时直接返回 false，不会写 last_error。
+					$err = isset($GLOBALS['last_error']) ? strval($GLOBALS['last_error']) : 'unknown';
+					$this->showMsg('resync vhost ' . $vh['name'] . ' failed error=' . $err . ", retry\n");
 					/* 重试结果必须检查：vhost 未重建时站点不会被 kangle 加载，
 					 * 原实现忽略重试结果仍打印 done，等于宣称恢复成功。 */
 					if (!apicall('vhost', 'resync', array($vh['name']))) {
