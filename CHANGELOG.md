@@ -7,6 +7,9 @@
 ## [Unreleased]
 
 ### Tests
+- 新增 6 条静态断言：SSL 表单在站点行读取失败时给出明确提示且 `port` / `http2`
+  判键、SSI 规则列表查询失败不得 `foreach(false)` 且 `name` 判键、
+  首页与 `php` 模块对 `php_get_version()` 的 `false` 返回先判 `is_array`。
 - `tests/kangle-test.sh` 的 `makeWhm` 判空扫描原用 `printf | grep -q`：脚本启用
   `set -o pipefail` 后，`grep -q` 命中即退出会让 `printf` 收到 SIGPIPE（141），
   整条管道被判为失败，随机误报「makeWhm 结果未判空」；现改为纯 `case` 匹配。
@@ -141,6 +144,23 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- `vhost/control/ssl.ctl.php` 的 `sslForm()` 与 `domainSslForm()` 直接使用
+  `getVhost()` 返回值：站点已删除或查询失败时为 `false`，`$user['port']` 等
+  下标访问在 PHP 8 告警，`strpos(null,'s')` 还把「读取失败」误报成
+  「账号不支持设置SSL」。现统一走 `ep_vhost_user()` 归一为数组，读取失败给出
+  明确提示，`port` / `doc_root` / `http2` 逐项判键；`domainSslForm()` 顺带复用
+  已归一化的 `$doc_root` 拼证书路径。
+- `vhost/control/ssi.ctl.php::show()` 在 `getMap()` 查询失败（返回 `false`）时
+  控制器内直接 `foreach ($maps as $map)`，PHP 8 告警且规则列表整页空白；
+  同时 `$map['name']` 未判键，`substr(null, 2)` 产生弃用告警。现归一为空数组
+  并逐项判键。
+- `vhost/control/index.ctl.php::phpset()` 与 `modules/php/php.php::php_call()`
+  把 `php_get_version()` 的结果直接传给 `array_key_exists()`：扩展目录不可读时
+  该函数返回 `false`，PHP 8 抛 TypeError，切换版本直接 500。现先判 `is_array`。
+- `modules/php/php.php::php_link()` 对 `php_get_version()` 结果直接 `count()`，
+  失败返回 `false` 时 PHP 8 抛 TypeError 使主机信息页 500；且版本数 ≤1 时
+  `$str` 从未初始化，`return $str` 产生未定义变量告警；`get2()` 失败时
+  `$vhostinfo['value']` 同样告警。现统一判空并初始化 `$str`。
 - `vhost/control/domain.ctl.php::show()` 解析 `server://` 回源串时直接用
   `strpos` 结果做偏移：缺少 `nodes=` 或端口段时 `$end` / `$end2` 为 `false`，
   `substr` 取到负长度，子目录显示为空、端口被拼成孤立的 `:`。现逐段判空，

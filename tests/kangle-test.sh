@@ -3766,6 +3766,31 @@ grep -Fq "\$templete_file === '' ? false : @file_get_contents" "$WEBROOT/vhost/c
   && ok "PHP 模板路径判空" \
   || bad "phpset 仍用空 php_name 拼路径"
 
+# SSL 页面读取站点失败时不得把 false 当数组，统一走 ep_vhost_user 归一。
+grep -Fq "\$user = ep_vhost_user(\$vhost);" "$WEBROOT/vhost/control/ssl.ctl.php" \
+  && grep -Fq "站点信息读取失败，请刷新后重试" "$WEBROOT/vhost/control/ssl.ctl.php" \
+  && ok "SSL 页面站点行读取失败有明确提示" \
+  || bad "ssl 仍直接使用 getVhost 的 false"
+grep -Fq "!isset(\$user['port']) || strpos(strval(\$user['port']), 's') === false" "$WEBROOT/vhost/control/ssl.ctl.php" \
+  && ok "SSL 端口键判空" \
+  || bad "ssl 仍直接 strpos(user[port])"
+grep -Fq "isset(\$user['http2']) ? \$user['http2'] : 0" "$WEBROOT/vhost/control/ssl.ctl.php" \
+  && ok "SSL http2 键判空" \
+  || bad "ssl 仍直接取 user[http2]"
+# SSI 规则查询失败时 foreach(false) 会告警。
+grep -Fq "if (!is_array(\$maps)) {" "$WEBROOT/vhost/control/ssi.ctl.php" \
+  && grep -Fq "is_array(\$map) && isset(\$map['name'])" "$WEBROOT/vhost/control/ssi.ctl.php" \
+  && ok "SSI 规则列表判空" \
+  || bad "ssi 仍 foreach(false) 或直接取 map[name]"
+# php_get_version 返回 false 时 array_key_exists / count 会 TypeError。
+grep -Fq "if (!is_array(\$versions)) {" "$WEBROOT/vhost/control/index.ctl.php" \
+  && ok "PHP 版本列表判空（首页）" \
+  || bad "index.phpset 仍直接 array_key_exists"
+grep -Fq "\$versions = is_array(\$versions) ? \$versions : array();" "$WEBROOT/modules/php/php.php" \
+  && grep -Fq "!is_array(\$ver) || !array_key_exists(\$v, \$ver)" "$WEBROOT/modules/php/php.php" \
+  && ok "PHP 版本列表判空（模块）" \
+  || bad "php 模块仍 count/array_key_exists(false)"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

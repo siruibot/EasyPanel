@@ -61,6 +61,11 @@ class IndexControl extends Control
 	{
 		$vhost = getRole('vhost');
 		$versions = modcall('php', 'php_get_version');
+		/* 扩展目录不可读时 php_get_version() 返回 false，array_key_exists()
+		 * 在 PHP 8 会抛 TypeError，切换版本的请求直接 500。 */
+		if (!is_array($versions)) {
+			$versions = array();
+		}
 		if (ep_request_str('op') === 'change') {
 			// 页面本身允许 GET 打开，但切换版本是写操作，必须走 POST。
 			$this->require_post();

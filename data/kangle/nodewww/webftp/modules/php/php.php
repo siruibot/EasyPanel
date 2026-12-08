@@ -240,10 +240,15 @@ function php_destroy($params)
 function php_link($params)
 {
 	$versions = php_get_version();
+	/* 扩展目录不可读时 php_get_version() 返回 false：count(false) 在 PHP 8
+	 * 抛 TypeError，主机信息（含该模块链接）整页 500。 */
+	$versions = is_array($versions) ? $versions : array();
+	$str = '';
 
 	if (1 < count($versions)) {
 		$vhostinfo = apicall('vhostinfo', 'get2', array(getRole('vhost'), 'moduleversion', 101));
-		$value = $vhostinfo['value'];
+		/* 站点未设置过 PHP 版本时 get2 返回 false，直接取 value 会告警。 */
+		$value = (is_array($vhostinfo) && isset($vhostinfo['value'])) ? strval($vhostinfo['value']) : '';
 		$str = '<form action=\'?c=index&a=module&op=php_version\' method=\'POST\'>切换php版本:<select name=v>';
 
 		foreach ($versions as $k => $v) {
@@ -278,7 +283,8 @@ function php_call($params)
 		if(empty($v))return false;
 		$vhost = getRole('vhost');
 		$ver = php_get_version();
-		if(!array_key_exists($v, $ver)) return;
+		/* 扩展目录不可读时返回 false，array_key_exists(false) 在 PHP 8 抛 TypeError。 */
+		if(!is_array($ver) || !array_key_exists($v, $ver)) return;
 
 		$prefix = php_get_handler_prefix($v);
 		$arr['value'] = '1,' . $prefix . $v . ',*';

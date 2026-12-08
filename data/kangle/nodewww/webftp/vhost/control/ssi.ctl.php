@@ -21,13 +21,19 @@ class SsiControl extends Control
 	public function show()
 	{
 		$maps = daocall('vhostinfo', 'getMap', array(getRole('vhost'), SSI_MAP));
+		/* 查询失败时 select(...,'rows') 返回 false，控制器内 foreach(false)
+		 * 在 PHP 8 会告警，整页 SSI 规则列表变成空白。 */
+		if (!is_array($maps)) {
+			$maps = array();
+		}
 		$path_map = array();
 		$file_map = array();
 
 		foreach ($maps as $map) {
-			$name = substr($map['name'], 2);
+			$map_name = (is_array($map) && isset($map['name'])) ? strval($map['name']) : '';
+			$name = substr($map_name, 2);
 
-			if (substr($map['name'], 0, 1) == '1') {
+			if (substr($map_name, 0, 1) == '1') {
 				$file_map[] = array('id' => $map['id'], 'name' => addslashes($name), 'rawname' => $name);
 			}
 			else {

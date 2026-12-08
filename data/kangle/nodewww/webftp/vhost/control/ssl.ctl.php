@@ -14,8 +14,14 @@ class SslControl extends Control
 	public function sslForm()
 	{
 		$vhost = getRole('vhost');
-		$user = daocall('vhost', 'getVhost', array($vhost));
-		if (strpos($user['port'], 's')===false) {
+		/* getVhost 查询失败返回 false，下标访问会告警并误报「账号不支持 SSL」。 */
+		$user = ep_vhost_user($vhost);
+
+		if (empty($user)) {
+			exit("<script language='javascript'>alert('站点信息读取失败，请刷新后重试');history.go(-1);</script>");
+		}
+
+		if (!isset($user['port']) || strpos(strval($user['port']), 's') === false) {
 			exit("<script language='javascript'>alert('您的账号不支持设置SSL证书');history.go(-1);</script>");
 		}
 		change_to_user($user['uid'], $user['gid']);
@@ -229,13 +235,23 @@ class SslControl extends Control
 			exit("<script language='javascript'>alert('域名不存在');history.go(-1);</script>");
 		}
 		$info = $info[0];
-		$user = daocall('vhost', 'getVhost', array($vhost));
-		if (strpos($user['port'], 's')===false) {
+		/* 站点已被删除或数据库异常时 getVhost 返回 false，直接下标访问在 PHP 8
+		 * 会告警，且 strpos(null,'s') 会把「读取失败」误报成「账号不支持设置SSL」。
+		 * 统一走 ep_vhost_user 归一为数组（与 domainSsl() 同口径）。 */
+		$user = ep_vhost_user($vhost);
+
+		if (empty($user)) {
+			exit("<script language='javascript'>alert('站点信息读取失败，请刷新后重试');history.go(-1);</script>");
+		}
+
+		if (!isset($user['port']) || strpos(strval($user['port']), 's') === false) {
 			exit("<script language='javascript'>alert('您的账号不支持设置SSL证书');history.go(-1);</script>");
 		}
-		if ($user['cdn']==0) {
+		if (empty($user['cdn'])) {
 			exit("<script language='javascript'>alert('虚拟主机不支持设置单域名SSL证书');history.go(-1);</script>");
 		}
+
+		$doc_root = isset($user['doc_root']) ? strval($user['doc_root']) : '';
 		if(strpos($info['value'], 'proto=tcp')){
 			exit("<script language='javascript'>alert('TCP回源协议的不支持设置SSL证书');history.go(-1);</script>");
 		}
@@ -246,7 +262,7 @@ class SslControl extends Control
 		if (strncasecmp($info['value'], 'server://', 9) == 0 && strpos($info['value'],';') && strpos($info['value'],'.crt') && strpos($info['value'],'.key')){
 			$ssl = 1;
 
-			$file = $user['doc_root'] . '/' . $info['name'] . '.crt';
+			$file = $doc_root . '/' . $info['name'] . '.crt';
 
 			if (is_link($file)) {
 				unlink($file);
@@ -263,7 +279,7 @@ class SslControl extends Control
 				}
 			}
 
-			$keyfile = $user['doc_root'] . '/' . $info['name'] . '.key';
+			$keyfile = $doc_root . '/' . $info['name'] . '.key';
 
 			if (is_link($keyfile)) {
 				unlink($keyfile);
@@ -283,7 +299,7 @@ class SslControl extends Control
 
 		$this->_tpl->assign('ssl', $ssl);
 		if($ssl){
-			$this->_tpl->assign('http2', $user['http2']);
+			$this->_tpl->assign('http2', isset($user['http2']) ? $user['http2'] : 0);
 		}
 
 		$table_name = '!ssl_rewrite_'.substr(md5($domain),0,6);
