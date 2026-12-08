@@ -171,10 +171,25 @@ function php_version_available($dir, $name)
 	$content = str_replace('%{config_dir}', $dir, $content);
 
 	// remote fastcgi via <server> (e.g. php82 container), short timeout to avoid 504
-	if (preg_match("/<server[^>]*host=['\"]([^'\"]+)['\"][^>]*port=['\"]([^'\"]+)['\"]/i", $content, $matches) ||
-		preg_match("/<server[^>]*port=['\"]([^'\"]+)['\"][^>]*host=['\"]([^'\"]+)['\"]/i", $content, $matches)) {
+	/* 两种属性顺序的正则捕获组顺序相反：host 在前时 [1]=host、[2]=port；port 在前时
+	 * [1]=port、[2]=host。原实现两种都按 [1]=host/[2]=port 取值，port 写在前面时
+	 * host 被赋成端口号、port 被 intval('主机名') 变成 0，函数误报该 PHP 版本不可用。 */
+	$host = '';
+	$port = 0;
+	$has_server = false;
+
+	if (preg_match("/<server[^>]*host=['\"]([^'\"]+)['\"][^>]*port=['\"]([^'\"]+)['\"]/i", $content, $matches)) {
 		$host = $matches[1];
 		$port = intval($matches[2]);
+		$has_server = true;
+	}
+	else if (preg_match("/<server[^>]*port=['\"]([^'\"]+)['\"][^>]*host=['\"]([^'\"]+)['\"]/i", $content, $matches)) {
+		$port = intval($matches[1]);
+		$host = $matches[2];
+		$has_server = true;
+	}
+
+	if ($has_server) {
 		if ($port <= 0) {
 			return false;
 		}

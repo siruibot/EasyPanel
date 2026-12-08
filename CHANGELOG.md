@@ -7,6 +7,11 @@
 ## [Unreleased]
 
 ### Tests
+- 新增 1 条静态断言：`php_version_available()` 对 `<server host=… port=…>` 与
+  `<server port=… host=…>` 两种属性顺序必须各自取对应的正则捕获组，并有
+  `$has_server` 分支标记。原实现用 `A || B` 后统一按 `[1]=host/[2]=port` 取值，
+  port 在前时把端口当主机名、`intval(主机名)=0`，误报该 PHP 版本不可用。
+
 - 新增 1 条静态断言：`Flow` 打开 `flow.db` 后必须设置
   `PDO::ERRMODE_SILENT`。该类 `upgrade()/getMonthFlow()/getListflow()` 全按
   `prepare()/query()` 返回 false 判错，PHP 8 默认异常模式下损坏库会让构造函数
@@ -365,6 +370,15 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- **`<server>` 写成 `port` 在前时 PHP 版本被误判不可用**：`php_version_available()`
+  用 `preg_match(A) || preg_match(B)` 匹配两种属性顺序，但两段正则的捕获组顺序
+  相反（host 在前为 `[1]=host/[2]=port`，port 在前为 `[1]=port/[2]=host`），
+  后续统一按 `$host=$matches[1]; $port=intval($matches[2]);` 取值。当扩展
+  `config.xml` 的 `<server>` 把 `port` 写在 `host` 前面时，host 被赋成端口号、
+  `intval(主机名)=0`，`$port <= 0` 直接返回 false——即使 FPM 正在监听也显示该
+  PHP 版本不可用，站点无法切换。现两个分支各取对应捕获组（本地监听端口复现：
+  修复前 port-first=false / host-first=true，修复后均为 true）。
+
 - **`flow.db` 内容损坏会让流量统计页/用户首页 500**：`Flow` 构造时打开 sqlite
   后未设错误模式（PHP 8 默认 `ERRMODE_EXCEPTION`），文件存在但内容不是数据库
   时 `new PDO()` 仍成功，构造函数内的 `upgrade()` 执行 `PRAGMA table_info` 立刻

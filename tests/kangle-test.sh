@@ -4076,6 +4076,15 @@ grep -Fq 'PDO::ATTR_ERRMODE => PDO::ERRMODE_SILENT' "$WEBROOT/framework/api/back
 grep -Fq 'PDO::ATTR_ERRMODE, PDO::ERRMODE_SILENT' "$WEBROOT/framework/lib/flow.lib.php" \
   && ok "流量库连接静默模式（损坏时按无流量降级）" \
   || bad "Flow 仍可能因损坏的 flow.db 抛异常导致统计页 500"
+# php_version_available()：<server> 的 host/port 两种属性顺序对应相反的正则捕获组。
+# 原实现用 `A || B` 后统一按 [1]=host/[2]=port 取值，port 写在前面时会把端口当主机名、
+# intval(主机名)=0 直接判定该 PHP 版本不可用。两个分支必须各自取对应捕获组。
+PHP_MOD="$WEBROOT/modules/php/php.php"
+grep -Fq '$port = intval($matches[1]);' "$PHP_MOD" \
+  && grep -Fq '$host = $matches[2];' "$PHP_MOD" \
+  && grep -Fq '$has_server = true;' "$PHP_MOD" \
+  && ok "PHP 版本检测按属性顺序正确取 host/port" \
+  || bad "php_version_available 仍按固定捕获组取 host/port（port 在前时误判不可用）"
 # 备份/恢复/迁移/CDN/节点 API：getAll 只含已配置键，相关配置均运行时写入，全新安装时缺失
 # 会让 PHP 8 在数十处 \$this->setting['k'] 直读上报 "Undefined array key"。构造时 array_merge
 # 补齐 null 默认：键存在即静默，取值仍为 null，isset/比较/算术与旧代码隐式行为完全一致。
