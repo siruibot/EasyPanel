@@ -59,7 +59,8 @@ class ProductControl extends Control
 			$vhost = daocall('vhost', 'getVhost', array(ep_request_str('name'), null));
 			$this->assign('vhost', $vhost);
 			$this->assign('edit', 1);
-			$product_id = $vhost['product_id'];
+			/* 站点不存在/查询失败返回 false，直接取 product_id 在 PHP 8 告警。 */
+			$product_id = (is_array($vhost) && isset($vhost['product_id'])) ? $vhost['product_id'] : '';
 		}
 		else {
 			$product_id = ep_request_str('product_id');
@@ -123,7 +124,7 @@ class ProductControl extends Control
 		if ($msg != true) {
 			$msg .= '失败 ' . $msg;
 
-			if ($GLOBALS['last_error']) {
+			if (isset($GLOBALS['last_error']) && $GLOBALS['last_error']) {
 				$msg .= $GLOBALS['last_error'];
 			}
 		}
@@ -164,6 +165,10 @@ class ProductControl extends Control
 		$product_type = ep_request_str('product_type') ?: 'vhost';
 		$product = apicall('product', 'newProduct', array('vhost'));
 
+		if (!is_object($product) || !method_exists($product, 'addExpireTime')) {
+			exit('延时失败：产品类型不可用');
+		}
+
 		if ($product->addExpireTime(ep_request_str('name'), ep_request_str('month'))) {
 			exit('延时成功');
 		}
@@ -180,9 +185,22 @@ class ProductControl extends Control
 		$this->require_post();
 		needRole('admin');
 		$user = getRole('admin');
-		$product = apicall('product', 'newProduct', array(ep_request_str('product_type')));
+		/* newProduct() 按传入类型拼类名并 new：空类型会实例化抽象类 Product，
+		 * 任意未知类型则命中不存在的类，两者都是未捕获的 Error（整页 500）。
+		 * 该动作历史上只服务 vhost 产品，这里收敛为固定类型并兜底。 */
+		$product_type = 'vhost';
 
-		if ($product->upgrade($user, ep_request_str('name'), ep_request_str('product_id'))) {
+		try {
+			$product = apicall('product', 'newProduct', array($product_type));
+		}
+		catch (Throwable $e) {
+			$product = false;
+		}
+
+		$ok = is_object($product) && method_exists($product, 'upgrade')
+			&& $product->upgrade($user, ep_request_str('name'), ep_request_str('product_id'));
+
+		if ($ok) {
 			$this->_tpl->assign('msg', '升级成功');
 		}
 		else {

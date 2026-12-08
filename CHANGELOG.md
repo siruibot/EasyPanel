@@ -29,6 +29,10 @@
 - 新增 7 条静态断言：模板环境检查在 `$GLOBALS['tplenv']` 缺失时不得 `count(null)`、
   规则逐层判空、辅节点更新按 DAO 关联数组契约取单条旧记录、计划任务失败原因读取前
   判空、管理首页数据库巡检结果判空、DNS 库创建失败可降级。
+- 新增 10 条静态断言：防盗链表存在性判断不得再出现 `BEGIN == DENY_PATH_TABLE`
+  的恒假嵌套、规则列表与限速列表初始化、站点首页对缺失站点行判空、`module`
+  动作会话读取判空、PHP 版本信息读取判空、产品编辑页站点行判空、产品动作对象判空、
+  `Process::result()` 失败原因必须写回引用参数。
 
 ### Security
 - 通知通道（Webhook / SMTP）不再关闭 TLS 证书校验：推送正文含告警详情、Webhook
@@ -114,6 +118,29 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- 站点防盗链（`vhost/control/protection.ctl.php`）的 `addProtectionTable()` 先判断
+  `$table == BEGIN` 再在其中判断 `$table == DENY_PATH_TABLE`，两个常量不相等，嵌套
+  条件永远为假：每次打开防盗链页都会重复 `addTable(BEGIN)` 与
+  `addTable(DENY_PATH_TABLE)`，向 access 配置反复追加同名表。现直接判断目标表是否
+  存在。`addProtectionTableFrom()` 的 `$paths` 未初始化，无规则或读取失败时模板仍
+  会遍历，PHP 8 产生未定义变量告警，现初始化为空数组。
+- `vhost/control/speed.ctl.php::speedFrom()` 的 `$sp` 只在读到访问链时定义，且赋值
+  语句也在 `if ($result)` 内：无任何限速规则时模板 `foreach $sp` 读取未定义变量。
+  现统一初始化为空数组并始终 assign。
+- `vhost/control/index.ctl.php::main()` 对站点已被删除（`getVhost()` 返回 `false`）
+  的情况直接执行 `$user['node'] = 'localhost'`：PHP 8.1+ 报「Automatic conversion of
+  false to array」弃用，随后 `if ($user)` 又因转化出的数组为真继续执行，把只有
+  `node` 的空记录写回会话并影响后续请求。现仅当 `$user` 为数组时才设置。
+  `module()` 与 `phpset()` 同样补判空：前者直接读取会话中可能不存在的 `user` 行，
+  后者对 `vhostinfo::get2()` 的 `false` 取 `value` 并拼出 `PHP-.` 伪版本号。
+- `admin/control/product.ctl.php`：编辑站点时对 `getVhost()` 的 `false` 取
+  `product_id`；`addExpireTime()` / `upgrade()` 直接解引用 `newProduct()` 的返回值，
+  且 `upgrade()` 把任意请求类型拼成类名 `new`，空类型会实例化抽象类 `Product`、
+  未知类型命中不存在的类，均为未捕获 `Error`（整页 500）。现分别判空并把类型收敛
+  为 `vhost`，`upgrade()` 捕获 `Throwable` 后按失败提示处理。
+- `Process::result()` 在 `proc_open()` 返回非资源时只把原因写进局部拷贝 `$stderr`，
+  引用参数 `$err` 保持为空，恢复流程打印 `stderr=` 后没有任何失败原因；现写回
+  `$err`。
 - `TplenvAPI::hasEnv()` / `getEnv()` 直接读取 `$GLOBALS['tplenv'][$templete]`：
   `tplenv.cfg.php` 未随本仓库发布，全局数组通常不存在，`count(null)` 在 PHP 8
   抛 `TypeError`，站点面板首页（`vhost/control/index.ctl.php::top`）整页 500。

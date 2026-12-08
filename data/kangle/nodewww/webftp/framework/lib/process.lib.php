@@ -99,8 +99,10 @@ class Process
 			proc_close($rs);
 		} else {
 			$code = 1;
+			/* 失败原因必须写回引用参数 $err，原实现只改了局部拷贝 $stderr，
+			 * 调用方展示的 stderr 恒为空，proc_open 失败时看不到任何原因。 */
 			if ($stderr) {
-				$stderr = "rs is not resource";
+				$err = 'rs is not resource';
 			}
 		}
 		return $code;

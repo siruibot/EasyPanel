@@ -38,8 +38,11 @@ class IndexControl extends Control
 	public function module()
 	{
 		$vhost = getRole('vhost');
-		$user = $_SESSION['user'][$vhost];
-		$module = $user['module'];
+		/* 直接打开该动作时会话里可能还没有 user 行（未经过首页初始化），
+		 * 未加 isset 会触发 PHP 8 未定义下标，并把 null 传给 modcall。 */
+		$user = (isset($_SESSION['user'][$vhost]) && is_array($_SESSION['user'][$vhost]))
+			? $_SESSION['user'][$vhost] : array();
+		$module = isset($user['module']) ? $user['module'] : '';
 
 		if (!$module) {
 			$this->_tpl->assign('msg', 'module错误');
@@ -79,8 +82,10 @@ class IndexControl extends Control
 		}
 
 		$vhostinfo = apicall('vhostinfo', 'get2', array(getRole('vhost'), 'moduleversion', 101));
-		$value = $vhostinfo['value'];
-		$value = 'PHP-'.substr($value,-2,1).'.'.substr($value,-1,1);
+		/* 站点未设置过 PHP 版本时 get2 返回 false，直接取 value 会告警，
+		 * 且 substr('') 会拼出 "PHP-." 的伪版本号。 */
+		$value = (is_array($vhostinfo) && isset($vhostinfo['value'])) ? strval($vhostinfo['value']) : '';
+		$value = ($value !== '') ? 'PHP-' . substr($value, -2, 1) . '.' . substr($value, -1, 1) : '';
 
 		$this->_tpl->assign('versions', $versions);
 		$this->_tpl->assign('version', $value);
@@ -168,9 +173,16 @@ class IndexControl extends Control
 
 		$webftp_url = '?c=index&a=webftp';
 		$this->assign('webftp_url', $webftp_url);
-		$user['node'] = 'localhost';
 
-		if ($user) {
+		/* 站点已被删除但会话仍在时 getVhost 返回 false；对 false 写 ['node']
+		 * 在 PHP 8.1+ 会报「Automatic conversion of false to array」弃用，
+		 * 随后 if ($user) 又因自动转化出的数组为真而继续执行，把
+		 * array('node'=>'localhost') 写回会话，污染后续请求。 */
+		if (is_array($user)) {
+			$user['node'] = 'localhost';
+		}
+
+		if (is_array($user) && $user) {
 			$info = apicall('nodes', 'getKangleInfo', array('localhost'));
 			// 控制台不可达时返回 false，直接 ->get() 会让用户首页 500。
 			if (is_object($info) && method_exists($info, 'get')) {

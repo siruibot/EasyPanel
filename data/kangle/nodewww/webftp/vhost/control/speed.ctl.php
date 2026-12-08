@@ -18,6 +18,9 @@ class SpeedControl extends Control
 	{
 		$this->speedAddTable();
 		$result = $this->access->listChain(TABLENAME);
+		/* 无规则（$result 为 false/空）时模板仍会 foreach $sp，未初始化即是
+		 * PHP 8 未定义变量告警；统一初始化并始终赋值。 */
+		$sp = array();
 
 		if ($result) {
 			$id = 0;
@@ -57,9 +60,9 @@ class SpeedControl extends Control
 
 				++$id;
 			}
-
-			$this->_tpl->assign('sp', $sp);
 		}
+
+		$this->_tpl->assign('sp', $sp);
 
 		if ($this->access->findChain(BEGIN, TABLENAME)) {
 			$this->_tpl->assign('at', 1);

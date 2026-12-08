@@ -3519,6 +3519,49 @@ grep -Fq '创建 DNS 数据库失败' "$WEBROOT/framework/api/utils.api.php" \
   && ok "DNS 库创建失败可降级" \
   || bad "DNS 库创建异常仍会 fatal"
 
+# 防盗链表检测：原嵌套条件 BEGIN==DENY_PATH_TABLE 恒假，每次进页都重复建表。
+if grep -Fq "if (\$table == BEGIN) {" "$WEBROOT/vhost/control/protection.ctl.php"; then
+  bad "防盗链表存在恒假的嵌套判断"
+else
+  ok "防盗链表存在性判断已修正"
+fi
+grep -Fq "if (\$table == DENY_PATH_TABLE)" "$WEBROOT/vhost/control/protection.ctl.php" \
+  && ok "防盗链表按目标表名判定" \
+  || bad "防盗链表未按目标表名判定"
+grep -Fq '$paths = array();' "$WEBROOT/vhost/control/protection.ctl.php" \
+  && ok "防盗链规则列表已初始化" \
+  || bad "无规则时 paths 未初始化"
+
+# 限速页在无规则时模板仍 foreach $sp。
+grep -Fq '$sp = array();' "$WEBROOT/vhost/control/speed.ctl.php" \
+  && ok "限速规则列表已初始化" \
+  || bad "无规则时 sp 未初始化"
+
+# 站点被删除但会话仍在：getVhost 返回 false，不能对其写下标或写回会话。
+grep -Fq 'if (is_array($user) && $user)' "$WEBROOT/vhost/control/index.ctl.php" \
+  && ok "站点首页对缺失站点行判空" \
+  || bad "站点首页仍对 false 写 node"
+grep -Fq "isset(\$_SESSION['user'][\$vhost])" "$WEBROOT/vhost/control/index.ctl.php" \
+  && ok "module 动作会话读取判空" \
+  || bad "module 动作仍直接读取会话"
+grep -Fq "is_array(\$vhostinfo) && isset(\$vhostinfo['value'])" "$WEBROOT/vhost/control/index.ctl.php" \
+  && ok "PHP 版本信息读取判空" \
+  || bad "phpset 仍对 false 取 value"
+
+# 产品列表：站点查询失败/未知产品类型不得解引用 false 或实例化抽象类。
+grep -Fq "isset(\$vhost['product_id'])" "$WEBROOT/admin/control/product.ctl.php" \
+  && ok "产品编辑页站点行判空" \
+  || bad "产品编辑页仍对 false 取 product_id"
+grep -Fq "method_exists(\$product, 'addExpireTime')" "$WEBROOT/admin/control/product.ctl.php" \
+  && grep -Fq "method_exists(\$product, 'upgrade')" "$WEBROOT/admin/control/product.ctl.php" \
+  && ok "产品动作对象判空" \
+  || bad "产品动作仍直接解引用可能不存在的对象"
+
+# proc_open 失败时 result() 必须把原因写回引用参数，否则恢复失败无任何提示。
+grep -Fq "\$err = 'rs is not resource';" "$WEBROOT/framework/lib/process.lib.php" \
+  && ok "进程启动失败原因写回 err" \
+  || bad "进程启动失败原因只写局部变量"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

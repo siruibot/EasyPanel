@@ -24,6 +24,8 @@ class ProtectionControl extends Control
 		$access->addTable(BEGIN);
 		$result = $access->listChain(DENY_PATH_TABLE, 1);
 		$id = 0;
+		/* 无规则或读取失败时模板仍会遍历该变量，未初始化会触发 PHP 8 告警。 */
+		$paths = array();
 
 		if ($result) {
 			foreach ($result->children() as $chain) {
@@ -53,11 +55,13 @@ class ProtectionControl extends Control
 
 		if ($tables) {
 			foreach ($tables as $table) {
-				if ($table == BEGIN) {
-					if ($table == DENY_PATH_TABLE) {
-						$table_finded = true;
-						break;
-					}
+				/* 原实现先判断 $table == BEGIN 再在其中判断 $table == DENY_PATH_TABLE，
+				 * 两个常量不相等，嵌套条件永远为假：每次打开防盗链页都会重复
+				 * addTable(BEGIN) / addTable(DENY_PATH_TABLE) 两次，向 access
+				 * 配置反复追加同名表。这里直接判断目标表是否存在。 */
+				if ($table == DENY_PATH_TABLE) {
+					$table_finded = true;
+					break;
 				}
 			}
 		}
