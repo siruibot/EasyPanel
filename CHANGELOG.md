@@ -7,6 +7,10 @@
 ## [Unreleased]
 
 ### Tests
+- 新增 1 条静态断言：`FileAccess` 打开 `access.xml.db` 后必须设置
+  `PDO::ERRMODE_SILENT`，与全类 `$stmt === false` / `is_object($result)` 判错
+  契约一致，站点用户清空/写坏权限库时不得 500。
+
 - 新增 1 条静态断言：`createDnsDb()` 必须捕获 `PDOException` 并检查
   `exec() === false`，失败时 `setLastError('创建 DNS 数据库失败…')` 并返回
   false；损坏/只读 dns.db 不得再击穿登录/初始化流程。
@@ -346,6 +350,13 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- **站点用户写坏 `access.xml.db` 会让文件管理器整页 500**：该库位于站点目录
+  内、站点用户可写；文件存在但被清空/写成垃圾时，`new PDO()` 仍成功，
+  `FileAccess::list_files()/add()/del()/sync()` 的 query/prepare 在 PHP 8
+  默认 `ERRMODE_EXCEPTION` 下抛 `PDOException`（实测
+  `file is not a database`），原有 `if (!$result)` 降级分支永远走不到。
+  现打开连接后显式设为 `ERRMODE_SILENT`，坏库按「无权限库」继续浏览。
+
 - **升级失败仍把版本号写成最新，导致升级永不重试**：`session.ctl.php` 的登录
   安装/升级分支中，`upgrade_sql()` 返回 false 时只跳过 `writeVersion()`，但下面
   仍无条件 `daocall('setting','add', array('EASYPANEL_VERSION', ...))`，把缺列的

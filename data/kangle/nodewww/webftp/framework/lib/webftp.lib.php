@@ -30,6 +30,12 @@ class FileAccess
 		 * 「无权限库」继续浏览文件，不因为一个统计库拖垮整个文件管理器。 */
 		try {
 			$this->pdo = new PDO($dsn);
+			/* 本类所有 query/prepare 都按「失败返回 false」判错（$stmt === false /
+			 * is_object($result)）。PHP 8 默认 ERRMODE_EXCEPTION 下，站点用户把
+			 * access.xml.db 清空/写坏（文件仍存在，不会走上面的打开失败分支）后，
+			 * 查询会抛 PDOException 把文件管理器整页打成 500。显式改为静默模式，
+			 * 缺表/坏库时按无权限库降级。 */
+			$this->pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_SILENT);
 		}
 		catch (Exception $e) {
 			$this->pdo = null;

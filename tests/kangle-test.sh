@@ -127,6 +127,10 @@ grep -Fq '无法打开文件权限库' "$ROOT/data/kangle/nodewww/webftp/framewo
   && ok "文件权限库打开失败降级" || bad "文件权限库打开失败未捕获"
 grep -Fq 'if (!$this->pdo) {' "$ROOT/data/kangle/nodewww/webftp/framework/lib/webftp.lib.php" \
   && ok "无权限库时读写安全返回" || bad "无权限库时仍解引用 PDO"
+# access.xml.db 由站点用户可写：文件存在但被清空/写坏时，PHP 8 默认异常模式下
+# query/prepare 会抛 PDOException，文件管理器整页 500；必须按静默契约降级。
+grep -Fq 'PDO::ERRMODE_SILENT' "$ROOT/data/kangle/nodewww/webftp/framework/lib/webftp.lib.php" \
+  && ok "损坏的文件权限库按静默契约降级" || bad "access.xml.db 损坏仍会 500"
 # 编辑器回传的 charset 是 UTF-8/GBK；'word' 白名单不含连字符，会把 UTF-8
 # 过滤成空串，随后空值检查让所有 UTF-8 文件保存失败。
 grep -Fq "\$_REQUEST['charset'] : '', 'param'" "$ROOT/data/kangle/nodewww/webftp/vhost/control/webftp.ctl.php" \
