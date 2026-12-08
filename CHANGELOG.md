@@ -7,6 +7,12 @@
 ## [Unreleased]
 
 ### Tests
+- 新增 1 条静态断言：`webwaf.ctl.php::ensureTable()` 对 `Access::listTable()`
+  返回的 `SimpleXMLElement` 节点必须按字符串比对，不得再用
+  `in_array(..., true)`；严格比较恒为 false，已存在的 `!safeline_waf` 会被
+  误判缺失并重复 `addTable`，内核回「表名称重名」，雷池开关永远停在
+  「创建规则表失败」。
+
 - 新增 1 条静态断言：响应内容过滤的空关键词必须在入库前被拒绝——`insertResponse()`
   对空串/纯空白返回 false，`addfilter()` 明确提示「关键词不能为空」，关键词导入
   跳过 trim 后的空行。空关键词会被 `mergeKeyword()` 拼成 `()|(kw)`，空分支
@@ -313,6 +319,15 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- **已存在的雷池规则表被误判缺失，Web 安全防护永远开不起来**：
+  `vhost/control/webwaf.ctl.php::ensureTable()` 用
+  `in_array(self::ACTION, $tables, true)` 判断 `!safeline_waf` 是否存在，但
+  `Access::listTable()` 经 `WhmResult::add($node->getName(), $node[0])` 返回的是
+  `SimpleXMLElement` 节点数组，严格比较恒为 false。首次开启后表已创建，再次
+  开启或重复保存都会走 `addTable()`，内核回 `status=500 表名称重名`，开关固定
+  报「创建Web安全防护规则表失败」，即部署雷池后该功能仍不可用。现与
+  `geoip.ctl.php` 一致，先 `(string)` 转型再逐项比对。
+
 - **空白过滤关键词生成匹配全站响应的空分支**：`admin/control/access.ctl.php`
   的 `insertResponse()` 不校验关键词，`addfilter()` 空提交或关键词导入文件里的
   末尾换行/空行都会把空串写入 `filter` 表。`mergeKeyword()` 按 `($kw)|` 拼接后

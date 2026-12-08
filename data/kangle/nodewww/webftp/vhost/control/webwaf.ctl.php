@@ -193,7 +193,19 @@ class WebwafControl extends Control
 	private function ensureTable()
 	{
 		$tables = $this->access->listTable();
-		return $tables !== false && (in_array(self::ACTION, $tables, true) || $this->access->addTable(self::ACTION));
+
+		/* Access::listTable() 经 WhmResult::add($node->getName(), $node[0])
+		 * 返回的是 SimpleXMLElement 节点数组。原实现 in_array(..., true) 严格
+		 * 比较恒为 false → 已存在的 !safeline_waf 被误判缺失 → 再次 addTable →
+		 * 内核回 status=500「表名称重名」→ 开关永远停在「创建规则表失败」。
+		 * 与 geoip.ctl.php ensureTable() 同款修复：先 (string) 转型再比对。 */
+		foreach ($tables as $table) {
+			if ((string) $table === self::ACTION) {
+				return true;
+			}
+		}
+
+		return $this->access->addTable(self::ACTION);
 	}
 
 	private function sync()

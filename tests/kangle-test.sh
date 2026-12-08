@@ -2708,6 +2708,16 @@ grep -Fq '统一返回空数组' "$ROOT/data/kangle/nodewww/webftp/framework/lib
   && ok "listTable 失败统一降级为空数组" \
   || bad "Access::listTable 仍返回 false"
 
+# listTable() 返回 SimpleXMLElement 节点数组，严格 in_array 恒为 false：
+# 已存在的 !safeline_waf 会被误判缺失并重复 addTable，内核回「表名称重名」，
+# 雷池开关永远停在「创建规则表失败」。
+if grep -Fq 'in_array(self::ACTION, $tables, true)' "$ROOT/data/kangle/nodewww/webftp/vhost/control/webwaf.ctl.php" \
+  || ! grep -Fq 'if ((string) $table === self::ACTION)' "$ROOT/data/kangle/nodewww/webftp/vhost/control/webwaf.ctl.php"; then
+  bad "webwaf ensureTable 仍以严格比较判断规则表是否存在"
+else
+  ok "webwaf ensureTable 按字符串比对规则表"
+fi
+
 grep -Fq '目录穿越' "$ROOT/data/kangle/nodewww/webftp/api/control/cdn.ctl.php" \
   && grep -Fq '原子替换' "$ROOT/data/kangle/nodewww/webftp/api/control/cdn.ctl.php" \
   && ok "CDN access.xml 名校验与原子写入" \
