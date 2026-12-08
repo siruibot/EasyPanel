@@ -4439,6 +4439,15 @@ grep -Fq "if (!daocall('slaves', 'slaveDel', array(\$server)))" \
   && ok "serverDel 有辅服务器时仍重建 bind 配置" \
   || bad "serverDel 有辅服务器时跳过 bindInit"
 
+# 添加子域名时若 *.主域 已被暂停用户占用，应解绑该泛域名（$domain2）；
+# 原实现误传精确域名 $domain，delInfo 删除 0 行返回 false，分支直接报错，
+# 泛域名永远无法释放（同一分支的精确域名处理是对的，可对照）。
+wildcard_body=$(grep -A18 '\$domain2 = str_replace' "$WEBROOT/vhost/control/domain.ctl.php")
+printf '%s' "$wildcard_body" | grep -Fq "array(\$ret['vhost'], \$domain2, 0, null)" \
+  && ! printf '%s' "$wildcard_body" | grep -Fq "array(\$ret['vhost'], \$domain, 0, null)" \
+  && ok "泛域名占用时按实际被占泛域名解绑" \
+  || bad "泛域名占用时仍错误解绑精确域名"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

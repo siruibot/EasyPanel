@@ -7,6 +7,11 @@
 ## [Unreleased]
 
 ### Tests
+- 新增 1 条静态断言：站点添加子域名而 `*.主域` 被暂停用户占用时，解绑必须传
+  实际被占用的泛域名 `$domain2`；原实现误传精确域名 `$domain`，`delInfo()`
+  删除 0 行返回 false，分支直接报错。断言限定在 `$domain2 = str_replace(...)`
+  之后的代码段，避免误匹配同一动作里对精确域名的正确解绑。
+
 - 新增 8 条静态断言：`addDomains()` 判断 `vhost_domains` 必须用 `!empty()`，
   `initCommonParams()` 写 `init` 前必须 `isset()` 归一。重新同步传入的是
   vhost 行（无 `vhost_domains`），单站恢复以 `init=false` 同步（无 `init`），
@@ -299,6 +304,14 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- **泛域名被暂停用户占用时无法解绑，添加子域名一直报「已被他人绑定(del)」**：
+  `vhost/control/domain.ctl.php::add()` 在检测到 `*.主域` 属于另一个已暂停
+  站点时，应调用 `delInfo($holder, $domain2, 0, null)` 释放该泛域名；原实现
+  误传精确域名 `$domain`（如 `sub.example.com`），`vhostinfo` 中不存在该行，
+  删除影响 0 行被 `delInfo()` 判为失败，分支随即 `exit('该域名已被他人绑定，
+  请联系管理员(del)')`，用户既拿不到提示也永远无法绑定，泛域名持续残留。
+  现改为传实际被占用的 `$domain2`，与同函数上方精确域名的解绑分支一致。
+
 - **删除带辅服务器的 DNS 服务器后未重建 bind 配置**：`ServerAPI::serverDel()`
   在该服务器存在 `slaves` 记录时直接 `return daocall('slaves','slaveDel')`，
   跳过 `bindInit()`；已删除的 slave 声明仍留在 named 配置中，而管理端收到

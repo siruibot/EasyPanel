@@ -276,7 +276,10 @@ class DomainControl extends Control
 						}
 
 						if($vhostinfo['status']==1){
-							if (!apicall('vhost', 'delInfo', array($ret['vhost'], $domain, 0, null))) {
+							/* 这里解除的是被暂停用户占用的泛域名 $domain2；
+							 * 原实现误传精确域名 $domain，delInfo 删除 0 行返回
+							 * false，分支直接报错，泛域名永远无法释放。 */
+							if (!apicall('vhost', 'delInfo', array($ret['vhost'], $domain2, 0, null))) {
 								exit('该域名已被他人绑定，请联系管理员(del)');
 							}
 							$isreplace = false;
