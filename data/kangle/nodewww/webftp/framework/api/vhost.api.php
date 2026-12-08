@@ -431,7 +431,11 @@ class VhostAPI extends API
 		$node = $this->getNode($user);
 
 		if (daocall('vhostinfo', 'addInfo', array($user, $name, $type, $value, $multi, $id))) {
-			return $this->noticeChange($node, $user);
+			/* 记录已写入库。noticeChange() 在节点配置缺失或 reload_vh 失败时返回
+			 * false，若把它当成添加失败，调用方会提示「绑定失败」并跳过后续步骤，
+			 * 而记录实际已存在；reload 属尽力而为的副作用，不应反转写入结果。 */
+			$this->noticeChange($node, $user);
+			return true;
 		}
 
 		return false;
@@ -442,7 +446,12 @@ class VhostAPI extends API
 		$node = $this->getNode($user);
 
 		if (daocall('vhostinfo', 'updateInfo', array($user, $name, $arr, $type))) {
-			return $this->noticeChange($node, $user);
+			/* 同 delInfo()/addInfo()：以库写入结果为准。PHP 版本切换（index.ctl.php
+			 * 与 modules/php/php.php::php_call）依赖本方法返回 true 才继续写
+			 * moduleversion；reload 失败时若返回 false，handler 已是新版本而
+			 * moduleversion 仍是旧值，界面显示与实际运行版本不一致。 */
+			$this->noticeChange($node, $user);
+			return true;
 		}
 
 		return false;

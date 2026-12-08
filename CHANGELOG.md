@@ -7,6 +7,10 @@
 ## [Unreleased]
 
 ### Tests
+- 新增 2 条静态断言：`vhost.api.php::addInfo()` / `updateInfo()` 必须先写库、
+  再以尽力而为的方式调用 `noticeChange()`，且返回值不得取自 reload 结果；
+  断言分别限定在两个函数体内（`updateAll()` 仍有同类 return，不能全文件匹配）。
+
 - 新增 1 条静态断言：站点添加子域名而 `*.主域` 被暂停用户占用时，解绑必须传
   实际被占用的泛域名 `$domain2`；原实现误传精确域名 `$domain`，`delInfo()`
   删除 0 行返回 false，分支直接报错。断言限定在 `$domain2 = str_replace(...)`
@@ -304,6 +308,15 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- **kangle 不可达时已落库的绑定/更新被报成失败，PHP 版本切换留下半套状态**：
+  `vhost.api.php::addInfo()` / `updateInfo()` 在数据库写入成功后直接返回
+  `noticeChange()`（reload_vh）的结果。节点配置缺失或 kangle 不可达时 reload
+  返回 false，于是新建域名提示「绑定域名失败」但记录已存在，编辑域名同样误报；
+  `modules/php/php.php::php_call()` 与站点 PHP 版本页在 `updateInfo()` 返回
+  false 时提前返回，`moduleversion` 不再更新，而 `1,php` handler 已指向新版本，
+  界面显示的版本与实际运行版本长期不一致。现以库写入结果为准，reload 仍会
+  执行但不再反转已完成的写入（与 `delInfo()` 的处理一致）。
+
 - **泛域名被暂停用户占用时无法解绑，添加子域名一直报「已被他人绑定(del)」**：
   `vhost/control/domain.ctl.php::add()` 在检测到 `*.主域` 属于另一个已暂停
   站点时，应调用 `delInfo($holder, $domain2, 0, null)` 释放该泛域名；原实现

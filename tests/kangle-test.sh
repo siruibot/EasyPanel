@@ -4348,13 +4348,29 @@ grep -Fq "\$this->assign('row', array());" "$WEBROOT/admin/control/vhost.ctl.php
 
 # delInfo 先删库再 reload；reload 失败时不能把已完成的删除报成失败，
 # 否则调用方跳过证书清理，且重试时记录已不存在。只在 delInfo 函数体内判定
-# （addInfo 仍有同名 return，不能全文件匹配）。
+# （各函数体内分别匹配，不能全文件匹配）。
 delinfo_body=$(awk '/public function delInfo\(/,/^\t\}/' "$WEBROOT/framework/api/vhost.api.php")
 printf '%s' "$delinfo_body" | grep -Fq '$this->noticeChange($node, $user);' \
   && ! printf '%s' "$delinfo_body" | grep -Fq 'return $this->noticeChange($node, $user);' \
   && printf '%s' "$delinfo_body" | grep -Fq 'return true;' \
   && ok "delInfo 以库删除结果为准（reload 失败不再误报）" \
   || bad "delInfo 仍把 reload 失败当成删除失败"
+
+# addInfo/updateInfo 同样先写库再 reload：reload 失败不能把已完成的写入报成
+# 失败。PHP 版本切换依赖 updateInfo 返回 true 才继续写 moduleversion；返回
+# false 会让 handler 已是新版本而 moduleversion 仍是旧值。
+addinfo_body=$(awk '/public function addInfo\(/,/^\t\}/' "$WEBROOT/framework/api/vhost.api.php")
+printf '%s' "$addinfo_body" | grep -Fq '$this->noticeChange($node, $user);' \
+  && ! printf '%s' "$addinfo_body" | grep -Fq 'return $this->noticeChange($node, $user);' \
+  && printf '%s' "$addinfo_body" | grep -Fq 'return true;' \
+  && ok "addInfo 以库写入结果为准（reload 失败不再误报）" \
+  || bad "addInfo 仍把 reload 失败当成添加失败"
+updateinfo_body=$(awk '/public function updateInfo\(/,/^\t\}/' "$WEBROOT/framework/api/vhost.api.php")
+printf '%s' "$updateinfo_body" | grep -Fq '$this->noticeChange($node, $user);' \
+  && ! printf '%s' "$updateinfo_body" | grep -Fq 'return $this->noticeChange($node, $user);' \
+  && printf '%s' "$updateinfo_body" | grep -Fq 'return true;' \
+  && ok "updateInfo 以库写入结果为准（版本切换不中断）" \
+  || bad "updateInfo 仍把 reload 失败当成更新失败"
 
 # 数据迁移主页直接读 $smarty.session.migrate_change_uid / migrate_nolog；
 # 未预置时 PHP 8 报 Undefined array key。
