@@ -4759,11 +4759,14 @@ grep -Fq "FILTER_FLAG_IPV6" "$WEBROOT/framework/api/nodes.api.php" \
   || bad "节点 IPv6 地址会拼出非法 URL"
 # CDNBEST「检查解析」：核对 CDN 站点域名是否解析到任一辅节点 IP。
 grep -Fq "public function checkResolution" "$WEBROOT/admin/control/manynode.ctl.php" \
-  && grep -Fq "array_intersect(\$resolved, array_keys(\$ips))" "$WEBROOT/admin/control/manynode.ctl.php" \
+  && grep -Fq "private function resolveHostIps" "$WEBROOT/admin/control/manynode.ctl.php" \
+  && grep -Fq "resolveHostIps(\$host)" "$WEBROOT/admin/control/manynode.ctl.php" \
+  && grep -Fq "DNS_AAAA" "$WEBROOT/admin/control/manynode.ctl.php" \
+  && grep -Fq "inet_pton(\$ip)" "$WEBROOT/admin/control/manynode.ctl.php" \
   && grep -Fq "a=checkResolution" "$WEBROOT/admin/view/default/manynode/pagelist.html" \
   && grep -Fq "resolve_summary" "$WEBROOT/admin/view/default/manynode/pagelist.html" \
-  && ok "多节点提供域名解析检查" \
-  || bad "缺少 CDN 域名解析检查"
+  && ok "多节点提供域名解析检查（含 IPv6 节点）" \
+  || bad "缺少 CDN 域名解析检查 / IPv6 节点被漏检"
 grep -Fq "name='region'" "$WEBROOT/admin/view/default/manynode/addfrom.html" \
   && grep -Fq "name='backup_host'" "$WEBROOT/admin/view/default/manynode/addfrom.html" \
   && grep -Fq "a=syncRegion" "$WEBROOT/admin/view/default/manynode/pagelist.html" \

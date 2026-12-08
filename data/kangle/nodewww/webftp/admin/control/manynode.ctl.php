@@ -772,6 +772,50 @@ class ManynodeControl extends control
 	 * 检查 CDN 站点域名解析：域名应指向至少一个辅节点 IP（CDNBEST 检查解析）。
 	 * 仅做 A 记录/CNAME 的 IPv4 解析比对，结果只读展示。
 	 */
+	/**
+	 * 解析主机名为全部 IP（A + AAAA）；主机本身是 IP 字面量时原样返回。
+	 *
+	 * 原解析检查只认 IPv4：IPv6 节点地址 `filter_var(..., FILTER_FLAG_IPV4)`
+	 * 判假后交给 gethostbynamel()，而该函数对 IPv6 字面量恒返回 false，
+	 * 于是纯 IPv6 节点会被误判为「没有可用的辅节点 IP」。
+	 *
+	 * @param mixed $host
+	 * @return array
+	 */
+	private function resolveHostIps($host)
+	{
+		$host = is_scalar($host) ? trim(strval($host)) : '';
+
+		if ($host === '') {
+			return array();
+		}
+
+		if (filter_var($host, FILTER_VALIDATE_IP)) {
+			return array($host);
+		}
+
+		$ips = array();
+		$resolved = @gethostbynamel($host);
+
+		if (is_array($resolved)) {
+			$ips = $resolved;
+		}
+
+		if (function_exists('dns_get_record')) {
+			$aaaa = @dns_get_record($host, DNS_AAAA);
+
+			if (is_array($aaaa)) {
+				foreach ($aaaa as $record) {
+					if (is_array($record) && isset($record['ipv6']) && $record['ipv6'] !== '') {
+						$ips[] = $record['ipv6'];
+					}
+				}
+			}
+		}
+
+		return array_values(array_unique($ips));
+	}
+
 	public function checkResolution()
 	{
 		$this->require_post();
@@ -798,21 +842,8 @@ class ManynodeControl extends control
 				}
 
 				foreach ($hosts as $host) {
-					if ($host === '') {
-						continue;
-					}
-
-					if (filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
-						$ips[$host] = true;
-						continue;
-					}
-
-					$resolved = @gethostbynamel($host);
-
-					if (is_array($resolved)) {
-						foreach ($resolved as $ip) {
-							$ips[$ip] = true;
-						}
+					foreach ($this->resolveHostIps($host) as $ip) {
+						$ips[$ip] = true;
 					}
 				}
 			}
@@ -821,6 +852,15 @@ class ManynodeControl extends control
 		if (count($ips) === 0) {
 			$this->_tpl->assign('msg', '没有可用的辅节点 IP，无法检查解析。请先添加节点或确认节点 IP 可解析。');
 			return $this->pageList();
+		}
+
+		/* IPv6 存在多种等价写法（2001:db8::1 / 2001:0db8:0:0::1），
+		 * 直接字符串比较会漏判；统一转成 inet_pton 的二进制形式再比对。 */
+		$ip_keys = array();
+
+		foreach (array_keys($ips) as $ip) {
+			$bin = @inet_pton($ip);
+			$ip_keys[$bin === false ? $ip : $bin] = true;
 		}
 
 		$vhosts = daocall('vhost', 'listVhost', array(null, 'rows', array('name', 'cdn')));
@@ -862,20 +902,29 @@ class ManynodeControl extends control
 					}
 
 					$checked++;
-					$resolved = @gethostbynamel($name);
+					/* 同时查 A/AAAA：IPv6-only 的 CDN 站点原实现恒判「解析失败」。 */
+					$resolved = $this->resolveHostIps($name);
 
-					if (!is_array($resolved) || count($resolved) === 0) {
+					if (count($resolved) === 0) {
 						$status = 'fail';
 						$failed++;
 						$resolved_text = '解析失败';
 					}
 					else {
-						$hit = array_intersect($resolved, array_keys($ips));
+						$hit = array();
+
+						foreach ($resolved as $ip) {
+							$bin = @inet_pton($ip);
+
+							if (isset($ip_keys[$bin === false ? $ip : $bin])) {
+								$hit[] = $ip;
+							}
+						}
 
 						if (count($hit) > 0) {
 							$status = 'ok';
 							$matched++;
-							$resolved_text = implode(', ', array_values($hit));
+							$resolved_text = implode(', ', $hit);
 						}
 						else {
 							$status = 'bad';

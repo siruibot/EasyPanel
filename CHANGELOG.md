@@ -22,6 +22,9 @@
   惰性 `ALTER TABLE` 自愈，避免未执行 `upgrade.sql` 的环境因缺列整页 500。
 
 ### Tests
+- 新增 1 条静态断言：CDN 解析检查必须通过 `resolveHostIps()` 同时解析
+  A/AAAA，并用 `inet_pton()` 归一比较 IPv6 地址。
+
 - 新增 1 条静态断言：`urlguard` 必须抽出 `ep_url_ips_are_public()`、无条件
   查询 `DNS_AAAA` 并统一走该函数判定，且不得再出现「A 为空才查 AAAA」的
   旧条件。
@@ -488,6 +491,13 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- **CDN 解析检查漏掉 IPv6 节点与 AAAA 记录**：`checkResolution()` 只把
+  `FILTER_FLAG_IPV4` 的节点地址计入目标集合，IPv6 字面量随后交给
+  `gethostbynamel()`（对 IPv6 恒返回 false），纯 IPv6 节点会被误报为
+  「没有可用的辅节点 IP」；站点域名也只查 A 记录。现抽出 `resolveHostIps()`
+  同时解析 A/AAAA，并用 `inet_pton()` 归一后比较，IPv6 的多种等价写法
+  也能正确匹配。
+
 - **公网 A + 私网 AAAA 混合解析绕过 SSRF 校验**：`ep_is_public_http_url()`
   原实现只在 A 记录为空时才查 AAAA。域名同时配置公网 A 与私网 AAAA 时，
   校验看到公网 A 就放行，而 `curl` / `wget` 默认优先使用 AAAA，实际请求会
