@@ -2616,6 +2616,16 @@ grep -Fq '无法保存 DNS 同步序号' "$ROOT/data/kangle/nodewww/webftp/frame
   && ok "DNS 同步序号写入失败会返回错误" \
   || bad "syncViewAndIp 仍忽略 setting 写入结果"
 
+# WhmResult 是对象而非数组：PHP 8 下 implode(' ', $result) 抛 TypeError，
+# 从节点返回非 200 时「记录日志并返回 false」会升级为整请求 500。
+DNSYNC="$ROOT/data/kangle/nodewww/webftp/framework/api/dnssync.api.php"
+grep -Fq 'private function resultLogText' "$DNSYNC" \
+  && grep -Fq 'json_encode($result->getResult()' "$DNSYNC" \
+  && grep -Fq '$this->resultLogText($result)' "$DNSYNC" \
+  && ! grep -Eq 'implode\([^,]+, *\$result\)' "$DNSYNC" \
+  && ok "DNS 从节点同步失败不再对 WhmResult 做 implode 致命" \
+  || bad "dnssync 仍可能对 WhmResult 执行 implode 抛 TypeError"
+
 grep -Fq '同步节点失败' "$ROOT/data/kangle/nodewww/webftp/admin/control/manynode.ctl.php" \
   && ok "辅节点同步失败会如实提示" \
   || bad "manynode sync 仍忽略 sync_node 结果"

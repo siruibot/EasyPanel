@@ -7,6 +7,12 @@
 ## [Unreleased]
 
 ### Tests
+- 新增 1 条静态断言：`dnssync.api.php` 的失败日志必须走
+  `resultLogText()`（基于 `getResult()` + `json_encode`），且不得再出现
+  `implode(..., $result)`。`$result` 是 `WhmResult` 对象而非数组，PHP 8
+  下 `implode(' ', $object)` 抛 `TypeError`，从节点返回非 200 时原本的
+  「记录日志并返回 false」会变成整个请求 500。
+
 - 强化 1 条静态断言：下载接口的后缀 Range（`bytes=-N`）分支必须同时把
   `$end` 固定为 `$size - 1`。原断言只检查 `start = size - N`，而实现随后
   无条件把 `end` 赋成 `N`，`start > end` 触发重置，`bytes=-4` 实际返回整个
@@ -375,6 +381,17 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- **DNS 从节点同步失败时抛 `TypeError`，面板 500 而非如实报错**：
+  `DnssyncApi::syncNodeDns()/syncNodeInit()` 在远端返回非 200 时调用
+  `@implode(' ', $result)` / `@implode("\n", $result)` 记录日志，但
+  `$result` 是 `WhmResult` 对象（内部才是数组），PHP 8 下 `implode()` 的
+  第二参数要求 `?array`，对象直接触发
+  `TypeError: implode(): Argument #2 ($array) must be of type ?array, WhmResult given`
+  （`@` 抑制不了）。从节点离线、密钥错误或拒绝同步时，主节点保存解析记录
+  （`writeDomainConfig → syncAllNOdeDns`）与初始化 DNS（`syncAllInit`）
+  都会 500，错误提示也出不来。现新增 `resultLogText()`：取
+  `getResult()` 后 `json_encode`，失败退回状态码，保证日志分支只产生字符串。
+
 - **文件管理器下载的后缀 Range（`bytes=-N`）返回整个文件**：下载接口解析
   `Range` 时，先把 `start` 算成 `size - N`，随后又无条件执行
   `$end = intval($m[2])`（即 `N`）。除极小的文件外都会命中

@@ -226,7 +226,11 @@ class DnssyncAPI extends API
 		$result = $whm->callEpanel($whmCall, 5);
 		if (!$result || $result->getCode() != 200) {
 			if ($result) {
-				trigger_error(@implode(' ', $result) . ' line ' . 145);
+				/* WhmResult 是对象而非数组：PHP 8 下 implode(' ', $object)
+				 * 抛 TypeError（@ 抑制不了），从节点返回非 200 时本应
+				 * 「记录日志并返回 false」的分支会把整个请求打成 500。 */
+				trigger_error('dnssync sync_record failed: '
+					. $this->resultLogText($result) . ' line ' . 145);
 			}
 
 			return false;
@@ -284,11 +288,36 @@ class DnssyncAPI extends API
 		}
 
 		if ($result->getCode() != 200) {
-			trigger_error(@implode("\n", $result));
+			trigger_error('dnssync sync_init failed: ' . $this->resultLogText($result));
 			return false;
 		}
 
 		return true;
+	}
+
+	/**
+	 * 把 WHM 结果安全地转成日志文本。
+	 *
+	 * WhmResult 是对象（内部 result 为嵌套数组/SimpleXMLElement），不能直接
+	 * 交给 implode()。这里统一取 getResult() 再 JSON 化，取不到时退回状态码，
+	 * 任何情况下都只产生字符串，不会因日志分支抛 TypeError。
+	 *
+	 * @param mixed $result
+	 * @return string
+	 */
+	private function resultLogText($result)
+	{
+		if (!is_object($result) || !method_exists($result, 'getResult')) {
+			return is_scalar($result) ? strval($result) : '';
+		}
+
+		$dump = json_encode($result->getResult(), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+		if ($dump === false) {
+			return 'status=' . (method_exists($result, 'getCode') ? $result->getCode() : '');
+		}
+
+		return $dump;
 	}
 
 	private function getWhmUrl($a)
