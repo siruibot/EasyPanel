@@ -2413,6 +2413,22 @@ grep -Fq 'if (!$this->cacheAddChain())' "$ROOT/data/kangle/nodewww/webftp/vhost/
   && ok "开启缓存时检查链写入结果" \
   || bad "cacheCheckOn 仍忽略 addChain 失败并提示成功"
 
+# CDNBEST 缓存优先：开启缓存应自动缓存静态资源（默认 3600 秒）。只把
+# !cache_control 挂到 BEGIN、规则表为空时，内核不会命中任何请求，页面显示
+# 「已开启」但静态资源仍全部回源。
+grep -Fq 'DEFAULT_STATIC_EXTS' "$ROOT/data/kangle/nodewww/webftp/vhost/control/cache.ctl.php" \
+  && grep -Fq 'cacheAddDefaultRule' "$ROOT/data/kangle/nodewww/webftp/vhost/control/cache.ctl.php" \
+  && grep -Fq "'max_age' => '3600'" "$ROOT/data/kangle/nodewww/webftp/vhost/control/cache.ctl.php" \
+  && ok "开启缓存自动创建默认静态规则（缓存优先）" \
+  || bad "开启缓存仍为空开关，静态资源不会缓存"
+
+# 多节点列表应聚合健康探测结果，管理员无需切页即可看到节点 up/down/延迟。
+grep -Fq "daocall('healthnode', 'listAll'" "$ROOT/data/kangle/nodewww/webftp/admin/control/manynode.ctl.php" \
+  && grep -Fq 'health_status' "$ROOT/data/kangle/nodewww/webftp/admin/control/manynode.ctl.php" \
+  && grep -Fq 'health_lastcheck' "$ROOT/data/kangle/nodewww/webftp/admin/view/default/manynode/pagelist.html" \
+  && ok "多节点列表展示健康探测状态" \
+  || bad "多节点列表仍未聚合健康探测结果"
+
 grep -Fq '短写后 rename 上位' "$ROOT/kangle/entrypoint.sh" \
   && ok "入口脚本注入凭据时校验写入长度" \
   || bad "entrypoint 凭据注入仍忽略短写"

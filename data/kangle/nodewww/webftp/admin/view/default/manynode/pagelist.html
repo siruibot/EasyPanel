@@ -11,6 +11,7 @@
     <div class="ep-card-header">
       <h3>多节点CDN设置</h3>
       <div class="actions">
+        <a href='?c=health&amp;a=index' class="btn btn-sm"><i data-lucide="activity"></i> 健康探测</a>
         <a href='?c=manynode&a=addFrom' class="btn btn-sm"><i data-lucide="plus"></i> + 增加辅节点</a>
         <form action="?c=manynode&a=autoSync" method="post" style="display:inline;margin-left:8px;"
               onsubmit="return confirm('{{if $auto_sync}}确认关闭自动同步？关闭后新增/修改的站点需手动同步到辅节点。{{else}}确认开启自动同步？将每 {{$auto_sync_interval}} 分钟把主节点配置推送到全部辅节点。{{/if}}');">
@@ -52,6 +53,9 @@
               <th>同步时间</th>
               <th>同步状态</th>
               <th>节点状态</th>
+              <th>健康</th>
+              <th>延迟(ms)</th>
+              <th>最近探测</th>
             </tr>
           </thead>
           <tbody>
@@ -73,10 +77,13 @@
               <td>{{if $row.synctime}}{{date('Y-m-d H:i:s',$row.synctime)}}{{/if}}</td>
               <td>{{if $row.syncstatus==1}}<span class="badge badge-success">成功</span>{{elseif $row.syncstatus==0}}<span class="badge badge-warning">等待同步</span>{{else}}<span class="badge badge-danger">失败</span>{{/if}}</td>
               <td id='tr{{$row.name|escape}}'><a href="javascript:check_node('{{$row.name|escape:'javascript'}}')">查询状态</a></td>
+              <td>{{if $row.health_status==1}}<span class="badge badge-success">up</span>{{elseif $row.health_status==0}}<span class="badge badge-danger">down</span>{{else}}<span class="badge">未探测</span>{{/if}}</td>
+              <td>{{if $row.health_status>=0}}{{$row.health_latency}}{{else}}-{{/if}}</td>
+              <td>{{if $row.health_lastcheck}}{{date('Y-m-d H:i:s',$row.health_lastcheck)}}{{else}}-{{/if}}</td>
             </tr>
             {{foreachelse}}
             <tr>
-              <td colspan="8">
+              <td colspan="11">
                 <div class="ep-empty">
                   <div class="ep-empty-icon"><i data-lucide="server"></i></div>
                   <h4>暂无数据</h4>
@@ -86,7 +93,7 @@
             </tr>
             {{/foreach}}
             <tr>
-              <td colspan="8" style="text-align:right;">
+              <td colspan="11" style="text-align:right;">
                 {{if $page>1}}
                 <a href='?c=manynode&a=pageList&page=0'>首页</a>
                 <a href='?c=manynode&a=pageList&page={{$page-1}}'>上一页</a>

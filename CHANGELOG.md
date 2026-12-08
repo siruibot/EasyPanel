@@ -7,6 +7,13 @@
 ## [Unreleased]
 
 ### Tests
+- 新增 2 条静态断言：`cache.ctl.php` 开启缓存后必须调用
+  `cacheAddDefaultRule()`，默认规则含 `acl_file_ext` 与
+  `mark_cache_control(max_age=3600, static=1)`；`manynode.ctl.php` 的
+  `pageList()` 必须读取 `healthnode.listAll()` 并把 `health_status` 合并进
+  节点行，模板渲染 `health_lastcheck`。前者覆盖「开启缓存但规则表为空、
+  静态资源仍全部回源」的假开启；后者覆盖多节点页看不到健康探测结果的缺口。
+
 - 新增 1 条静态断言：`flow.lib.php` 的 `addFlow()`/`clean()` 必须先判
   `is_object($this->pdo)`，且 `cdnPrimary.api.php::insert_flow()` 在
   `getPdo()` 后先判对象再 `beginTransaction()`。flow.db 打不开时构造函数
@@ -335,6 +342,15 @@
   地址，语义上等价于浏览器访问，不承载凭据。
 
 ### Changed
+- CDN 边缘缓存对齐 CDNBEST「缓存优先 / 调试优先」：开启页面缓存时若规则表为空，
+  自动写入一条默认静态资源规则（图片 / CSS / JS / 字体 / 音视频等，3600 秒，
+  `static=1`），关闭缓存即调试优先（全部回源）。原实现只把 `!cache_control`
+  挂到 `BEGIN`，规则为空时内核不命中任何请求，用户看到「已开启」但静态资源仍
+  全部回源。已有自定义规则时保持原样，不覆盖用户配置。
+- 多节点设置页聚合健康探测结果：列表直接显示每个辅节点的 `up/down`、延迟与
+  最近探测时间（同一节点多个目标时优先展示 `down` 目标），并在页头提供「健康
+  探测」入口，对齐 CDNBEST 的集中节点监控视图。
+
 - `sync_all_vhost.sh` 不再硬传 `/vhs/kangle/ext/tpl_php74/php-templete.ini`：自定义
   镜像未安装该模板时 `php -c` 会直接失败，证书续期后的重载步骤随之报错。现仅在
   文件存在时传 `-c`，否则使用运行时默认配置。

@@ -5,6 +5,13 @@ define('CACHE_TABLE', '!cache_control');
 define('ACTION', 'table:!cache_control');
 class CacheControl extends Control
 {
+	/**
+	 * 缓存优先模式默认缓存的静态资源后缀（对齐 CDNBEST：开启缓存即自动缓存
+	 * 静态文件，默认 3600 秒）。html 不放入默认集合：动态页面一旦被默认缓存，
+	 * 用户很难第一时间发现内容不更新；需要缓存 html 时按规则显式添加。
+	 */
+	const DEFAULT_STATIC_EXTS = 'jpg|jpeg|png|gif|bmp|webp|svg|ico|css|js|woff|woff2|ttf|otf|eot|mp4|mp3|flv|txt|xml|pdf';
+
 	private $access;
 
 	public function __construct()
@@ -152,6 +159,14 @@ class CacheControl extends Control
 			exit('开启失败');
 		}
 
+		/* CDNBEST 的「缓存优先」：开启缓存后会自动缓存静态文件，默认 3600 秒。
+		 * 本仓库原实现只把 !cache_control 挂到 BEGIN，没有规则时内核不会命中
+		 * 任何请求——用户看到「已开启」但静态资源仍全部回源。这里在规则为空时
+		 * 补一条默认静态规则；已有自定义规则则保持原样。 */
+		if (!$this->cacheAddDefaultRule()) {
+			exit('开启失败：默认静态缓存规则写入失败');
+		}
+
 		apicall('vhost', 'updateVhostSyncseq', array(getRole('vhost')));
 		exit('成功');
 	}
@@ -181,6 +196,29 @@ class CacheControl extends Control
 
 		$arr = array('action' => ACTION, 'name' => CACHE_TABLE);
 		return $this->access->addChain(BEGIN, $arr);
+	}
+
+	/**
+	 * 规则为空时写入默认静态缓存规则（CDNBEST 缓存优先：常见静态资源 3600 秒）。
+	 * 已有任意规则时不改动，避免覆盖用户配置。
+	 */
+	private function cacheAddDefaultRule()
+	{
+		$this->cacheAddTable();
+		$result = $this->access->listChain(CACHE_TABLE, 1);
+
+		if ($result && count($result->children()) > 0) {
+			return true;
+		}
+
+		$arr = array('action' => 'continue');
+		$models = array(
+			// split='|' 明确按竖线拆分多个后缀，不依赖内核默认值。
+			'acl_file_ext' => array('v' => self::DEFAULT_STATIC_EXTS, 'split' => '|', 'icase' => 1),
+			'mark_cache_control' => array('max_age' => '3600', 'static' => '1'),
+		);
+
+		return $this->access->addChain(CACHE_TABLE, $arr, $models);
 	}
 
 	/**

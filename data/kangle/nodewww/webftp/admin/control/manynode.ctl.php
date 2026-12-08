@@ -259,6 +259,37 @@ class ManynodeControl extends control
 		$list = daocall($this->daoname, 'pageList', array($page, $page_count, &$count));
 		$total_page = ceil($count / $page_count);
 
+		/* 对齐 CDNBEST 的集中节点监控：多节点列表直接展示健康探测结果。
+		 * health_node 以「探测目标名」为主键、node 字段关联辅节点名；同一节点
+		 * 可能配了多个目标，优先展示 down 的那条（更能反映节点可用性）。 */
+		$health = array();
+		$targets = daocall('healthnode', 'listAll', array());
+
+		if (is_array($targets)) {
+			foreach ($targets as $target) {
+				if (!is_array($target) || empty($target['node'])) {
+					continue;
+				}
+
+				$node_name = strval($target['node']);
+
+				if (!isset($health[$node_name])
+					|| (intval($health[$node_name]['status']) === 1 && intval($target['status']) === 0)) {
+					$health[$node_name] = $target;
+				}
+			}
+		}
+
+		if (is_array($list)) {
+			foreach ($list as $key => $row) {
+				$node_name = isset($row['name']) ? strval($row['name']) : '';
+				$h = ($node_name !== '' && isset($health[$node_name])) ? $health[$node_name] : null;
+				$list[$key]['health_status'] = $h ? intval($h['status']) : -1;
+				$list[$key]['health_latency'] = $h ? intval($h['latency']) : 0;
+				$list[$key]['health_lastcheck'] = $h ? intval($h['lastcheck']) : 0;
+			}
+		}
+
 		if ($total_page <= $page) {
 			$page = $total_page;
 		}
