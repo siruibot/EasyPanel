@@ -281,7 +281,10 @@ class SessionControl extends Control
 
 		$easypanel = daocall('setting', 'get', array('EASYPANEL_VERSION'));
 
-		if (!is_array($GLOBALS['node_cfg']['localhost'])) {
+		// 全新安装时 node.cfg.php 尚未生成，$GLOBALS['node_cfg'] 未定义；
+		// 直接 is_array($GLOBALS['node_cfg']['localhost']) 会先报 "Undefined global
+		// variable" 再报 "array offset on null"，首次登录必经此路径。先 isset 归一。
+		if (!isset($GLOBALS['node_cfg']['localhost']) || !is_array($GLOBALS['node_cfg']['localhost'])) {
 			$GLOBALS['node_cfg'] = null;
 			$GLOBALS['node_cfg']['localhost'] = array('name' => 'localhost', 'host' => 'localhost', 'port' => '3311', 'user' => '', 'passwd' => '', 'db_type' => 'mysql', 'db_user' => '', 'db_passwd' => '', 'win' => '', 'dev' => '');
 			$_SESSION['setup_wizard'] = 1;

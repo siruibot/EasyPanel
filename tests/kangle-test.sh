@@ -3922,6 +3922,11 @@ grep -Fq "(array) (isset(\$env[\$key]) ? \$env[\$key] : array())" "$WEBROOT/fram
   && grep -Fq "isset(\$GLOBALS['lang']['zh_CN'][\$name])" "$WEBROOT/admin/control/setting.ctl.php" \
   && ok "可选语言包/模板环境配置缺省守卫" \
   || bad "仍直接读取可能缺失的 lang/tplenv 全局变量"
+# 全新安装 node.cfg.php 尚未生成（首次登录才写）：$GLOBALS['node_cfg'] 未定义，
+# 登录流程直接 is_array($GLOBALS['node_cfg']['localhost']) 会报未定义变量 + 空下标告警。
+grep -Fq "if (!isset(\$GLOBALS['node_cfg']['localhost']) || !is_array(\$GLOBALS['node_cfg']['localhost']))" "$WEBROOT/admin/control/session.ctl.php" \
+  && ok "首次登录 node_cfg 缺省守卫" \
+  || bad "session.ctl 仍直接读取可能缺失的 node_cfg 全局变量"
 
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"

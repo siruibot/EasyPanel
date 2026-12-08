@@ -7,6 +7,8 @@
 ## [Unreleased]
 
 ### Tests
+- 新增 1 条静态断言：全新安装 `node.cfg.php` 未生成时，首次登录流程读取
+  `$GLOBALS['node_cfg']['localhost']` 必须先 `isset` 归一，避免未定义全局变量告警。
 - 新增 1 条静态断言：可选语言包 / 模板环境配置（`$GLOBALS['lang']`、
   `$GLOBALS['tplenv']`）缺失时，`Control::fetch()`、`setting` 保存提示与
   `TplenvAPI::setEnv()` 必须先 `isset` 归一，避免未定义全局变量告警。
@@ -172,6 +174,11 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- `admin/control/session.ctl.php` 首次登录时读取 `$GLOBALS['node_cfg']['localhost']`
+  判断是否需要初始化，但全新安装的 `node.cfg.php` 要等本次登录成功后才生成，
+  此时 `$GLOBALS['node_cfg']` 未定义，`is_array()` 取下标会先报
+  "Undefined global variable" 再报 "array offset on null"。现先 `isset` 归一，
+  初始化分支与原 `is_array(null)=false` 结果一致。
 - `framework/control.php::fetch()` 直接读取 `$GLOBALS['lang'][$locale]`，而
   `$GLOBALS['lang']` 在本仓库从未被赋值（语言包不随包发布，`get_lang()` 只返回
   基础数组）。每次页面渲染都会触发 "Undefined global variable" +
