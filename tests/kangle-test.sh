@@ -3976,6 +3976,13 @@ grep -Fq 'daemon($shell_call, ?array $args = null' "$WEBROOT/framework/api/proce
 grep -Fq 'public function sync_vhost_domain($domain, $mode)' "$WEBROOT/framework/api/cdn.api.php" \
   && ok "CdnAPI::sync_vhost_domain 无可选前置参数（PHP 8 兼容）" \
   || bad "CdnAPI::sync_vhost_domain 仍存在可选参数在必选参数之前"
+# PHP 8.5 同样弃用 imagedestroy()（自 8.0 起无效果）。验证码端点必须移除。
+if grep -riqE '\bimagedestroy[[:space:]]*\(' "$WEBROOT/admin/control/session.ctl.php" \
+  "$WEBROOT/vhost/control/session.ctl.php"; then
+  bad "验证码端点仍有 PHP 8.5 弃用的 imagedestroy()"
+else
+  ok "已移除 imagedestroy()（PHP 8.5 兼容）"
+fi
 # CLI 由 cron 拉起 framework/shell.php 时没有 $_SERVER['SERVER_NAME']；
 # build_vh() 直接读取会产生 Undefined array key 告警，并向 gethostbyname 传 null。
 grep -Fq "isset(\$_SERVER['SERVER_NAME']) ? strval(\$_SERVER['SERVER_NAME']) : strval(gethostname())" "$WEBROOT/framework/api/shell.api.php" \

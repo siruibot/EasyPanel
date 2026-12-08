@@ -7,6 +7,7 @@
 ## [Unreleased]
 
 ### Tests
+- 新增 1 条静态断言：验证码端点不得调用 PHP 8.5 弃用的 `imagedestroy()`。
 - 新增 1 条静态断言：`ShellAPI::build_vh()` 在 CLI（`framework/shell.php` 由
   cron 拉起）下必须对缺失的 `$_SERVER['SERVER_NAME']` 回退，避免告警与
   `gethostbyname(null)` 弃用。
@@ -196,6 +197,15 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- **全新安装建库中断**：`admin/control/kangle.sql` 为 `vhost_info` 建
+  `vhost_info_name` 索引时引用了不存在的 `user` 列（该表列为
+  `vhost/type/name/value/id`）。`entrypoint.sh` 使用 `sqlite3 -bail`
+  初始化，遇到该错误即中止，导致其后的 `manynode`、`httpauth`、`cron`
+  表与索引全部缺失。已改为按真实列建索引 `(vhost, name, type)`，并
+  实测 `-bail` 下 10 张表、5 个索引全部创建成功且 `integrity_check=ok`。
+- `imagedestroy()` 自 PHP 8.5 起弃用（8.0 起无效果）。移除
+  `admin/control/session.ctl.php`、`vhost/control/session.ctl.php`
+  验证码输出后的调用。
 - `ShellAPI::build_vh()` 在 CLI 下（`framework/shell.php` 由 cron 拉起）没有
   `$_SERVER['SERVER_NAME']`：原实现直接读取产生 `Undefined array key` 告警，
   并把 `null` 传给 `gethostbyname()`（PHP 8.1 起弃用）。改为缺失时回退

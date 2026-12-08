@@ -118,7 +118,7 @@ CREATE TABLE [product] (
   );
   
 CREATE INDEX [vhost_info_name] ON [vhost_info](
-	[user]  DESC,
+	[vhost]  DESC,
 	[name]  DESC,
 	[type]  DESC
 );
