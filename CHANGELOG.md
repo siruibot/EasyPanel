@@ -7,6 +7,10 @@
 ## [Unreleased]
 
 ### Tests
+- 新增 1 条静态断言：`sys_windows()` 计算内存占用率前必须判断
+  `floatval($res['memTotal']) != 0`（WMI 无结果时 memTotal 为 0，PHP 8
+  整数除零抛 `DivisionByZeroError`，管理中心首页会 500）。
+
 - 新增 1 条静态断言：`admincron.save` 的 `name/type/cmd/cron` 必须经
   `ep_request_str(..., $_POST)` 读取，不得再出现 `isset($_POST['x']) ?
   $_POST['x']` 的原始赋值（`name` 在数组白名单内，数组会一路进入模板）。
@@ -252,6 +256,11 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- **Windows 下内存占用率可能整数除零**：`sys_windows()` 直接用
+  `$res['memUsed'] / $res['memTotal']` 计算百分比。WMI 查询失败、COM
+  权限不足或指标缺失时 `TotalVisibleMemorySize` 为 0，PHP 8 的整数除零是
+  `DivisionByZeroError`（致命错误），而该函数由管理中心首页的 `sys_info()`
+  调用，会直接白屏 500。现与 `sys_linux()` 保持一致，先判断分母再计算。
 - **计划任务保存的数组入参导致 500**：`admincron.save` 直接读取
   `$_POST['name'] / type / cmd / cron` 并原样放进 `$params`。请求层为兼容
   系统设置页，把 `name` 列为数组白名单，因此 `name[]=x&type[]=...` 会一路

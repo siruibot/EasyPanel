@@ -110,7 +110,9 @@ function sys_windows()
 	$res['memTotal'] = round($sysinfo[0]['TotalVisibleMemorySize'] / 1024, 2);
 	$res['memFree'] = round($sysinfo[0]['FreePhysicalMemory'] / 1024, 2);
 	$res['memUsed'] = $res['memTotal'] - $res['memFree'];
-	$res['memPercent'] = round($res['memUsed'] / $res['memTotal'] * 100, 2);
+	// WMI 查询失败/权限不足时 TotalVisibleMemorySize 可能缺失或为 0；
+	// PHP 8 下整数除零抛 DivisionByZeroError（致命），与 sys_linux() 同款兜底。
+	$res['memPercent'] = floatval($res['memTotal']) != 0 ? round($res['memUsed'] / $res['memTotal'] * 100, 2) : 0;
 	$loadinfo = GetWMI($wmi, 'Win32_Processor', array('LoadPercentage'));
 	$res['loadAvg'] = $loadinfo[0]['LoadPercentage'] . '%';
 	return $res;

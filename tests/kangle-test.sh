@@ -4242,6 +4242,14 @@ grep -Fq "ep_request_str('name', '', \$_POST)" "$WEBROOT/admin/control/admincron
   && ok "计划任务保存按标量读取（数组入参不再 500）" \
   || bad "计划任务保存仍直读 \$_POST 数组"
 
+# sys_windows() 的 WMI 查询可能返回空结果（COM 权限不足/服务异常），此时
+# memTotal 为 0，PHP 8 整数除零抛 DivisionByZeroError，管理中心首页直接 500。
+# 必须与 sys_linux() 一样先判断分母。
+grep -Fq "floatval(\$res['memTotal']) != 0 ? round(\$res['memUsed'] / \$res['memTotal'] * 100, 2) : 0" \
+  "$WEBROOT/framework/lib/sysinfo.lib.php" \
+  && ok "Windows 内存占用率对 0 分母有守卫" \
+  || bad "sys_windows 仍可能整数除零"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1
