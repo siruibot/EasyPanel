@@ -7,6 +7,8 @@
 ## [Unreleased]
 
 ### Tests
+- 新增 1 条反向静态断言：DNS 域名添加的校验正则不得再出现 `_-.` 倒序区间；
+  同时断言域名先 `strtolower` 归一（域名大小写不敏感）。
 - 新增 1 条静态断言：`api/control/cdn.ctl.php` 的内部辅助
   `stdClassToArray()` 必须是 `private`（public 会被调度器当成动作，缺参即 500）。
 - 新增 1 条静态断言：节点心跳 `test_dns` 的 `t` 参数必须先 `intval`
@@ -219,6 +221,10 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- **DNS 域名添加永远失败**：`admin/control/dnsdomain.ctl.php` 的校验正则
+  `[0-9a-zA-Z_-.]+?` 中 `-.` 被解析为倒序区间，`preg_match()` 编译失败返回
+  `false`，任何域名都提示「域名不合法」，面板无法新增解析域名。现把 `-` 移到
+  字符类末尾、顶级域长度放宽至 63，并统一转小写。
 - **节点 API 内部方法可被直接调用并 500**：`api/control/cdn.ctl.php` 的
   `stdClassToArray()` 原本是 `public`，调度器把它当成一个动作；
   请求 `?c=cdn&a=stdClassToArray`（无 `arr` 参数）直接抛

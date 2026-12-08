@@ -12,14 +12,18 @@ class DnsdomainControl extends Control
 		$this->require_post();
 		$json['code'] = 400;
 		/* 表单字段为 domain；直接读取未提交的键在 PHP 8 会抛 Undefined array key 警告 */
-		$arr['name'] = ep_request_str('domain');
+		/* 域名大小写不敏感，统一小写后再落库/写 zone 文件。 */
+		$arr['name'] = strtolower(ep_request_str('domain'));
 
 		if ($arr['name'] == '') {
 			$json['msg'] = '域名不能为空';
 			exit(json_encode($json));
 		}
 
-		if (!preg_match('/^[0-9a-zA-Z][0-9a-zA-Z_-.]+?[.][a-z0-9]{1,5}$/', $arr['name'])) {
+		/* 原字符类把连字符放在点号之前，构成倒序区间，preg_match 直接编译失败
+		 * 返回 false，任何域名都被判「不合法」。改为把连字符放到末尾；
+		 * 顶级域长度放宽到 63（museum/accountant 等已远超 5 位）。 */
+		if (!preg_match('/^[0-9a-z][0-9a-z_.-]*\.[0-9a-z]{2,63}$/', $arr['name'])) {
 			$json['msg'] = '域名不合法';
 			exit(json_encode($json));
 		}

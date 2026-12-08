@@ -2569,6 +2569,16 @@ grep -Fq "intval(ep_request_str('t'))" "$ROOT/data/kangle/nodewww/webftp/api/con
   && ok "test_dns 的时间戳参数先转 int" \
   || bad "test_dns 缺 t 时仍会 TypeError 500"
 
+# 字符类里 `-.` 是倒序区间，会让 preg_match 编译失败、任何域名都被拒绝。
+if grep -Fq '[0-9a-zA-Z_-.]+?' "$ROOT/data/kangle/nodewww/webftp/admin/control/dnsdomain.ctl.php"; then
+  bad "DNS 域名校验正则仍含倒序区间 _-.，域名添加永远失败"
+else
+  grep -Fq 'preg_match(' "$ROOT/data/kangle/nodewww/webftp/admin/control/dnsdomain.ctl.php" \
+    && grep -Fq 'strtolower(ep_request_str('"'"'domain'"'"'))' "$ROOT/data/kangle/nodewww/webftp/admin/control/dnsdomain.ctl.php" \
+    && ok "DNS 域名校验正则可编译且统一小写" \
+    || bad "DNS 域名添加校验/归一缺失"
+fi
+
 # 内部辅助方法不能是 public：否则 ?a=stdClassToArray 会被派发并因缺参 500。
 grep -Fq 'private function stdClassToArray' "$ROOT/data/kangle/nodewww/webftp/api/control/cdn.ctl.php" \
   && ok "CDN 内部辅助方法不再暴露为 API 动作" \
