@@ -3690,6 +3690,24 @@ grep -Fq '$tables = is_array($tables) ? $tables : array();' "$WEBROOT/admin/cont
   && ok "CDN 表列表判空" \
   || bad "hostcdn 仍 foreach(false) 遍历表"
 
+# bind 初始化失败原因全局变量可能从未设置，直接读取会告警并吞掉真实原因。
+grep -Fq 'isset($GLOBALS['"'"'bind_error_msg'"'"'])' "$WEBROOT/admin/control/bind.ctl.php" \
+  && ok "bind 失败原因读取判空" \
+  || bad "bind 初始化仍直接读取未定义全局"
+if grep -Fq "\$GLOBALS['bind_error_msg'] ? \$GLOBALS['bind_error_msg']" "$WEBROOT/admin/control/bind.ctl.php"; then
+  bad "bind 仍残留未判空的三元表达式"
+else
+  ok "bind 失败原因统一走 errMsg()"
+fi
+# 从服务器节点计数：DAO 失败返回 false。
+grep -Fq '$json['"'"'count'"'"'] = is_array($slaves) ? count($slaves) : 0;' "$WEBROOT/admin/control/slave.ctl.php" \
+  && ok "从服务器计数判空" \
+  || bad "slaveGet 仍 count(false)"
+# 线路同步：bind 目录取不到时不能拼成相对路径误判。
+grep -Fq "\$bind_dir === '' || !file_exists(\$bind_dir . 'sbin/named')" "$WEBROOT/admin/control/views.ctl.php" \
+  && ok "线路同步安装目录判空" \
+  || bad "viewsSync 仍拼接 false 安装目录"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

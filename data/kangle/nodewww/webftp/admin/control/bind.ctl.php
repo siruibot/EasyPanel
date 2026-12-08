@@ -10,6 +10,17 @@ class BindControl extends Control
 		$this->bind_dir = apicall('bind', 'getBindDir', array());
 	}
 
+	/**
+	 * bind 系列 API 在失败分支写入该全局；成功路径上它可能从未被设置，
+	 * 初始化流程直接读取会在 PHP 8 报 Undefined array key，把真正的
+	 * 「失败」原因吞成一条告警。
+	 */
+	private function errMsg()
+	{
+		return (isset($GLOBALS['bind_error_msg']) && $GLOBALS['bind_error_msg'])
+			? $GLOBALS['bind_error_msg'] : '失败';
+	}
+
 	public function bindInit()
 	{
 		$this->require_post();
@@ -91,49 +102,49 @@ class BindControl extends Control
 		switch ($step) {
 		case '1':
 			if (!apicall('bind', 'rundViewKey', array())) {
-				exit($GLOBALS['bind_error_msg'] ? $GLOBALS['bind_error_msg'] : '失败');
+				exit($this->errMsg());
 			}
 
 			break;
 
 		case '2':
 			if (!apicall('bind', 'mk_dir', array())) {
-				exit($GLOBALS['bind_error_msg'] ? $GLOBALS['bind_error_msg'] : '失败');
+				exit($this->errMsg());
 			}
 
 			break;
 
 		case '3':
 			if (!apicall('bind', 'generateConf', array())) {
-				exit($GLOBALS['bind_error_msg'] ? $GLOBALS['bind_error_msg'] : '失败');
+				exit($this->errMsg());
 			}
 
 			break;
 
 		case '4':
 			if (!apicall('bind', 'writeAllDomainConf', array())) {
-				exit($GLOBALS['bind_error_msg'] ? $GLOBALS['bind_error_msg'] : '失败');
+				exit($this->errMsg());
 			}
 
 			break;
 
 		case '5':
 			if (!apicall('bind', 'namedRestart', array())) {
-				exit($GLOBALS['bind_error_msg'] ? $GLOBALS['bind_error_msg'] : '失败');
+				exit($this->errMsg());
 			}
 
 			break;
 
 		case '6':
 			if (!apicall('dnssync', 'syncAllInit', array())) {
-				exit($GLOBALS['bind_error_msg'] ? $GLOBALS['bind_error_msg'] : '失败');
+				exit($this->errMsg());
 			}
 
 			break;
 
 		case '7':
 			if (!apicall('bind', 'writeDomainConfig', array())) {
-				exit($GLOBALS['bind_error_msg'] ? $GLOBALS['bind_error_msg'] : '失败');
+				exit($this->errMsg());
 			}
 
 			break;

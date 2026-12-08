@@ -46,6 +46,8 @@
   重设数据库密码配额判断不再是恒假的 `&&` 条件、重建站点 `resync` 查询失败即中止。
 - 新增 6 条静态断言：访问控制页关键字导出与内核表列表判空、过滤链名称初始化、
   IP 封禁列表始终赋值、CDN 链子节点与表列表判空。
+- 新增 4 条静态断言：bind 初始化失败原因读取判空且统一走 `errMsg()`、
+  从服务器节点计数判空、线路同步安装目录判空。
 
 ### Security
 - 通知通道（Webhook / SMTP）不再关闭 TLS 证书校验：推送正文含告警详情、Webhook
@@ -131,6 +133,16 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- `admin/control/bind.ctl.php::init()` 的 7 个失败分支都直接读取
+  `$GLOBALS['bind_error_msg']`：成功路径上该全局可能从未设置，PHP 8 报
+  Undefined array key，真正的失败原因被一条告警取代。现统一走 `errMsg()`，
+  未设置时回落到「失败」。
+- `admin/control/slave.ctl.php::slaveGet()` 对 `slavesGet()` 的返回值直接
+  `count()`：DAO 失败返回 `false` 时 PHP 8 抛 TypeError，节点计数接口 500；
+  现先 `is_array` 再计数。
+- `admin/control/views.ctl.php::viewsSync()` 把 `getBindDir()` 的 `false` 与
+  `'sbin/named'` 拼接成相对路径，`file_exists` 结果不可信且会误报「请先安装
+  bind」；现在目录为空时直接按未安装处理。
 - 访问控制 / CDN 管理页对内核返回值的判空缺失：
   `access.ctl.php::saveFile()` 直接 `foreach` `listFilter()` 的 `false`，
   PHP 8 告警且下载到空文件；`filterr()` 与 `ip()` 对整个 `listTable()` 结果直接

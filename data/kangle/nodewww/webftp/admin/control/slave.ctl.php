@@ -161,7 +161,8 @@ class SlaveControl extends Control
 		}
 
 		$slaves = daocall('slaves', 'slavesGet', array($arr));
-		$json['count'] = count($slaves);
+		// DAO 失败返回 false，count(false) 在 PHP 8 抛 TypeError。
+		$json['count'] = is_array($slaves) ? count($slaves) : 0;
 		exit(json_encode($json));
 	}
 }

@@ -57,8 +57,10 @@ class ViewsControl extends Control
 	{
 		$step = intval(ep_request_str('step'));
 		$bind_dir = apicall('bind', 'getBindDir', array());
+		// 取不到安装目录时 false 会被拼成相对路径 'sbin/named'，检测结果不可信。
+		$bind_dir = ($bind_dir === false || $bind_dir === null) ? '' : strval($bind_dir);
 
-		if (!file_exists($bind_dir . 'sbin/named')) {
+		if ($bind_dir === '' || !file_exists($bind_dir . 'sbin/named')) {
 			exit('请先安装bind');
 		}
 
