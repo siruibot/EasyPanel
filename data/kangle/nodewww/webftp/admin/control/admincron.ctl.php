@@ -117,14 +117,19 @@ class AdmincronControl extends Control
 	public function save()
 	{
 		$this->requirePost();
+		/* 表单字段一律按标量读取：ep_normalize_request_arrays() 会放行
+		 * name（系统设置页按 name[] 提交），因此本控制器可能收到数组。
+		 * 原实现原样塞进 $params，保存失败回填表单时 from.html 对
+		 * $task.name 调 htmlspecialchars()，PHP 8 下数组入参直接抛
+		 * TypeError，整个请求 500（即使只是一次失败的输入）。 */
 		$params = array(
-			'name' => isset($_POST['name']) ? $_POST['name'] : '',
-			'type' => isset($_POST['type']) ? $_POST['type'] : '',
-			'cmd' => isset($_POST['cmd']) ? $_POST['cmd'] : '',
-			'cron' => isset($_POST['cron']) ? $_POST['cron'] : '',
-			'flock' => (isset($_POST['flock']) && $_POST['flock'] === '1') ? 1 : 0
+			'name' => ep_request_str('name', '', $_POST),
+			'type' => ep_request_str('type', '', $_POST),
+			'cmd' => ep_request_str('cmd', '', $_POST),
+			'cron' => ep_request_str('cron', '', $_POST),
+			'flock' => (ep_request_str('flock', '', $_POST) === '1') ? 1 : 0
 		);
-		$id = intval(isset($_POST['id']) ? $_POST['id'] : 0);
+		$id = intval(ep_request_str('id', '0', $_POST));
 
 		if ($id > 0) {
 			$ok = apicall('admincron', 'update', array($id, $params));

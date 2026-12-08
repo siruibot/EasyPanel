@@ -7,6 +7,10 @@
 ## [Unreleased]
 
 ### Tests
+- 新增 1 条静态断言：`admincron.save` 的 `name/type/cmd/cron` 必须经
+  `ep_request_str(..., $_POST)` 读取，不得再出现 `isset($_POST['x']) ?
+  $_POST['x']` 的原始赋值（`name` 在数组白名单内，数组会一路进入模板）。
+
 - 新增 1 条静态断言：`WhmAPI::refreshTemplete()` 必须走
   `apicall('nodes','makeWhm')` 并使用 `new WhmCall('core.whm','list_tvh')`；
   不得再出现已删除的 `setWhmUrl()` 或单参数 `new WhmCall('list_tvh')`。
@@ -248,6 +252,13 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- **计划任务保存的数组入参导致 500**：`admincron.save` 直接读取
+  `$_POST['name'] / type / cmd / cron` 并原样放进 `$params`。请求层为兼容
+  系统设置页，把 `name` 列为数组白名单，因此 `name[]=x&type[]=...` 会一路
+  进入控制器；保存校验失败回填 `admincron/from.html` 时，模板对
+  `$task.name` 调用 `htmlspecialchars()`，PHP 8 收到数组直接抛
+  `TypeError`，整个请求 500。现四个字段统一走 `ep_request_str(..., $_POST)`
+  读取（数组/缺失退化为空串），`id` 同样先转字符串再 `intval`。
 - **刷新模板必然 500**：`WhmAPI::refreshTemplete()` 仍调用已被移除的
   `WhmClient::setWhmUrl()`，且 `WhmCall` 只传了一个参数（构造函数要求
   `package` + `callName`）。只要节点配置存在，后台「刷新模板」就会依次触发

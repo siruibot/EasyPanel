@@ -4230,6 +4230,18 @@ grep -Fq "apicall('nodes', 'makeWhm', array(\$host))" "$WEBROOT/framework/api/wh
   && ok "刷新模板改用当前 WhmClient API（不再 undefined method）" \
   || bad "刷新模板仍调用不存在的 WhmClient 方法/缺 WhmCall 参数"
 
+# admincron 保存表单读 name/type/cmd/cron。请求可提交 name[]=x（name 在
+# ep_normalize_request_arrays() 的白名单内，不会被归一为空串）；原实现原样
+# 塞进 $params，失败回填表单时 from.html 对数组调 htmlspecialchars()，
+# PHP 8 抛 TypeError 导致 500。必须统一走 ep_request_str() 读取。
+grep -Fq "ep_request_str('name', '', \$_POST)" "$WEBROOT/admin/control/admincron.ctl.php" \
+  && grep -Fq "ep_request_str('type', '', \$_POST)" "$WEBROOT/admin/control/admincron.ctl.php" \
+  && grep -Fq "ep_request_str('cmd', '', \$_POST)" "$WEBROOT/admin/control/admincron.ctl.php" \
+  && grep -Fq "ep_request_str('cron', '', \$_POST)" "$WEBROOT/admin/control/admincron.ctl.php" \
+  && ! grep -Fq "isset(\$_POST['name']) ? \$_POST['name']" "$WEBROOT/admin/control/admincron.ctl.php" \
+  && ok "计划任务保存按标量读取（数组入参不再 500）" \
+  || bad "计划任务保存仍直读 \$_POST 数组"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1
