@@ -37,7 +37,18 @@ class BackupAPI extends API
 	public function __construct()
 	{
 		$setting = daocall('setting', 'getAll', array());
-		$this->setting = $setting;
+		// getAll 只含已配置键；备份配置均为运行时写入，全新安装时缺失会在构造/
+		// 备份路径触发 PHP 8 "Undefined array key"。补齐 null 默认：键存在即静默，
+		// 取值仍为 null，isset/比较/算术结果与旧代码隐式行为完全一致，不改变备份逻辑。
+		$this->setting = array_merge(array(
+			'backup' => null, 'backup_all_date' => null, 'backup_date' => null,
+			'backup_dir' => null, 'backup_hour' => null, 'backup_last_time' => null,
+			'backup_lowrun' => null, 'backup_mysql' => null, 'backup_mysql_single' => null,
+			'backup_passwd' => null, 'backup_remote_type' => null, 'backup_save_day' => null,
+			'backup_save_place' => null, 'backup_web' => null, 'ftp_dir' => null,
+			'ftp_host' => null, 'ftp_passwd' => null, 'ftp_port' => null, 'ftp_user' => null,
+			'last_all_time' => null, 'showCmd' => null, 'volumn_size' => null,
+		), is_array($setting) ? $setting : array());
 
 		if (strncasecmp(PHP_OS, 'WIN', 3) == 0) {
 			$this->os = 'win';

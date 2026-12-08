@@ -7,6 +7,12 @@
 ## [Unreleased]
 
 ### Tests
+- 新增 4 条静态断言：`mysqlDbProduct::dumpOutPassword()` 对 `query()` 返回
+  `false` 与 `fetch()` 无结果的失败分支守卫；备份/恢复/迁移/CDN/节点 API
+  构造时用 `array_merge` 为 `getAll()` 可选键补齐 `null` 默认；Shell 节点 API
+  对 `cron_count` / `kangle_type` / `skey` 逐处 `isset` 守卫；恢复页
+  `backup_save_place` 缺省 `'l'`。防止全新安装时 `getAll()` 缺键触发 PHP 8
+  "Undefined array key" 告警及 `false->fetch()` 致命错误。
 - 新增 2 条静态断言：面板控制器取标量字符串参数统一走 `ep_request_str()`
   （覆盖 `cdn` / `hsts` / `access` / `realip` / `certledger` 五处），并反向
   断言控制器中任何 `strval` / `trim` 直读 `$_*` 的代码行（含上一行）必须带
@@ -157,6 +163,19 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- `setting::getAll()` 只含已配置键，而 `kangle.sql` 安装时无任何默认插入，
+  备份/恢复/迁移/CDN/节点/Shell 等 API 在全新安装下直接读取
+  `$this->setting['k']` 会在 PHP 8 触发 "Undefined array key" 告警（约 90 处）；
+  其中 `framework/lib/mysqlDbProduct.lib.php::dumpOutPassword()` 在
+  `PDO::query()` 失败返回 `false` 时直接 `->fetch()` 会抛致命 `TypeError`。
+  修复：`backup.api` / `restore.api` / `migrate.api` / `migrate.ctl` /
+  `cdn.api` 构造时用 `array_merge(array(<key> => null), getAll())` 补齐默认
+  （键存在即静默，取值仍为 `null`，`isset` / 比较 / 算术与旧代码隐式行为完全
+  一致，不改变业务逻辑）；`shell.api` 无统一构造初始化，对 `cron_count` /
+  `kangle_type` / `local_cdn_name` / `skey` 逐处 `isset` 守卫；`nodes.api`
+  与 `backup.ctl` 局部 `getAll()` 结果同样补齐/守卫（`backup_save_place` 缺省
+  `'l'`，与 `backupremote.ctl.php` 一致）；`dumpOutPassword` 失败分支降级返回
+  `false`（调用方仅写入迁移 JSON，不二次解引用）。行为保持不变。
 - 数组型请求参数（如 `status[]=1`）进入 `trim(strval($_REQUEST[...]))` /
   `strval($_REQUEST[...])`：PHP 8.5 下 `strval(array)` 告警并退化成
   `"Array"`，直接 `trim(array)` 抛 `TypeError` 致 500。`api/control/cdn.ctl.php`

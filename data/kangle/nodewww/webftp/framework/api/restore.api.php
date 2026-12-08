@@ -37,7 +37,14 @@ class RestoreAPI extends API
 	public function __construct()
 	{
 		$setting = daocall('setting', 'getAll', array());
-		$this->setting = $setting;
+		// getAll 只含已配置键；恢复配置均为运行时写入，缺失时 PHP 8 报 "Undefined
+		// array key"。补齐 null 默认：键存在即静默，取值仍为 null，行为与旧代码一致。
+		$this->setting = array_merge(array(
+			'backup_dir' => null, 'backup_mysql' => null, 'backup_mysql_single' => null,
+			'backup_passwd' => null, 'backup_save_place' => null, 'ftp_dir' => null,
+			'ftp_host' => null, 'ftp_passwd' => null, 'ftp_port' => null, 'ftp_user' => null,
+			'outcmd' => null,
+		), is_array($setting) ? $setting : array());
 
 		if (is_win()) {
 			$this->os = 'win';

@@ -34,7 +34,7 @@ class ShellAPI extends API
 	{
 		if (strncasecmp(PHP_OS, 'lin', 3) == 0) {
 			if (file_exists('/vhs/kangle/etc')) {
-				if ($this->setting['cron_count']) {
+				if (isset($this->setting['cron_count']) && $this->setting['cron_count']) {
 					if ($this->setting['cron_count'] % 12 == 0) {
 						exec('chmod 700 /vhs/kangle/etc');
 						return NULL;
@@ -56,13 +56,16 @@ class ShellAPI extends API
 	public function check_db_run()
 	{
 		$setting = $this->setting ? $this->setting : daocall('setting', 'getAll', array());
+		// getAll 只含已配置键；cron_count 首次运行前缺失，直接取值 PHP 8 报缺键告警。
+		// 缺省按 null 处理：!null 为真会初始化计数，null % 288 为 0，与旧代码一致。
+		$cron_count = isset($setting['cron_count']) ? $setting['cron_count'] : null;
 
-		if (!$setting['cron_count']) {
+		if (!$cron_count) {
 			daocall('setting', '_setStackValue', array('cron_count', 1));
 		}
 
-		if ($setting['cron_count'] % 288 == 0) {
-			daocall('setting', 'add', array('check_db_count', $setting['cron_count']));
+		if ($cron_count % 288 == 0) {
+			daocall('setting', 'add', array('check_db_count', $cron_count));
 			$this->check_db_used();
 		}
 	}
@@ -126,7 +129,9 @@ class ShellAPI extends API
 	private function build_vh($vh)
 	{
 		$self_ip = gethostbyname($_SERVER['SERVER_NAME']);
-		$local_name = $this->setting['local_cdn_name'];
+		// local_cdn_name 为可选配置，getAll 缺键时直接取值 PHP 8 告警；缺省空串，
+		// 后续 !$local_name 回退到本机 IP，与旧代码 null 行为一致。
+		$local_name = isset($this->setting['local_cdn_name']) ? $this->setting['local_cdn_name'] : '';
 
 		if (!$local_name) {
 			$local_name = $self_ip;
@@ -207,7 +212,9 @@ class ShellAPI extends API
 			$this->setting = daocall('setting', 'getAll', array());
 		}
 
-		if ($this->setting['kangle_type'] != 'enterprise') {
+		// kangle_type 仅在登录时写入，全新安装/CLI 定时任务首次运行前缺失，直接
+		// 取值 PHP 8 告警；缺省视为非商业版直接返回，与旧代码 null != 'enterprise' 一致。
+		if (!isset($this->setting['kangle_type']) || $this->setting['kangle_type'] != 'enterprise') {
 			return true;
 		}
 
@@ -306,7 +313,9 @@ class ShellAPI extends API
 		$skey = $node['skey'];
 
 		if (!$skey) {
-			$skey = $this->setting['skey'];
+			// skey 为可选配置，getAll 缺键时直接取值 PHP 8 告警；缺省空串参与 md5，
+			// 与旧代码 null 拼接为空串的结果一致。
+			$skey = isset($this->setting['skey']) ? $this->setting['skey'] : '';
 		}
 
 		// getAll 只含已配置键，local_cdn_name 未配置时 PHP 8 报缺键告警。

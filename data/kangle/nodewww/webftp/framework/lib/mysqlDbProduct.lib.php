@@ -184,8 +184,17 @@ class MysqlDbProduct extends DbProduct
 		$sql = 'SELECT Password FROM user WHERE User=' . $this->quoteStr($user) . ' LIMIT 1';
 		$this->pdo->exec('USE mysql');
 		$result = $this->pdo->query($sql);
+
+		// query() 失败返回 false，直接 ->fetch() 在 PHP 8 抛致命 TypeError；fetch 无
+		// 结果返回 false 时取 ['Password'] 下标也会告警。失败降级为 false：调用方
+		// 仅把结果写入迁移 JSON，不二次解引用，false 可被安全编码。
+		if (!$result) {
+			return false;
+		}
+
 		$ret = $result->fetch(PDO::FETCH_ASSOC);
-		return $ret['Password'];
+
+		return is_array($ret) && isset($ret['Password']) ? $ret['Password'] : false;
 	}
 
 	public function dumpInPassword($user, $passwd)

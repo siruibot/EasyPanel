@@ -7,7 +7,11 @@ class CdnAPI extends API
 
 	public function __construct()
 	{
-		$this->setting = daocall('setting', 'getAll', array());
+		// getAll 只含已配置键；local_cdn_name 为可选配置（多节点设置中写入），
+		// 缺失时直接取值 PHP 8 报 "Undefined array key"。补齐 null 默认：取值仍为
+		// null，!$x / 拼接等行为与旧代码一致。
+		$setting = daocall('setting', 'getAll', array());
+		$this->setting = array_merge(array('local_cdn_name' => null), is_array($setting) ? $setting : array());
 	}
 
 	/**

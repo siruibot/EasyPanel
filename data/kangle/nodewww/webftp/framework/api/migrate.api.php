@@ -10,7 +10,11 @@ class MigrateAPI extends API
 	public function __construct()
 	{
 		$setting = daocall('setting', 'getAll', array());
-		$this->setting = $setting;
+		// getAll 只含已配置键；迁移主机/密钥为可选配置，缺失时 PHP 8 报缺键告警。
+		// 补齐 null 默认：取值仍为 null，与旧代码隐式行为一致，不改变迁移逻辑。
+		$this->setting = array_merge(array(
+			'migrate_host' => null, 'migrate_skey' => null,
+		), is_array($setting) ? $setting : array());
 
 		if (strncasecmp(PHP_OS, 'WIN', 3) == 0) {
 			$this->os = 'win';

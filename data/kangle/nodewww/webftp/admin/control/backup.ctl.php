@@ -20,8 +20,11 @@ class BackupControl extends control
 		$setting = daocall('setting', 'getAll', array());
 		$ftp_dir = daocall('setting', 'get', array('ftp_dir'));
 		$backup_dir = !empty($setting['backup_dir']) ? $setting['backup_dir'] : '/backup/';
+		// backup_save_place 为可选配置（与 backupremote.ctl.php 一致缺省 'l' 本地），
+		// getAll 缺键时直接取值 PHP 8 告警；缺省 'l' 使恢复页默认选中本地存储。
+		$backup_save_place = isset($setting['backup_save_place']) ? $setting['backup_save_place'] : 'l';
 
-		if ($setting['backup_save_place'] == 'r') {
+		if ($backup_save_place == 'r') {
 			$listdir = apicall('restore', 'listFtpDirFile', array($ftp_dir));
 		}
 		else {
@@ -37,7 +40,7 @@ class BackupControl extends control
 
 		$this->_tpl->assign('listdir', $listdir);
 		$this->_tpl->assign('backup_dir', $backup_dir);
-		$this->_tpl->assign('backup_save_place', $setting['backup_save_place']);
+		$this->_tpl->assign('backup_save_place', $backup_save_place);
 
 		if (!empty($_REQUEST['dir'])) {
 			// 该值会同时写入模板的 JS 字符串与展示用的 shell 命令：

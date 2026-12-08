@@ -3861,6 +3861,34 @@ if [ -n "$_unguarded_req" ]; then
 else
   ok "面板控制器无未守卫的 strval/trim(\$_*) 直读"
 fi
+# mysqlDbProduct::dumpOutPassword：pdo->query() 失败返回 false，旧代码直接 ->fetch() 在
+# PHP 8 抛致命 TypeError；fetch 无结果时取 ['Password'] 也告警。失败降级返回 false。
+grep -Fq "is_array(\$ret) && isset(\$ret['Password'])" "$WEBROOT/framework/lib/mysqlDbProduct.lib.php" \
+  && grep -Fq "query() 失败返回 false" "$WEBROOT/framework/lib/mysqlDbProduct.lib.php" \
+  && ok "dumpOutPassword 失败分支守卫（避免 false->fetch 致命错误）" \
+  || bad "mysqlDbProduct dumpOutPassword 仍可能对 false 调用 fetch"
+# 备份/恢复/迁移/CDN/节点 API：getAll 只含已配置键，相关配置均运行时写入，全新安装时缺失
+# 会让 PHP 8 在数十处 \$this->setting['k'] 直读上报 "Undefined array key"。构造时 array_merge
+# 补齐 null 默认：键存在即静默，取值仍为 null，isset/比较/算术与旧代码隐式行为完全一致。
+grep -Fq "'backup_all_date' => null" "$WEBROOT/framework/api/backup.api.php" \
+  && grep -Fq "'outcmd' => null" "$WEBROOT/framework/api/restore.api.php" \
+  && grep -Fq "array_merge(array('local_cdn_name' => null)" "$WEBROOT/framework/api/cdn.api.php" \
+  && grep -Fq "'migrate_host' => null" "$WEBROOT/framework/api/migrate.api.php" \
+  && grep -Fq "'migrate_prefix' => null" "$WEBROOT/admin/control/migrate.ctl.php" \
+  && grep -Fq "'ftp_port' => null" "$WEBROOT/framework/api/nodes.api.php" \
+  && ok "备份/恢复/迁移/CDN/节点 API 配置缺键补齐" \
+  || bad "API 仍直接取可能缺失的 setting 配置键"
+# Shell 节点 API：无构造器统一初始化，cron_count/kangle_type/skey 逐处 isset 守卫。
+grep -Fq "isset(\$this->setting['cron_count'])" "$WEBROOT/framework/api/shell.api.php" \
+  && grep -Fq "\$cron_count = isset(\$setting['cron_count'])" "$WEBROOT/framework/api/shell.api.php" \
+  && grep -Fq "!isset(\$this->setting['kangle_type'])" "$WEBROOT/framework/api/shell.api.php" \
+  && grep -Fq "isset(\$this->setting['skey'])" "$WEBROOT/framework/api/shell.api.php" \
+  && ok "Shell API cron_count/kangle_type/skey 缺键守卫" \
+  || bad "shell.api 仍直接取可能缺失的 cron_count/kangle_type/skey 键"
+# 恢复页 backup_save_place：与 backupremote.ctl.php 一致缺省 'l'（本地存储），避免缺键告警。
+grep -Fq "isset(\$setting['backup_save_place']) ? \$setting['backup_save_place'] : 'l'" "$WEBROOT/admin/control/backup.ctl.php" \
+  && ok "恢复页 backup_save_place 缺省 'l'" \
+  || bad "backup.ctl 仍直接取可能缺失的 backup_save_place 键"
 
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"

@@ -304,6 +304,9 @@ class NodesAPI extends API
 			$tpl->assign('dso_ext', $dso_ext);
 			$tpl->assign('node_db', $GLOBALS['node_db']);
 			$setting = daocall('setting', 'getAll');
+			// getAll 只含已配置键；params/ftp_pasv_port/ftp_port 为可选配置，缺失时
+			// 直接取值 PHP 8 报缺键告警。补齐 null 默认：取值仍为 null，行为与旧代码一致。
+			$setting = array_merge(array('params' => null, 'ftp_pasv_port' => null, 'ftp_port' => null), is_array($setting) ? $setting : array());
 			$tpl->assign('setting', $setting);
 
 			if ($GLOBALS['node_db'] != 'sqlite') {
