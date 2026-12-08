@@ -7,6 +7,11 @@
 ## [Unreleased]
 
 ### Tests
+- 新增 4 条静态断言：`makeDbProduct()` 必须先用 `is_file()` 判断数据库产品库
+  是否存在、`class_exists()` 判断类是否已定义后再 `new`；`addVhost()` 不得直接
+  读取可能缺失的 `cdn/edit/passwd` 键；建站链路（`create()/insertVhost()`）对
+  `create_time/doc_root/gid/uid` 先判空。
+
 - 新增 3 条静态断言：DAO 的 `update()/insert()/insertData()` 在读取
   `MAP_TYPE` 前必须先 `isset`（未登记的字符串字段直接取下标会告警），
   `md5()` 与 `str_replace()` 的入参必须先归一为字符串。
@@ -283,6 +288,20 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- **数据库产品库缺失导致建站/删站直接 500**：`nodes.api.php::makeDbProduct()`
+  忽略 `load_lib()` 的失败返回，继续 `new $className()`。站点 `db_type` 为
+  `sqlite`（仓库只提供 mysql/sqlsrv 实现）时 PHP 8 抛
+  `Class sqliteDbProduct not found`，DA API 建站、删除带数据库的站点等请求
+  全部变成「服务暂时不可用」。现先判断库文件与类是否存在，缺失时返回
+  `false`，与所有调用方的 `is_object($db)` 降级约定一致。
+
+- **DA API 建站读取缺省参数触发大量 PHP 8 告警**：`CMD_API_ACCOUNT_USER`
+  只提交 `username/package/domain`，`VhostAPI::addVhost()` 及下游
+  `VhostProduct::create()/sell()` 却按完整表单直接读取
+  `cdn/edit/month/passwd/gid/doc_root/create_time/uid` 等键，E_ALL 下每次
+  建站产生十余条 `Undefined array key` 与 `trim(null)` 弃用告警。现统一
+  按缺失键的隐式值（`null` 的等价取值）归一，判定与落库结果不变。
+
 - **产品/站点保存时的 PHP 8 告警与弃用**：`DAO::update()/insert()/insertData()`
   对 `MAP_TYPE` 未登记的字符串字段（`product_name`、`module`、`templete` 等）
   直接取下标，PHP 8 报 `Undefined array key`；可空字段（如 `vhost.passwd`）

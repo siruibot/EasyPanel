@@ -4367,6 +4367,33 @@ grep -Fq "\$this->_tpl->assign('products', array());" "$WEBROOT/admin/control/mi
   && ok "迁移产品页预置 products 空数组" \
   || bad "迁移产品页仍可能读取未定义的 products"
 
+# 数据库产品库缺失（当前仓库只有 mysql/sqlsrv，站点可配置 db_type=sqlite）时，
+# makeDbProduct 必须先判库文件存在再 load_lib/new；否则 new 不存在的类在 PHP 8
+# 抛 Error，建站/删站直接 500，而不是按调用方约定返回 false 降级。
+grep -Fq "is_file(SYS_ROOT . '/lib/' . \$className . '.php')" \
+  "$WEBROOT/framework/api/nodes.api.php" \
+  && grep -Fq '!class_exists($className)' "$WEBROOT/framework/api/nodes.api.php" \
+  && ok "makeDbProduct 缺库/缺类时安全降级" \
+  || bad "makeDbProduct 仍会 new 不存在的数据库产品类"
+
+# DA API 建站只提交 username/package/domain，addVhost 不得直接读缺失键
+# （PHP 8 逐条 Undefined array key，trim(null) 还是弃用调用）。
+grep -Fq "\$is_edit = isset(\$params['edit']) ? \$params['edit'] : 0;" \
+  "$WEBROOT/framework/api/vhost.api.php" \
+  && grep -Fq "isset(\$params['cdn']) && \$params['cdn'] == 1" "$WEBROOT/framework/api/vhost.api.php" \
+  && ! grep -Fq "trim(\$params['passwd'])" "$WEBROOT/framework/api/vhost.api.php" \
+  && ok "addVhost 缺失参数按隐式默认归一" \
+  || bad "addVhost 仍直接读取可能缺失的请求键"
+
+# 建站落库链路（sell/create/insertVhost）同样不得直接读缺失键：
+# create_time/doc_root/gid/uid 由 DA API 等入口缺省。
+grep -Fq "!empty(\$params['create_time'])" "$WEBROOT/framework/lib/vhostProduct.lib.php" \
+  && grep -Fq "!empty(\$params['doc_root'])" "$WEBROOT/framework/lib/vhostProduct.lib.php" \
+  && grep -Fq "!empty(\$params['gid'])" "$WEBROOT/framework/lib/vhostProduct.lib.php" \
+  && grep -Fq "!isset(\$arr['uid'])" "$WEBROOT/framework/dao/vhost.dao.php" \
+  && ok "建站链路对缺省 uid/doc_root/gid 判空" \
+  || bad "建站链路仍直接读取缺省字段"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

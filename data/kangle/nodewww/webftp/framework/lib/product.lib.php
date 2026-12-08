@@ -45,12 +45,12 @@ abstract class Product
 		$info = $suser;
 		$info['node'] = 'localhost';
 
-		if ($suser['module']) {
+		if (!empty($suser['module'])) {
 			$suser['templete'] = 'easypanel';
 			unset($suser['subtemplete']);
 		}
 
-		if ($suser['edit'] == 1) {
+		if (isset($suser['edit']) && $suser['edit'] == 1) {
 			$vhost = daocall('vhost', 'getVhost', array($suser['name']));
 		}
 
@@ -58,10 +58,14 @@ abstract class Product
 			return false;
 		}
 
-		daocall('vhostinfo', 'addBind', array($suser['name'], $suser['ip'], $suser['port']));
+		daocall('vhostinfo', 'addBind', array(
+			$suser['name'],
+			isset($suser['ip']) ? $suser['ip'] : '',
+			isset($suser['port']) ? $suser['port'] : ''
+		));
 		notice_cdn_changed($username);
 
-		if ($suser['edit'] == 1) {
+		if (isset($suser['edit']) && $suser['edit'] == 1) {
 			$sync_db = false;
 
 			// getVhost 查询失败返回 false，直接取 db_quota/db_type/db_name 在

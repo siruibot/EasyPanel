@@ -219,7 +219,9 @@ class VhostDAO extends DAO
 	 */
 	public function insertVhost($arr)
 	{
-		if ($arr['uid'] == '') {
+		// uid 由 DA API 等入口可能未提交：缺失时走自动分配（与 null 判定一致），
+		// 但直接取下标会在 PHP 8 报 Undefined array key。
+		if (!isset($arr['uid']) || $arr['uid'] == '') {
 			$uida = '';
 
 			if (strtoupper(substr(PHP_OS, 0, 3)) == 'WIN') {

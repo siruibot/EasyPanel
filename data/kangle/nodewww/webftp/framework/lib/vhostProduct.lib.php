@@ -56,13 +56,16 @@ class VhostProduct extends Product
 		}
 
 		$params['node'] = $product_info['node'];
-		$params['create_time'] = $params['create_time'] ? $params['create_time'] : time();
+		/* 入口只提交部分字段时（DA API 建站），这些键可能不存在。
+		 * 用 !empty() 取默认值与原来的「null 视为假」完全一致，同时消除
+		 * PHP 8 的 Undefined array key 告警。 */
+		$params['create_time'] = !empty($params['create_time']) ? $params['create_time'] : time();
 
-		if ($params['month']) {
+		if (!empty($params['month'])) {
 			$params['expire_time2'] = time() + daocall('vhost', 'getExpireTime', array($params['month']));
 		}
 
-		if ($params['edit'] == 1) {
+		if (isset($params['edit']) && $params['edit'] == 1) {
 			$arr = $params;
 			unset($arr['passwd']);
 
@@ -75,16 +78,16 @@ class VhostProduct extends Product
 			}
 		}
 
-		$params['db_name'] = $params['db_type'] == 'sqlsrv' ? 'sq_' . $params['name'] : $params['name'];
-		$params['doc_root'] = $params['doc_root'] ? $params['doc_root'] : $this->getDocRoot($params['name']);
-		$params['gid'] = $params['gid'] ? $params['gid'] : $this->getNodeGroup($product_info['node']);
+		$params['db_name'] = (isset($params['db_type']) && $params['db_type'] == 'sqlsrv') ? 'sq_' . $params['name'] : $params['name'];
+		$params['doc_root'] = !empty($params['doc_root']) ? $params['doc_root'] : $this->getDocRoot($params['name']);
+		$params['gid'] = !empty($params['gid']) ? $params['gid'] : $this->getNodeGroup($product_info['node']);
 		$uid = daocall('vhost', 'insertVhost', array($params));
 
 		if (!$uid) {
 			return false;
 		}
 
-		$params['uid'] = $params['uid'] ? $params['uid'] : $uid;
+		$params['uid'] = !empty($params['uid']) ? $params['uid'] : $uid;
 		return true;
 	}
 
@@ -106,7 +109,7 @@ class VhostProduct extends Product
 	{
 		unset($GLOBALS['last_error']);
 		$this->addDomains($params, $product_info);
-		$module = $params['module'];
+		$module = isset($params['module']) ? $params['module'] : '';
 
 		if ($module) {
 			$result = modcall($module, $module . '_precreate', array($params));
@@ -194,7 +197,7 @@ class VhostProduct extends Product
 	 */
 	private function addDomains($params, $product_info)
 	{
-		if ($params['cdn'] == 0) {
+		if (!isset($params['cdn']) || $params['cdn'] == 0) {
 			$type = 0;
 			$domain_dir_value = $product_info['subdir'];
 			$vhost_domain = daocall('setting', 'get', array('vhost_domain'));

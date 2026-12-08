@@ -213,8 +213,23 @@ class NodesAPI extends API
 		}
 
 		$className = $db_type . 'DbProduct';
-		load_lib('pub:' . $className);
+
+		/* 当前仓库只提供 mysql / sqlsrv 两套库产品实现。load_lib() 在文件缺失时
+		 * 返回 false（并记一条 warning），原实现忽略返回值继续 `new $className()`，
+		 * PHP 8 抛 Error「Class sqliteDbProduct not found」，把一次可降级为
+		 * 「无数据库支持」的请求变成 500：建站、删站（db_quota>0）等都会中断。
+		 * 调用方均以 is_object($db) 判断可用性，这里直接返回 false。 */
+		if (!is_file(SYS_ROOT . '/lib/' . $className . '.php') || !load_lib('pub:' . $className)) {
+			return false;
+		}
+
 		$className[0] = strtoupper($className[0]);
+
+		if (!class_exists($className)) {
+			trigger_error('数据库产品类未定义: ' . $className);
+			return false;
+		}
+
 		$db = new $className();
 
 		if (!$db->connect($node_cfg)) {

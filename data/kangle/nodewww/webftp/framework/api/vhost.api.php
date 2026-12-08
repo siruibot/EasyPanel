@@ -67,7 +67,13 @@ class VhostAPI extends API
 		// 站点创建（?c=product&a=sell）必 500。
 		$arr = array();
 
-		if ($params['cdn'] == 1) {
+		/* DA API 等入口只提交部分字段（如 CMD_API_ACCOUNT_USER 仅给
+		 * username/package/domain），下游却按完整表单读取 cdn/edit/uid 等键。
+		 * 缺失下标在 PHP 8 会逐条告警，trim(null) 还是弃用调用。
+		 * 入口处统一归一为历史隐式值（null 的等价取值），判定结果不变。 */
+		$is_edit = isset($params['edit']) ? $params['edit'] : 0;
+
+		if (isset($params['cdn']) && $params['cdn'] == 1) {
 			$params['subdir_flag'] = 1;
 			$params['templete'] = 'html';
 			$params['web_quota'] = 0;
@@ -76,10 +82,10 @@ class VhostAPI extends API
 			$params['max_worker'] = 0;
 		}
 
-		$product_id = $params['product_id'];
-		$product_name = $params['product_name'];
+		$product_id = isset($params['product_id']) ? $params['product_id'] : 0;
+		$product_name = isset($params['product_name']) ? $params['product_name'] : '';
 
-		if (!$params['edit']) {
+		if (!$is_edit) {
 			$msg = apicall('vhost', 'checkName', array($params['name'], true));
 
 			if ($msg !== true) {
@@ -114,7 +120,7 @@ class VhostAPI extends API
 			}
 
 			$arr['product_id'] = $product_id;
-			$arr['edit'] = $params['edit'];
+			$arr['edit'] = $is_edit;
 			$domain_dir_value = $product_info['subdir'];
 
 			foreach ($product_info as $key => $value) {
@@ -123,48 +129,48 @@ class VhostAPI extends API
 		}
 		else {
 			$arr = $params;
-			$arr['speed_limit'] = intval($params['speed_limit']) * 1024;
-			$arr['ftp_connect'] = intval($params['ftp_connect']);
-			$arr['ftp_usl'] = intval($params['ftp_usl']);
-			$arr['ftp_dsl'] = intval($params['ftp_dsl']);
-			$arr['htaccess'] = $params['htaccess'];
-			$arr['ssi'] = $params['ssi'];
-			$arr['ftp'] = $params['ftp'];
-			$arr['access'] = $params['access'];
-			$arr['log_file'] = $params['log_file'];
-			$arr['log_handle'] = $params['log_handle'];
-			$arr['ignore_backup'] = $params['ignore_backup'];
-			$arr['module'] = $params['module'];
+			$arr['speed_limit'] = intval(isset($params['speed_limit']) ? $params['speed_limit'] : 0) * 1024;
+			$arr['ftp_connect'] = intval(isset($params['ftp_connect']) ? $params['ftp_connect'] : 0);
+			$arr['ftp_usl'] = intval(isset($params['ftp_usl']) ? $params['ftp_usl'] : 0);
+			$arr['ftp_dsl'] = intval(isset($params['ftp_dsl']) ? $params['ftp_dsl'] : 0);
+			$arr['htaccess'] = isset($params['htaccess']) ? $params['htaccess'] : '';
+			$arr['ssi'] = isset($params['ssi']) ? $params['ssi'] : '';
+			$arr['ftp'] = isset($params['ftp']) ? $params['ftp'] : '';
+			$arr['access'] = isset($params['access']) ? $params['access'] : '';
+			$arr['log_file'] = isset($params['log_file']) ? $params['log_file'] : '';
+			$arr['log_handle'] = isset($params['log_handle']) ? $params['log_handle'] : '';
+			$arr['ignore_backup'] = isset($params['ignore_backup']) ? $params['ignore_backup'] : '';
+			$arr['module'] = isset($params['module']) ? $params['module'] : '';
 		}
 
-		$arr['name'] = trim($params['name']);
-		$arr['month'] = intval($params['month']);
+		$arr['name'] = trim(isset($params['name']) ? $params['name'] : '');
+		$arr['month'] = intval(isset($params['month']) ? $params['month'] : 0);
 
-		if ($params['edit']) {
-			$arr['uid'] = trim($params['uid']);
+		if ($is_edit) {
+			$arr['uid'] = trim(isset($params['uid']) ? $params['uid'] : '');
 			unset($arr['passwd']);
 		}
 		else {
 			$arr['init'] = 1;
-			$arr['passwd'] = trim($params['passwd']);
+			$arr['passwd'] = trim(isset($params['passwd']) ? $params['passwd'] : '');
 		}
 
-		if ($params['gid']) {
+		if (!empty($params['gid'])) {
 			$arr['gid'] = trim($params['gid']);
 		}
 
-		if ($params['doc_root']) {
+		if (!empty($params['doc_root'])) {
 			$arr['doc_root'] = trim($params['doc_root']);
 		}
 
-		if ($params['vhost_domains']) {
+		if (!empty($params['vhost_domains'])) {
 			$arr['vhost_domains'] = trim($params['vhost_domains']);
 		}
 
 		$product = apicall('product', 'newProduct', array('vhost'));
 
 		if ($product->sell($arr['name'], $product_id, $arr)) {
-			if ($arr['module']) {
+			if (!empty($arr['module'])) {
 				$value = $arr['module'] == 'php' ? PHP_DEFAULT_VERSION : IIS_DEFAULT_VERSION;
 				apicall('vhostinfo', 'add2', array($arr['name'], 'moduleversion', $value, 101));
 			}
