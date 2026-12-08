@@ -90,6 +90,10 @@ RUN { \
     echo 'opcache.fast_shutdown = 1'; \
     echo '[PHP]'; \
     echo 'expose_php = Off'; \
+    echo 'session.use_strict_mode = 1'; \
+    echo 'session.cookie_httponly = 1'; \
+    echo 'session.cookie_samesite = Lax'; \
+    echo 'session.upload_progress.enabled = Off'; \
   } > /usr/local/etc/php/conf.d/zz-easypanel-perf.ini
 
 # php-fpm 默认监听 0.0.0.0:9000(tcp)，仅容器网络内可达，不暴露宿主机端口

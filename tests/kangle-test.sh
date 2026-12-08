@@ -626,6 +626,21 @@ if [[ ! -x "$ROOT/data/kangle/etc/config.xml" ]]; then
 else
   bad "config.xml 仍带可执行位"
 fi
+# ── 安全预设（参考 EasyPanel 上游 2026 预设 / itzmx 安全防护帖）──
+has data/kangle/etc/config.xml "X-Content-Type-Options" \
+  && ok "kangle 全局输出 nosniff" || bad "kangle 未输出 nosniff"
+# 上游 2026 安全预设明确默认关闭 session.upload_progress（可预测会话键，
+# 曾被用于 LFI/会话注入链）。
+has data/kangle/ext/tpl_php74/php-templete.ini '^session.upload_progress.enabled = Off' \
+  && ok "PHP 模板关闭 session.upload_progress" || bad "PHP 模板仍启用上传进度"
+# 同一 ini 后出现的空 session.cookie_samesite 会覆盖前面的 Lax，令 CSRF 防护失效。
+has data/kangle/ext/tpl_php74/php-templete.ini '^session.cookie_samesite = Lax' \
+  && ! grep -Eq '^session\.cookie_samesite =[[:space:]]*$' "$ROOT/data/kangle/ext/tpl_php74/php-templete.ini" \
+  && ok "PHP 模板 SameSite 未被空值覆盖" || bad "PHP 模板 SameSite 仍被空值覆盖"
+has php-fpm/Dockerfile "session.upload_progress.enabled = Off" \
+  && has php-fpm/Dockerfile "session.cookie_samesite = Lax" \
+  && has php-fpm/Dockerfile "session.use_strict_mode = 1" \
+  && ok "PHP-FPM 容器套用会话安全预设" || bad "PHP-FPM 容器缺会话安全预设"
 
 # ── runtime 可观测性 / 会话 ─────────────────────────────
 for pat in 'ep_request_id' 'UNCAUGHT' 'EP_SESSION_IDLE' 'session.use_only_cookies' 'X-Request-Id'; do

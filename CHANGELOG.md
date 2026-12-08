@@ -22,6 +22,10 @@
   惰性 `ALTER TABLE` 自愈，避免未执行 `upgrade.sql` 的环境因缺列整页 500。
 
 ### Tests
+- 新增 5 条安全预设断言：kangle 全局 `nosniff`、PHP 模板关闭
+  `session.upload_progress`、`session.cookie_samesite` 未被空值覆盖、
+  php-fpm 容器会话基线，以及 platform-test 中的 SameSite/upload_progress。
+
 - 新增 5 条静态断言：编辑节点走 `updateManynode`（保留版本/同步状态）、
   自动探测清理只匹配 `cdn_<节点名>[_N]`、多 IP 健康状态按「任一 up」聚合、
   节点 IPv6 地址加方括号后拼 URL、域名解析检查动作与结果表。
@@ -466,6 +470,19 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- **PHP 会话 SameSite 被空值覆盖**：`php-templete.ini` 先在 1258 行设置
+  `session.cookie_samesite = Lax`，文件末尾又出现一次空的
+  `session.cookie_samesite =`；php.ini 后者生效，SameSite 防护实际失效。
+  统一为 `Lax`。
+- **PHP 上传进度默认开启**：按 EasyPanel 上游 2026 安全预设，在
+  `php-templete.ini` 与 php-fpm 容器中关闭
+  `session.upload_progress.enabled`；该会话键可预测，历史上被用于
+  LFI/会话注入链。
+- **php-fpm 容器缺会话安全基线**：补 `session.use_strict_mode=1`、
+  `session.cookie_httponly=1`、`session.cookie_samesite=Lax`。
+- **kangle 全局缺少 nosniff**：回应控制统一追加
+  `X-Content-Type-Options: nosniff`，避免浏览器在错误 MIME 下嗅探执行。
+
 - **编辑辅节点清空版本/同步状态**：新增节点用 `REPLACE` 会整行重写，编辑
   区域/备用 IP 时把 `version`、`syncstatus`、`synctime` 一起清空，页面立即
   显示「失败/未检查」。编辑已有节点改走 `updateManynode`，只更新表单字段。

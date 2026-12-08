@@ -105,6 +105,9 @@
 				<mark_response_flag   flagvalue='gzip,'></mark_response_flag>
 			</chain>
 			<chain  action='continue' >
+				<mark_add_header   attr='X-Content-Type-Options' val='nosniff' force='0'></mark_add_header>
+			</chain>
+			<chain  action='continue' >
 				<acl_header header='Content-Type' regex='1'><![CDATA[(text/*)|(javascript)]]></acl_header>
 				<mark_add_header   attr='Vary' val='Accept-Encoding'></mark_add_header>
 			</chain>
