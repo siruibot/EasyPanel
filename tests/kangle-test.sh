@@ -4394,6 +4394,20 @@ grep -Fq "!empty(\$params['create_time'])" "$WEBROOT/framework/lib/vhostProduct.
   && ok "建站链路对缺省 uid/doc_root/gid 判空" \
   || bad "建站链路仍直接读取缺省字段"
 
+# 重新同步（编辑站点/恢复/DA 改套餐）传入 vhost 行，该行没有 vhost_domains；
+# 单站恢复以 init=false 同步，站点行也没有 init 键。两处直接取下标在 PHP 8 会告警。
+grep -Fq "if (!empty(\$params['vhost_domains']))" "$WEBROOT/framework/lib/vhostProduct.lib.php" \
+  && ok "addDomains 对缺省 vhost_domains 判空" \
+  || bad "addDomains 仍直接读取缺省 vhost_domains"
+grep -Fq "isset(\$params['init']) ? \$params['init'] : ''" "$WEBROOT/framework/lib/vhostProduct.lib.php" \
+  && ok "initCommonParams 对缺省 init 判空" \
+  || bad "initCommonParams 仍直接读取缺省 init"
+# DA API 建站可以不带产品（package 为空）：sync() 的配额/目录键必须归一后再用。
+grep -Fq "'web_quota' => 0, 'subdir' => '', 'db_quota' => 0, 'db_type' => ''" \
+  "$WEBROOT/framework/lib/vhostProduct.lib.php" \
+  && ok "sync 对无产品建站的缺省配额键归一" \
+  || bad "sync 无产品建站仍直接读取缺省配额键"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

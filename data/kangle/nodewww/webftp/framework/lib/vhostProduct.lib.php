@@ -108,6 +108,24 @@ class VhostProduct extends Product
 	public function sync($user, $params, $product_info)
 	{
 		unset($GLOBALS['last_error']);
+
+		/* DA API 建站可以不带产品（package 为空），此时 $params/$product_info
+		 * 缺少配额与站点目录等键；下面按缺失键的隐式值归一，避免 PHP 8 告警，
+		 * 判定（0 配额 / 空模板目录）与原行为一致。 */
+		foreach (array('web_quota' => 0, 'subdir' => '', 'db_quota' => 0, 'db_type' => '') as $key => $default) {
+			if (!isset($params[$key])) {
+				$params[$key] = $default;
+			}
+		}
+
+		if (!isset($product_info['db_quota'])) {
+			$product_info['db_quota'] = 0;
+		}
+
+		if (!isset($product_info['subdir'])) {
+			$product_info['subdir'] = '';
+		}
+
 		$this->addDomains($params, $product_info);
 		$module = isset($params['module']) ? $params['module'] : '';
 
@@ -208,7 +226,9 @@ class VhostProduct extends Product
 				apicall('record', 'addDnsdunRecord', array($params['name']));
 			}
 
-			if ($params['vhost_domains']) {
+			/* 重新同步（编辑站点 / 恢复 / DA 改套餐）传入的是 vhost 行，
+			 * 该行没有 vhost_domains 键；直接取下标在 PHP 8 会告警。 */
+			if (!empty($params['vhost_domains'])) {
 				$vhost_domains = explode(',', $params['vhost_domains']);
 
 				foreach ($vhost_domains as $vhost_domain) {
@@ -290,7 +310,9 @@ class VhostProduct extends Product
 	{
 		$whmCall->addParam('name', $params['name']);
 		$whmCall->addParam('vh', $params['name']);
-		$whmCall->addParam('init', $params['init']);
+		/* 单站恢复等场景以 init=false 重新同步，站点行没有 init 键；
+		 * addParam() 本就把非标量归一为空串，这里先判空只为消除告警。 */
+		$whmCall->addParam('init', isset($params['init']) ? $params['init'] : '');
 		$whmCall->addParam('quota_limit', $params['web_quota']);
 		$whmCall->addParam('wwwroot', $params['subdir']);
 		if (0 < $params['db_quota'] && $params['db_type'] == 'sqlsrv') {
