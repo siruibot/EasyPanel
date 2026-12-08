@@ -70,6 +70,14 @@ foreach (array(
 	'http://[fe80::1]/',
 	'http://[fc00::1]/',
 	'http://[::ffff:127.0.0.1]/',
+	// 内嵌私网 IPv4 的过渡前缀：PHP 过滤器不解析，需由 urlguard 复核。
+	'http://[64:ff9b::a00:1]/',
+	'http://[64:ff9b::c0a8:101]/',
+	'http://[64:ff9b:1::a00:1]/',
+	'http://[::7f00:1]/',
+	'http://[::a00:1]/',
+	'http://[2002:c0a8:101::1]/',
+	'http://[2001:0:4136:e378:8000:63bf:7f00:1]/',
 ) as $u) {
 	check('内网/保留地址被拒绝: ' . $u, ep_is_public_http_url($u), false);
 }
@@ -82,6 +90,10 @@ foreach (array(
 	'https://8.8.4.4:8443/path?q=1',
 	'https://[2606:4700:4700::1111]/',
 	'http://[2001:4860:4860::8888]/x',
+	// 内嵌公网 IPv4 的过渡前缀应放行（只拒绝内嵌私网）。
+	'http://[64:ff9b::808:808]/',
+	'http://[2002:808:808::1]/',
+	'http://[::808:808]/',
 ) as $u) {
 	check('公网地址放行: ' . $u, ep_is_public_http_url($u), true);
 }
@@ -101,6 +113,18 @@ check('公网 IPv6 + 回环 IPv6 混合被拒绝',
 	ep_url_ips_are_public(array('2606:4700:4700::1111', '::1')), false);
 check('CGNAT 地址被拒绝', ep_url_ips_are_public(array('100.64.0.1')), false);
 check('0.0.0.0/8 地址被拒绝', ep_url_ips_are_public(array('0.1.2.3')), false);
+check('NAT64 内嵌私网 IPv4 被拒绝',
+	ep_url_ips_are_public(array('64:ff9b::a00:1')), false);
+check('NAT64 内嵌公网 IPv4 放行',
+	ep_url_ips_are_public(array('64:ff9b::808:808')), true);
+check('6to4 内嵌私网 IPv4 被拒绝',
+	ep_url_ips_are_public(array('2002:c0a8:101::1')), false);
+check('IPv4-compatible 回环被拒绝',
+	ep_url_ips_are_public(array('::7f00:1')), false);
+check('本地 NAT64 前缀整体拒绝',
+	ep_url_ips_are_public(array('64:ff9b:1::808:808')), false);
+check('Teredo 前缀整体拒绝',
+	ep_url_ips_are_public(array('2001:0:4136:e378:8000:63bf:3fff:fdd2')), false);
 
 /* ── 汇总 ─────────────────────────────────────────────────── */
 printf("\n----------------------------------------------\n");

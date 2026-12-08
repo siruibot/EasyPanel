@@ -769,10 +769,6 @@ class ManynodeControl extends control
 	}
 
 	/**
-	 * 检查 CDN 站点域名解析：域名应指向至少一个辅节点 IP（CDNBEST 检查解析）。
-	 * 仅做 A 记录/CNAME 的 IPv4 解析比对，结果只读展示。
-	 */
-	/**
 	 * 解析主机名为全部 IP（A + AAAA）；主机本身是 IP 字面量时原样返回。
 	 *
 	 * 原解析检查只认 IPv4：IPv6 节点地址 `filter_var(..., FILTER_FLAG_IPV4)`
@@ -816,6 +812,10 @@ class ManynodeControl extends control
 		return array_values(array_unique($ips));
 	}
 
+	/**
+	 * 检查 CDN 站点域名解析：域名应指向至少一个辅节点 IP（CDNBEST 检查解析）。
+	 * 节点与域名均按 A + AAAA 解析，IPv4/IPv6 统一比对，结果只读展示。
+	 */
 	public function checkResolution()
 	{
 		$this->require_post();

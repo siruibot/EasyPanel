@@ -27,26 +27,140 @@ function ep_url_ips_are_public(array $ips)
 	}
 
 	foreach ($ips as $ip) {
-		if (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+		if (!ep_ip_is_public($ip)) {
 			return false;
 		}
+	}
 
-		/* IPv6 没有 ip2long 表示，私有/保留/链路本地已由上面的 FILTER_FLAG_*
-		 * 覆盖，直接放行；下面的 100.64/10、0.0.0.0/8 只针对 IPv4。 */
-		if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
-			continue;
-		}
+	return true;
+}
 
-		$long = ip2long($ip);
+/**
+ * 单个 IP 是否公网（IPv4 / IPv6 统一判定，纯函数）。
+ *
+ * PHP 的 FILTER_FLAG_NO_PRIV_RANGE|NO_RES_RANGE 只看 IPv6 字面量本身，
+ * 不会解析「内嵌 IPv4」的过渡前缀。实测 `[64:ff9b::a00:1]`（NAT64 →
+ * 10.0.0.1）、`[::7f00:1]`（IPv4-compatible → 127.0.0.1）、
+ * `[2002:c0a8:101::1]`（6to4 → 192.168.1.1）都会被放行，构成 SSRF 绕过。
+ * 这里先做前缀过滤，再把内嵌的 IPv4 解出来按 IPv4 规则复核。
+ *
+ * @param mixed $ip
+ * @return bool
+ */
+function ep_ip_is_public($ip)
+{
+	if (!is_string($ip) || $ip === '') {
+		return false;
+	}
 
-		if ($long === false) {
-			return false;
-		}
+	if (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+		return false;
+	}
 
-		// 100.64.0.0/10（运营商级 NAT）与 0.0.0.0/8 不在 PHP 的私有/保留段判定内。
-		if (($long & 0xFFC00000) === 0x64400000 || ($long & 0xFF000000) === 0) {
-			return false;
-		}
+	$bin = @inet_pton($ip);
+
+	if ($bin === false) {
+		return false;
+	}
+
+	if (strlen($bin) === 4) {
+		return ep_ipv4_bin_is_public($bin);
+	}
+
+	if (strlen($bin) !== 16) {
+		return false;
+	}
+
+	$embedded = ep_ipv6_embedded_ipv4($bin);
+
+	// false = 不含内嵌 IPv4，普通公网 IPv6；null = 无法安全解码，直接拒绝。
+	if ($embedded === false) {
+		return true;
+	}
+
+	if ($embedded === null) {
+		return false;
+	}
+
+	return ep_ipv4_bin_is_public($embedded);
+}
+
+/**
+ * 解出 IPv6 地址中内嵌的 IPv4（4 字节二进制）。
+ *
+ * @param string $bin inet_pton 的 16 字节结果
+ * @return string|false|null 4 字节 = 内嵌 IPv4；false = 无内嵌；null = 无法解码应拒绝
+ */
+function ep_ipv6_embedded_ipv4($bin)
+{
+	if (!is_string($bin) || strlen($bin) !== 16) {
+		return false;
+	}
+
+	// ::ffff:0:0/96（IPv4-mapped）
+	if (substr($bin, 0, 12) === str_repeat("\0", 10) . "\xff\xff") {
+		return substr($bin, 12, 4);
+	}
+
+	// 64:ff9b::/96（NAT64 well-known prefix）
+	if (substr($bin, 0, 12) === "\x00\x64\xff\x9b" . str_repeat("\0", 8)) {
+		return substr($bin, 12, 4);
+	}
+
+	// 64:ff9b:1::/48（RFC 8215 本地 NAT64）：IPv4 位不固定，无法安全解码。
+	if (substr($bin, 0, 6) === "\x00\x64\xff\x9b\x00\x01") {
+		return null;
+	}
+
+	// ::/96（IPv4-compatible，已废弃）：低 32 位即 IPv4。
+	if (substr($bin, 0, 12) === str_repeat("\0", 12)) {
+		return substr($bin, 12, 4);
+	}
+
+	// 2002::/16（6to4）：第 3-6 字节为 IPv4。
+	if (substr($bin, 0, 2) === "\x20\x02") {
+		return substr($bin, 2, 4);
+	}
+
+	// 2001:0::/32（Teredo）：内嵌地址需异或解码且实际已废弃，整体拒绝。
+	if (substr($bin, 0, 4) === "\x20\x01\x00\x00") {
+		return null;
+	}
+
+	return false;
+}
+
+/**
+ * 4 字节二进制 IPv4 是否公网。
+ *
+ * @param mixed $bin
+ * @return bool
+ */
+function ep_ipv4_bin_is_public($bin)
+{
+	if (!is_string($bin) || strlen($bin) !== 4) {
+		return false;
+	}
+
+	$ip = @inet_ntop($bin);
+
+	if ($ip === false) {
+		return false;
+	}
+
+	if (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4 | FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+		return false;
+	}
+
+	$long = ip2long($ip);
+
+	if ($long === false) {
+		return false;
+	}
+
+	// 100.64.0.0/10（运营商级 NAT）与 0.0.0.0/8 不在 PHP 的私有/保留段判定内。
+	if (($long & 0xFFC00000) === 0x64400000 || ($long & 0xFF000000) === 0) {
+		return false;
 	}
 
 	return true;

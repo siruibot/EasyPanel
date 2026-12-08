@@ -22,6 +22,10 @@
   惰性 `ALTER TABLE` 自愈，避免未执行 `upgrade.sql` 的环境因缺列整页 500。
 
 ### Tests
+- `tests/php/url_test.php` 新增 16 条用例：NAT64 / IPv4-compatible / 6to4
+  内嵌私网 IPv4 拒绝，内嵌公网 IPv4 放行，本地 NAT64 与 Teredo 整体拒绝；
+  并新增 1 条静态断言锁定内嵌前缀解析逻辑。
+
 - 新增 1 条静态断言：健康探测 tcp/http 必须经 `bracketedHost()` 为 IPv6
   字面量补方括号，避免节点探测恒判失败。
 
@@ -494,6 +498,14 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- **IPv6 过渡前缀内嵌私网 IPv4 绕过 SSRF 校验**：PHP 的
+  `FILTER_FLAG_NO_PRIV_RANGE|NO_RES_RANGE` 只看 IPv6 字面量，不解析内嵌
+  IPv4。实测 `[64:ff9b::a00:1]`（NAT64 → 10.0.0.1）、`[::7f00:1]`
+  （IPv4-compatible → 127.0.0.1）、`[2002:c0a8:101::1]`（6to4 →
+  192.168.1.1）均被放行。现新增 `ep_ip_is_public()`：解析出内嵌 IPv4 后按
+  IPv4 规则复核；`64:ff9b:1::/48`（本地 NAT64）与 `2001:0::/32`（Teredo）
+  无法安全解码，整体拒绝；内嵌公网 IPv4 仍正常放行。
+
 - **IPv6 节点健康探测恒为 down**：`probeTcp()` 直接把 IPv6 字面量交给
   `fsockopen()`，PHP 会按 `host:port` 解析失败（`getaddrinfo ... Name or
   service not known`，errno=0）；`probeHttp()` 在未填 URL 时拼出的

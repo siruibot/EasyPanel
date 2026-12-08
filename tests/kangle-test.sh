@@ -789,6 +789,14 @@ if grep -Fq "empty(\$ips) && function_exists('dns_get_record')" "$ROOT/data/kang
 else
   ok "AAAA 查询不依赖 A 记录为空"
 fi
+# NAT64 / IPv4-compatible / 6to4 / Teredo 等 IPv6 前缀内嵌 IPv4：
+# PHP 的 NO_PRIV/NO_RES 不解析内嵌地址，必须自行提取后按 IPv4 规则复核。
+grep -Fq 'function ep_ipv6_embedded_ipv4' "$ROOT/data/kangle/nodewww/webftp/framework/lib/urlguard.php" \
+  && grep -Fq '64:ff9b' "$ROOT/data/kangle/nodewww/webftp/framework/lib/urlguard.php" \
+  && grep -Fq '2002' "$ROOT/data/kangle/nodewww/webftp/framework/lib/urlguard.php" \
+  && grep -Fq 'inet_pton($ip)' "$ROOT/data/kangle/nodewww/webftp/framework/lib/urlguard.php" \
+  && ok "urlguard 复核 IPv6 内嵌 IPv4（防过渡前缀 SSRF）" \
+  || bad "IPv6 过渡前缀内嵌私网 IPv4 仍可绕过"
 # PHP 模块创建后置钩子必须用真实 doc_root：vhost API 没有 getDocRoot 方法
 grep -Fq "isset(\$params['doc_root'])" "$ROOT/data/kangle/nodewww/webftp/modules/php/php.php" \
   && ok "PHP 模块使用真实站点根目录" || bad "PHP 模块取不到站点根目录"
