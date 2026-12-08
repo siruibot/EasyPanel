@@ -9,6 +9,50 @@
  */
 
 /**
+ * 判定一组解析结果是否全部为公网地址（纯函数，供离线单测直接覆盖）。
+ *
+ * 为什么单独抽出来：原实现只在 A 记录为空时才查 AAAA。若域名同时有公网 A
+ * 记录与私网 AAAA 记录（如 10.0.0.1 的 IPv6 映射或内网服务），校验只看到
+ * 公网 A 就放行；而 curl 默认优先使用 AAAA，实际连接会落到内网，构成 SSRF
+ * 绕过。这里要求「所有」解析结果都是公网才允许，调用方负责把 A 与 AAAA
+ * 一并收集进来。
+ *
+ * @param array $ips 解析出的 IP 列表（IPv4 / IPv6 混合）
+ * @return bool
+ */
+function ep_url_ips_are_public(array $ips)
+{
+	if (count($ips) === 0) {
+		return false;
+	}
+
+	foreach ($ips as $ip) {
+		if (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+			return false;
+		}
+
+		/* IPv6 没有 ip2long 表示，私有/保留/链路本地已由上面的 FILTER_FLAG_*
+		 * 覆盖，直接放行；下面的 100.64/10、0.0.0.0/8 只针对 IPv4。 */
+		if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
+			continue;
+		}
+
+		$long = ip2long($ip);
+
+		if ($long === false) {
+			return false;
+		}
+
+		// 100.64.0.0/10（运营商级 NAT）与 0.0.0.0/8 不在 PHP 的私有/保留段判定内。
+		if (($long & 0xFFC00000) === 0x64400000 || ($long & 0xFF000000) === 0) {
+			return false;
+		}
+	}
+
+	return true;
+}
+
+/**
  * 是否为可安全请求的公网 HTTP(S) 地址。
  *
  * 规则：仅 http/https；拒绝 `user:pass@host` 混淆写法；主机必须是公网 IP 或
@@ -63,8 +107,9 @@ function ep_is_public_http_url($url)
 			$ips = $resolved;
 		}
 
-		/* 仅解析 A 记录会让 IPv6-only 公网站点被误拒；补一次 AAAA。 */
-		if (empty($ips) && function_exists('dns_get_record')) {
+		/* 必须无条件同时查 AAAA：只查 A 会漏掉「公网 A + 私网 AAAA」的
+		 * 混合解析，而 curl 优先走 AAAA，等于放行了一次内网访问。 */
+		if (function_exists('dns_get_record')) {
 			$aaaa = @dns_get_record($host, DNS_AAAA);
 
 			if (is_array($aaaa)) {
@@ -77,32 +122,7 @@ function ep_is_public_http_url($url)
 		}
 	}
 
-	if (empty($ips)) {
-		return false;
-	}
+	$ips = array_values(array_unique($ips));
 
-	foreach ($ips as $ip) {
-		if (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
-			return false;
-		}
-
-		/* IPv6 没有 ip2long 表示，私有/保留/链路本地已由上面的 FILTER_FLAG_*
-		 * 覆盖，直接放行；下面的 100.64/10、0.0.0.0/8 只针对 IPv4。 */
-		if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
-			continue;
-		}
-
-		$long = ip2long($ip);
-
-		if ($long === false) {
-			return false;
-		}
-
-		// 100.64.0.0/10（运营商级 NAT）与 0.0.0.0/8 不在 PHP 的私有/保留段判定内。
-		if (($long & 0xFFC00000) === 0x64400000 || ($long & 0xFF000000) === 0) {
-			return false;
-		}
-	}
-
-	return true;
+	return ep_url_ips_are_public($ips);
 }

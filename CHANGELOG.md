@@ -22,6 +22,14 @@
   惰性 `ALTER TABLE` 自愈，避免未执行 `upgrade.sql` 的环境因缺列整页 500。
 
 ### Tests
+- 新增 1 条静态断言：`urlguard` 必须抽出 `ep_url_ips_are_public()`、无条件
+  查询 `DNS_AAAA` 并统一走该函数判定，且不得再出现「A 为空才查 AAAA」的
+  旧条件。
+
+- `tests/php/url_test.php` 新增 8 条用例：解析结果为空拒绝、公网 A/AAAA
+  放行、公网与私网（IPv4/IPv6）混合、公网 IPv6 + 回环 IPv6 混合、CGNAT、
+  `0.0.0.0/8` 均拒绝，覆盖混合解析 SSRF 绕过。
+
 - 新增 1 条静态断言：多节点列表在 `page > total_page` 时必须回写页码并
   重查，且 `total_page < 1` 时按 1 页展示。
 
@@ -480,6 +488,12 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- **公网 A + 私网 AAAA 混合解析绕过 SSRF 校验**：`ep_is_public_http_url()`
+  原实现只在 A 记录为空时才查 AAAA。域名同时配置公网 A 与私网 AAAA 时，
+  校验看到公网 A 就放行，而 `curl` / `wget` 默认优先使用 AAAA，实际请求会
+  落到内网地址。现无条件同时收集 A 与 AAAA 并去重，抽出纯函数
+  `ep_url_ips_are_public()` 要求**所有**解析结果均为公网才允许，任一私网 /
+  保留 / 回环 / CGNAT 结果即整体拒绝。
 - **CDN 节点列表越界页码显示空列表**：手工把 `page` 改成 999 时，
   `pageList()` 先按越界页查询得到空数组，之后才把 `$page` 改成最后一页，
   页面显示「3/3」却一条记录都没有。现回写页码后重新查询；无记录时统一

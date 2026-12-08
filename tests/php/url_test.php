@@ -86,6 +86,22 @@ foreach (array(
 	check('公网地址放行: ' . $u, ep_is_public_http_url($u), true);
 }
 
+/* ── 解析结果集校验：A/AAAA 混合时必须全部为公网 ─────────────── */
+/* 真实 DNS 无法离线构造「公网 A + 私网 AAAA」的域名，这里直接覆盖被抽出的
+ * 纯函数，锁死「任一结果非公网即拒绝」的语义，防止将来又改回「A 为空才查
+ * AAAA」。 */
+check('解析结果为空被拒绝', ep_url_ips_are_public(array()), false);
+check('公网 IPv4 结果放行', ep_url_ips_are_public(array('8.8.8.8')), true);
+check('公网 IPv6 结果放行', ep_url_ips_are_public(array('2606:4700:4700::1111')), true);
+check('公网 IPv4 + 私网 IPv4 混合被拒绝',
+	ep_url_ips_are_public(array('8.8.8.8', '10.0.0.1')), false);
+check('公网 IPv4 + 私网 IPv6 混合被拒绝（SSRF 绕过）',
+	ep_url_ips_are_public(array('8.8.8.8', 'fc00::1')), false);
+check('公网 IPv6 + 回环 IPv6 混合被拒绝',
+	ep_url_ips_are_public(array('2606:4700:4700::1111', '::1')), false);
+check('CGNAT 地址被拒绝', ep_url_ips_are_public(array('100.64.0.1')), false);
+check('0.0.0.0/8 地址被拒绝', ep_url_ips_are_public(array('0.1.2.3')), false);
+
 /* ── 汇总 ─────────────────────────────────────────────────── */
 printf("\n----------------------------------------------\n");
 printf("PHP url_test: PASS=%d FAIL=%d\n", $pass, $fail);

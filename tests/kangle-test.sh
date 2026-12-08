@@ -778,6 +778,17 @@ grep -Fq "'secure' => is_https()" "$ROOT/data/kangle/nodewww/webftp/vhost/contro
 grep -Fq 'ep_is_public_http_url($arr' "$ROOT/data/kangle/nodewww/webftp/vhost/control/shell.ctl.php" \
   && grep -Fq "ep_is_public_http_url(isset(\$appinfo['url'])" "$ROOT/data/kangle/nodewww/webftp/vhost/control/webapp.ctl.php" \
   && ok "站点下载与应用安装均校验下载地址" || bad "仍有下载入口未校验地址"
+# 公网 A + 私网 AAAA 混合解析必须整体拒绝：AAAA 查询不能被「A 为空」挡住，
+# 且所有解析结果统一走 ep_url_ips_are_public() 判定。
+grep -Fq 'function ep_url_ips_are_public' "$ROOT/data/kangle/nodewww/webftp/framework/lib/urlguard.php" \
+  && grep -Fq "dns_get_record(\$host, DNS_AAAA)" "$ROOT/data/kangle/nodewww/webftp/framework/lib/urlguard.php" \
+  && grep -Fq 'return ep_url_ips_are_public($ips);' "$ROOT/data/kangle/nodewww/webftp/framework/lib/urlguard.php" \
+  && ok "urlguard 同时校验 A/AAAA 解析结果" || bad "urlguard 仍可能漏检私网 IPv6"
+if grep -Fq "empty(\$ips) && function_exists('dns_get_record')" "$ROOT/data/kangle/nodewww/webftp/framework/lib/urlguard.php"; then
+  bad "AAAA 查询仍被「A 为空」条件挡住"
+else
+  ok "AAAA 查询不依赖 A 记录为空"
+fi
 # PHP 模块创建后置钩子必须用真实 doc_root：vhost API 没有 getDocRoot 方法
 grep -Fq "isset(\$params['doc_root'])" "$ROOT/data/kangle/nodewww/webftp/modules/php/php.php" \
   && ok "PHP 模块使用真实站点根目录" || bad "PHP 模块取不到站点根目录"
