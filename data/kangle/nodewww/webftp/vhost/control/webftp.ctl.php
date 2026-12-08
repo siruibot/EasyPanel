@@ -22,6 +22,10 @@ class WebftpControl extends Control
 			if (!empty($u) && !empty($u['doc_root'])) {
 				$root = ep_normalize_docroot($u['doc_root']);
 				if ($root !== '') {
+					/* FileAccess 读的是 $GLOBALS['user']（vhost/index.php 只从
+					 * 会话注入）。回填 webftp_docroot 却不回填它时，自愈后仍会
+					 * 在 new FileAccess() 处 exit('doc_root is missing')。 */
+					$GLOBALS['user'] = $u;
 					$_SESSION['webftp_docroot'] = $root;
 					$_SESSION['webftp_user']     = $u['uid'];
 					$_SESSION['webftp_group']    = $u['gid'];

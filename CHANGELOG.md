@@ -7,6 +7,8 @@
 ## [Unreleased]
 
 ### Tests
+- 新增 1 条静态断言：`webftp` 控制器自愈时必须同时回填
+  `$GLOBALS['user']`（`FileAccess` 只读该全局，缺失时直接 `exit`）。
 - 新增 1 条静态断言：`createDnsDb()` 必须对 `domains/records/views` 使用
   `CREATE TABLE IF NOT EXISTS`，且不得再以 `file_exists($dns_file)` 作为唯一
   建表条件（空库/半套库需能自动补齐）。
@@ -208,6 +210,12 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- **网页文件管理深链报 `doc_root is missing`**：`WebftpControl` 构造函数在会话
+  缺少 `webftp_docroot` 时会从数据库重建上下文，但只写了
+  `$_SESSION['webftp_docroot']`，没有回填 `$GLOBALS['user']`；而
+  `FileAccess` 只读 `$GLOBALS['user']['doc_root']`，所以自愈后仍在
+  `new FileAccess()` 处 `exit('doc_root is missing')`，用户看到空白提示而非
+  文件列表。现从库记录回退时同步回填 `$GLOBALS['user']`。
 - **DNS 页面全部 500（空 dns.db 无法自愈）**：`UtilsAPI::createDnsDb()` 只在
   `dns.db` 不存在时建表，而 DAO 首次连接 SQLite 就会创建空文件；一旦这个空库
   （或上次初始化未完成留下的半套库）先出现，函数此后永远跳过，`domains` /
