@@ -7,6 +7,9 @@
 ## [Unreleased]
 
 ### Tests
+- 新增 1 条反向静态断言：控制器中不得出现 `strval(isset($_X['k']) ? ... : '')`
+  这类嵌套直读（数组入参会使 `strval(array)` 告警并退化成 `"Array"`），统一走
+  `ep_request_str()`。
 - 新增 1 条静态断言：全新安装 `node.cfg.php` 未生成时，首次登录流程读取
   `$GLOBALS['node_cfg']['localhost']` 必须先 `isset` 归一，避免未定义全局变量告警。
 - 新增 1 条静态断言：可选语言包 / 模板环境配置（`$GLOBALS['lang']`、
@@ -174,6 +177,11 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- 4 处控制器仍用 `trim(strval(isset($_REQUEST['k']) ? ... : ''))` 读取标量参数
+  （`admincron.ctl.php` 的 `keyword`×2 / `msg`、`hsts.ctl.php` 的 `domain`）：
+  `?k[]=x` 这类数组入参会让 `strval(array)` 告警并变成 `"Array"`，进而写入
+  搜索词/提示/域名。统一改用 `ep_request_str()`（内置 `is_scalar` 守卫，数组
+  退化为默认空串），标量输入行为不变。
 - `admin/control/session.ctl.php` 首次登录时读取 `$GLOBALS['node_cfg']['localhost']`
   判断是否需要初始化，但全新安装的 `node.cfg.php` 要等本次登录成功后才生成，
   此时 `$GLOBALS['node_cfg']` 未定义，`is_array()` 取下标会先报

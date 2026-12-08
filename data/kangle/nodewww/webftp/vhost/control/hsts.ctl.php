@@ -113,7 +113,7 @@ class HstsControl extends Control
 			exit('参数错误');
 		}
 
-		$domain = strtolower(trim(strval(isset($_REQUEST['domain']) ? $_REQUEST['domain'] : '')));
+		$domain = strtolower(ep_request_str('domain'));
 
 		$owned = apicall('hsts', 'checkDomainOwned', array($domain));
 		if (!is_array($owned) || empty($owned['ok'])) {

@@ -3927,6 +3927,16 @@ grep -Fq "(array) (isset(\$env[\$key]) ? \$env[\$key] : array())" "$WEBROOT/fram
 grep -Fq "if (!isset(\$GLOBALS['node_cfg']['localhost']) || !is_array(\$GLOBALS['node_cfg']['localhost']))" "$WEBROOT/admin/control/session.ctl.php" \
   && ok "首次登录 node_cfg 缺省守卫" \
   || bad "session.ctl 仍直接读取可能缺失的 node_cfg 全局变量"
+# 反向断言：strval(isset($_X['k']) ? ... : '') 这类嵌套三元躲过了上一条正则，
+# 但数组入参仍会让 strval(array) 退化成 "Array" 并告警；统一改走 ep_request_str()。
+_missed_req=$(grep -rEn 'strval[[:space:]]*\([[:space:]]*isset[[:space:]]*\([[:space:]]*\$_(GET|POST|REQUEST|COOKIE)' \
+  "$WEBROOT"/api/control/*.php "$WEBROOT"/admin/control/*.php "$WEBROOT"/vhost/control/*.php 2>/dev/null || true)
+if [ -n "$_missed_req" ]; then
+  bad "仍有 strval(isset(\$_*)) 直读（数组入参告警/退化为 Array）"
+  printf '%s\n' "$_missed_req" | sed 's/^/    /' >&2
+else
+  ok "控制器无 strval(isset(\$_*)) 数组退化直读"
+fi
 
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"

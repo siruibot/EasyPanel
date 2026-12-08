@@ -23,7 +23,7 @@ class AdmincronControl extends Control
 	public function index()
 	{
 		apicall('admincron', 'ensureTable', array());
-		$keyword = trim(strval(isset($_REQUEST['keyword']) ? $_REQUEST['keyword'] : ''));
+		$keyword = ep_request_str('keyword');
 		$all = daocall('admincron', 'getList', array());
 		$all = is_array($all) ? $all : array();
 
@@ -69,7 +69,7 @@ class AdmincronControl extends Control
 		$this->_tpl->assign('page', $page);
 		$this->_tpl->assign('page_count', $page_count);
 		$this->_tpl->assign('keyword', $keyword);
-		$this->_tpl->assign('msg', trim(strval(isset($_REQUEST['msg']) ? $_REQUEST['msg'] : '')));
+		$this->_tpl->assign('msg', ep_request_str('msg'));
 		$this->_tpl->assign('breadcrumb', '计划任务');
 		return $this->_tpl->fetch('admincron/list.html');
 	}
@@ -313,7 +313,7 @@ class AdmincronControl extends Control
 	private function back($msg)
 	{
 		$url = '?c=admincron&msg=' . urlencode($msg);
-		$keyword = trim(strval(isset($_REQUEST['keyword']) ? $_REQUEST['keyword'] : ''));
+		$keyword = ep_request_str('keyword');
 
 		if ($keyword !== '') {
 			$url .= '&keyword=' . urlencode($keyword);
