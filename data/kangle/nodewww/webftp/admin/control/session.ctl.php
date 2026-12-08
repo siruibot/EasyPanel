@@ -96,7 +96,7 @@ class SessionControl extends Control
 	{
 		$img_height = 40;
 		$setting = daocall('setting', 'getAll', array());
-		$number = $setting['admin_login_img_sum'] ? $setting['admin_login_img_sum'] : 6;
+		$number = !empty($setting['admin_login_img_sum']) ? $setting['admin_login_img_sum'] : 6;
 		$img_width = $number * 25;
 		$display_str = '123456789abcdefghijkmnpqrstuvwxyz';
 

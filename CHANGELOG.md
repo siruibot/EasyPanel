@@ -7,6 +7,10 @@
 ## [Unreleased]
 
 ### Tests
+- 新增 5 条静态断言：产品重建 `sell()` 读取站点行判空、赠送域名删除读取
+  `recordid` 判空、DNS DUN 解析对 `getAll` 可选键缺失补齐默认空串、
+  登录验证码配置（管理端/用户端）缺键用 `!empty` 守卫、Shell 节点 API
+  `listVhost` 失败不得 `foreach(false)` 且 `local_cdn_name` 缺键用 `isset`。
 - 新增 4 条静态断言：`php_precreate` 重建读取版本判空、删除站点读取
   `module` / `cron` 判空、`DbProduct::getUser` 取库名判空、CDN 节点 API
   的 `getflow` 致命 `->get()` / `sync_vhost_cdn` 的 `uid` 下标 / `list_vh`
@@ -148,6 +152,22 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- `framework/lib/product.lib.php::sell()` 重建分支在 `$suser['edit']==1` 时
+  用 `getVhost()` 取旧站点行，查询失败返回 `false`，后续 `db_quota` /
+  `db_type` / `db_name` 下标在 PHP 8 连续告警。现加 `is_array` 守卫，行
+  缺失时跳过数据库重建判定。
+- `vhost/control/domain.ctl.php` 删除赠送域名时直接取 `getVhost()` 结果的
+  `recordid`：查询失败返回 `false` 时下标告警。现 `is_array` 判空后再比较。
+- `framework/api/record.api.php` 的 `addDnsdunRecord` / `delDnsdunRecord` /
+  `test` 直接读取 `setting::getAll()` 的 `dnsdundomain` /
+  `dnsdundomainkey` 等可选键：`getAll` 只含已配置键，未配置时 PHP 8 每次
+  调用都报 "Undefined array key"。现用 `array_merge` 补齐默认空串，行为不变。
+- 登录验证码生成与校验（`admin/control/session.ctl.php` 与
+  `vhost/control/session.ctl.php`）直接取 `getAll()` 的 `*_login_img_sum` /
+  `vhost_login_img`：未配置时缺键告警。现统一用 `!empty` 守卫。
+- `framework/api/shell.api.php` 的 `list_cdn_vh()` 对 `listVhost()` 结果直接
+  `foreach`：查询失败返回 `false` 时 `foreach(false)` 告警；`getflow` 拼 URL
+  时直接取 `local_cdn_name`，缺键告警。现分别用 `is_array` / `isset` 兜底。
 - `modules/php/php.php::php_precreate()` 重建分支直接取 `get2()` 结果的
   `value`：站点未设置过 PHP 版本或查询失败时为 `false`，`$vhostinfo['value']`
   在 PHP 8 告警。现判空后回落默认版本，与首页 `phpset` 同口径。

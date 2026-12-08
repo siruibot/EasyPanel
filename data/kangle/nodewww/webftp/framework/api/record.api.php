@@ -156,6 +156,9 @@ class RecordAPI extends API
 	{
 		load_lib('pub:dnsdun');
 		$setting = daocall('setting', 'getAll', array());
+		// getAll 只含已配置的键；dnsdundomain 等为可选配置，缺键时 PHP 8 每次
+		// 调用都报 "Undefined array key"，用默认空串补齐避免告警。
+		$setting = array_merge(array('dnsdundomain' => '', 'dnsdundomainkey' => '', 'vhost_domain' => '', 'cname_host' => ''), is_array($setting) ? $setting : array());
 		$domain = $setting['dnsdundomain'] ? $setting['dnsdundomain'] : $setting['vhost_domain'];
 		$domainkey = $setting['dnsdundomainkey'];
 		$vhost_domain = $setting['vhost_domain'];
@@ -208,6 +211,8 @@ class RecordAPI extends API
 	{
 		load_lib('pub:dnsdun');
 		$setting = daocall('setting', 'getAll', array());
+		// 缺键告警补齐（同 addDnsdunRecord）：getAll 只含已配置键。
+		$setting = array_merge(array('dnsdundomain' => '', 'dnsdundomainkey' => '', 'vhost_domain' => '', 'cname_host' => ''), is_array($setting) ? $setting : array());
 		$domain = $setting['dnsdundomain'] ? $setting['dnsdundomain'] : $setting['vhost_domain'];
 		$domainkey = $setting['dnsdundomainkey'];
 		if (!$domainkey || !$domain) {
@@ -223,6 +228,8 @@ class RecordAPI extends API
 	{
 		load_lib('pub:dnsdun');
 		$setting = daocall('setting', 'getAll', array());
+		// 缺键告警补齐（同 addDnsdunRecord）：getAll 只含已配置键。
+		$setting = array_merge(array('dnsdundomain' => '', 'dnsdundomainkey' => '', 'vhost_domain' => '', 'cname_host' => ''), is_array($setting) ? $setting : array());
 		$domain = $domain ? $domain : $setting['dnsdundomain'];
 		$domainkey = $domainkey ? $domainkey : $setting['dnsdundomainkey'];
 		if (!$domainkey || !$domain) {

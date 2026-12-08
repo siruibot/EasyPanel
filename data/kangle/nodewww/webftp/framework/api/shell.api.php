@@ -162,6 +162,8 @@ class ShellAPI extends API
 		$vhs = daocall('vhost', 'listVhost', array(null));
 		$str = "<vhs>\n";
 
+		// listVhost 查询失败返回 false，foreach(false) 在 PHP 8 告警。
+		$vhs = is_array($vhs) ? $vhs : array();
 		foreach ($vhs as $vh) {
 			$result_str = $this->build_vh($vh);
 			$str .= $result_str;
@@ -307,7 +309,8 @@ class ShellAPI extends API
 			$skey = $this->setting['skey'];
 		}
 
-		$nodename = $setting['local_cdn_name'];
+		// getAll 只含已配置键，local_cdn_name 未配置时 PHP 8 报缺键告警。
+		$nodename = isset($setting['local_cdn_name']) ? $setting['local_cdn_name'] : '';
 		$url .= '&nodename=' . $nodename;
 		$r = time() . (function_exists('random_int') ? random_int(100000, 999999) : rand());
 		$s = md5('getflow' . $skey . $r);

@@ -64,7 +64,9 @@ abstract class Product
 		if ($suser['edit'] == 1) {
 			$sync_db = false;
 
-			if (0 < $vhost['db_quota']) {
+			// getVhost 查询失败返回 false，直接取 db_quota/db_type/db_name 在
+			// PHP 8 会连续告警；站点行缺失时跳过数据库重建判定。
+			if (is_array($vhost) && 0 < $vhost['db_quota']) {
 				if ($vhost['db_type'] != $suser['db_type'] || $suser['db_quota'] == 0) {
 					$db = apicall('nodes', 'makeDbProduct', array('localhost', $vhost['db_type']));
 

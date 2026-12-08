@@ -3810,6 +3810,29 @@ grep -Fq "if (!is_object(\$result))" "$WEBROOT/api/control/cdn.ctl.php" \
   && grep -Fq "if (is_array(\$vhs))" "$WEBROOT/api/control/cdn.ctl.php" \
   && ok "CDN 节点 API 失败分支判空" \
   || bad "cdn 节点 API 仍有未判空的 false 消费"
+# 产品重建 sell()：getVhost 失败返回 false，db_quota/db_type/db_name 下标需判空。
+grep -Fq "is_array(\$vhost) && 0 < \$vhost['db_quota']" "$WEBROOT/framework/lib/product.lib.php" \
+  && ok "产品重建读取站点行判空" \
+  || bad "product.sell 仍直接取 vhost[db_quota]"
+# 赠送域名删除：getVhost 失败返回 false，recordid 下标需判空。
+grep -Fq "is_array(\$vhostinfo) && 0 < \$vhostinfo['recordid']" "$WEBROOT/vhost/control/domain.ctl.php" \
+  && ok "赠送域名删除读取 recordid 判空" \
+  || bad "domain 仍直接取 vhostinfo[recordid]"
+# DNS DUN 解析：getAll 只含已配置键，dnsdundomain 等可选键缺失时 PHP 8 报缺键告警，需补齐默认空串。
+grep -Fq "array_merge(array('dnsdundomain'" "$WEBROOT/framework/api/record.api.php" \
+  && ok "DNS DUN 配置缺键补齐" \
+  || bad "record.api 仍直接取可能缺失的 dnsdundomain 键"
+# 登录验证码：getAll 缺键时直接取值告警，管理端/用户端均用 !empty 守卫。
+grep -Fq "!empty(\$setting['admin_login_img_sum'])" "$WEBROOT/admin/control/session.ctl.php" \
+  && grep -Fq "!empty(\$setting['vhost_login_img_sum'])" "$WEBROOT/vhost/control/session.ctl.php" \
+  && grep -Fq "!empty(\$setting['vhost_login_img'])" "$WEBROOT/vhost/control/session.ctl.php" \
+  && ok "登录验证码配置缺键守卫" \
+  || bad "session 仍直接取可能缺失的验证码配置键"
+# Shell 节点 API：listVhost 失败返回 false 不得 foreach(false)；local_cdn_name 缺键需 isset。
+grep -Fq "is_array(\$vhs) ? \$vhs : array()" "$WEBROOT/framework/api/shell.api.php" \
+  && grep -Fq "isset(\$setting['local_cdn_name'])" "$WEBROOT/framework/api/shell.api.php" \
+  && ok "Shell 节点 API 失败分支判空" \
+  || bad "shell.api 仍有未判空的 false/缺键消费"
 
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"

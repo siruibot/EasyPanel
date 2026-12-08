@@ -65,7 +65,7 @@ class SessionControl extends Control
 	{
 		$img_height = 40;
 		$setting = daocall('setting', 'getAll', array());
-		$number = $setting['vhost_login_img_sum'] ? $setting['vhost_login_img_sum'] : 6;
+		$number = !empty($setting['vhost_login_img_sum']) ? $setting['vhost_login_img_sum'] : 6;
 		$img_width = $number * 25;
 		$display_str = '123456789abcdefghijkmnpqrstuvwxyz';
 
@@ -117,7 +117,7 @@ class SessionControl extends Control
 			exit($tpl->fetch('loginerror.html'));
 		}
 
-		if ($setting['vhost_login_img']) {
+		if (!empty($setting['vhost_login_img'])) {
 			/* 严格字符串比较：避免 "0123" == "123" 的数值比较与数组入参告警。 */
 			$img_input = ep_request_str('imgnumber', '', null, false);
 			$img_expected = isset($_SESSION['vhost_img_number']) ? (string) $_SESSION['vhost_img_number'] : '';

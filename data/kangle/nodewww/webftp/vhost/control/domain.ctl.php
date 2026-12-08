@@ -426,7 +426,8 @@ class DomainControl extends Control
 			if ($find_vhost_domain) {
 				$vhostinfo = daocall('vhost', 'getVhost', array($vhost));
 
-				if (0 < $vhostinfo['recordid']) {
+				// getVhost 失败返回 false，取 ['recordid'] 在 PHP 8 告警。
+				if (is_array($vhostinfo) && 0 < $vhostinfo['recordid']) {
 					@apicall('record', 'delDnsdunRecord', array($vhostinfo['recordid']));
 				}
 			}
