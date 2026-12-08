@@ -853,7 +853,9 @@ function needRole($role)
 function microtime_float()
 {
 	list($usec, $sec) = explode(' ', microtime());
-	return (double) $usec + (double) $sec;
+	// PHP 8.5 弃用非规范类型转换名：(double) 每次请求都会触发 Deprecated 告警。
+	// (float) 与 (double) 在 PHP 中同为 float 类型，结果完全一致。
+	return (float) $usec + (float) $sec;
 }
 
 function startFramework()

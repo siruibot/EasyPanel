@@ -7,6 +7,10 @@
 ## [Unreleased]
 
 ### Tests
+- 新增 3 条静态断言：`Container::getInstance()` 必须声明为 `static`（否则
+  `runtime.php` 静态调用在 PHP 8 抛致命 Error）、`runtime.php::microtime_float()`
+  使用规范 `(float)` 转换（PHP 8.5 弃用 `(double)`）、保留域名全局变量在
+  `admin` / `vhost` 两端缺省归一（防止 `array_unique(null)` 致命）。
 - 新增 4 条静态断言：`mysqlDbProduct::dumpOutPassword()` 对 `query()` 返回
   `false` 与 `fetch()` 无结果的失败分支守卫；备份/恢复/迁移/CDN/节点 API
   构造时用 `array_merge` 为 `getAll()` 可选键补齐 `null` 默认；Shell 节点 API
@@ -163,6 +167,21 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- `framework/container.php::getInstance()` 被声明为非静态方法，但
+  `runtime.php` 的 `newapi()` / `newdao()` / `BaseCall()` 均以
+  `Container::getinstance()` 静态调用。PHP 8.0 起静态调用非静态方法抛出致命
+  `Error: Non-static method Container::getInstance() cannot be called statically`，
+  导致**所有** `daocall` / `apicall` 失败、`cdn.sh status` / `ep.sh status` 等
+  CLI 及面板请求整体不可用。该方法只访问静态属性 `self::$container`，现声明为
+  `public static`，单例语义与既有调用方完全兼容。
+- `admin/control/domain.ctl.php` 在全新安装（无 `configs/reserv_domain.cfg.php`）
+  时 `$GLOBALS['reserv_domain']` 未定义：保留域名新增/删除直接
+  `array_unique(null)` 在 PHP 8 抛致命 `TypeError`，列表页 assign 与 `is_array`
+  读取也报未定义变量告警。现加载配置后归一为空数组；`vhost/control/domain.ctl.php`
+  读取前补 `isset` 守卫。行为与原「配置存在但为空」一致。
+- `framework/runtime.php::microtime_float()` 使用 PHP 8.5 已弃用的非规范
+  `(double)` 类型转换，每次请求都会写一条 `Deprecated` 日志。改为 `(float)`
+  （PHP 中与 `double` 同为 float 类型，结果完全一致）。
 - `setting::getAll()` 只含已配置键，而 `kangle.sql` 安装时无任何默认插入，
   备份/恢复/迁移/CDN/节点/Shell 等 API 在全新安装下直接读取
   `$this->setting['k']` 会在 PHP 8 触发 "Undefined array key" 告警（约 90 处）；

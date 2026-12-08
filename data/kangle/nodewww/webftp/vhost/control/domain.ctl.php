@@ -304,7 +304,8 @@ class DomainControl extends Control
 
 		@load_conf('pub:reserv_domain');
 
-		if (is_array($GLOBALS['reserv_domain'])) {
+		// 保留域名配置文件在全新安装时不存在，直接读取全局变量会触发未定义变量告警。
+		if (isset($GLOBALS['reserv_domain']) && is_array($GLOBALS['reserv_domain'])) {
 			$i = 0;
 
 			while ($i < count($GLOBALS['reserv_domain'])) {

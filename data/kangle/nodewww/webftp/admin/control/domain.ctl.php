@@ -1,6 +1,12 @@
 <?php
 needRole('admin');
 @load_conf('pub:reserv_domain');
+// 全新安装尚无 configs/reserv_domain.cfg.php，load_conf 不会设置该全局变量。
+// 此时直接 array_unique($GLOBALS['reserv_domain']) 会因 null 入参在 PHP 8 抛
+// TypeError；模板 assign 与 is_array 判断也会报未定义变量告警。缺省归一为空数组。
+if (!isset($GLOBALS['reserv_domain']) || !is_array($GLOBALS['reserv_domain'])) {
+	$GLOBALS['reserv_domain'] = array();
+}
 class DomainControl extends Control
 {
 	public function domainFrom()

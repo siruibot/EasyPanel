@@ -3889,6 +3889,24 @@ grep -Fq "isset(\$this->setting['cron_count'])" "$WEBROOT/framework/api/shell.ap
 grep -Fq "isset(\$setting['backup_save_place']) ? \$setting['backup_save_place'] : 'l'" "$WEBROOT/admin/control/backup.ctl.php" \
   && ok "恢复页 backup_save_place 缺省 'l'" \
   || bad "backup.ctl 仍直接取可能缺失的 backup_save_place 键"
+# Container::getInstance 必须声明为 static：runtime.php 的 newapi/daocall 以
+# Container::getinstance() 静态调用，PHP 8.0 起静态调用非静态方法是致命 Error，
+# 会让所有 DAO/API 调用（含 cdn.sh status 等 CLI）直接崩溃。
+grep -Fq "public static function getInstance()" "$WEBROOT/framework/container.php" \
+  && ok "Container::getInstance 声明为 static（PHP 8 静态调用兼容）" \
+  || bad "Container::getInstance 非静态，静态调用在 PHP 8 抛致命 Error"
+# PHP 8.5 弃用非规范类型转换名 (double)，runtime.php 每次请求都会触发 Deprecated。
+grep -Fq "(float) \$usec + (float) \$sec" "$WEBROOT/framework/runtime.php" \
+  && ! grep -Fq "(double) \$usec" "$WEBROOT/framework/runtime.php" \
+  && ok "runtime.php microtime_float 使用 (float) 规范转换" \
+  || bad "runtime.php 仍使用 PHP 8.5 弃用的 (double) 转换"
+# 保留域名配置在全新安装时不存在，$GLOBALS['reserv_domain'] 未定义：
+# admin 端 add/del 直接 array_unique(null) 抛 TypeError，故归一为空数组；
+# vhost 端读取前用 isset 守卫，避免未定义变量告警。
+grep -Fq "if (!isset(\$GLOBALS['reserv_domain']) || !is_array(\$GLOBALS['reserv_domain']))" "$WEBROOT/admin/control/domain.ctl.php" \
+  && grep -Fq "isset(\$GLOBALS['reserv_domain']) && is_array(\$GLOBALS['reserv_domain'])" "$WEBROOT/vhost/control/domain.ctl.php" \
+  && ok "保留域名全局变量缺省归一（避免 array_unique(null) 致命）" \
+  || bad "reserv_domain 仍可能以 null 传入 array_unique"
 
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"

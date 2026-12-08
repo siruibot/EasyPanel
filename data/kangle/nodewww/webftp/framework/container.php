@@ -8,7 +8,10 @@ class Container
 	{
 	}
 
-	public function getInstance()
+	// PHP 8.0 起禁止静态调用非静态方法（致命 Error）。本方法只访问静态属性
+	// self::$container，且 runtime.php 的 newapi/daocall 均以 Container::getinstance()
+	// 形式调用，故必须声明为 static；单例语义与调用方兼容性均保持不变。
+	public static function getInstance()
 	{
 		if (self::$container === NULL) {
 			self::$container = new Container();
