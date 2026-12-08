@@ -183,14 +183,23 @@ class DomainControl extends Control
 				$result['cdn'] = 1;
 				$proto = 'http';
 				if(substr($value, 0, 9) == 'server://'){
-					$start = strpos($value,'nodes=')+6;
-					$end = strpos($value,':',$start);
-					$end2 = strpos($value,':',$end+1);
-					$dir = substr($value, $start, $end - $start);
-					$port = substr($value, $end+1, $end2 - $end - 1);
-					if($port != '443s' && $port != '80'){
-						$port = rtrim($port, 's');
-						$dir .= ':' . $port;
+					/* 与 show() 同口径：回源串不完整（如 server://nodes=1.2.3.4
+					 * 缺端口）时 strpos 返回 false，直接参与 substr 长度会把
+					 * 编辑框填充成「:erver」之类的乱码；此时回显原始值。 */
+					$npos = strpos($value, 'nodes=');
+					$start = $npos === false ? false : $npos + 6;
+					$end = $start === false ? false : strpos($value, ':', $start);
+					$end2 = $end === false ? false : strpos($value, ':', $end + 1);
+
+					if($start === false || $end === false || $end2 === false){
+						$dir = $value;
+					}else{
+						$dir = substr($value, $start, $end - $start);
+						$port = substr($value, $end+1, $end2 - $end - 1);
+						if($port != '443s' && $port != '80'){
+							$port = rtrim($port, 's');
+							$dir .= ':' . $port;
+						}
 					}
 					if(strpos($value, 'proto=tcp')){
 						if(!getRole('admin')){

@@ -7,6 +7,9 @@
 ## [Unreleased]
 
 ### Tests
+- 新增 1 条静态断言：域名编辑回填 `domain.info()` 对不完整的
+  `server://` 回源串必须先判断 `strpos` 的 `false` 再回显原值。
+
 - 新增 1 条静态断言：站点文件管理控制器在首次列目录前必须初始化
   `msg` / `tr`（`ls.html` 成功分支也读 `$msg` 并给行编号）。
 
@@ -262,6 +265,13 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- **域名编辑弹窗把不完整的回源串解析成乱码**：`vhost/control/domain.ctl.php`
+  的 `info()`（`?c=domain&a=info`，域名修改时回填编辑框）在解析
+  `server://nodes=...` 时，`strpos()` 找不到 `:` 会返回 `false`，原实现直接
+  用它参与 `substr()` 的长度计算。实测 `server://nodes=1.2.3.4`（缺端口）被
+  解析成 `:erver`、`server://nodes=1.2.3.4:8080`（缺 `:0:1`）被解析成
+  `1.2.3.4:`，编辑框回填后保存会报「源站IP填写错误」。现与 `show()` 同口径，
+  任一 `strpos` 为 `false` 时回显原始回源串，不再生成错误子目录。
 - **站点文件管理首次列目录产生未定义变量告警**：`vhost/control/webftp.ctl.php`
   的 `index()` 仅在 `ls()` 失败分支赋 `msg`，且从未初始化 `tr`；而
   `webftp/ls.html` 在成功分支也会读 `$msg`（JS 弹窗）并用 `$tr` 给行编号。

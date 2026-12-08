@@ -4271,6 +4271,16 @@ grep -Fq "\$this->assign('msg', '');" \
   && ok "文件管理首次列目录前初始化 msg/tr" \
   || bad "文件管理模板仍读取未初始化的 msg/tr"
 
+# 域名编辑弹窗通过 ?c=domain&a=info 回填 subdir/proto。回源串不完整时
+# strpos 返回 false，原实现直接算 substr 长度，会把编辑框填成「:erver」等
+# 乱码并让保存报「源站IP填写错误」。必须与 show() 一样先判 false 再回显原值。
+grep -Fq "\$start = \$npos === false ? false : \$npos + 6;" \
+  "$WEBROOT/vhost/control/domain.ctl.php" \
+  && grep -Fq "if(\$start === false || \$end === false || \$end2 === false){" \
+  "$WEBROOT/vhost/control/domain.ctl.php" \
+  && ok "域名编辑回填对不完整 server:// 回源串有守卫" \
+  || bad "domain info() 仍把不完整回源串解析成乱码"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1
