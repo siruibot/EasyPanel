@@ -4128,6 +4128,17 @@ grep -Fq 'PDO::ATTR_ERRMODE => PDO::ERRMODE_SILENT' "$WEBROOT/framework/api/back
 grep -Fq 'PDO::ATTR_ERRMODE, PDO::ERRMODE_SILENT' "$WEBROOT/framework/lib/flow.lib.php" \
   && ok "流量库连接静默模式（损坏时按无流量降级）" \
   || bad "Flow 仍可能因损坏的 flow.db 抛异常导致统计页 500"
+# Flow::addFlow()/clean() 直接解引用 $this->pdo：flow.db 打不开（目录不可写/磁盘满）
+# 时构造函数把 pdo 置为 false，写路径会抛「Call to a member function prepare()/exec()
+# on false」。addFlow() 由 CDN 同步与流量 cron 调用，管理端触发同步即 500。两个写方法
+# 必须先判 is_object；cdnPrimary::insert_flow() 取到 pdo 后也要先判，否则
+# beginTransaction() 仍会对 false 调方法。
+if [ "$(grep -c 'if (!is_object(\$this->pdo)) {' "$WEBROOT/framework/lib/flow.lib.php")" -ge 2 ] \
+  && grep -Fq 'if (!is_object($pdo)) {' "$WEBROOT/framework/api/cdnPrimary.api.php"; then
+  ok "流量库不可用时写入/清理路径安全降级"
+else
+  bad "Flow 写入/清理仍会在 pdo=false 时解引用导致 500"
+fi
 # php_version_available()：<server> 的 host/port 两种属性顺序对应相反的正则捕获组。
 # 原实现用 `A || B` 后统一按 [1]=host/[2]=port 取值，port 写在前面时会把端口当主机名、
 # intval(主机名)=0 直接判定该 PHP 版本不可用。两个分支必须各自取对应捕获组。

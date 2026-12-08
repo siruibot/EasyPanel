@@ -196,6 +196,14 @@ class Flow
 		$flow = intval($flow);
 		$flow_cache = intval($flow_cache);
 
+		/* 与本类其它方法同一契约：flow.db 打不开时构造函数把 pdo 置为 false，
+		 * 直接解引用会在 PHP 8 抛 Error（Call to a member function prepare()
+		 * on false）。addFlow() 由 CDN 同步 / 流量 cron 调用，这类请求不应
+		 * 因流量库不可用而 500，按「本轮无流量可写」静默返回。 */
+		if (!is_object($this->pdo)) {
+			return false;
+		}
+
 		$st = $this->pdo->prepare('UPDATE ' . $table . ' SET flow=flow+?,flow_cache=flow_cache+? WHERE name=? AND t=?');
 		if ($st === false) {
 			return false;
@@ -264,6 +272,12 @@ class Flow
 	 */
 	public function clean()
 	{
+		// 同 addFlow()：pdo=false 时 exec() 解引用会抛 Error，清理旧数据失败
+		// 不应中断 CDN 同步/流量写入，按「无可清理数据」降级。
+		if (!is_object($this->pdo)) {
+			return false;
+		}
+
 		$t = date('YmdH', time() - 60 * 86400);
 		$month = substr($t, 0, 6);
 		$day = substr($t, 0, 8);

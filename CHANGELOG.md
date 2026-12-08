@@ -7,6 +7,12 @@
 ## [Unreleased]
 
 ### Tests
+- 新增 1 条静态断言：`flow.lib.php` 的 `addFlow()`/`clean()` 必须先判
+  `is_object($this->pdo)`，且 `cdnPrimary.api.php::insert_flow()` 在
+  `getPdo()` 后先判对象再 `beginTransaction()`。flow.db 打不开时构造函数
+  把 pdo 置为 `false`，三处解引用在 PHP 8 均抛 `Error`，CDN 同步/流量写入
+  直接 500（`catch (Exception)` 接不住 `Error`）。
+
 - 新增 1 条静态断言：`bind.api.php` 的 `writeZoneFile()` 必须在调用
   `getHashDir()` 之前校验 `$domain`（`is_string` + 域名正则）。`$domain`
   会拼进 zonedir 并作为 `$ORIGIN` 写入 zone 文件，而 `domainInit()` 直接把
@@ -406,6 +412,16 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- **流量库不可用时 CDN 同步/流量写入 500**：`Flow::addFlow()` 与
+  `Flow::clean()` 直接解引用 `$this->pdo`，而构造函数在 flow.db 打不开
+  （目录不可写、磁盘满、路径不可达）时把 pdo 置为 `false`。管理端触发
+  CDN 同步（`cdnPrimary::sync_node()` → `insert_flow()`）或流量 cron 走到
+  这里即抛 `Call to a member function prepare()/exec() on false`；由于
+  `cdnPrimary::insert_flow()` 的 `catch (Exception)` 接不住 `Error`，整个
+  同步请求变 500。现 `addFlow()`/`clean()` 先判 `is_object($this->pdo)`
+  并按「本轮无流量可写」返回 false，`insert_flow()` 在 `getPdo()` 后同样
+  先判对象，避免 `beginTransaction()` 解引用 false。
+
 - **DNS 域名初始化可把 zone 目录写到站点目录之外**：`dnsdomain.ctl.php` 的
   `domainInit()` 直接把请求参数 `domain` 传给 `bind::writeZoneFile()`，而
   `writeZoneFile()` 未做域名校验就经 `getHashDir()` 拼出

@@ -383,6 +383,13 @@ class CdnPrimaryAPI extends API
 		$flowobj = new flow($db_name);
 		$pdo = $flowobj->getPdo();
 
+		/* flow.db 打不开时 getPdo() 返回 false，后续 clean()/beginTransaction()
+		 * 都是对 false 调方法，PHP 8 抛 Error，且 catch (Exception) 接不住，
+		 * CDN 同步整页 500。这里按「本轮无流量可写」直接跳过。 */
+		if (!is_object($pdo)) {
+			return false;
+		}
+
 		if (empty($GLOBALS['clean_flow_flag'])) {
 			$flowobj->clean();
 			$GLOBALS['clean_flow_flag'] = 1;
