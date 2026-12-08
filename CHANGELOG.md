@@ -7,6 +7,17 @@
 ## [Unreleased]
 
 ### Tests
+- 修复测试脚本自身的偶发误报：`set -o pipefail` 下 `printf '%s' "$body" |
+  grep -Fq` 命中即退出会让 `printf` 收到 SIGPIPE，把已通过的函数体断言偶发
+  判成失败（本轮出现 `delInfo`、上一轮 `writeZoneFile` 各一次，与代码改动
+  无关）。新增 `body_has()` 用 `case` 做字面量匹配，移除 17 处易碎管道。
+
+- 新增 2 条静态断言：`manynode.ctl.php` 新增辅节点必须调用
+  `ensureNodeProbe()`（经 `healthprobe.saveTarget` 创建 `cdn_<节点名>` 的 tcp
+  探测），删除/停用节点必须调用 `removeNodeProbes()`；并存在
+  `syncAll()` 走 `cdnPrimary.sync_all`、模板带 `a=syncAll` 入口。前者覆盖
+  CDNBEST 的「加节点自动建监控条目」，后者覆盖「一次触发全部节点生效」。
+
 - 新增 2 条静态断言：`cache.ctl.php` 开启缓存后必须调用
   `cacheAddDefaultRule()`，默认规则含 `acl_file_ext` 与
   `mark_cache_control(max_age=3600, static=1)`；`manynode.ctl.php` 的
@@ -342,6 +353,10 @@
   地址，语义上等价于浏览器访问，不承载凭据。
 
 ### Changed
+- 多节点 CDN 补齐 CDNBEST 的集中运维入口：列表页新增「全部同步」，一次调用
+  `cdnPrimary::sync_all()` 把站点 / 证书 / 缓存策略推到全部辅节点；新增辅节点
+  时自动创建 `cdn_<节点名>` 的 tcp 健康探测（对齐「加节点即建监控条目」），
+  删除节点或停用多节点时清理其关联探测目标，避免节点已不存在仍持续报 down。
 - CDN 边缘缓存对齐 CDNBEST「缓存优先 / 调试优先」：开启页面缓存时若规则表为空，
   自动写入一条默认静态资源规则（图片 / CSS / JS / 字体 / 音视频等，3600 秒，
   `static=1`），关闭缓存即调试优先（全部回源）。原实现只把 `!cache_control`

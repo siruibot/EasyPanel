@@ -155,13 +155,26 @@ class ManynodeControl extends control
 		apicall('cdnPrimary', 'sync_node', array($name));
 		/* 新增辅节点后立即落地自动同步 cron（首次即可持续推送，不必等容器重启） */
 		$cron_ok = apicall('cdnPrimary', 'install_cron', array());
+		/* CDNBEST 行为：新增节点自动创建一个监控条目。这里同步创建 tcp 探测，
+		 * 目标名固定为 cdn_<节点名>，与列表页的健康列/事件联动使用同一份数据。 */
+		$probe_ok = $this->ensureNodeProbe($name, $host, $port);
 		/* 审计入口：辅节点新增/替换（detail 不含 skey 原文） */
 		audit('manynode', 'add', $name, 'success', array('host' => $host, 'port' => $port));
 
 		// 只写日志不提示时，/etc/cron.d 不可写会让自动同步静默失效；
 		// 模板已渲染 $msg。
+		$warnings = array();
+
 		if ($cron_ok === false) {
-			$this->_tpl->assign('msg', '辅节点已添加，但自动同步计划任务安装失败（/etc/cron.d 不可写），请稍后在本页重新开启自动同步。');
+			$warnings[] = '自动同步计划任务安装失败（/etc/cron.d 不可写），请稍后在本页重新开启自动同步。';
+		}
+
+		if ($probe_ok === false) {
+			$warnings[] = '自动健康探测目标创建失败，可在「健康探测」页手动添加。';
+		}
+
+		if (count($warnings) > 0) {
+			$this->_tpl->assign('msg', '辅节点已添加，但' . implode(' ', $warnings));
 		}
 
 		return $this->pageList();
@@ -178,6 +191,61 @@ class ManynodeControl extends control
 			return false;
 		}
 		apicall('cdn', 'del_node', array($node));
+	}
+
+	/**
+	 * 为新增/修改的辅节点创建（或刷新）默认 tcp 探测目标。
+	 * 对齐 CDNBEST「每增加一个节点自动创建监控条目」：目标名 cdn_<节点名>，
+	 * 主机/端口取节点连接参数；节点已有同名目标时由 saveTarget 保留判抖历史。
+	 */
+	private function ensureNodeProbe($name, $host, $port)
+	{
+		$port = intval($port);
+
+		if ($port <= 0) {
+			$port = 3312;
+		}
+
+		return apicall('healthprobe', 'saveTarget', array(array(
+			'name' => 'cdn_' . $name,
+			'type' => 'tcp',
+			'host' => $host,
+			'port' => $port,
+			'node' => $name,
+			'cycle' => 1,
+			'timeout' => 3,
+			'enabled' => 1,
+		)));
+	}
+
+	/**
+	 * 删除与辅节点关联的全部探测目标（节点已不存在，保留目标只会持续报 down）。
+	 */
+	private function removeNodeProbes($name)
+	{
+		$targets = daocall('healthnode', 'listAll', array());
+
+		if (!is_array($targets)) {
+			return true;
+		}
+
+		$ok = true;
+
+		foreach ($targets as $target) {
+			if (!is_array($target) || !isset($target['name'], $target['node'])) {
+				continue;
+			}
+
+			if (strval($target['node']) !== $name) {
+				continue;
+			}
+
+			if (!daocall('healthnode', 'del', array($target['name']))) {
+				$ok = false;
+			}
+		}
+
+		return $ok;
 	}
 
 	/**
@@ -208,9 +276,12 @@ class ManynodeControl extends control
 
 		/* 删除最后一个辅节点后回收 cron，避免每 10 分钟空转失败 */
 		$cron_ok = true;
+		$probe_ok = true;
 
 		if ($return) {
 			$cron_ok = apicall('cdnPrimary', 'install_cron', array());
+			// 节点已删除，关联的自动/手工探测目标继续保留只会持续报 down。
+			$probe_ok = $this->removeNodeProbes($name);
 		}
 
 		/* 审计入口：辅节点删除。host 以 rawurlencode 后的形态入日志
@@ -219,8 +290,18 @@ class ManynodeControl extends control
 
 		// 回收 cron 失败时旧任务仍在，会在节点已删除后每轮空转失败；
 		// 原实现忽略返回值，管理员只能靠日志发现。
+		$warnings = array();
+
 		if ($return && $cron_ok === false) {
-			$this->_tpl->assign('msg', '辅节点已删除，但自动同步计划任务回收失败（/etc/cron.d 不可写），任务可能继续空转，请手动检查。');
+			$warnings[] = '自动同步计划任务回收失败（/etc/cron.d 不可写），任务可能继续空转，请手动检查。';
+		}
+
+		if ($return && $probe_ok === false) {
+			$warnings[] = '关联健康探测目标清理失败，请在「健康探测」页手动删除。';
+		}
+
+		if (count($warnings) > 0) {
+			$this->_tpl->assign('msg', '辅节点已删除，但' . implode(' ', $warnings));
 		}
 
 		return $this->pageList();
@@ -351,6 +432,45 @@ class ManynodeControl extends control
 	}
 
 	/**
+	 * 一键同步全部辅节点（CDNBEST 集中管控：规则改完一次触发所有节点生效）。
+	 * sync_all() 内部会对不可达/旧版本节点 echo 警告，先缓冲避免混进页面 HTML。
+	 */
+	public function syncAll()
+	{
+		$this->require_post();
+		ob_start();
+		$result = apicall('cdnPrimary', 'sync_all', array());
+		$noise = ob_get_clean();
+
+		if (!is_array($result)) {
+			audit('manynode', 'syncAll', 'all', 'error', array('noise' => substr($noise, 0, 256)));
+			$this->_tpl->assign('msg', '全量同步失败：CDN 同步接口返回异常。');
+			return $this->pageList();
+		}
+
+		if (!empty($result['skipped'])) {
+			$this->_tpl->assign('msg', '未配置辅节点，无需同步。');
+			return $this->pageList();
+		}
+
+		$ok = isset($result['ok']) ? intval($result['ok']) : 0;
+		$failed = isset($result['failed']) ? intval($result['failed']) : 0;
+		$msg = '全量同步完成：成功 ' . $ok . ' 个节点，失败 ' . $failed . ' 个节点。';
+
+		if (!empty($result['errors']) && is_array($result['errors'])) {
+			$msg .= ' ' . implode('；', array_slice($result['errors'], 0, 3));
+		}
+
+		audit('manynode', 'syncAll', 'all', $failed === 0 ? 'success' : 'error', array(
+			'ok' => $ok,
+			'failed' => $failed,
+			'noise' => substr($noise, 0, 256),
+		));
+		$this->_tpl->assign('msg', $msg);
+		return $this->pageList();
+	}
+
+	/**
 	 * 停用多节点（5.1.2 #3）
 	 *
 	 * 停用 = 移除全部辅节点（节点数回到 0，CDN 同步按 cdn.api 的 skipped 分支自动跳过）。
@@ -365,6 +485,8 @@ class ManynodeControl extends control
 		if (!empty($nodes)) {
 			foreach ($nodes as $node) {
 				daocall($this->daoname, 'del', array($node['name']));
+				// 与单节点删除保持一致：清掉关联探测目标，避免停用后持续报 down。
+				$this->removeNodeProbes($node['name']);
 			}
 			/* 节点清零后回收自动同步 cron，避免每 10 分钟空转 */
 			$cron_ok = apicall('cdnPrimary', 'install_cron', array());

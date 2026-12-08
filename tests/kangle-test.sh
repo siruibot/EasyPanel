@@ -20,6 +20,14 @@ bad() { printf '\033[1;31m[FAIL]\033[0m %s\n' "$*"; FAIL=$((FAIL + 1)); }
 
 need_file() { [[ -f "$ROOT/$1" ]]; }
 has() { grep -q -- "$2" "$ROOT/$1"; }
+# 对已提取的函数体做字面量匹配。不能用 printf|grep -Fq：set -o pipefail 下
+# grep -q 命中即退出会让 printf 收到 SIGPIPE，偶发把成功断言判成失败。
+body_has() {
+  case "$1" in
+    *"$2"*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
 
 # ── 语法 ─────────────────────────────────────────────────
 for f in kangle/entrypoint.sh kangle/healthcheck.sh install.sh \
@@ -284,8 +292,8 @@ has data/kangle/nodewww/webftp/framework/api/filemanager.api.php '文件定位�
 # Range: bytes=-N 表示最后 N 字节，不能按 start=0 返回文件开头；
 # 也不能把 N 当成 end（原实现随后 start>end 被重置，返回整个文件）
 suffix_block=$(grep -A8 '后缀范围 bytes=-N' "$ROOT/data/kangle/nodewww/webftp/framework/api/filemanager.api.php")
-printf '%s' "$suffix_block" | grep -Fq '$start = max(0, $size - intval($m[2]));' \
-  && printf '%s' "$suffix_block" | grep -Fq '$end = $size - 1;' \
+body_has "$suffix_block" '$start = max(0, $size - intval($m[2]));' \
+  && body_has "$suffix_block" '$end = $size - 1;' \
   && ok "下载支持后缀 Range 请求（end 固定为文件尾）" \
   || bad "下载把 bytes=-N 的 N 当作 end，后缀续传取回整文件"
 # ── 远程备份：WebDAV TLS 默认校验证书（自签需显式开关）──
@@ -548,16 +556,16 @@ grep -Fq "!empty(\$r['result']) && is_array(\$r['result'])" "$ROOT/data/kangle/n
 # end() 在空候选上返回 false，而 listRecords 用 `$target === ''` 判定未填域名；
 # false 会绕过该校验，把空 zone 交给各 provider 产生误导性接口错误。
 root_guess_body=$(grep -A7 'private function rootDomainGuess' "$ROOT/data/kangle/nodewww/webftp/framework/api/dnsapi.api.php")
-printf '%s' "$root_guess_body" | grep -Fq 'if (!$c) {' \
-  && printf '%s' "$root_guess_body" | grep -Fq "return '';" \
+body_has "$root_guess_body" 'if (!$c) {' \
+  && body_has "$root_guess_body" "return '';" \
   && ok "rootDomainGuess 空候选返回空串" \
   || bad "rootDomainGuess 空候选仍返回 false 绕过域名校验"
 # writeZoneFile 的 $domain 会经 getHashDir() 拼进 zonedir；domainInit() 等
 # 入口直接透传请求参数，未校验时 `../` 可在 zone 目录之外递归建目录，
 # 换行还可注入 zone 指令。必须在拼路径前按域名 API 同口径拒绝。
 zone_guard_body=$(grep -A14 'public function writeZoneFile' "$ROOT/data/kangle/nodewww/webftp/framework/api/bind.api.php")
-printf '%s' "$zone_guard_body" | grep -Fq 'is_string($domain)' \
-  && printf '%s' "$zone_guard_body" | grep -Fq 'preg_match' \
+body_has "$zone_guard_body" 'is_string($domain)' \
+  && body_has "$zone_guard_body" 'preg_match' \
   && ok "writeZoneFile 校验域名后再拼 zone 路径" \
   || bad "writeZoneFile 仍以未校验域名拼路径"
 grep -Fq 'Trying to access array offset on null' "$ROOT/data/kangle/nodewww/webftp/framework/dao/setting.dao.php" \
@@ -2574,6 +2582,21 @@ grep -Fq '主节点名称保存失败' "$ROOT/data/kangle/nodewww/webftp/admin/c
   && ok "多节点主节点名称保存失败会如实提示" \
   || bad "manynode pageList 仍忽略 local_cdn_name 写入结果"
 
+# CDNBEST「增加节点即自动创建监控条目」：新增辅节点时自动建 cdn_<name> 的
+# tcp 探测，删除/停用节点时清掉关联目标，避免节点不存在后持续报 down。
+grep -Fq 'ensureNodeProbe' "$ROOT/data/kangle/nodewww/webftp/admin/control/manynode.ctl.php" \
+  && grep -Fq "apicall('healthprobe', 'saveTarget'" "$ROOT/data/kangle/nodewww/webftp/admin/control/manynode.ctl.php" \
+  && grep -Fq 'removeNodeProbes' "$ROOT/data/kangle/nodewww/webftp/admin/control/manynode.ctl.php" \
+  && ok "新增辅节点自动创建健康探测并在删除时清理" \
+  || bad "辅节点增删仍未联动健康探测目标"
+
+# CDNBEST 集中管控：多节点页应支持一次触发全部节点同步，而不是只能逐行点。
+grep -Fq 'public function syncAll' "$ROOT/data/kangle/nodewww/webftp/admin/control/manynode.ctl.php" \
+  && grep -Fq "apicall('cdnPrimary', 'sync_all'" "$ROOT/data/kangle/nodewww/webftp/admin/control/manynode.ctl.php" \
+  && grep -Fq 'a=syncAll' "$ROOT/data/kangle/nodewww/webftp/admin/view/default/manynode/pagelist.html" \
+  && ok "多节点页支持一键全量同步" \
+  || bad "多节点页仍缺少全量同步入口"
+
 grep -Fq '健康探测开关写入失败' "$ROOT/data/kangle/nodewww/webftp/framework/api/healthprobe.api.php" \
   && ok "健康探测总开关写入失败会返回错误" \
   || bad "healthprobe setEnabled 仍忽略 setting 写入结果"
@@ -4528,9 +4551,9 @@ grep -Fq "\$this->assign('row', array());" "$WEBROOT/admin/control/vhost.ctl.php
 # 否则调用方跳过证书清理，且重试时记录已不存在。只在 delInfo 函数体内判定
 # （各函数体内分别匹配，不能全文件匹配）。
 delinfo_body=$(awk '/public function delInfo\(/,/^\t\}/' "$WEBROOT/framework/api/vhost.api.php")
-printf '%s' "$delinfo_body" | grep -Fq '$this->noticeChange($node, $user);' \
-  && ! printf '%s' "$delinfo_body" | grep -Fq 'return $this->noticeChange($node, $user);' \
-  && printf '%s' "$delinfo_body" | grep -Fq 'return true;' \
+body_has "$delinfo_body" '$this->noticeChange($node, $user);' \
+  && ! body_has "$delinfo_body" 'return $this->noticeChange($node, $user);' \
+  && body_has "$delinfo_body" 'return true;' \
   && ok "delInfo 以库删除结果为准（reload 失败不再误报）" \
   || bad "delInfo 仍把 reload 失败当成删除失败"
 
@@ -4538,15 +4561,15 @@ printf '%s' "$delinfo_body" | grep -Fq '$this->noticeChange($node, $user);' \
 # 失败。PHP 版本切换依赖 updateInfo 返回 true 才继续写 moduleversion；返回
 # false 会让 handler 已是新版本而 moduleversion 仍是旧值。
 addinfo_body=$(awk '/public function addInfo\(/,/^\t\}/' "$WEBROOT/framework/api/vhost.api.php")
-printf '%s' "$addinfo_body" | grep -Fq '$this->noticeChange($node, $user);' \
-  && ! printf '%s' "$addinfo_body" | grep -Fq 'return $this->noticeChange($node, $user);' \
-  && printf '%s' "$addinfo_body" | grep -Fq 'return true;' \
+body_has "$addinfo_body" '$this->noticeChange($node, $user);' \
+  && ! body_has "$addinfo_body" 'return $this->noticeChange($node, $user);' \
+  && body_has "$addinfo_body" 'return true;' \
   && ok "addInfo 以库写入结果为准（reload 失败不再误报）" \
   || bad "addInfo 仍把 reload 失败当成添加失败"
 updateinfo_body=$(awk '/public function updateInfo\(/,/^\t\}/' "$WEBROOT/framework/api/vhost.api.php")
-printf '%s' "$updateinfo_body" | grep -Fq '$this->noticeChange($node, $user);' \
-  && ! printf '%s' "$updateinfo_body" | grep -Fq 'return $this->noticeChange($node, $user);' \
-  && printf '%s' "$updateinfo_body" | grep -Fq 'return true;' \
+body_has "$updateinfo_body" '$this->noticeChange($node, $user);' \
+  && ! body_has "$updateinfo_body" 'return $this->noticeChange($node, $user);' \
+  && body_has "$updateinfo_body" 'return true;' \
   && ok "updateInfo 以库写入结果为准（版本切换不中断）" \
   || bad "updateInfo 仍把 reload 失败当成更新失败"
 
@@ -4637,8 +4660,8 @@ grep -Fq "if (!daocall('slaves', 'slaveDel', array(\$server)))" \
 # 原实现误传精确域名 $domain，delInfo 删除 0 行返回 false，分支直接报错，
 # 泛域名永远无法释放（同一分支的精确域名处理是对的，可对照）。
 wildcard_body=$(grep -A18 '\$domain2 = str_replace' "$WEBROOT/vhost/control/domain.ctl.php")
-printf '%s' "$wildcard_body" | grep -Fq "array(\$ret['vhost'], \$domain2, 0, null)" \
-  && ! printf '%s' "$wildcard_body" | grep -Fq "array(\$ret['vhost'], \$domain, 0, null)" \
+body_has "$wildcard_body" "array(\$ret['vhost'], \$domain2, 0, null)" \
+  && ! body_has "$wildcard_body" "array(\$ret['vhost'], \$domain, 0, null)" \
   && ok "泛域名占用时按实际被占泛域名解绑" \
   || bad "泛域名占用时仍错误解绑精确域名"
 

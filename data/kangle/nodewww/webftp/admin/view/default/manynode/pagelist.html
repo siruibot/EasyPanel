@@ -13,6 +13,10 @@
       <div class="actions">
         <a href='?c=health&amp;a=index' class="btn btn-sm"><i data-lucide="activity"></i> 健康探测</a>
         <a href='?c=manynode&a=addFrom' class="btn btn-sm"><i data-lucide="plus"></i> + 增加辅节点</a>
+        <form action="?c=manynode&a=syncAll" method="post" style="display:inline;margin-left:8px;"
+              onsubmit="return confirm('确认立即把全部站点 / 证书 / 缓存策略同步到所有辅节点？节点较多时可能耗时较长。');">
+          <button type="submit" class="btn btn-sm"><i data-lucide="refresh-cw"></i> 全部同步</button>
+        </form>
         <form action="?c=manynode&a=autoSync" method="post" style="display:inline;margin-left:8px;"
               onsubmit="return confirm('{{if $auto_sync}}确认关闭自动同步？关闭后新增/修改的站点需手动同步到辅节点。{{else}}确认开启自动同步？将每 {{$auto_sync_interval}} 分钟把主节点配置推送到全部辅节点。{{/if}}');">
           <input type="hidden" name="status" value="{{if $auto_sync}}0{{else}}1{{/if}}">
