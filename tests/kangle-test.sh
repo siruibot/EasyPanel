@@ -4003,6 +4003,11 @@ grep -Fq "ep_request_str('nodename')" "$WEBROOT/api/control/cdn.ctl.php" \
   && grep -Fq "ep_request_str('certificate', '', null, false)" "$WEBROOT/vhost/control/certledger.ctl.php" \
   && ok "请求标量参数走 ep_request_str 守卫" \
   || bad "仍有控制器裸读 strval/trim(\$_REQUEST) 取标量"
+# certledger 全文件按 SILENT 契约用 === false 判错；PHP 8 默认异常模式下
+# 建表/查询失败会抛 PDOException，绕过「请先执行面板升级」的降级提示。
+grep -Fq 'PDO::ERRMODE_SILENT' "$WEBROOT/vhost/control/certledger.ctl.php" \
+  && ok "证书台账连接按静默契约判错" \
+  || bad "certledger 仍可能被 PDOException 击穿台账页"
 # 反向断言：面板控制器中任何 strval/trim 直读超全局的代码行，该行或上一行必须出现
 # is_scalar/is_string/!is_array 守卫（或已改用 ep_request_str），否则视为回归。
 _unguarded_req=$(awk '

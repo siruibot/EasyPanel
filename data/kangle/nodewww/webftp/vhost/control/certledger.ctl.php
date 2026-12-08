@@ -406,6 +406,16 @@ class CertledgerControl extends Control
 		load_lib('pub:db');
 		$conn = db_connect(null);
 		$pdo = $conn ? $conn : false;
+
+		/* 本文件所有 exec/prepare 都按「失败返回 false」的静默契约判错
+		 * （见类头与 ensureTable 注释）。PHP 8 起 PDO 默认 ERRMODE_EXCEPTION，
+		 * db_connectx() 并未改为 SILENT：建表/查询一旦失败会直接抛
+		 * PDOException 击穿台账页，而不会走到「请先执行面板升级」的降级分支。
+		 * 这里显式设为本控制器期望的静默模式（连接为 pdo() 独享）。 */
+		if ($pdo) {
+			$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_SILENT);
+		}
+
 		return $pdo;
 	}
 

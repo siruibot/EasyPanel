@@ -7,6 +7,9 @@
 ## [Unreleased]
 
 ### Tests
+- 新增 1 条静态断言：证书台账 `pdo()` 必须把连接设为 `PDO::ERRMODE_SILENT`，
+  与全文件 `=== false` 判错契约一致，避免建表失败以 `PDOException` 击穿页面。
+
 - 新增 1 条静态断言：流量排行模板的查询条数输入框读取 `$count`，控制器必须
   有对应 `assign('count', $count)`，否则输入框恒为空、无法看出当前条数。
 
@@ -335,6 +338,13 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- **证书台账建表/查询失败直接 500，而非提示「请先执行面板升级」**：
+  `vhost/control/certledger.ctl.php` 的注释与全部 `=== false` 判错都假定 PDO
+  为静默模式，但 `db_connectx()` 并未设置 `ERRMODE_SILENT`（PHP 8 默认
+  `ERRMODE_EXCEPTION`）。实测 `cert_ledger` 同名视图存在时，`CREATE INDEX`
+  抛 `PDOException: views may not be indexed`，`ensureTable()` 不会返回 false，
+  页面直接 500。现于 `pdo()` 显式设为 SILENT，失败按原设计降级为提示文案。
+
 - **流量排行页「查询记录数」输入框恒为空**：`admin/view/default/flow/sort.html`
   用 `{{$count}}` 回填条数，但 `flow.ctl.php::flowSort()` 只把 `$count` 用于
   查询、从未 assign。渲染实测 `value=''`，用户看不到默认/已提交的条数。
