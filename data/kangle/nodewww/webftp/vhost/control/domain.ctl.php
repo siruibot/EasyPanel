@@ -35,6 +35,12 @@ class DomainControl extends Control
 		}
 
 		$this->_tpl->assign('domain_note', $domain_note);
+		/* 模板的「增加域名」输入框读取 $domain.domain；直接深链打开本页时该变量
+		 * 未定义，{{$domain.domain}} 会在 PHP 8 告警并渲染空值。 */
+		$this->_tpl->assign('domain', array('domain' => ''));
+		/* CDN 站点会用到 $ssl 决定是否展示 SSL 入口；非 CDN 站点模板因短路
+		 * 不会读，但 CDN 且端口不带 s 时此前取未定义变量。统一先给 0。 */
+		$this->_tpl->assign('ssl', 0);
 		$list = daocall('vhostinfo', 'getDomain', array($vhost));
 
 		// getDomain 在没有任何绑定域名时返回空数组；若直接沿用可能得到 false，
@@ -103,6 +109,9 @@ class DomainControl extends Control
 
 			foreach ($list as $domain) {
 				$domain['id'] = $id;
+				// 普通站点没有 CDN 的 ssl/proto 字段，模板对两者均有直接取值。
+				$domain['ssl'] = 0;
+				$domain['proto'] = '';
 				$li[] = $domain;
 				++$id;
 			}
@@ -130,6 +139,7 @@ class DomainControl extends Control
 		$user = ep_vhost_user($vhost);
 		$this->_tpl->assign('subdir_flag', isset($user['subdir_flag']) ? $user['subdir_flag'] : 0);
 		$this->_tpl->assign('default_subdir', isset($user['subdir']) ? $user['subdir'] : '');
+		$this->_tpl->assign('domain', array('domain' => ''));
 		return $this->_tpl->fetch('domain/add.html');
 	}
 

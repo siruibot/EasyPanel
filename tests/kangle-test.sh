@@ -4250,6 +4250,27 @@ grep -Fq "floatval(\$res['memTotal']) != 0 ? round(\$res['memUsed'] / \$res['mem
   && ok "Windows 内存占用率对 0 分母有守卫" \
   || bad "sys_windows 仍可能整数除零"
 
+# 站点域名页：模板 show.html 的「增加域名」输入框读 $domain.domain；普通站点
+# 行还直接读 ssl/proto，CDN 且端口不带 s 时读顶层 $ssl。深链打开页面时这些都
+# 未由库数据提供，PHP 8 会告警并渲染空值。控制器需显式初始化。
+grep -Fq "\$this->_tpl->assign('domain', array('domain' => ''));" \
+  "$WEBROOT/vhost/control/domain.ctl.php" \
+  && grep -Fq "\$this->_tpl->assign('ssl', 0);" \
+  "$WEBROOT/vhost/control/domain.ctl.php" \
+  && grep -Fq "\$domain['proto'] = '';" \
+  "$WEBROOT/vhost/control/domain.ctl.php" \
+  && ok "站点域名页初始化 domain/ssl/proto（深链不再未定义变量告警）" \
+  || bad "域名页仍可能读取未定义的 domain/ssl/proto"
+
+# 站点文件管理：ls.html 成功分支也读 $msg（JS 弹窗）并用 $tr 编号；原实现只在
+# 列目录失败时赋 msg、从不初始化 tr，首次正常列目录即产生未定义变量告警。
+grep -Fq "\$this->assign('msg', '');" \
+  "$WEBROOT/vhost/control/webftp.ctl.php" \
+  && grep -Fq "\$this->assign('tr', 0);" \
+  "$WEBROOT/vhost/control/webftp.ctl.php" \
+  && ok "文件管理首次列目录前初始化 msg/tr" \
+  || bad "文件管理模板仍读取未初始化的 msg/tr"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

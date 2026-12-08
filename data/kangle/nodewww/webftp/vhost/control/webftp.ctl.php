@@ -228,6 +228,10 @@ class WebftpControl extends Control
 		$this->assign('wgetdir', $wgetdir);
 		$this->assign('cwds', $cwds);
 		$this->assign('cwd', $cwd);
+		/* 模板在成功分支也会读 $msg（用于 JS 弹窗），并用 $tr 给行编号；
+		 * 仅在失败分支赋值会让首次列目录产生未定义变量告警。 */
+		$this->assign('msg', '');
+		$this->assign('tr', 0);
 		$fa = new FileAccess(false);
 		$files = ls($this->getphyfile(''), $this->getcwd(), $fa->list_files(), $this->file_encoding);
 

@@ -7,6 +7,12 @@
 ## [Unreleased]
 
 ### Tests
+- 新增 1 条静态断言：站点文件管理控制器在首次列目录前必须初始化
+  `msg` / `tr`（`ls.html` 成功分支也读 `$msg` 并给行编号）。
+
+- 新增 1 条静态断言：站点域名页必须显式初始化 `domain` / `ssl` / 普通站点
+  行的 `proto`（模板深链打开时缺少这些变量会告警）。
+
 - 新增 1 条静态断言：`sys_windows()` 计算内存占用率前必须判断
   `floatval($res['memTotal']) != 0`（WMI 无结果时 memTotal 为 0，PHP 8
   整数除零抛 `DivisionByZeroError`，管理中心首页会 500）。
@@ -256,6 +262,17 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- **站点文件管理首次列目录产生未定义变量告警**：`vhost/control/webftp.ctl.php`
+  的 `index()` 仅在 `ls()` 失败分支赋 `msg`，且从未初始化 `tr`；而
+  `webftp/ls.html` 在成功分支也会读 `$msg`（JS 弹窗）并用 `$tr` 给行编号。
+  直接进入文件管理或首次成功列目录时，PHP 8 会抛未定义变量告警并渲染空值。
+  现于渲染前统一 `assign('msg', '')` 与 `assign('tr', 0)`。
+- **站点域名页深链打开产生未定义变量告警**：`vhost/control/domain.ctl.php`
+  的 `show()` 未初始化模板所需的 `$domain.domain`；普通站点（非 CDN）行只有
+  `name/value`，模板却直接读 `ssl` / `proto`；CDN 且端口不带 `s` 时顶层
+  `$ssl` 也未赋值。`addForm()` 同样读取 `$domain`。深链打开页面时这些变量
+  均不存在，PHP 8 告警并渲染空值。现统一预置 `domain`、`ssl`，并在非 CDN
+  分支为每行补 `ssl = 0`、`proto = ''`。
 - **Windows 下内存占用率可能整数除零**：`sys_windows()` 直接用
   `$res['memUsed'] / $res['memTotal']` 计算百分比。WMI 查询失败、COM
   权限不足或指标缺失时 `TotalVisibleMemorySize` 为 0，PHP 8 的整数除零是
