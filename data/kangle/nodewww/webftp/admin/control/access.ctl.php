@@ -18,6 +18,8 @@ class AccessControl extends Control
 		header('Content-Disposition: attachment; filename=filter.txt');
 		header('Content-Type: application/octet-stream');
 		$list = daocall('filter', 'listFilter', array());
+		// DAO 失败返回 false，foreach(false) 在 PHP 8 告警且下载到空文件。
+		$list = is_array($list) ? $list : array();
 
 		foreach ($list as $key) {
 			echo $key['value'] . "\r\n";
@@ -160,10 +162,12 @@ class AccessControl extends Control
 		$keywords = daocall('filter', 'listFilter', array());
 		$keyword = apicall('utils', 'mergeKeyword', array($keywords));
 		$chain = $access->findChain(BEGIN, DENY_FILTER_TABLE);
+		// 链不存在时模板仍引用 $name，未初始化会告警并输出空值。
+		$name = '';
 
 		if ($chain) {
 			foreach ($chain->children() as $ch) {
-				if ($ch['name']) {
+				if (!empty($ch['name'])) {
 					$name = $ch['name'];
 				}
 			}
@@ -178,6 +182,8 @@ class AccessControl extends Control
 	{
 		$access = new Access(null, 'response');
 		$tables = $access->listTable();
+		// 内核表列表读取失败返回 false，foreach(false) 在 PHP 8 告警。
+		$tables = is_array($tables) ? $tables : array();
 		$table_finded = false;
 
 		foreach ($tables as $table) {
@@ -204,7 +210,10 @@ class AccessControl extends Control
 	{
 		$access = new Access();
 		$tables = $access->listTable();
+		$tables = is_array($tables) ? $tables : array();
 		$table_finded = false;
+		// 首次进入（表刚建好）不会走 else 分支，$ips 未初始化会让模板遍历告警。
+		$ips = array();
 
 		foreach ($tables as $table) {
 			if ($table == DENY_IP_TABLE) {
@@ -226,17 +235,16 @@ class AccessControl extends Control
 			$result = $access->listChain(DENY_IP_TABLE, 1);
 			$id = 0;
 			// 列表读取失败返回 false，直接 ->children() 会在 PHP 8 整页 500。
-			$ips = array();
 
 			if ($result) {
 				foreach ($result->children() as $chain) {
 					$ips[] = array('expire' => $chain['expire'], 'ip' => (string) $chain->children(), 'id' => $id++);
 				}
 			}
-
-			$this->assign('ips', $ips);
 		}
 
+		// 无论表是否刚创建都要赋值，模板可能直接遍历 $ips。
+		$this->assign('ips', $ips);
 		return $this->fetch('access/ip.html');
 	}
 

@@ -22,10 +22,16 @@ class HostcdnControl extends control
 		// 「Call to a member function children() on bool」整页 500。
 		$cdns = array();
 
-		if ($result !== false) {
+		if ($result) {
 			foreach ($result->children() as $chain) {
 				$c = $chain->children();
-				$cdns[] = array('v' => trim((string) $c[0], '|'), 'host' => (string) $c[1]['host'], 'port' => (string) $c[1]['port'], 'id' => $id++);
+				// 残链可能缺少 acl_src 子节点，直接取 $c[1]['host'] 会告警。
+				$cdns[] = array(
+					'v' => trim((string) (isset($c[0]) ? $c[0] : ''), '|'),
+					'host' => (string) (isset($c[1]['host']) ? $c[1]['host'] : ''),
+					'port' => (string) (isset($c[1]['port']) ? $c[1]['port'] : ''),
+					'id' => $id++
+				);
 			}
 		}
 
@@ -77,6 +83,9 @@ class HostcdnControl extends control
 	{
 		$access = new Access();
 		$tables = $access->listTable();
+		// 内核表列表读取失败返回 false：foreach(false) 在 PHP 8 告警，
+		// 且会导致每次都尝试 addTable。
+		$tables = is_array($tables) ? $tables : array();
 		$table_finded = false;
 
 		foreach ($tables as $table) {

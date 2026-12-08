@@ -3670,6 +3670,26 @@ else
   bad "resync 仍对 getVhost 的 false 写 node 下标"
 fi
 
+# 访问控制页：关键字/内核表列表 DAO 失败返回 false，不能直接 foreach。
+grep -Fq '$list = is_array($list) ? $list : array();' "$WEBROOT/admin/control/access.ctl.php" \
+  && ok "过滤关键字导出判空" \
+  || bad "saveFile 仍 foreach(false)"
+grep -Fq "// 链不存在时模板仍引用 \$name，未初始化会告警并输出空值。" "$WEBROOT/admin/control/access.ctl.php" \
+  && ok "过滤链名称已初始化" \
+  || bad "filterFrom 的 name 未初始化"
+grep -Fq '$tables = is_array($tables) ? $tables : array();' "$WEBROOT/admin/control/access.ctl.php" \
+  && ok "访问控制内核表列表判空" \
+  || bad "access 仍 foreach(false) 遍历内核表"
+grep -Fq "// 无论表是否刚创建都要赋值，模板可能直接遍历 \$ips。" "$WEBROOT/admin/control/access.ctl.php" \
+  && ok "IP 封禁列表始终赋值" \
+  || bad "ip() 首次进入时 ips 未赋值"
+grep -Fq 'isset($c[1]['"'"'host'"'"'])' "$WEBROOT/admin/control/hostcdn.ctl.php" \
+  && ok "CDN 链子节点判空" \
+  || bad "hostcdn 仍直接取缺失子节点"
+grep -Fq '$tables = is_array($tables) ? $tables : array();' "$WEBROOT/admin/control/hostcdn.ctl.php" \
+  && ok "CDN 表列表判空" \
+  || bad "hostcdn 仍 foreach(false) 遍历表"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

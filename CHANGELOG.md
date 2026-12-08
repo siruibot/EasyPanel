@@ -44,6 +44,8 @@
   域名信息查询与域名占用判断判空、容量刷新读取站点额度判空。
 - 新增 4 条静态断言：管理端站点删除错误信息读取判空、重设密码站点行归一为数组、
   重设数据库密码配额判断不再是恒假的 `&&` 条件、重建站点 `resync` 查询失败即中止。
+- 新增 6 条静态断言：访问控制页关键字导出与内核表列表判空、过滤链名称初始化、
+  IP 封禁列表始终赋值、CDN 链子节点与表列表判空。
 
 ### Security
 - 通知通道（Webhook / SMTP）不再关闭 TLS 证书校验：推送正文含告警详情、Webhook
@@ -129,6 +131,15 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- 访问控制 / CDN 管理页对内核返回值的判空缺失：
+  `access.ctl.php::saveFile()` 直接 `foreach` `listFilter()` 的 `false`，
+  PHP 8 告警且下载到空文件；`filterr()` 与 `ip()` 对整个 `listTable()` 结果直接
+  遍历，内核不可用时告警并误判「表不存在」而重复建表；`ip()` 首次进入只建表
+  不赋值 `$ips`，模板遍历未定义变量；`filterFrom()` 的 `$name` 只在链里存在
+  `name` 子节点时定义。`hostcdn.ctl.php::hostcdn()` 只判 `!== false`（`null` 仍会
+  调 `children()`），且残链缺少 acl_src 子节点时直接取 `$c[1]['host']`，
+  `addTable()` 的 `listTable()` 同样未判空。现统一归一为数组、残链逐项判空、
+  `$ips` 始终赋值。
 - `admin/control/vhost.ctl.php::randDbPassword()` 的配额判断写成
   `if (!$node && $node['db_quota'] == 0)`：`$node` 是数组时 `!$node` 为假直接短路，
   条件恒不成立，于是真无数据库配额的站点会走进重置分支（拿 uid=0 去改库密码）；
