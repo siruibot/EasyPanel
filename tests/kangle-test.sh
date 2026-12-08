@@ -3504,6 +3504,20 @@ grep -Fq '$this->pdo = false;' "$WEBROOT/framework/lib/flow.lib.php" \
   && ok "流量库打开失败降级为无数据" \
   || bad "流量库异常仍会 fatal 打断统计页"
 
+# Flow::upgrade 原实现每次构造都 ALTER ADD COLUMN flow_cache；init() 已含该列，
+# 第二次访问起抛 duplicate column，用户首页/流量页 500。必须按 PRAGMA 只补缺失列。
+FLOWLIB="$WEBROOT/framework/lib/flow.lib.php"
+grep -Fq 'PRAGMA table_info(' "$FLOWLIB" \
+  && ! grep -Fq 'ALTER TABLE flow_hour add column flow_cache' "$FLOWLIB" \
+  && ok "流量库升级可重复执行（只补缺失列）" \
+  || bad "流量库升级重复 ALTER，第二次访问会 500"
+
+# 用户端 controltop/controlleft 没有对应模板且无任何调用方，直链必 SmartyException。
+! grep -Fq 'controltop.html' "$WEBROOT/vhost/control/index.ctl.php" \
+  && ! grep -Fq 'controlleft.html' "$WEBROOT/vhost/control/index.ctl.php" \
+  && ok "用户端已移除无模板的 controltop/controlleft" \
+  || bad "用户端 controltop/controlleft 仍会 500"
+
 # 认证用户查询失败若写成空 htpasswd，会把站点全部认证用户清空。
 grep -Fq '读取 HTTP 认证用户失败' "$WEBROOT/framework/api/httpauth.api.php" \
   && ok "认证用户查询失败不覆盖 htpasswd" \

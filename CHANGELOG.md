@@ -7,6 +7,9 @@
 ## [Unreleased]
 
 ### Tests
+- 新增 3 条静态断言：`Flow::upgrade()` 必须按 `PRAGMA table_info` 只补缺失列
+  且不得再无条件下发 `ALTER TABLE ... add column flow_cache`；用户端
+  `index.ctl.php` 不得再暴露无模板的 `controltop/controlleft`。
 - 新增 5 条静态断言：站点行缺失时 `index.ctl.php` 也必须为 `subtempletes`
   初始化空数组并在 `if` 外 assign（`kfinfo.html` 无条件 `count()`）；
   `.gitignore` 必须显式放行 `vhost/view/default/cache/`；页面缓存视图必须存在并
@@ -202,6 +205,15 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- **流量统计页/用户首页第二次访问必 500**：`Flow::__construct()` 对已存在的
+  `global.db` 每次都调用 `upgrade()`，而无条件执行
+  `ALTER TABLE flow_* ADD COLUMN flow_cache`；`init()` 建表时已包含该列，
+  PHP 8 的 PDO 默认抛异常，第二次打开页面（含用户首页的
+  `getCurrentMonthFlow`）即 `PDOException: duplicate column name`。现按
+  `PRAGMA table_info` 判断，仅对旧库真正缺失的列执行升级，可重复调用。
+- 用户端 `IndexControl::controltop()/controlleft()` 引用的模板在本构建中不存在，
+  且 `kpanel.html` 已改为直接跳转 `main`，两处均无调用方；直链访问必定
+  `SmartyException` 500。删除这段无模板的遗留动作。
 - **站点行缺失时用户首页 500**：`vhost/control/index.ctl.php::main()` 只有在
   `getVhost()` 返回数组时才给 `subtempletes` 赋值，而 `kfinfo.html` 无条件执行
   `count($subtempletes)`。站点已被删除但会话仍存活（或数据库行缺失）时，

@@ -221,10 +221,32 @@ class Flow
 
 	private function upgrade()
 	{
-		$upgrade_sql = array('BEGIN', 'ALTER TABLE flow_hour add column flow_cache INTEGER NULL DEFAULT 0;', 'ALTER TABLE flow_day add column flow_cache INTEGER NULL DEFAULT 0;', 'ALTER TABLE flow_month add column flow_cache INTEGER NULL DEFAULT 0;', 'COMMIT');
+		/* 原实现每次构造都无条件 ALTER ADD COLUMN flow_cache：
+		 * init() 建表时已经包含该列，第二次打开页面起就会抛
+		 * "duplicate column name: flow_cache"（PDO 8.0 起默认抛异常），
+		 * 流量统计与用户首页（getCurrentMonthFlow）随之 500。
+		 * 这里按 PRAGMA 结果只补真正缺失的列，保持对旧库的升级能力。 */
+		$tables = array('flow_hour', 'flow_day', 'flow_month');
 
-		foreach ($upgrade_sql as $sql) {
-			$this->pdo->exec($sql);
+		foreach ($tables as $table) {
+			$st = $this->pdo->query('PRAGMA table_info(' . $table . ')');
+
+			if ($st === false) {
+				continue;
+			}
+
+			$has_cache = false;
+
+			foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $row) {
+				if (isset($row['name']) && $row['name'] === 'flow_cache') {
+					$has_cache = true;
+					break;
+				}
+			}
+
+			if (!$has_cache) {
+				$this->pdo->exec('ALTER TABLE ' . $table . ' ADD COLUMN flow_cache INTEGER NULL DEFAULT 0');
+			}
 		}
 
 		return true;
