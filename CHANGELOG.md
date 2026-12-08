@@ -7,6 +7,8 @@
 ## [Unreleased]
 
 ### Tests
+- 新增 1 条静态断言：节点心跳 `test_dns` 的 `t` 参数必须先 `intval`
+  （缺失时为 `'' - int`，PHP 8 抛 TypeError）。
 - 新增 1 条静态断言：服务器列表必须为没有辅服务器的行补 `slaves = array()`
   （模板 `count($row.slaves)` 在 PHP 8 下不接受 null）。
 - 新增 1 条行为断言：对不存在的表执行 `db_query(..., 'rows')` 必须返回
@@ -215,6 +217,10 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- **节点心跳缺参 500**：`api/control/dns.ctl.php::test_dns()` 直接拿
+  `ep_request_str('t')` 参与 `abs($t - time())`；节点未传 `t` 或传非数字时
+  `'' - int` 在 PHP 8 抛 `TypeError: Unsupported operand types`，被调用方只能
+  收到 500。现先 `intval`，交由原有的「时间相差超过 5 分钟」分支正常返回。
 - **DNS 服务器列表在「无辅服务器」时 500**：模板对每行执行
   `count($row.slaves)`，而控制器只给有辅服务器的行追加 `slaves` 键；没有辅
   服务器（合法配置）时 `count(null)` 在 PHP 8 抛 TypeError。现先为所有行补

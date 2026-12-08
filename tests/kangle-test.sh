@@ -2564,6 +2564,11 @@ grep -Fq '越界下标' "$ROOT/data/kangle/nodewww/webftp/api/control/dns.ctl.ph
   && ok "DNS salt 生成不再越界取字符" \
   || bad "get_salt 仍使用 rand(0, strlen)"
 
+# 节点心跳缺 t / t 非数字时，'' - int 在 PHP 8 抛 TypeError 变 500。
+grep -Fq "intval(ep_request_str('t'))" "$ROOT/data/kangle/nodewww/webftp/api/control/dns.ctl.php" \
+  && ok "test_dns 的时间戳参数先转 int" \
+  || bad "test_dns 缺 t 时仍会 TypeError 500"
+
 grep -Fq 'chmod 失败时私钥仍保持' "$ROOT/data/kangle/nodewww/webftp/framework/api/vhost.api.php" \
   && ok "setSystemFile 校验私钥 chmod 结果" \
   || bad "setSystemFile 仍忽略 chmod 返回值"

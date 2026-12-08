@@ -32,7 +32,9 @@ class DnsControl extends Control
 	public function test_dns()
 	{
 		$bind_dir = apicall('bind', 'getBindDir', array());
-		$t = ep_request_str('t');
+		// 缺少 t 或 t 为非数字时，'' - int 在 PHP 8 直接抛 TypeError 变成 500；
+		// 统一转 int 后由下面的时间窗判断给出「时间相差过大」。
+		$t = intval(ep_request_str('t'));
 		$lt = time();
 
 		if (300 < abs($t - $lt)) {
