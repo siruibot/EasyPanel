@@ -7,6 +7,12 @@
 ## [Unreleased]
 
 ### Tests
+- 新增 1 条静态断言：`cdn.api.php` 必须对远端节点返回的 vhost `name` 做字符串
+  校验（`delPrefix()` 的 `!is_string($vh['name'])`、`getNvhs()` 的
+  `is_string($r['name'])`、`arr2ToArr1()` 的 `is_scalar($ar[$filed])`）。
+  这些字段是远端 JSON，正常为字符串；若被改写成数组，`strlen(array)` 与
+  `$r2[array]` 在 PHP 8 分别抛 `TypeError` 与 `Illegal offset type`。
+
 - 新增 1 条静态断言：`cdnPrimary.api.php` 的 `get_version()` 与
   `get_vhost_info()` 必须在 `callEpanel()` 后先 `is_object($result)` 再取
   `getCode()`。`callEpanel()` 连接失败返回 `false`，但响应体无法解析为 XML
@@ -387,6 +393,17 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- **CDN 同步遇到远端异常 vhost 数据结构时致命，整轮同步中断**：
+  `CdnAPI::delPrefix()` 对远端 `getflow2` 返回的 `$vh['name']` 直接调
+  `strlen()`/`substr()`，`getNvhs()` 直接以 `$r['name']` 作数组键，
+  `arr2ToArr1()` 也把非标量放进 `array_intersect()`。正常 kangle 返回字符串，
+  但异常/旧版本节点可返回 `{"name":["x"]}` 之类的结构，PHP 8 下依次触发
+  `TypeError: strlen(): Argument #1 ($string) must be of type string, array given`、
+  `TypeError: Cannot access offset of type array on array` 与
+  `Array to string conversion` 告警。现已在三个入口只接受字符串/标量
+  `name`，异常条目跳过而非中断整轮同步；实测数组形态 `name` 修复前必抛
+  前两个致命错误，修复后被安全跳过。
+
 - **CDN 辅节点返回非 XML 时 `cdnPrimary` 致命，cron 全量同步被中断**：
   `CdnPrimaryAPI::get_version()` / `get_vhost_info()` 对
   `callEpanel()` 只判 `$result === false`。但 `callWhm()` 还有第二种失败：

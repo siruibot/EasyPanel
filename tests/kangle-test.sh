@@ -3103,6 +3103,14 @@ grep -Fq 'callEpanel 有两种失败' "$CDNP" \
   && [ "$(grep -Fc 'if (!is_object($result))' "$CDNP")" -ge 2 ] \
   && ok "cdnPrimary 节点返回非 XML 时降级为失败，不再 null->getCode 致命" \
   || bad "cdnPrimary 仍只判 === false，null 结果会致命"
+# 远端节点 getflow2 返回的 name 若被改写成数组：delPrefix 的 strlen()/substr()
+# 与 getNvhs 的数组键在 PHP 8 都会抛 TypeError，整轮同步中断。
+CDNA="$ROOT/data/kangle/nodewww/webftp/framework/api/cdn.api.php"
+grep -Fq "!is_string(\$vh['name'])" "$CDNA" \
+  && grep -Fq 'is_scalar($ar[$filed])' "$CDNA" \
+  && grep -Fq "is_string(\$r['name'])" "$CDNA" \
+  && ok "cdn 同步对远端 vhost name 做字符串校验，非标量不再致命" \
+  || bad "cdn 同步仍直接对远端 name 调 strlen/作数组键"
 grep -Fq '下方扩展名白名单已限定单段文件名' "$ROOT/data/kangle/nodewww/webftp/framework/api/cdnSlave.api.php" \
   && ok "cdnSlave safe_filename 不再用 strpos 误伤 a..b.xml" \
   || bad "cdnSlave safe_filename 仍用 strpos 子串匹配 .."

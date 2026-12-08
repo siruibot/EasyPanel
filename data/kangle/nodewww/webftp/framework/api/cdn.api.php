@@ -429,7 +429,10 @@ class CdnAPI extends API
 		}
 
 		foreach ($vhs as $vh) {
-			if (!is_array($vh) || !isset($vh['name']) || strlen($vh['name']) < $len) {
+			/* name 来自远端节点 JSON，正常为字符串。若被改写成数组，
+			 * strlen()/substr() 在 PHP 8 抛 TypeError，整轮同步中断。 */
+			if (!is_array($vh) || !isset($vh['name']) || !is_string($vh['name'])
+				|| strlen($vh['name']) < $len) {
 				continue;
 			}
 
@@ -457,13 +460,14 @@ class CdnAPI extends API
 		$l2 = array();
 
 		foreach ($r_vhs as $r) {
-			if (is_array($r) && isset($r['name'])) {
+			/* 数组/对象不能作数组键：PHP 8 直接抛 Illegal offset type。 */
+			if (is_array($r) && isset($r['name']) && is_string($r['name'])) {
 				$r2[$r['name']] = $r;
 			}
 		}
 
 		foreach ($l_vhs as $ll) {
-			if (is_array($ll) && isset($ll['name'])) {
+			if (is_array($ll) && isset($ll['name']) && is_string($ll['name'])) {
 				$l2[$ll['name']] = $ll;
 			}
 		}
@@ -571,7 +575,9 @@ class CdnAPI extends API
 		}
 
 		foreach ($arr as $ar) {
-			if (is_array($ar) && isset($ar[$filed])) {
+			/* 嵌套数组/对象参与 array_intersect 会触发 Array to string
+			 * conversion；这里只收标量字段，非标量直接跳过。 */
+			if (is_array($ar) && isset($ar[$filed]) && is_scalar($ar[$filed])) {
 				$a[] = $ar[$filed];
 			}
 		}
