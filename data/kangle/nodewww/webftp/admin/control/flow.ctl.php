@@ -51,6 +51,7 @@ class FlowControl extends control
 
 		$this->_tpl->assign('data', $data);
 		$this->_tpl->assign('t', $t_type);
+		$this->_tpl->assign('count', $count);
 		$this->_tpl->assign('flows', $flows);
 		$this->_tpl->assign('date', isset($flows[0]['t']) ? $flows[0]['t'] : '');
 		return $this->_tpl->display('flow/sort.html');

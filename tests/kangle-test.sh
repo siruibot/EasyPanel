@@ -1191,6 +1191,9 @@ fi
 # 流量页空数据 / 缺失参数不得触发告警
 grep -Fq "isset(\$flows[0]['t'])" "$ROOT/data/kangle/nodewww/webftp/admin/control/flow.ctl.php" \
   && ok "流量排行空结果不读取未定义偏移" || bad "流量排行空结果仍访问 \$flows[0]"
+# 模板 form 的 value='{{$count}}' 必须有对应 assign，否则查询条数输入框恒为空
+grep -Fq "assign('count', \$count)" "$ROOT/data/kangle/nodewww/webftp/admin/control/flow.ctl.php" \
+  && ok "流量排行页回填查询条数" || bad "模板读取 \$count 但控制器未赋值"
 has data/kangle/nodewww/webftp/vhost/control/flow.ctl.php '$t_type = filterParam' \
   && ok "站点流量参数已做标量过滤" || bad "站点流量参数仍直接读 \$_REQUEST"
 

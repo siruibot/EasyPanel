@@ -7,6 +7,9 @@
 ## [Unreleased]
 
 ### Tests
+- 新增 1 条静态断言：流量排行模板的查询条数输入框读取 `$count`，控制器必须
+  有对应 `assign('count', $count)`，否则输入框恒为空、无法看出当前条数。
+
 - 新增 1 条静态断言：`InstallAPI::executeSql()` 必须经 `execOne()` 捕获
   `PDOException`，且不得再出现 `@$pdo->exec(...)`。PHP 8 的 PDO 默认
   `ERRMODE_EXCEPTION`，`@` 只能抑制告警、吞不掉异常，升级脚本里重复列等
@@ -332,6 +335,11 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- **流量排行页「查询记录数」输入框恒为空**：`admin/view/default/flow/sort.html`
+  用 `{{$count}}` 回填条数，但 `flow.ctl.php::flowSort()` 只把 `$count` 用于
+  查询、从未 assign。渲染实测 `value=''`，用户看不到默认/已提交的条数。
+  现补 `assign('count', $count)`，与 Web 端其他列表页一致。
+
 - **安装/升级执行 SQL 时遇到失败直接 500，且「升级失败」被显示成「升级完成」**：
   PHP 8 起 PDO 默认 `ERRMODE_EXCEPTION`，`framework/api/install.api.php::executeSql()`
   里 `@$pdo->exec($sql)` 的 `@` 只能抑制告警、吞不掉 `PDOException`。升级脚本
