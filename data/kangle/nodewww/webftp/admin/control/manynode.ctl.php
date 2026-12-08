@@ -157,10 +157,26 @@ class ManynodeControl extends control
 			return $this->pageList();
 		}
 
-		/* REPLACE 会整行重写；沿用旧版本号，避免编辑节点后版本列被清零。 */
+		/* 编辑已有节点走 UPDATE：REPLACE 会整行重写，把版本、同步状态和
+		 * 同步时间一起清空，页面立刻显示「失败/未检查」。 */
 		$old = daocall($this->daoname, 'get', array($name));
-		$version = (is_array($old) && isset($old['version'])) ? intval($old['version']) : 0;
-		$return = daocall($this->daoname, 'add', array($name, $host, $port, $skey, $mem, $region, $backup_host, $version));
+
+		if (is_array($old)) {
+			$return = daocall($this->daoname, 'updateManynode', array($name, array(
+				'host' => $host,
+				'port' => $port,
+				'skey' => $skey,
+				'mem' => $mem,
+				'region' => $region,
+				'backup_host' => $backup_host,
+			)));
+			// UPDATE 未改动任何行时返回 0，不是失败；只有 SQL 异常才是 false。
+			$return = ($return !== false);
+		}
+		else {
+			$version = 0;
+			$return = daocall($this->daoname, 'add', array($name, $host, $port, $skey, $mem, $region, $backup_host, $version));
+		}
 
 		if (!$return) {
 			$this->_tpl->assign('msg', '增加失败');
@@ -324,11 +340,20 @@ class ManynodeControl extends control
 					continue;
 				}
 
-				if (strval($target['node']) !== $name || isset($desired[strval($target['name'])])) {
+				if (strval($target['node']) !== $name) {
 					continue;
 				}
 
-				if (!daocall('healthnode', 'del', array($target['name']))) {
+				$target_name = strval($target['name']);
+
+				/* 只清理本函数自动生成的 cdn_<节点名>[_N]；管理员手工为该节点
+				 * 建的探测目标（node 字段相同但名字不同）必须保留。 */
+				if (!preg_match('/^cdn_' . preg_quote($name, '/') . '(_[0-9]+)?$/', $target_name)
+					|| isset($desired[$target_name])) {
+					continue;
+				}
+
+				if (!daocall('healthnode', 'del', array($target_name))) {
 					$ok = false;
 				}
 			}
@@ -478,10 +503,30 @@ class ManynodeControl extends control
 
 				$node_name = strval($target['node']);
 
-				if (!isset($health[$node_name])
-					|| (intval($health[$node_name]['status']) === 1 && intval($target['status']) === 0)) {
-					$health[$node_name] = $target;
+				if (!isset($health[$node_name])) {
+					$health[$node_name] = array('status' => 0, 'latency' => 0, 'lastcheck' => 0, 'up' => false);
 				}
+
+				$status = intval($target['status']);
+				$latency = intval($target['latency']);
+				$lastcheck = intval($target['lastcheck']);
+
+				if ($status === 1) {
+					$health[$node_name]['up'] = true;
+
+					/* 主备 IP 取更优（更低）的延迟展示 */
+					if ($health[$node_name]['latency'] === 0 || ($latency > 0 && $latency < $health[$node_name]['latency'])) {
+						$health[$node_name]['latency'] = $latency;
+					}
+				}
+
+				if ($lastcheck > $health[$node_name]['lastcheck']) {
+					$health[$node_name]['lastcheck'] = $lastcheck;
+				}
+			}
+
+			foreach ($health as $node_name => $agg) {
+				$health[$node_name]['status'] = $agg['up'] ? 1 : 0;
 			}
 		}
 
@@ -711,6 +756,168 @@ class ManynodeControl extends control
 			'failed' => $failed,
 			'upgraded' => $upgraded,
 		));
+		$this->_tpl->assign('msg', $msg);
+		return $this->pageList();
+	}
+
+	/**
+	 * 检查 CDN 站点域名解析：域名应指向至少一个辅节点 IP（CDNBEST 检查解析）。
+	 * 仅做 A 记录/CNAME 的 IPv4 解析比对，结果只读展示。
+	 */
+	public function checkResolution()
+	{
+		$this->require_post();
+		@set_time_limit(180);
+		$ips = array();
+		$nodes = daocall($this->daoname, 'get');
+
+		if (is_array($nodes)) {
+			foreach ($nodes as $node) {
+				if (!is_array($node)) {
+					continue;
+				}
+
+				$hosts = array();
+
+				if (!empty($node['host'])) {
+					$hosts[] = trim(strval($node['host']));
+				}
+
+				if (!empty($node['backup_host'])) {
+					foreach (explode(',', strval($node['backup_host'])) as $host) {
+						$hosts[] = trim($host);
+					}
+				}
+
+				foreach ($hosts as $host) {
+					if ($host === '') {
+						continue;
+					}
+
+					if (filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+						$ips[$host] = true;
+						continue;
+					}
+
+					$resolved = @gethostbynamel($host);
+
+					if (is_array($resolved)) {
+						foreach ($resolved as $ip) {
+							$ips[$ip] = true;
+						}
+					}
+				}
+			}
+		}
+
+		if (count($ips) === 0) {
+			$this->_tpl->assign('msg', '没有可用的辅节点 IP，无法检查解析。请先添加节点或确认节点 IP 可解析。');
+			return $this->pageList();
+		}
+
+		$vhosts = daocall('vhost', 'listVhost', array(null, 'rows', array('name', 'cdn')));
+		$report = array();
+		$checked = 0;
+		$matched = 0;
+		$mismatched = 0;
+		$failed = 0;
+
+		if (is_array($vhosts)) {
+			foreach ($vhosts as $vhost) {
+				if (!is_array($vhost) || empty($vhost['name']) || empty($vhost['cdn'])
+					|| strpos(strval($vhost['name']), '@') === 0) {
+					continue;
+				}
+
+				$domains = daocall('vhostinfo', 'getDomain', array($vhost['name']));
+
+				if (!is_array($domains)) {
+					continue;
+				}
+
+				foreach ($domains as $domain) {
+					if (!is_array($domain) || !isset($domain['name'])) {
+						continue;
+					}
+
+					$name = strval($domain['name']);
+
+					if (!preg_match('/^[A-Za-z0-9*_.\-]{1,253}$/', $name)) {
+						continue;
+					}
+
+					$checked++;
+					$resolved = @gethostbynamel($name);
+
+					if (!is_array($resolved) || count($resolved) === 0) {
+						$status = 'fail';
+						$failed++;
+						$resolved_text = '解析失败';
+					}
+					else {
+						$hit = array_intersect($resolved, array_keys($ips));
+
+						if (count($hit) > 0) {
+							$status = 'ok';
+							$matched++;
+							$resolved_text = implode(', ', array_values($hit));
+						}
+						else {
+							$status = 'bad';
+							$mismatched++;
+							$resolved_text = implode(', ', $resolved);
+						}
+					}
+
+					$report[] = array(
+						'vhost' => strval($vhost['name']),
+						'domain' => $name,
+						'status' => $status,
+						'resolved' => $resolved_text,
+					);
+
+					if ($checked >= 200) {
+						break 2;
+					}
+				}
+			}
+		}
+
+		$this->_tpl->assign('resolve_report', $report);
+		$this->_tpl->assign('resolve_summary', array(
+			'checked' => $checked,
+			'ok' => $matched,
+			'bad' => $mismatched,
+			'fail' => $failed,
+			'ips' => count($ips),
+		));
+		$this->_tpl->assign('msg', '解析检查完成：共检查 ' . $checked . ' 个域名，指向 CDN 节点 ' . $matched
+			. ' 个，指向其他 IP ' . $mismatched . ' 个，解析失败 ' . $failed . ' 个。');
+		audit('manynode', 'checkResolution', 'all', 'success', array('checked' => $checked, 'bad' => $mismatched, 'fail' => $failed));
+		return $this->pageList();
+	}
+
+	/**
+	 * 升级单个辅节点（行内「升级」按钮）。
+	 */
+	public function upgradeNode()
+	{
+		$this->require_post();
+		$name = ep_request_str('name');
+		ob_start();
+		$result = apicall('cdnPrimary', 'upgrade_node', array($name));
+		ob_end_clean();
+
+		if (!is_array($result) || empty($result['ok'])) {
+			$error = is_array($result) && isset($result['error']) ? $result['error'] : '接口返回异常';
+			audit('manynode', 'upgradeNode', $name, 'error', array('error' => $error));
+			$this->_tpl->assign('msg', '节点「' . $name . '」升级失败：' . $error);
+			return $this->pageList();
+		}
+
+		$upgraded = isset($result['upgraded']) ? intval($result['upgraded']) : 0;
+		$msg = '节点「' . $name . '」升级完成' . ($upgraded ? '（已执行结构升级）' : '（已是当前版本）') . '。';
+		audit('manynode', 'upgradeNode', $name, 'success', array('upgraded' => $upgraded));
 		$this->_tpl->assign('msg', $msg);
 		return $this->pageList();
 	}

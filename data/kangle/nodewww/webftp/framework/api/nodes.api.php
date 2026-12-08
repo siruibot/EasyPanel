@@ -134,6 +134,12 @@ class NodesAPI extends API
 			$host = '127.0.0.1';
 		}
 
+		/* IPv6 直连地址必须加方括号，否则 http://::1:3312/ 无法解析。
+		 * 备用 IP 功能允许填 IPv6，这里统一收敛。 */
+		if (filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
+			$host = '[' . $host . ']';
+		}
+
 		$whmUrl = 'http://' . $host . ':' . $port . '/';
 		$whm->setUrl($whmUrl);
 		$whm->setSecurityKey($skey);

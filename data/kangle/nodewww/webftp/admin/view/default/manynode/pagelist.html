@@ -20,6 +20,10 @@
         <form action="?c=manynode&a=checkVersions" method="post" style="display:inline;margin-left:8px;">
           <button type="submit" class="btn btn-sm"><i data-lucide="search-check"></i> 检查版本</button>
         </form>
+        <form action="?c=manynode&a=checkResolution" method="post" style="display:inline;margin-left:8px;"
+              onsubmit="return confirm('确认检查全部 CDN 站点域名的解析？域名较多时可能耗时较长。');">
+          <button type="submit" class="btn btn-sm"><i data-lucide="globe"></i> 检查解析</button>
+        </form>
         <form action="?c=manynode&a=upgradeNodes" method="post" style="display:inline;margin-left:8px;"
               onsubmit="return confirm('确认升级全部辅节点？将触发节点执行数据库结构升级并刷新版本，节点较多时可能耗时较长。');">
           <button type="submit" class="btn btn-sm"><i data-lucide="arrow-up-circle"></i> 一键升级</button>
@@ -111,6 +115,10 @@
                   </form>
                   <a href="?c=manynode&a=addFrom&name={{$row.name|escape:'url'}}" class="btn btn-sm"><i data-lucide="edit"></i> 修改</a>
                   <a href="javascript:epPost('?c=manynode&a=sync&name={{$row.name|escape:'javascript'}}')" class="btn btn-sm"><i data-lucide="refresh-cw"></i> 同步</a>
+                  <form action="?c=manynode&a=upgradeNode&name={{$row.name|escape:'url'}}" method="post" style="display:inline;"
+                        onsubmit="return confirm('确认升级节点 「{{$row.name|escape}}」？将执行节点数据库结构升级并刷新版本。');">
+                    <button type="submit" class="btn btn-sm"><i data-lucide="arrow-up-circle"></i> 升级</button>
+                  </form>
                 </div>
               </td>
               <td>{{$row.name|escape}}</td>
@@ -155,5 +163,40 @@
       </div>
     </div>
   </div>
+  {{if $resolve_report}}
+  <div class="ep-card ep-mt-4">
+    <div class="ep-card-header">
+      <h3>解析检查结果</h3>
+      <div class="actions">
+        <span class="badge badge-success">指向节点 {{$resolve_summary.ok}}</span>
+        <span class="badge badge-warning">其他 IP {{$resolve_summary.bad}}</span>
+        <span class="badge badge-danger">解析失败 {{$resolve_summary.fail}}</span>
+      </div>
+    </div>
+    <div class="ep-card-body">
+      <div class="ep-table-responsive">
+        <table class="table">
+          <thead>
+            <tr><th>站点</th><th>域名</th><th>结果</th><th>解析 IP</th></tr>
+          </thead>
+          <tbody>
+            {{foreach from=$resolve_report item=item}}
+            <tr>
+              <td>{{$item.vhost|escape}}</td>
+              <td>{{$item.domain|escape}}</td>
+              <td>
+                {{if $item.status=='ok'}}<span class="badge badge-success">正常</span>
+                {{elseif $item.status=='bad'}}<span class="badge badge-warning">未指向节点</span>
+                {{else}}<span class="badge badge-danger">解析失败</span>{{/if}}
+              </td>
+              <td>{{$item.resolved|escape}}</td>
+            </tr>
+            {{/foreach}}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  {{/if}}
 </div>
 {{include file='common/foot.html'}}

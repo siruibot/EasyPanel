@@ -4701,8 +4701,34 @@ grep -Fq "private function ensureNodeProbes" "$WEBROOT/admin/control/manynode.ct
   && grep -Fq "public function syncRegion" "$WEBROOT/admin/control/manynode.ctl.php" \
   && grep -Fq "public function checkVersions" "$WEBROOT/admin/control/manynode.ctl.php" \
   && grep -Fq "public function upgradeNodes" "$WEBROOT/admin/control/manynode.ctl.php" \
-  && ok "多节点后台接线区域/备用IP/升级动作" \
+  && grep -Fq "public function upgradeNode" "$WEBROOT/admin/control/manynode.ctl.php" \
+  && ok "多节点后台接线区域/备用IP/单节点与批量升级动作" \
   || bad "多节点后台动作不完整"
+# 编辑节点必须走 UPDATE：REPLACE 会清空版本、同步状态与同步时间。
+grep -Fq "if (is_array(\$old)) {" "$WEBROOT/admin/control/manynode.ctl.php" \
+  && grep -Fq "daocall(\$this->daoname, 'updateManynode', array(\$name, array(" "$WEBROOT/admin/control/manynode.ctl.php" \
+  && ok "编辑节点保留版本与同步状态" \
+  || bad "编辑节点仍用 REPLACE 清空状态"
+# 自动探测清理只限 cdn_<节点名>[_N]，不能误删管理员手工建的目标。
+grep -Fq "preg_quote(\$name, '/')" "$WEBROOT/admin/control/manynode.ctl.php" \
+  && grep -Fq "cdn_' . preg_quote" "$WEBROOT/admin/control/manynode.ctl.php" \
+  && ok "探测清理只作用于自动目标" \
+  || bad "探测清理会误删手工目标"
+# 主备 IP 监控聚合：任一 IP up 即节点 up，延迟取更优线路。
+grep -Fq "\$health[\$node_name]['up'] = true" "$WEBROOT/admin/control/manynode.ctl.php" \
+  && grep -Fq "\$health[\$node_name]['status'] = \$agg['up'] ? 1 : 0" "$WEBROOT/admin/control/manynode.ctl.php" \
+  && ok "多 IP 健康状态按任一可用聚合" \
+  || bad "多 IP 健康状态被单个故障 IP 拉黑"
+grep -Fq "FILTER_FLAG_IPV6" "$WEBROOT/framework/api/nodes.api.php" \
+  && ok "节点 IPv6 地址按方括号拼接" \
+  || bad "节点 IPv6 地址会拼出非法 URL"
+# CDNBEST「检查解析」：核对 CDN 站点域名是否解析到任一辅节点 IP。
+grep -Fq "public function checkResolution" "$WEBROOT/admin/control/manynode.ctl.php" \
+  && grep -Fq "array_intersect(\$resolved, array_keys(\$ips))" "$WEBROOT/admin/control/manynode.ctl.php" \
+  && grep -Fq "a=checkResolution" "$WEBROOT/admin/view/default/manynode/pagelist.html" \
+  && grep -Fq "resolve_summary" "$WEBROOT/admin/view/default/manynode/pagelist.html" \
+  && ok "多节点提供域名解析检查" \
+  || bad "缺少 CDN 域名解析检查"
 grep -Fq "name='region'" "$WEBROOT/admin/view/default/manynode/addfrom.html" \
   && grep -Fq "name='backup_host'" "$WEBROOT/admin/view/default/manynode/addfrom.html" \
   && grep -Fq "a=syncRegion" "$WEBROOT/admin/view/default/manynode/pagelist.html" \

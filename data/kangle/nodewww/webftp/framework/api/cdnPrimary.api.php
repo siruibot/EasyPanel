@@ -402,51 +402,75 @@ class CdnPrimaryAPI extends API
 			}
 
 			$result['total']++;
-			$resolved = $this->resolveNode($node);
+			$one = $this->upgrade_node($node);
 
-			if ($resolved === false) {
+			if (!empty($one['ok'])) {
+				$result['ok']++;
+				$result['upgraded'] += isset($one['upgraded']) ? intval($one['upgraded']) : 0;
+			}
+			else {
 				$result['failed']++;
-				$result['errors'][] = $this->node_label($node) . ': 所有节点 IP 均不可达';
-				continue;
+				$result['errors'][] = $this->node_label($node) . ': ' . $one['error'];
 			}
-
-			$whm = apicall('nodes', 'makeEpanelWhm', array($resolved['host'], $resolved['port'], $resolved['skey']));
-
-			if (!$whm) {
-				$result['failed']++;
-				$result['errors'][] = $this->node_label($node) . ': 无法建立连接';
-				continue;
-			}
-
-			$whmCall = $this->newCdnCall('upgrade');
-
-			if (!$whmCall) {
-				$result['failed']++;
-				$result['errors'][] = $this->node_label($node) . ': 本地节点名称未设置';
-				continue;
-			}
-
-			$r = $whm->callEpanel($whmCall, 300);
-
-			if (!is_object($r) || $r->getCode() != 200) {
-				$result['failed']++;
-				$code = is_object($r) ? $r->getCode() : '连接失败';
-				$result['errors'][] = $this->node_label($node) . ': 升级请求失败（' . $code . '）';
-				continue;
-			}
-
-			$new_version = $r->get('version');
-
-			if (is_numeric($new_version)) {
-				$this->updateNodeVersion($node['name'], intval($new_version));
-			}
-
-			$result['ok']++;
-			$result['upgraded'] += intval($r->get('upgraded'));
 		}
 
 		$result['success'] = ($result['failed'] === 0);
 		return $result;
+	}
+
+	/**
+	 * 升级单个节点（后台行内「升级」与一键升级共用）。
+	 * @param array|string $node 节点行或节点名
+	 * @return array('ok'=>bool,'upgraded'=>int,'version'=>int,'error'=>string)
+	 */
+	public function upgrade_node($node)
+	{
+		if (!is_array($node)) {
+			$node = daocall('manynode', 'get', array($node));
+		}
+
+		if (!is_array($node) || empty($node['host'])) {
+			return array('ok' => false, 'upgraded' => 0, 'version' => 0, 'error' => '节点不存在');
+		}
+
+		$resolved = $this->resolveNode($node);
+
+		if ($resolved === false) {
+			return array('ok' => false, 'upgraded' => 0, 'version' => 0, 'error' => '所有节点 IP 均不可达');
+		}
+
+		$whm = apicall('nodes', 'makeEpanelWhm', array($resolved['host'], $resolved['port'], $resolved['skey']));
+
+		if (!$whm) {
+			return array('ok' => false, 'upgraded' => 0, 'version' => 0, 'error' => '无法建立连接');
+		}
+
+		$whmCall = $this->newCdnCall('upgrade');
+
+		if (!$whmCall) {
+			return array('ok' => false, 'upgraded' => 0, 'version' => 0, 'error' => '本地节点名称未设置');
+		}
+
+		$r = $whm->callEpanel($whmCall, 300);
+
+		if (!is_object($r) || $r->getCode() != 200) {
+			$code = is_object($r) ? $r->getCode() : '连接失败';
+
+			return array('ok' => false, 'upgraded' => 0, 'version' => 0, 'error' => '升级请求失败（' . $code . '）');
+		}
+
+		$new_version = $r->get('version');
+
+		if (is_numeric($new_version) && !empty($node['name'])) {
+			$this->updateNodeVersion($node['name'], intval($new_version));
+		}
+
+		return array(
+			'ok' => true,
+			'upgraded' => intval($r->get('upgraded')),
+			'version' => is_numeric($new_version) ? intval($new_version) : 0,
+			'error' => '',
+		);
 	}
 
 	/**
