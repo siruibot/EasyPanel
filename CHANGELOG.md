@@ -7,6 +7,11 @@
 ## [Unreleased]
 
 ### Tests
+- 强化 1 条静态断言：下载接口的后缀 Range（`bytes=-N`）分支必须同时把
+  `$end` 固定为 `$size - 1`。原断言只检查 `start = size - N`，而实现随后
+  无条件把 `end` 赋成 `N`，`start > end` 触发重置，`bytes=-4` 实际返回整个
+  文件——旧断言对这种回归无感。
+
 - 新增 1 条静态断言：`php_version_available()` 对 `<server host=… port=…>` 与
   `<server port=… host=…>` 两种属性顺序必须各自取对应的正则捕获组，并有
   `$has_server` 分支标记。原实现用 `A || B` 后统一按 `[1]=host/[2]=port` 取值，
@@ -370,6 +375,15 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- **文件管理器下载的后缀 Range（`bytes=-N`）返回整个文件**：下载接口解析
+  `Range` 时，先把 `start` 算成 `size - N`，随后又无条件执行
+  `$end = intval($m[2])`（即 `N`）。除极小的文件外都会命中
+  `$start > $end` 的重置分支，最终按 `start=0,end=size-1` 返回整文件。
+  浏览器断点续传/分片下载发出 `bytes=-N` 时会取回错误范围（CLI 实测 16
+  字节文件 `bytes=-4` 修复前返回全部 16 字节，预期仅末尾 `CDEF`）。现区分
+  「有起点」与「纯后缀」两种形态：纯后缀只设置 `start`，`end` 恒为文件尾，
+  不再被后续赋值覆盖。
+
 - **`<server>` 写成 `port` 在前时 PHP 版本被误判不可用**：`php_version_available()`
   用 `preg_match(A) || preg_match(B)` 匹配两种属性顺序，但两段正则的捕获组顺序
   相反（host 在前为 `[1]=host/[2]=port`，port 在前为 `[1]=port/[2]=host`），

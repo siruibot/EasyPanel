@@ -851,17 +851,22 @@ class FilemanagerApi extends API
 
 		// Range: bytes=start-end / bytes=start- / bytes=-suffix
 		if (is_string($range) && preg_match('/bytes=(\d*)-(\d*)/', $range, $m)) {
-			if ($m[1] !== '') {
-				$start = intval($m[1]);
-			}
-			else if ($m[2] !== '') {
-				/* 后缀范围 bytes=-N 表示最后 N 字节。原实现忽略该形态，按
-				 * start=0/end=N 返回了文件开头的 N 字节，内容完全错误。 */
-				$start = max(0, $size - intval($m[2]));
-			}
+			$has_start = ($m[1] !== '');
+			$has_end = ($m[2] !== '');
 
-			if ($m[2] !== '') {
-				$end = intval($m[2]);
+			if ($has_start) {
+				$start = intval($m[1]);
+
+				if ($has_end) {
+					$end = intval($m[2]);
+				}
+			}
+			else if ($has_end) {
+				/* 后缀范围 bytes=-N 表示最后 N 字节。此处不能把 N 当作 end：
+				 * 原实现先算 start=size-N，随后又无条件把 end 设为 N，大小文件
+				 * 都会触发 start>end 被重置为整文件，断点续传取回错误内容。 */
+				$start = max(0, $size - intval($m[2]));
+				$end = $size - 1;
 			}
 
 			if ($start > $end || $start >= $size) {

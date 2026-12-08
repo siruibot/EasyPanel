@@ -281,9 +281,13 @@ grep -Fq '$sent += strlen($buf);' "$ROOT/data/kangle/nodewww/webftp/framework/ap
   && ok "下载流按实际读取字节计数" || bad "下载流按请求长度计数（截断后长度不符）"
 has data/kangle/nodewww/webftp/framework/api/filemanager.api.php '文件定位失败，请重试' \
   && ok "下载前校验 fseek 结果" || bad "下载未校验 fseek"
-# Range: bytes=-N 表示最后 N 字节，不能按 start=0 返回文件开头
-grep -Fq 'max(0, $size - intval($m[2]))' "$ROOT/data/kangle/nodewww/webftp/framework/api/filemanager.api.php" \
-  && ok "下载支持后缀 Range 请求" || bad "下载把 bytes=-N 当作文件开头"
+# Range: bytes=-N 表示最后 N 字节，不能按 start=0 返回文件开头；
+# 也不能把 N 当成 end（原实现随后 start>end 被重置，返回整个文件）
+suffix_block=$(grep -A8 '后缀范围 bytes=-N' "$ROOT/data/kangle/nodewww/webftp/framework/api/filemanager.api.php")
+printf '%s' "$suffix_block" | grep -Fq '$start = max(0, $size - intval($m[2]));' \
+  && printf '%s' "$suffix_block" | grep -Fq '$end = $size - 1;' \
+  && ok "下载支持后缀 Range 请求（end 固定为文件尾）" \
+  || bad "下载把 bytes=-N 的 N 当作 end，后缀续传取回整文件"
 # ── 远程备份：WebDAV TLS 默认校验证书（自签需显式开关）──
 if grep -q 'CURLOPT_SSL_VERIFYPEER, false' "$ROOT/data/kangle/nodewww/webftp/framework/api/remotestorage.api.php"; then
   bad "WebDAV 仍无条件关闭证书校验"
