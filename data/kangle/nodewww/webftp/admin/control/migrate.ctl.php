@@ -15,8 +15,9 @@ class MigrateControl extends Control
 		parent::__construct();
 		/* index.html 直接读取 $smarty.session.migrate_host / skey / prefix，
 		 * 首次进入时这些键尚不存在，htmlspecialchars(null) 在 PHP 8.1+ 弃用。
-		 * 预置空串，渲染结果与「未填写」一致。 */
-		foreach (array('migrate_host', 'migrate_skey', 'migrate_prefix') as $__migrate_key) {
+		 * 预置空串，渲染结果与「未填写」一致。migrate_change_uid / migrate_nolog
+		 * 同样由模板直接读取，未预置时 PHP 8 报 Undefined array key。 */
+		foreach (array('migrate_host', 'migrate_skey', 'migrate_prefix', 'migrate_change_uid', 'migrate_nolog') as $__migrate_key) {
 			if (!isset($_SESSION[$__migrate_key])) {
 				$_SESSION[$__migrate_key] = '';
 			}
@@ -589,6 +590,10 @@ class MigrateControl extends Control
 
 	public function migrateProductFrom()
 	{
+		/* product.html 用 {{foreach from=$products}}；未配置迁移主机或远端
+		 * 返回 204 时不会赋值，PHP 8 报 Undefined array key。空数组渲染
+		 * {{foreachelse}} 的「暂无数据」，与旧行为一致。 */
+		$this->_tpl->assign('products', array());
 		$result = $this->callWhm('migrate_list_product');
 
 		// 原实现用 `$result != 204` 比较对象（恒为真），且 null 会直接解引用。

@@ -4343,6 +4343,17 @@ printf '%s' "$delinfo_body" | grep -Fq '$this->noticeChange($node, $user);' \
   && ok "delInfo 以库删除结果为准（reload 失败不再误报）" \
   || bad "delInfo 仍把 reload 失败当成删除失败"
 
+# 数据迁移主页直接读 $smarty.session.migrate_change_uid / migrate_nolog；
+# 未预置时 PHP 8 报 Undefined array key。
+grep -Fq "'migrate_change_uid', 'migrate_nolog'" "$WEBROOT/admin/control/migrate.ctl.php" \
+  && ok "数据迁移主页预置会话标志位" \
+  || bad "数据迁移主页仍可能读取未定义的会话标志位"
+
+# 迁移产品页 {{foreach from=$products}} 在未连接远端时未赋值。
+grep -Fq "\$this->_tpl->assign('products', array());" "$WEBROOT/admin/control/migrate.ctl.php" \
+  && ok "迁移产品页预置 products 空数组" \
+  || bad "迁移产品页仍可能读取未定义的 products"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

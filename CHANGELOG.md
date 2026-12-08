@@ -7,6 +7,9 @@
 ## [Unreleased]
 
 ### Tests
+- 新增 2 条静态断言：数据迁移主页预置 `migrate_change_uid`/`migrate_nolog`，
+  迁移产品页始终赋值 `products`。
+
 - 新增 1 条静态断言：`vhost.api.php::delInfo()` 以库删除结果为准，
   `noticeChange()` 的 reload 失败不再反转已完成的删除。
 
@@ -272,6 +275,14 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- **数据迁移页未初始化会话标志位与产品列表**：`admin/control/migrate.ctl.php`
+  的构造函数只预置 `migrate_host/skey/prefix`，而 `migrate/index.html` 还直接读
+  `$smarty.session.migrate_change_uid` / `migrate_nolog`，首次进入或未勾选时
+  PHP 8 报 `Undefined array key`；`migrateProductFrom()` 在未配置迁移主机、
+  远端返回 204 时不赋值 `$products`，`{{foreach from=$products}}` 同样告警。
+  现预置这两个会话键为空串，并始终为 `$products` 赋空数组（渲染
+  `{{foreachelse}}` 的「暂无数据」，与旧行为一致）。
+
 - **删除域名在节点 reload 失败时误报失败且跳过证书清理**：
   `framework/api/vhost.api.php::delInfo()` 先删除库中记录，再把
   `noticeChange()`（节点 `reload_vh`）的返回值当作删除结果。节点配置缺失或
