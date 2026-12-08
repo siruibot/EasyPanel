@@ -22,6 +22,9 @@
   惰性 `ALTER TABLE` 自愈，避免未执行 `upgrade.sql` 的环境因缺列整页 500。
 
 ### Tests
+- 新增 1 条静态断言：多节点列表在 `page > total_page` 时必须回写页码并
+  重查，且 `total_page < 1` 时按 1 页展示。
+
 - `tests/php/url_test.php` 新增 6 条 IPv6 用例：公网 IPv6 放行，回环、
   链路本地、ULA、IPv4-mapped 回环全部拒绝；另加 1 条静态断言锁定
   方括号剥离逻辑。
@@ -477,6 +480,11 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- **CDN 节点列表越界页码显示空列表**：手工把 `page` 改成 999 时，
+  `pageList()` 先按越界页查询得到空数组，之后才把 `$page` 改成最后一页，
+  页面显示「3/3」却一条记录都没有。现回写页码后重新查询；无记录时统一
+  按 1/1 展示，首页链接也不再指向 `page=0`。
+
 - **公网 IPv6 URL 被误拒**：`parse_url()` 返回的 IPv6 host 带方括号
   （`[2606:...]`），`filter_var()` 判为非法后直接落入 DNS 分支；同时
   `ip2long()` 对 IPv6 恒为 false。结果是所有 IPv6 公网下载地址被拒绝。

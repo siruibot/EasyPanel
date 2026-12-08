@@ -632,6 +632,10 @@ has data/kangle/etc/config.xml "X-Content-Type-Options" \
 # 泛域名无法直接做 A 查询，解析检查必须跳过，否则全部误报「解析失败」
 grep -Fq "strpos(\$name, '*') !== false" "$ROOT/data/kangle/nodewww/webftp/admin/control/manynode.ctl.php" \
   && ok "解析检查跳过泛域名" || bad "泛域名仍被计为解析失败"
+# 手工把 page 改成 999 时，原实现页码回写但列表仍为空，必须回写后重查
+grep -Fq '$page > $total_page' "$ROOT/data/kangle/nodewww/webftp/admin/control/manynode.ctl.php" \
+  && grep -Fq '$total_page < 1' "$ROOT/data/kangle/nodewww/webftp/admin/control/manynode.ctl.php" \
+  && ok "节点列表越界页码回写并重查" || bad "越界页码仍显示空列表"
 # 上游 2026 安全预设明确默认关闭 session.upload_progress（可预测会话键，
 # 曾被用于 LFI/会话注入链）。
 has data/kangle/ext/tpl_php74/php-templete.ini '^session.upload_progress.enabled = Off' \

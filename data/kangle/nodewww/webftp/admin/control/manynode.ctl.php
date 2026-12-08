@@ -487,7 +487,19 @@ class ManynodeControl extends control
 		$page_count = 20;
 		$count = 0;
 		$list = daocall($this->daoname, 'pageList', array($page, $page_count, &$count, $filter_region));
-		$total_page = ceil($count / $page_count);
+		$total_page = (int)ceil($count / $page_count);
+
+		/* 页码越界时原实现只把 $page 改成最后一页，列表却是按越界页查出来的
+		 * 空数组：URL 手工改成 page=999 会看到「999→3/3」但一条记录都没有。
+		 * 这里先回写页码再重查一次；无记录时统一按 1/1 展示。 */
+		if ($total_page < 1) {
+			$total_page = 1;
+			$page = 1;
+		}
+		elseif ($page > $total_page) {
+			$page = $total_page;
+			$list = daocall($this->daoname, 'pageList', array($page, $page_count, &$count, $filter_region));
+		}
 
 		/* 对齐 CDNBEST 的集中节点监控：多节点列表直接展示健康探测结果。
 		 * health_node 以「探测目标名」为主键、node 字段关联辅节点名；同一节点
@@ -538,10 +550,6 @@ class ManynodeControl extends control
 				$list[$key]['health_latency'] = $h ? intval($h['latency']) : 0;
 				$list[$key]['health_lastcheck'] = $h ? intval($h['lastcheck']) : 0;
 			}
-		}
-
-		if ($total_page <= $page) {
-			$page = $total_page;
 		}
 
 		$this->_tpl->assign('local_cdn_name', $local_cdn_name);
