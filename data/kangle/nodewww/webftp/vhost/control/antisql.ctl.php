@@ -18,6 +18,8 @@ class AntisqlControl extends Control
 	{
 		$this->antisqlAddTable();
 		$result = $this->access->listChain(SQL_TABLE_NAME);
+		// 无规则或内核读取失败时模板仍 foreach $sql，未初始化会告警。
+		$sql = array();
 
 		if ($result) {
 			$id = 0;
@@ -29,9 +31,9 @@ class AntisqlControl extends Control
 
 				++$id;
 			}
-
-			$this->_tpl->assign('sql', $sql);
 		}
+
+		$this->_tpl->assign('sql', $sql);
 
 		if ($this->access->findChain(BEGIN, SQL_TABLE_NAME)) {
 			$this->_tpl->assign('at', 1);

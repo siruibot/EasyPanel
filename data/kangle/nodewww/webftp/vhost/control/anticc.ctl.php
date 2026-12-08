@@ -17,6 +17,9 @@ class AnticcControl extends Control
 	public function anticcFrom()
 	{
 		$user = daocall('vhost', 'getVhost', array(getRole('vhost')));
+		// 站点行缺失时 doc_root 会退化为空串，进而读取根目录下的 access.xml。
+		$user = is_array($user) ? $user : array();
+		$doc_root = isset($user['doc_root']) ? strval($user['doc_root']) : '';
 
 		$this->anticcAddTable();
 
@@ -31,7 +34,7 @@ class AnticcControl extends Control
 			foreach ($result->children() as $chain) {
 				foreach ($chain->children() as $name=>$ch) {
 					if($name == 'mark_anti_cc'){
-						$raw = @file_get_contents($user['doc_root'] . '/access.xml');
+						$raw = $doc_root === '' ? false : @file_get_contents($doc_root . '/access.xml');
 						$raw = $raw === false ? '' : $raw;
 						preg_match("/<html id=\'anticc_(.*?)\'>/", $raw, $match);
 						// access.xml 缺失/不可读时 $match[1] 未定义，原实现会告警并

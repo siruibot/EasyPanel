@@ -47,11 +47,14 @@ class AntiuploadControl extends Control
 		if ($result) {
 			foreach ($result->children() as $chain) {
 				foreach ($chain->children() as $ch) {
-					if ($ch['filename'] == '') {
+					// 残链可能缺少 filename 属性，直接读取在 PHP 8 会告警。
+					$filename_attr = isset($ch['filename']) ? strval($ch['filename']) : '';
+
+					if ($filename_attr == '') {
 						continue;
 					}
 
-					$filenames[] = array('filename' => $ch['filename'], 'id' => $id);
+					$filenames[] = array('filename' => $filename_attr, 'id' => $id);
 					++$id;
 				}
 			}

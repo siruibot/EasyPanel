@@ -3740,6 +3740,17 @@ grep -Fq "is_array(\$ret) && !empty(\$ret[0]) && isset(\$ret[0]['value'])" "$WEB
   && ok "域名替换证书绑定判空" \
   || bad "domain 仍对 false 取 ret[0]"
 
+# 无规则时模板仍遍历 $sql；站点行缺失时 doc_root 不能退化为根目录。
+grep -Fq '$sql = array();' "$WEBROOT/vhost/control/antisql.ctl.php" \
+  && ok "防注入列表已初始化" \
+  || bad "antisql 无规则时 sql 未初始化"
+grep -Fq "\$doc_root === '' ? false : @file_get_contents" "$WEBROOT/vhost/control/anticc.ctl.php" \
+  && ok "CC 防护 doc_root 判空" \
+  || bad "anticc 仍用空 doc_root 拼根路径"
+grep -Fq "\$filename_attr = isset(\$ch['filename'])" "$WEBROOT/vhost/control/antiupload.ctl.php" \
+  && ok "上传防护残链属性判空" \
+  || bad "antiupload 仍直接取 filename 属性"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

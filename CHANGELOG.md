@@ -52,6 +52,8 @@
   错误信息读取判空、恢复流程重建失败原因判空。
 - 新增 4 条静态断言：产品表单会话错误判空、HSTS 概览字段与域名信息首行判空、
   域名替换分支证书绑定判空。
+- 新增 3 条静态断言：防注入列表初始化、CC 防护 `doc_root` 判空、
+  上传防护残链属性判空。
 
 ### Security
 - 通知通道（Webhook / SMTP）不再关闭 TLS 证书校验：推送正文含告警详情、Webhook
@@ -137,6 +139,13 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- `vhost/control/antisql.ctl.php::antisqlFrom()` 的 `$sql` 只在链存在时定义，
+  无规则时模板 `foreach $sql` 产生未定义变量告警；现初始化并始终 assign。
+- `vhost/control/anticc.ctl.php::anticcFrom()` 直接使用 `getVhost()` 结果的
+  `doc_root`：站点行缺失时拼成 `'' . '/access.xml'`，读取的是文件系统根目录
+  下的同名文件，CC 模式被错误回填。现站点行归一数组、目录为空时不再读取。
+- `vhost/control/antiupload.ctl.php` 遍历残链时直接取 `$ch['filename']`，
+  缺少该属性时 PHP 8 告警并产生空文件名条目；现判空后跳过。
 - `admin/control/vhostproduct.ctl.php::addProductFrom()` 在 `?error=1` 时直接读取
   `$_SESSION['last_error']`：新增失败而 `apicall` 未写错误时该会话键不存在，
   PHP 8 告警且表单顶部显示空错误。现判空并回落到「保存失败」。
