@@ -42,6 +42,8 @@
 - 新增 10 条静态断言：`ep_vhost_user()` 存在、伪静态 / 首页 / 域名 / 模板变量 /
   SSL 五个控制器不再直接读取会话 user 行、伪静态落点基于已校验 `doc_root`、
   域名信息查询与域名占用判断判空、容量刷新读取站点额度判空。
+- 新增 4 条静态断言：管理端站点删除错误信息读取判空、重设密码站点行归一为数组、
+  重设数据库密码配额判断不再是恒假的 `&&` 条件、重建站点 `resync` 查询失败即中止。
 
 ### Security
 - 通知通道（Webhook / SMTP）不再关闭 TLS 证书校验：推送正文含告警详情、Webhook
@@ -127,6 +129,17 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- `admin/control/vhost.ctl.php::randDbPassword()` 的配额判断写成
+  `if (!$node && $node['db_quota'] == 0)`：`$node` 是数组时 `!$node` 为假直接短路，
+  条件恒不成立，于是真无数据库配额的站点会走进重置分支（拿 uid=0 去改库密码）；
+  而 `getVhost()` 失败返回 `false` 时，短路后又去读 `false['db_quota']`，PHP 8 告警
+  且 `null == 0` 为真，把「查询失败」误报成「该产品没有数据库」。现归一为数组后
+  改用 `!isset($node['db_quota']) || intval(...) == 0`。`randPassword()` 与
+  `vhost.api.php::resync()` 同款：对 `getVhost()` 的 `false` 写下标触发
+  PHP 8.1 的 false→array 弃用，后者还会拿缺 `name` 的残缺数组继续 `sync()`；
+  现分别归一/直接返回 `false`。
+- `vhost.ctl.php::del()` 失败分支直接读取 `$GLOBALS['last_error']`：未设置时 PHP 8
+  告警，且前端拿不到删除失败的具体原因；现先判 `isset`。
 - 站点会话中的 user 行只在 `index::main()` 写入；用户直接打开收藏的子页面或会话
   被裁剪后，`$_SESSION['user'][$vhost]` 不存在。伪静态编辑
   （`rewrites.ctl.php`）会因此把 `doc_root` 取成空串，`'' . '/.htaccess'` 的

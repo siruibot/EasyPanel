@@ -504,6 +504,13 @@ class VhostAPI extends API
 			$attr = $vh;
 		}
 
+		// 站点已删除/查询失败时 getVhost 返回 false：继续对 false 写下标会触发
+		// PHP 8.1 的 false→array 弃用，且 sync() 拿到缺 name 的残缺数组只会
+		// 制造一次空转/半失败的重建。直接失败，由调用方拿到明确的 false。
+		if (!is_array($attr)) {
+			return false;
+		}
+
 		$attr['node'] = 'localhost';
 		return $this->sync($attr, $sync_db, $init);
 	}

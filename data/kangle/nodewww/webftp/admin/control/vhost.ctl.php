@@ -191,7 +191,7 @@ class VhostControl extends Control
 			}
 		}
 		else {
-			if ($GLOBALS['last_error']) {
+			if (isset($GLOBALS['last_error']) && $GLOBALS['last_error']) {
 				$json['msg'] = $GLOBALS['last_error'];
 			}
 		}
@@ -257,6 +257,9 @@ class VhostControl extends Control
 		$vhost = ep_request_str('name');
 		$passwd = getRandPasswd();
 		$node = daocall('vhost', 'getVhost', array($vhost));
+		// getVhost 失败返回 false，对 false 写下标在 PHP 8.1 报
+		// 「Automatic conversion of false to array」弃用；这里只需要节点名。
+		$node = is_array($node) ? $node : array();
 		$node['node'] = 'localhost';
 
 		if (apicall('vhost', 'changePassword', array($node['node'], $vhost, $passwd))) {
@@ -278,14 +281,21 @@ class VhostControl extends Control
 	$vhost,
 	array('db_quota', 'uid')
 	));
+		// 与 randPassword() 同款：getVhost 失败返回 false，避免 false→array 弃用。
+		$node = is_array($node) ? $node : array();
 		$node['node'] = 'localhost';
-		if (!$node && $node['db_quota'] == 0) {
+		/* 原条件 `!$node && $node['db_quota'] == 0` 恒不成立（数组为真短路后取
+		 * 到 db_quota；false 短路后却又去读 false 的下标），结果 getVhost 失败
+		 * 被误报成「没有数据库」，而真无库的站点却走进了重置分支。应为「查询
+		 * 失败 或 无数据库配额」。 */
+		if (!isset($node['db_quota']) || intval($node['db_quota']) == 0) {
 			$msg = '重设数据库密码出错，该产品没有数据库。';
 		}
 		else {
 			$passwd = getRandPasswd();
 			$db = apicall('nodes', 'makeDbProduct', array($node['node']));
-			if ($db && $db->password($node['uid'], $passwd)) {
+			$uid = isset($node['uid']) ? $node['uid'] : 0;
+			if ($db && $db->password($uid, $passwd)) {
 				$msg = '新数据库密码是: ' . $passwd;
 			}
 			else {

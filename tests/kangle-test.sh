@@ -3653,6 +3653,23 @@ grep -Fq '$db_quota = isset($user['"'"'db_quota'"'"'])' "$WEBROOT/vhost/control/
   && ok "容量刷新读取站点额度判空" \
   || bad "容量刷新仍直接取会话 db_quota"
 
+# 管理端重设密码：getVhost 失败返回 false 时不得对 false 写下标（PHP 8.1 弃用）。
+grep -Fq "isset(\$GLOBALS['last_error']) && \$GLOBALS['last_error']" "$WEBROOT/admin/control/vhost.ctl.php" \
+  && ok "站点删除错误信息读取判空" \
+  || bad "del 仍直接读取未定义 last_error"
+grep -Fq 'is_array($node) ? $node : array()' "$WEBROOT/admin/control/vhost.ctl.php" \
+  && ok "重设密码站点行归一为数组" \
+  || bad "randPassword 仍对 false 写 node 下标"
+grep -Fq "!isset(\$node['db_quota']) || intval(\$node['db_quota']) == 0" "$WEBROOT/admin/control/vhost.ctl.php" \
+  && ok "重设数据库密码配额判断已修正" \
+  || bad "randDbPassword 配额判断仍是恒假的 && 条件"
+# 重建站点：查询失败时不得拿着缺 name 的残缺数组继续 sync。
+if grep -A15 'function resync' "$WEBROOT/framework/api/vhost.api.php" | grep -Fq 'is_array($attr)'; then
+  ok "重建站点查询失败即中止"
+else
+  bad "resync 仍对 getVhost 的 false 写 node 下标"
+fi
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1
