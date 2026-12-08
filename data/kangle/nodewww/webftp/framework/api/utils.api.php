@@ -22,7 +22,23 @@ class UtilsAPI extends API
 		$sqls = array("CREATE TABLE IF NOT EXISTS [domains] (\r\n\t\t\t\t\t[name] VARCHAR(255)  PRIMARY KEY NULL,\r\n\t\t\t\t\t[passwd] VARCHAR(255)  NULL,\r\n\t\t\t\t\t[salt] VARCHAR(255)  NULL,\r\n\t\t\t\t\t[status] INTEGER  NULL,\r\n\t\t\t\t\t[max_record] INTEGER  NULL,\r\n\t\t\t\t\t[server] VARCHAR(255)  NULL\r\n\t\t\t)", "CREATE TABLE IF NOT EXISTS [records] (\r\n\t\t\t\t\t[id] INTEGER  PRIMARY KEY AUTOINCREMENT NOT NULL,\r\n\t\t\t\t\t[domain] VARCHAR(255)  NULL,\r\n\t\t\t\t\t[name] VARCHAR(255)  NULL,\r\n\t\t\t\t\t[type] VARCHAR(16)  NULL,\r\n\t\t\t\t\t[value] TEXT  NULL,\r\n\t\t\t\t\t[view] VARCHAR(255)  NULL,\r\n\t\t\t\t\t[ttl] INTEGER  NULL,\r\n\t\t\t\t\t[status] INTEGER DEFAULT '0' NULL,\r\n\t\t\t\t\t[prio] INTEGER  NULL,\r\n\t\t\t\t\t[change_date] TIMESTAMP  NULL\r\n\t\t\t)", "CREATE TABLE IF NOT EXISTS [servers] (\r\n\t\t\t\t\t[server] VARCHAR(255)  PRIMARY KEY NOT NULL,\r\n\t\t\t\t\t[ns] VARCHAR(255)  NULL\r\n\t\t\t\t)", "CREATE TABLE IF NOT EXISTS [slaves] (\r\n\t\t\t\t\t[server] VARCHAR(255)  NULL,\r\n\t\t\t\t\t[slave] VARCHAR(255)  NULL,\r\n\t\t\t\t\t[ns] VARCHAR(255)  NULL,\r\n\t\t\t\t\t[skey] VARCHAR(255)  NULL,\r\n\t\t\t\t\tPRIMARY KEY ([server],[slave])\r\n\t\t\t\t)", "CREATE TABLE IF NOT EXISTS [views] (\r\n\t\t\t\t\t[name] VARCHAR(255)  PRIMARY KEY NULL,\r\n\t\t\t\t\t[desc] VARCHAR(255)  NULL,\r\n\t\t\t\t\t[key] VARCHAR(255)  NULL,\r\n\t\t\t\t\t[id] INTEGER  UNIQUE NOT NULL\r\n\t\t\t\t)");
 
 		foreach ($sqls as $sql) {
-			$pdo->exec($sql);
+			/* exec() 失败时必须中止并回报：损坏/只读的 dns.db 在 PHP 8 默认
+			 * ERRMODE_EXCEPTION 下会抛 PDOException，未捕获会击穿登录/升级流程；
+			 * 若连接被设为 SILENT，exec() 则返回 false，原实现仍返回 true，
+			 * 留下缺表半套库。两种模式都要在这里拦住。 */
+			try {
+				$ok = $pdo->exec($sql);
+			}
+			catch (PDOException $e) {
+				setLastError('创建 DNS 数据库失败：' . $e->getMessage());
+				return false;
+			}
+
+			if ($ok === false) {
+				$info = $pdo->errorInfo();
+				setLastError('创建 DNS 数据库失败：' . (isset($info[2]) ? $info[2] : '未知错误'));
+				return false;
+			}
 		}
 
 		return true;

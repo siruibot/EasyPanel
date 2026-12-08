@@ -7,6 +7,14 @@
 ## [Unreleased]
 
 ### Tests
+- 新增 1 条静态断言：`createDnsDb()` 必须捕获 `PDOException` 并检查
+  `exec() === false`，失败时 `setLastError('创建 DNS 数据库失败…')` 并返回
+  false；损坏/只读 dns.db 不得再击穿登录/初始化流程。
+
+- 新增 1 条静态断言：`session.ctl.php` 首次安装与版本升级两处都必须用
+  `if (!$this->upgrade_sql(...))` 中止，且不得再出现无返回值判断的
+  `$this->upgrade_sql($default_db);`（否则失败后仍写版本号，升级永不重试）。
+
 - 新增 1 条静态断言：证书台账 `pdo()` 必须把连接设为 `PDO::ERRMODE_SILENT`，
   与全文件 `=== false` 判错契约一致，避免建表失败以 `PDOException` 击穿页面。
 
@@ -338,6 +346,21 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- **升级失败仍把版本号写成最新，导致升级永不重试**：`session.ctl.php` 的登录
+  安装/升级分支中，`upgrade_sql()` 返回 false 时只跳过 `writeVersion()`，但下面
+  仍无条件 `daocall('setting','add', array('EASYPANEL_VERSION', ...))`，把缺列的
+  库标记为最新版；下次登录走 `else` 分支，升级脚本不再执行。首次安装后的
+  `$this->upgrade_sql($default_db);` 也完全忽略结果。现两处都改为失败即中止
+  并明确报错，成功才写版本号。
+
+- **损坏/只读 dns.db 会让登录或升级流程直接 500**：`UtilsAPI::createDnsDb()`
+  只捕获了 `new PDO()` 的异常，建表 `exec()` 在 PHP 8 默认
+  `ERRMODE_EXCEPTION` 下抛出的 `PDOException`（如 `file is not a database`）
+  未捕获；若连接为 SILENT 模式，`exec()` 返回 false 时原实现又照常返回 true，
+  留下缺表的半套库。实测损坏 dns.db 会抛
+  `PDOException: file is not a database`。现逐条捕获异常并检查 `=== false`，
+  失败统一 `setLastError('创建 DNS 数据库失败…')` 并返回 false。
+
 - **证书台账建表/查询失败直接 500，而非提示「请先执行面板升级」**：
   `vhost/control/certledger.ctl.php` 的注释与全部 `=== false` 判错都假定 PDO
   为静默模式，但 `db_connectx()` 并未设置 `ERRMODE_SILENT`（PHP 8 默认

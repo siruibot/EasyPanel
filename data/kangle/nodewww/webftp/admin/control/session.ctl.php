@@ -344,14 +344,23 @@ class SessionControl extends Control
 				exit('未能写入版本信息');
 			}
 
-			$this->upgrade_sql($default_db);
+			/* 全新安装同样要跑一遍增量升级脚本；真实失败时若继续写版本号，
+			 * 缺列的库会被永久标记为「已是最新」，之后不再重试。 */
+			if (!$this->upgrade_sql($default_db)) {
+				exit('初始化失败：数据库升级脚本执行失败，请检查数据库权限');
+			}
 		}
 		else {
 			if ($easypanel != EASYPANEL_VERSION) {
-				if ($this->upgrade_sql($default_db)) {
-					if (!apicall('install', 'writeVersion')) {
-						exit('未能写入版本信息');
-					}
+				if (!$this->upgrade_sql($default_db)) {
+					/* 原实现失败时跳过 writeVersion，却在下方无条件写入
+					 * EASYPANEL_VERSION，等于把未升级的库标记成最新版；
+					 * 之后登录走 else 分支，升级永远不会重试。 */
+					exit('升级失败：数据库升级脚本执行失败，版本未更新，请检查数据库权限');
+				}
+
+				if (!apicall('install', 'writeVersion')) {
+					exit('未能写入版本信息');
 				}
 			}
 		}

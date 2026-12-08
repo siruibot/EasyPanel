@@ -2486,6 +2486,17 @@ grep -Fq '升级失败：执行数据库升级脚本出错' "$ROOT/data/kangle/n
   && ok "升级 SQL 失败不再提示升级完成" \
   || bad "upgrade_sql 失败仍提示升级完成"
 
+# 登录时的版本升级分支：upgrade_sql 失败必须中止，不能继续写
+# EASYPANEL_VERSION 把未升级的库标记成最新版（此后永不重试）。
+SESSIONCTL="$ROOT/data/kangle/nodewww/webftp/admin/control/session.ctl.php"
+[[ $(grep -Fc 'if (!$this->upgrade_sql($default_db))' "$SESSIONCTL") -ge 2 ]] \
+  && ! grep -Fq '$this->upgrade_sql($default_db);' "$SESSIONCTL" \
+  && grep -Fq 'if (!$this->upgrade_sql($default_db))' "$SESSIONCTL" \
+  && grep -Fq '升级失败：数据库升级脚本执行失败，版本未更新' "$SESSIONCTL" \
+  && grep -Fq '初始化失败：数据库升级脚本执行失败' "$SESSIONCTL" \
+  && ok "升级/安装 SQL 失败均中止且不写版本号" \
+  || bad "upgrade_sql 失败仍写入版本号，升级永不重试"
+
 grep -Fq '创建站点失败' "$ROOT/data/kangle/nodewww/webftp/api/control/da.ctl.php" \
   && ok "DA 建站接口校验 addVhost 结果" \
   || bad "CMD_API_ACCOUNT_USER 仍无条件返回创建成功"
@@ -3626,6 +3637,14 @@ grep -Fq 'CREATE TABLE IF NOT EXISTS [domains]' "$UTILSAPI" \
   && ! grep -Fq 'if (!file_exists($dns_file))' "$UTILSAPI" \
   && ok "DNS 库建表幂等（空库/半套库可自动补齐）" \
   || bad "空 dns.db 存在时仍跳过建表，DNS 页面持续 500"
+
+# 损坏/只读 dns.db：PHP 8 默认异常模式下 exec 抛 PDOException，
+# 不捕获会击穿登录/升级流程；SILENT 模式下 exec 返回 false 也不能当成功。
+grep -Fq 'catch (PDOException $e)' "$UTILSAPI" \
+  && grep -Fq "setLastError('创建 DNS 数据库失败" "$UTILSAPI" \
+  && grep -Fq '$ok === false' "$UTILSAPI" \
+  && ok "DNS 库建表失败会中止并回报原因" \
+  || bad "createDnsDb 失败仍返回成功或抛异常击穿登录/升级"
 
 # 认证用户查询失败若写成空 htpasswd，会把站点全部认证用户清空。
 grep -Fq '读取 HTTP 认证用户失败' "$WEBROOT/framework/api/httpauth.api.php" \
