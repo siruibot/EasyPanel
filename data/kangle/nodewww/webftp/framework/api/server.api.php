@@ -9,8 +9,13 @@ class ServerAPI extends API
 			// DAO 失败返回 false，count(false) 在 PHP 8 抛 TypeError。
 			$slave = is_array($slave) ? $slave : array();
 
+			/* 删除服务器后必须重建 bind 配置；原实现在该服务器有辅服务器
+			 * （slaves）时直接 return slaveDel 的结果，跳过了 bindInit，
+			 * 已删除的 slave 声明仍留在 named 配置里，而调用方收到成功。 */
 			if (0 < count($slave)) {
-				return daocall('slaves', 'slaveDel', array($server));
+				if (!daocall('slaves', 'slaveDel', array($server))) {
+					return false;
+				}
 			}
 
 			return apicall('bind', 'bindInit', array());

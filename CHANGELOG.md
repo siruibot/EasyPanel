@@ -7,7 +7,7 @@
 ## [Unreleased]
 
 ### Tests
-- 新增 7 条静态断言：`addDomains()` 判断 `vhost_domains` 必须用 `!empty()`，
+- 新增 8 条静态断言：`addDomains()` 判断 `vhost_domains` 必须用 `!empty()`，
   `initCommonParams()` 写 `init` 前必须 `isset()` 归一。重新同步传入的是
   vhost 行（无 `vhost_domains`），单站恢复以 `init=false` 同步（无 `init`），
   两处直接取下标在 E_ALL 下会告警；DA API 不带产品（`package` 为空）建站时
@@ -15,7 +15,8 @@
   `del()` 必须对空站点行判空；整库备份清单（`$vh=null`）必须先判定再取
   `doc_root/name`；`VhostProduct::checkParam()` 必须按 `checkName()` 的
   `!== true` 契约返回布尔值（失败文案是非空字符串，直接布尔化恒为真）；
-  建站 `sell()` 在 `sync()` 重载失败时必须回滚刚写入的站点行与绑定信息。
+  建站 `sell()` 在 `sync()` 重载失败时必须回滚刚写入的站点行与绑定信息；
+  删除 DNS 服务器时即使存在辅服务器，也必须继续调用 `bindInit()` 重建配置。
 
 - 新增 4 条静态断言：`makeDbProduct()` 必须先用 `is_file()` 判断数据库产品库
   是否存在、`class_exists()` 判断类是否已定义后再 `new`；`addVhost()` 不得直接
@@ -298,6 +299,12 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- **删除带辅服务器的 DNS 服务器后未重建 bind 配置**：`ServerAPI::serverDel()`
+  在该服务器存在 `slaves` 记录时直接 `return daocall('slaves','slaveDel')`，
+  跳过 `bindInit()`；已删除的 slave 声明仍留在 named 配置中，而管理端收到
+  成功。现先校验 `slaveDel` 结果，再统一走 `bindInit()`，与无辅服务器分支、
+  `serverUpdate()` 的行为一致。
+
 - **建站重载失败后残留半成品站点，同名重试永远失败**：`Product::sell()` 先由
   `create()` 写入 `vhost`/`vhost_info`，再由 `sync()` 重载 kangle；节点配置缺失
   或 kangle 不可达时 `sync()` 返回 false，但站点行与绑定信息已经落库。DA API

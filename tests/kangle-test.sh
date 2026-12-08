@@ -4431,6 +4431,13 @@ grep -Fq "daocall('vhost', 'delVhost', array(\$username))" "$WEBROOT/framework/l
   && grep -Fq "daocall('vhostinfo', 'delAllInfo', array(\$username))" "$WEBROOT/framework/lib/product.lib.php" \
   && ok "建站重载失败回滚半成品站点" \
   || bad "建站重载失败仍保留半成品站点"
+# 删除 DNS 服务器：有辅服务器时也必须重建 bind 配置，不能直接 return slaveDel。
+grep -Fq "if (!daocall('slaves', 'slaveDel', array(\$server)))" \
+  "$WEBROOT/framework/api/server.api.php" \
+  && ! grep -Fq "return daocall('slaves', 'slaveDel', array(\$server));" \
+       "$WEBROOT/framework/api/server.api.php" \
+  && ok "serverDel 有辅服务器时仍重建 bind 配置" \
+  || bad "serverDel 有辅服务器时跳过 bindInit"
 
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
