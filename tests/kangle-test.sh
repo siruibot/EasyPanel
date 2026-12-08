@@ -1099,6 +1099,21 @@ if [ -n "$mk_unguarded" ]; then
 else
   ok "makeWhm 结果统一判空"
 fi
+# DAO 查询失败（返回 false）不能被 count()/下标直接消费
+VD="$ROOT/data/kangle/nodewww/webftp/framework/dao/vhost.dao.php"
+grep -Fq 'if (!is_array($dbs) || !is_array($uses))' "$ROOT/data/kangle/nodewww/webftp/framework/api/shell.api.php" \
+  && ok "库配额巡检校验 DAO 结果" || bad "库配额巡检仍 count(false)"
+grep -Fq "\$fields = array('name', 'db_name', 'db_quota', 'status')" "$VD" \
+  && ! grep -Fq '$fieids =' "$VD" \
+  && ok "getListvhost 字段变量拼写正确" || bad "getListvhost 仍读取未定义 \$fields"
+grep -Fq "is_array(\$result) && 0 < intval(\$result['expire_time2'])" "$VD" \
+  && ok "续费读取站点到期时间前判空" || bad "续费仍对 false 取下标"
+grep -Fq '`expire_time2` > 0 AND `expire_time2` <' "$VD" \
+  && ok "到期关停按 unix 时间戳比较" || bad "到期关停仍用 NOW() 与整数比较"
+grep -Fq '$count = (is_array($ret) && isset($ret' "$ROOT/data/kangle/nodewww/webftp/framework/dao.php" \
+  && ok "分页总数查询失败回退 0" || bad "selectPage 仍直接取 count 下标"
+grep -Fq "intval(\$result['count']) : 0" "$ROOT/data/kangle/nodewww/webftp/framework/dao/cron.dao.php" \
+  && ok "计划任务计数查询失败回退 0" || bad "cron getCount 仍直接取下标"
 
 if command -v php >/dev/null 2>&1; then
   d=$(mktemp -d 2>/dev/null)

@@ -44,7 +44,9 @@ class VhostDAO extends DAO
 	 */
 	public function updateSyncseq($name)
 	{
-		$sql = 'update ' . $this->_TABLE . ' set `sync_seq`=`sync_seq`+1 where name=\'' . $name . '\'';
+		// 站点名参与 SQL 字符串条件，必须转义；同文件其它方法均已统一处理。
+		$sql = 'update ' . $this->_TABLE . ' set `sync_seq`=`sync_seq`+1 where name=\''
+			. $this->daddslashes((string) $name) . '\'';
 		return $this->executex($sql);
 	}
 
@@ -100,13 +102,17 @@ class VhostDAO extends DAO
 	 */
 	public function getListvhost($type = null)
 	{
+		// 原实现把 $fields 拼成 $fieids（拼写错误）：两个分支都读取未定义变量，
+		// PHP 8 每次调用都产生告警，且 select(null) 退化为全字段查询。
+		$fields = null;
+		$where = '';
+
 		if ($type == 'db_use') {
-			$fieids = array('name', 'db_name', 'db_quota', 'status');
+			$fields = array('name', 'db_name', 'db_quota', 'status');
 			$where = 'db_quota > 0';
 		}
-
-		if ($type == 'flow_limit') {
-			$fieids = array('name', 'flow_limit', 'status');
+		else if ($type == 'flow_limit') {
+			$fields = array('name', 'flow_limit', 'status');
 			$where = 'flow_limit > 0';
 		}
 
@@ -128,7 +134,7 @@ class VhostDAO extends DAO
 		$expire_time = intval($this->getExpireTime($month));
 		$result = $this->select(array('name', 'expire_time2'), $where_name, 'row');
 
-		if (0 < $result['expire_time2']) {
+		if (is_array($result) && 0 < intval($result['expire_time2'])) {
 			$sql = 'UPDATE vhost SET `expire_time2`=`expire_time2`+' . $expire_time . ' WHERE ' . $where_name;
 		}
 		else {
@@ -465,7 +471,11 @@ class VhostDAO extends DAO
 
 	public function expireUser()
 	{
-		$sql = 'UPDATE ' . $this->_TABLE . ' SET ' . $this->getFieldValue2('status', 9) . ' WHERE ' . $this->MAP_ARR['expire_time2'] . '<NOW()';
+		// expire_time2 存的是 unix 时间戳（addMonth/ListByExpiretime 同口径），
+		// 原实现拿它与 NOW() 比较：SQLite 没有 NOW() 函数，整条 UPDATE 直接失败，
+		// 到期站点永远不会被关停；MySQL 下则是「整数 vs 日期串」的隐式转换。
+		$sql = 'UPDATE ' . $this->_TABLE . ' SET ' . $this->getFieldValue2('status', 9)
+			. ' WHERE `expire_time2` > 0 AND `expire_time2` < ' . time();
 		return $this->executex($sql, 'result');
 	}
 

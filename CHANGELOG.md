@@ -107,6 +107,21 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- `VhostDAO::expireUser()` 用 `expire_time2 <NOW()` 关停到期站点：该列存的是
+  unix 时间戳，SQLite 又没有 `NOW()` 函数，整条 UPDATE 直接失败，到期站点永远
+  不会被关停；现改为与 `time()` 比较，并限定 `expire_time2 > 0`。
+- `VhostDAO::getListvhost()` 的字段变量拼成 `$fieids`：`db_use` / `flow_limit`
+  两个分支都读取未定义变量，PHP 8 每次调用都产生告警，且 `select(null)` 退化为
+  全字段查询；现改正拼写并显式初始化 `$fields/$where`。
+- `ShellAPI::check_db_used()` 对 `getListvhost()` 的返回值直接 `count()`：DAO
+  查询失败返回 `false`，PHP 8 抛 `count(): Argument #1 must be Countable|array`，
+  数据库配额巡检任务整轮中断；现先 `is_array` 判定。
+- `VhostDAO::addMonth()` 在站点不存在/查询失败（`select()` 返回 `false`）时
+  仍取 `$result['expire_time2']`，产生 PHP 8 告警；现先判数组。`updateSyncseq()`
+  的站点名补 `daddslashes()`，与同文件其它写库方法口径一致。
+- `DAO::selectPage()` 与 `CronDAO::getCount()` 在 COUNT 查询失败时直接取
+  `['count']`：PHP 8 告警且计数为 null，分页页数/任务配额判断随之失真；
+  现回退为 `0`。
 - `whm.lib.php::parseWhmNode()` 在 XML 文本/空白节点上 `continue` 却没有推进
   `$i`，`while` 会停在同一节点无限空转，面板请求一直挂到超时；现先自增再判断
   节点类型，并对 `DOMNodeList::item()` 返回 `null` 先判空。`WhmValue::offsetGet()`

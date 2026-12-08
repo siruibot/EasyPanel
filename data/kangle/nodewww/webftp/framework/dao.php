@@ -23,7 +23,9 @@ class DAO
 
 		$count_sql = 'SELECT COUNT(*) AS count FROM ' . $this->_TABLE . $where;
 		$ret = $this->executex($count_sql, 'row');
-		$count = $ret['count'];
+		// 查询失败时 executex() 返回 false；直接取下标会在 PHP 8 告警并把
+		// $count 置空，分页器随后按空值计算页数。
+		$count = (is_array($ret) && isset($ret['count'])) ? intval($ret['count']) : 0;
 
 		// 分页参数兜底：page/page_count 来自控制器，可能为 0 或负数
 		// （空列表时 ceil(0/N)=0 会被上游回填成 page=0），

@@ -79,6 +79,13 @@ class ShellAPI extends API
 		if(!$dbobj) return false;
 		$uses = $dbobj->getAllUsed();
 		$dbs = daocall('vhost', 'getListvhost', array('db_use'));
+
+		// DAO 查询失败返回 false，count(false) 在 PHP 8 是 TypeError，
+		// 整个数据库配额巡检任务会直接中断；这里判空后安全退出。
+		if (!is_array($dbs) || !is_array($uses)) {
+			return false;
+		}
+
 		$count = count($dbs);
 
 		if ($count < 0) {

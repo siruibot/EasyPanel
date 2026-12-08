@@ -19,7 +19,10 @@ class CronDAO extends DAO
 	{
 		$sql = 'select count(*) as count FROM ' . $this->_TABLE . ' WHERE ' . $this->getFieldValue2('vhost', $vhost);
 		$result = $this->executex($sql, 'row');
-		return $result['count'];
+
+		// 查询失败返回 false；原实现直接取 ['count']，PHP 8 告警且返回 null，
+		// 后续配额比较按 0 处理却无法区分「没有任务」与「查不到」。
+		return (is_array($result) && isset($result['count'])) ? intval($result['count']) : 0;
 	}
 
 	public function add($vhost, $params, $max_cron)
