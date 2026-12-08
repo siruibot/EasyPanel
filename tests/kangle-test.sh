@@ -3723,6 +3723,23 @@ grep -Fq "\$err = isset(\$GLOBALS['last_error'])" "$WEBROOT/framework/api/restor
   && ok "恢复流程重建失败原因判空" \
   || bad "restore.api 仍直接读取 last_error"
 
+# 会话错误可能在失败路径上从未写入，表单回填必须判空。
+grep -Fq "isset(\$_SESSION['last_error']) ? \$_SESSION['last_error'] : '保存失败'" "$WEBROOT/admin/control/vhostproduct.ctl.php" \
+  && ok "产品表单会话错误判空" \
+  || bad "addProductFrom 仍直接读取会话错误"
+# HSTS 概览字段与 vhostinfo 首行都必须判空。
+grep -Fq "is_array(\$port_ok) && !empty(\$port_ok['ok'])" "$WEBROOT/vhost/control/hsts.ctl.php" \
+  && grep -Fq "!empty(\$overview['global']['enabled'])" "$WEBROOT/vhost/control/hsts.ctl.php" \
+  && ok "HSTS 概览字段判空" \
+  || bad "HSTS 概览仍直接取可能缺失的键"
+grep -Fq "is_array(\$info) && !empty(\$info[0]) && isset(\$info[0]['value'])" "$WEBROOT/vhost/control/hsts.ctl.php" \
+  && ok "HSTS 域名信息首行判空" \
+  || bad "hsts 仍对 false 取 info[0]"
+# 域名替换分支读取证书绑定时同样要判空。
+grep -Fq "is_array(\$ret) && !empty(\$ret[0]) && isset(\$ret[0]['value'])" "$WEBROOT/vhost/control/domain.ctl.php" \
+  && ok "域名替换证书绑定判空" \
+  || bad "domain 仍对 false 取 ret[0]"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

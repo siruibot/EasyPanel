@@ -46,8 +46,8 @@ class HstsControl extends Control
 
 		// 全站开关需要端口含 's'；只作为提示位，不拦截页面（关闭动作永远可用）
 		$port_ok = apicall('hsts', 'checkSslPort', array($vhost));
-		$this->_tpl->assign('port_ok', is_array($port_ok) && $port_ok['ok']);
-		$this->_tpl->assign('enabled', $overview['global']['enabled'] ? 1 : 0);
+		$this->_tpl->assign('port_ok', is_array($port_ok) && !empty($port_ok['ok']));
+		$this->_tpl->assign('enabled', !empty($overview['global']['enabled']) ? 1 : 0);
 		$this->_tpl->assign('current_value', $overview['global']['value']);
 
 		// 回显以链内真实值为准（链即配置）；无链时用默认
@@ -127,7 +127,9 @@ class HstsControl extends Control
 		// TCP 回源域名没有 HTTPS 信道可加固，拒绝（口径同 ssl.ctl.php:189）
 		$vhost = getRole('vhost');
 		$info = daocall('vhostinfo', 'getInfo', array($vhost, 0, $domain));
-		if ($info && strpos(strval($info[0]['value']), 'proto=tcp') !== false) {
+		// 查询失败返回 false，`$info[0]['value']` 会连续产生未定义下标告警。
+		if (is_array($info) && !empty($info[0]) && isset($info[0]['value'])
+			&& strpos(strval($info[0]['value']), 'proto=tcp') !== false) {
 			audit('ssl', 'setDomainHsts', $domain, 'deny', array('status' => $status, 'reason' => 'tcp upstream'));
 			exit('TCP回源协议的域名不支持设置HSTS');
 		}

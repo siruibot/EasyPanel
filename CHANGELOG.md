@@ -50,6 +50,8 @@
   从服务器节点计数判空、线路同步安装目录判空。
 - 新增 4 条静态断言：产品新增与站点同步的 `last_error` 读取判空、节点页
   错误信息读取判空、恢复流程重建失败原因判空。
+- 新增 4 条静态断言：产品表单会话错误判空、HSTS 概览字段与域名信息首行判空、
+  域名替换分支证书绑定判空。
 
 ### Security
 - 通知通道（Webhook / SMTP）不再关闭 TLS 证书校验：推送正文含告警详情、Webhook
@@ -135,6 +137,14 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- `admin/control/vhostproduct.ctl.php::addProductFrom()` 在 `?error=1` 时直接读取
+  `$_SESSION['last_error']`：新增失败而 `apicall` 未写错误时该会话键不存在，
+  PHP 8 告警且表单顶部显示空错误。现判空并回落到「保存失败」。
+- `vhost/control/hsts.ctl.php` 的 `port_ok['ok']`、`overview['global']['enabled']`
+  与 `getInfo()[0]['value']` 均为链式直取：接口返回结构缺键或 `getInfo()` 失败
+  返回 `false` 时连续产生未定义下标告警，TCP 回源判断还会被跳过。现逐层判空。
+  `vhost/control/domain.ctl.php::addDomain()` 的证书绑定回填分支同款
+  （`$ret[0]['value']`）。
 - 多处失败分支在 `$GLOBALS['last_error']` 可能未设置时直接读取，PHP 8 下把
   「Undefined array key」写进日志、覆盖真实原因：
   `vhostproduct.ctl.php::addProduct()` 上一行刚 `unset` 该全局；

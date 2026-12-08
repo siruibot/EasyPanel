@@ -328,7 +328,8 @@ class DomainControl extends Control
 			}
 			if($isreplace){
 				$ret = daocall('vhostinfo', 'getInfo', array($vhost, 0, $domain));
-				if($ret[0]){
+				// 查询失败返回 false / 空数组：`$ret[0]` 与 `['value']` 都需判空。
+				if(is_array($ret) && !empty($ret[0]) && isset($ret[0]['value'])){
 					if (strncasecmp($ret[0]['value'], 'server://', 9) == 0 && strpos($ret[0]['value'], ';' . $domain . '.crt|' . $domain . '.key')!==false){
 						$subdir .= ';' . $domain . '.crt|' . $domain . '.key';
 					}

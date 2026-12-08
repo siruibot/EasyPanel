@@ -165,7 +165,9 @@ class VhostproductControl extends Control
 		$this->_tpl->assign('modules', modlist());
 
 		if (ep_request_str('error') !== '') {
-			$this->_tpl->assign('error', $_SESSION['last_error']);
+			// 新增失败时若 apicall 未写 last_error，上面的会话键就不会存在；
+			// 直接读取在 PHP 8 告警，表单顶部还会显示一条空错误。
+			$this->_tpl->assign('error', isset($_SESSION['last_error']) ? $_SESSION['last_error'] : '保存失败');
 		}
 
 		return $this->_tpl->display('vhostproduct/addProduct.html');
