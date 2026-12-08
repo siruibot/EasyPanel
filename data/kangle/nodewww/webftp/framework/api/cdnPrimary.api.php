@@ -21,6 +21,8 @@ class CdnPrimaryAPI extends API
 	private $local_vhs = array();
 	private $local_vhs_loaded = false;
 	private $loaded_vhs_info = array();
+	/** 节点主/备 IP 解析结果（按请求缓存，避免一次同步反复探测） */
+	private $resolved_node_cache = array();
 	private $acess_dir = '/vhs/kangle/cdn/';
 	/** 单个证书/access 文件读取上限：8 MiB，防止异常大文件拖垮同步 */
 	const MAX_FILE_BYTES = 8388608;
@@ -176,6 +178,11 @@ class CdnPrimaryAPI extends API
 			'purged' => count($url),
 		);
 
+		/* 没有任何待办时不探测节点，保持原「空同步零网络请求」的行为。 */
+		if (count($sync_vhost) === 0 && count($del_vhost) === 0 && count($url) === 0) {
+			return $result;
+		}
+
 		foreach ($nodes as $node) {
 			if (!is_array($node) || empty($node['host'])) {
 				$result['failed']++;
@@ -184,7 +191,15 @@ class CdnPrimaryAPI extends API
 			}
 
 			$result['nodes']++;
-			$r = $this->sync_node_vhost($node, $lvhs, $sync_vhost, $del_vhost, $url);
+			$resolved = $this->resolveNode($node);
+
+			if ($resolved === false) {
+				$result['failed']++;
+				$result['errors'][] = $this->node_label($node) . ': 所有节点 IP 均不可达';
+				continue;
+			}
+
+			$r = $this->sync_node_vhost($resolved, $lvhs, $sync_vhost, $del_vhost, $url);
 
 			if (!empty($r['ok'])) {
 				$result['ok']++;
@@ -217,12 +232,16 @@ class CdnPrimaryAPI extends API
 			return false;
 		}
 
-		$version = $this->get_version($node);
+		/* 主 IP 失败时自动尝试备用 IP（CDNBEST 节点主/辅 IP 语义）。 */
+		$label = $this->node_label($node);
+		$node = $this->resolveNode($node);
 
-		if ($version === false) {
-			echo 'warning: node ' . $this->node_label($node) . " request failed!\n";
+		if ($node === false) {
+			echo 'warning: node ' . $label . " request failed!\n";
 			return false;
 		}
+
+		$version = isset($node['_version']) ? intval($node['_version']) : 0;
 
 		if ($version < 20402) {
 			echo 'warning: node ' . $this->node_label($node) . " is old. please upgrade.\nnow use old function to sync\n";
@@ -250,13 +269,55 @@ class CdnPrimaryAPI extends API
 	{
 		$this->sync_localhost_flow('global.db');
 		$nodes = daocall('manynode', 'get');
-		$result = array('success' => true, 'total' => 0, 'ok' => 0, 'failed' => 0, 'errors' => array());
 
 		if (!is_array($nodes) || count($nodes) === 0) {
-			$result['skipped'] = true;
-			$result['reason'] = '未配置辅节点';
-			return $result;
+			return array('success' => true, 'skipped' => true, 'reason' => '未配置辅节点');
 		}
+
+		return $this->syncNodeList($nodes);
+	}
+
+	/**
+	 * 按区域同步：只推送指定 region 的辅节点（CDNBEST 区域分组）。
+	 * @return array 汇总结果
+	 */
+	public function sync_region($region)
+	{
+		$region = trim(is_scalar($region) ? strval($region) : '');
+
+		if ($region === '') {
+			return array('success' => false, 'skipped' => true, 'reason' => '区域不能为空');
+		}
+
+		$nodes = daocall('manynode', 'get');
+		$matched = array();
+
+		if (is_array($nodes)) {
+			foreach ($nodes as $node) {
+				if (is_array($node) && isset($node['region']) && strval($node['region']) === $region) {
+					$matched[] = $node;
+				}
+			}
+		}
+
+		if (count($matched) === 0) {
+			return array('success' => true, 'skipped' => true, 'reason' => '该区域下没有辅节点');
+		}
+
+		$this->sync_localhost_flow('global.db');
+		$result = $this->syncNodeList($matched);
+		$result['region'] = $region;
+		return $result;
+	}
+
+	/**
+	 * 批量同步节点（sync_all / sync_region 共用）
+	 * @param array $nodes
+	 * @return array
+	 */
+	private function syncNodeList($nodes)
+	{
+		$result = array('success' => true, 'total' => 0, 'ok' => 0, 'failed' => 0, 'errors' => array());
 
 		foreach ($nodes as $node) {
 			if (!is_array($node) || empty($node['host'])) {
@@ -278,6 +339,232 @@ class CdnPrimaryAPI extends API
 
 		$result['success'] = ($result['failed'] === 0);
 		return $result;
+	}
+
+	/**
+	 * 检查全部辅节点版本（自动尝试主/备 IP）。
+	 * @return array
+	 */
+	public function check_versions()
+	{
+		$nodes = daocall('manynode', 'get');
+		$want = get_number_version();
+		$result = array('success' => true, 'total' => 0, 'ok' => 0, 'failed' => 0, 'outdated' => 0, 'errors' => array(), 'version' => $want);
+
+		if (!is_array($nodes) || count($nodes) === 0) {
+			$result['skipped'] = true;
+			return $result;
+		}
+
+		foreach ($nodes as $node) {
+			if (!is_array($node) || empty($node['host'])) {
+				continue;
+			}
+
+			$result['total']++;
+			$version = $this->getNodeVersion($node);
+
+			if ($version === false) {
+				$result['failed']++;
+				$result['errors'][] = $this->node_label($node) . ': 不可达';
+				continue;
+			}
+
+			$result['ok']++;
+
+			if ($version < $want) {
+				$result['outdated']++;
+			}
+		}
+
+		$result['success'] = ($result['failed'] === 0);
+		return $result;
+	}
+
+	/**
+	 * 一键升级：调用各节点的升级接口（数据库结构升级 + 版本刷新）。
+	 * 节点代码本身随镜像更新；此动作补齐 CDNBEST 的集中升级闭环。
+	 * @return array
+	 */
+	public function upgrade_nodes()
+	{
+		$nodes = daocall('manynode', 'get');
+
+		if (!is_array($nodes) || count($nodes) === 0) {
+			return array('success' => true, 'skipped' => true, 'reason' => '未配置辅节点');
+		}
+
+		$result = array('success' => true, 'total' => 0, 'ok' => 0, 'failed' => 0, 'upgraded' => 0, 'errors' => array());
+
+		foreach ($nodes as $node) {
+			if (!is_array($node) || empty($node['host'])) {
+				continue;
+			}
+
+			$result['total']++;
+			$resolved = $this->resolveNode($node);
+
+			if ($resolved === false) {
+				$result['failed']++;
+				$result['errors'][] = $this->node_label($node) . ': 所有节点 IP 均不可达';
+				continue;
+			}
+
+			$whm = apicall('nodes', 'makeEpanelWhm', array($resolved['host'], $resolved['port'], $resolved['skey']));
+
+			if (!$whm) {
+				$result['failed']++;
+				$result['errors'][] = $this->node_label($node) . ': 无法建立连接';
+				continue;
+			}
+
+			$whmCall = $this->newCdnCall('upgrade');
+
+			if (!$whmCall) {
+				$result['failed']++;
+				$result['errors'][] = $this->node_label($node) . ': 本地节点名称未设置';
+				continue;
+			}
+
+			$r = $whm->callEpanel($whmCall, 300);
+
+			if (!is_object($r) || $r->getCode() != 200) {
+				$result['failed']++;
+				$code = is_object($r) ? $r->getCode() : '连接失败';
+				$result['errors'][] = $this->node_label($node) . ': 升级请求失败（' . $code . '）';
+				continue;
+			}
+
+			$new_version = $r->get('version');
+
+			if (is_numeric($new_version)) {
+				$this->updateNodeVersion($node['name'], intval($new_version));
+			}
+
+			$result['ok']++;
+			$result['upgraded'] += intval($r->get('upgraded'));
+		}
+
+		$result['success'] = ($result['failed'] === 0);
+		return $result;
+	}
+
+	/**
+	 * 读取单个节点版本并落库（供后台版本检查）。
+	 * @return int|false
+	 */
+	public function getNodeVersion($node)
+	{
+		if (!is_array($node)) {
+			$node = daocall('manynode', 'get', array($node));
+		}
+
+		if (!is_array($node) || empty($node['host'])) {
+			return false;
+		}
+
+		$resolved = $this->resolveNode($node);
+
+		if ($resolved === false) {
+			return false;
+		}
+
+		return isset($resolved['_version']) ? intval($resolved['_version']) : 0;
+	}
+
+	/**
+	 * 节点可用主机列表：主 IP 在前，备用 IP 按配置顺序。
+	 * 历史数据可能含空格/非法字符，这里只保留可安全拼进 URL 的项。
+	 * @return array
+	 */
+	private function nodeHosts($node)
+	{
+		$hosts = array();
+
+		if (is_array($node) && isset($node['host'])) {
+			$primary = trim(strval($node['host']));
+
+			if ($primary !== '') {
+				$hosts[] = $primary;
+			}
+		}
+
+		if (is_array($node) && !empty($node['backup_host'])) {
+			$parts = explode(',', strval($node['backup_host']));
+
+			foreach ($parts as $part) {
+				$part = trim($part);
+
+				if ($part !== '' && !in_array($part, $hosts, true)) {
+					$hosts[] = $part;
+				}
+			}
+		}
+
+		$safe = array();
+
+		foreach ($hosts as $host) {
+			if (strlen($host) <= 255 && preg_match('/^[A-Za-z0-9_.\-:]+$/', $host)) {
+				$safe[] = $host;
+			}
+		}
+
+		return $safe;
+	}
+
+	/**
+	 * 选择可用节点 IP：依次探测主 IP/备用 IP，返回带 _version 的节点行。
+	 * 结果按节点名缓存，避免一次同步内反复请求。
+	 * @return array|false
+	 */
+	private function resolveNode($node)
+	{
+		if (!is_array($node)) {
+			return false;
+		}
+
+		$key = !empty($node['name']) ? strval($node['name']) : (isset($node['host']) ? strval($node['host']) : '');
+
+		if ($key === '') {
+			return false;
+		}
+
+		if (array_key_exists($key, $this->resolved_node_cache)) {
+			return $this->resolved_node_cache[$key];
+		}
+
+		$hosts = $this->nodeHosts($node);
+
+		foreach ($hosts as $host) {
+			$candidate = $node;
+			$candidate['host'] = $host;
+			$version = $this->get_version($candidate);
+
+			if ($version === false) {
+				continue;
+			}
+
+			$candidate['_version'] = intval($version);
+
+			if (!empty($node['name'])) {
+				$this->updateNodeVersion($node['name'], intval($version));
+			}
+
+			$this->resolved_node_cache[$key] = $candidate;
+			return $candidate;
+		}
+
+		$this->resolved_node_cache[$key] = false;
+		return false;
+	}
+
+	private function updateNodeVersion($name, $version)
+	{
+		if (empty($name)) {
+			return false;
+		}
+
+		return daocall('manynode', 'updateManynode', array($name, array('version' => intval($version))));
 	}
 
 	private function get_version($node)

@@ -133,7 +133,10 @@ CREATE TABLE [manynode] (
 	[skey] text  NULL,
 	[mem] text  NULL,
 	[syncstatus] INTEGER NULL,
-	[synctime] datatime NULL
+	[synctime] datatime NULL,
+	[region] text NULL,
+	[backup_host] text NULL,
+	[version] INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX [IDX_VHOST_INFO_ID] ON [vhost_info]([id]  ASC);
 

@@ -141,11 +141,26 @@ class ManynodeControl extends control
 		$port = intval(ep_request_str('port'));
 		$skey = ep_request_str('skey');
 		$mem = ep_request_str('mem');
+		$region = $this->normalizeRegion(ep_request_str('region'));
+
+		if ($region === false) {
+			exit('区域名称不合法（限 1-32 位字母/数字/中文/_-）');
+		}
+
+		$backup_host = $this->normalizeBackupHost(ep_request_str('backup_host'));
+
+		if ($backup_host === false) {
+			exit('备用节点 IP 格式不正确（逗号分隔，最多 8 个）');
+		}
+
 		if (!$name || !$host) {
 			return $this->pageList();
 		}
 
-		$return = daocall($this->daoname, 'add', array($name, $host, $port, $skey, $mem));
+		/* REPLACE 会整行重写；沿用旧版本号，避免编辑节点后版本列被清零。 */
+		$old = daocall($this->daoname, 'get', array($name));
+		$version = (is_array($old) && isset($old['version'])) ? intval($old['version']) : 0;
+		$return = daocall($this->daoname, 'add', array($name, $host, $port, $skey, $mem, $region, $backup_host, $version));
 
 		if (!$return) {
 			$this->_tpl->assign('msg', '增加失败');
@@ -157,7 +172,7 @@ class ManynodeControl extends control
 		$cron_ok = apicall('cdnPrimary', 'install_cron', array());
 		/* CDNBEST 行为：新增节点自动创建一个监控条目。这里同步创建 tcp 探测，
 		 * 目标名固定为 cdn_<节点名>，与列表页的健康列/事件联动使用同一份数据。 */
-		$probe_ok = $this->ensureNodeProbe($name, $host, $port);
+		$probe_ok = $this->ensureNodeProbes($name, $host, $port, $backup_host);
 		/* 审计入口：辅节点新增/替换（detail 不含 skey 原文） */
 		audit('manynode', 'add', $name, 'success', array('host' => $host, 'port' => $port));
 
@@ -194,11 +209,71 @@ class ManynodeControl extends control
 	}
 
 	/**
-	 * 为新增/修改的辅节点创建（或刷新）默认 tcp 探测目标。
-	 * 对齐 CDNBEST「每增加一个节点自动创建监控条目」：目标名 cdn_<节点名>，
-	 * 主机/端口取节点连接参数；节点已有同名目标时由 saveTarget 保留判抖历史。
+	 * 区域名称：允许中英文/数字/下划线/连字符，空串表示未分组。
+	 * @return string|false
 	 */
-	private function ensureNodeProbe($name, $host, $port)
+	private function normalizeRegion($region)
+	{
+		$region = trim(is_scalar($region) ? strval($region) : '');
+
+		if ($region === '') {
+			return '';
+		}
+
+		if (!preg_match('/^[A-Za-z0-9\x{4e00}-\x{9fa5}_-]{1,32}$/u', $region)) {
+			return false;
+		}
+
+		return $region;
+	}
+
+	/**
+	 * 备用 IP 列表：逗号/空白分隔，去重，最多 8 个；空串表示无备用。
+	 * @return string|false 归一化后的逗号分隔列表
+	 */
+	private function normalizeBackupHost($raw)
+	{
+		$raw = trim(is_scalar($raw) ? strval($raw) : '');
+
+		if ($raw === '') {
+			return '';
+		}
+
+		$parts = preg_split('/[\s,;]+/', $raw);
+		$out = array();
+
+		if (!is_array($parts)) {
+			return '';
+		}
+
+		foreach ($parts as $part) {
+			$part = trim(strval($part));
+
+			if ($part === '' || in_array($part, $out, true)) {
+				continue;
+			}
+
+			if (!preg_match('/^[A-Za-z0-9_.\-:]{1,253}$/', $part)) {
+				return false;
+			}
+
+			$out[] = $part;
+
+			if (count($out) > 8) {
+				return false;
+			}
+		}
+
+		return implode(',', $out);
+	}
+
+	/**
+	 * 为新增/修改的辅节点创建（或刷新）默认 tcp 探测目标。
+	 * 对齐 CDNBEST「每增加一个节点自动创建监控条目」：主 IP 目标名
+	 * cdn_<节点名>，备用 IP 依次为 cdn_<节点名>_2/_3…；同时清理已从
+	 * 备用列表移除的旧目标。节点已有同名目标时由 saveTarget 保留判抖历史。
+	 */
+	private function ensureNodeProbes($name, $host, $port, $backup_host = '')
 	{
 		$port = intval($port);
 
@@ -206,16 +281,60 @@ class ManynodeControl extends control
 			$port = 3312;
 		}
 
-		return apicall('healthprobe', 'saveTarget', array(array(
-			'name' => 'cdn_' . $name,
-			'type' => 'tcp',
-			'host' => $host,
-			'port' => $port,
-			'node' => $name,
-			'cycle' => 1,
-			'timeout' => 3,
-			'enabled' => 1,
-		)));
+		$hosts = array(trim(strval($host)));
+		$backups = explode(',', strval($backup_host));
+
+		foreach ($backups as $backup) {
+			$backup = trim($backup);
+
+			if ($backup !== '' && !in_array($backup, $hosts, true)) {
+				$hosts[] = $backup;
+			}
+		}
+
+		$ok = true;
+		$desired = array();
+		$index = 0;
+
+		foreach ($hosts as $target_host) {
+			$probe_name = $index === 0 ? 'cdn_' . $name : 'cdn_' . $name . '_' . ($index + 1);
+			$desired[$probe_name] = true;
+
+			if (!apicall('healthprobe', 'saveTarget', array(array(
+				'name' => $probe_name,
+				'type' => 'tcp',
+				'host' => $target_host,
+				'port' => $port,
+				'node' => $name,
+				'cycle' => 1,
+				'timeout' => 3,
+				'enabled' => 1,
+			)))) {
+				$ok = false;
+			}
+
+			$index++;
+		}
+
+		$targets = daocall('healthnode', 'listAll', array());
+
+		if (is_array($targets)) {
+			foreach ($targets as $target) {
+				if (!is_array($target) || !isset($target['name'], $target['node'])) {
+					continue;
+				}
+
+				if (strval($target['node']) !== $name || isset($desired[strval($target['name'])])) {
+					continue;
+				}
+
+				if (!daocall('healthnode', 'del', array($target['name']))) {
+					$ok = false;
+				}
+			}
+		}
+
+		return $ok;
 	}
 
 	/**
@@ -330,6 +449,11 @@ class ManynodeControl extends control
 
 		$local_cdn_name = daocall('setting', 'get', array('local_cdn_name'));
 		$page = intval(ep_request_str('page'));
+		$filter_region = $this->normalizeRegion(ep_request_str('region'));
+
+		if ($filter_region === false) {
+			$filter_region = '';
+		}
 
 		if ($page <= 0) {
 			$page = 1;
@@ -337,7 +461,7 @@ class ManynodeControl extends control
 
 		$page_count = 20;
 		$count = 0;
-		$list = daocall($this->daoname, 'pageList', array($page, $page_count, &$count));
+		$list = daocall($this->daoname, 'pageList', array($page, $page_count, &$count, $filter_region));
 		$total_page = ceil($count / $page_count);
 
 		/* 对齐 CDNBEST 的集中节点监控：多节点列表直接展示健康探测结果。
@@ -381,6 +505,10 @@ class ManynodeControl extends control
 		$this->_tpl->assign('page', $page);
 		$this->_tpl->assign('page_count', $page_count);
 		$this->_tpl->assign('list', $list);
+		$this->_tpl->assign('filter_region', $filter_region);
+		$regions = daocall($this->daoname, 'regions', array());
+		$this->_tpl->assign('regions', is_array($regions) ? $regions : array());
+		$this->_tpl->assign('master_version', get_number_version());
 
 		/* 自动同步状态：模板据此渲染「一键开启 / 关闭」按钮 */
 		$sync = apicall('cdnPrimary', 'autoSyncStatus', array());
@@ -465,6 +593,123 @@ class ManynodeControl extends control
 			'ok' => $ok,
 			'failed' => $failed,
 			'noise' => substr($noise, 0, 256),
+		));
+		$this->_tpl->assign('msg', $msg);
+		return $this->pageList();
+	}
+
+	/**
+	 * 按区域同步：只把站点推送到指定区域内的辅节点（CDNBEST 区域分组语义）。
+	 */
+	public function syncRegion()
+	{
+		$this->require_post();
+		$region = $this->normalizeRegion(ep_request_str('region'));
+
+		if ($region === false || $region === '') {
+			$this->_tpl->assign('msg', '请选择要同步的区域。');
+			return $this->pageList();
+		}
+
+		ob_start();
+		$result = apicall('cdnPrimary', 'sync_region', array($region));
+		$noise = ob_get_clean();
+
+		if (!is_array($result)) {
+			audit('manynode', 'syncRegion', $region, 'error');
+			$this->_tpl->assign('msg', '区域同步失败：CDN 同步接口返回异常。');
+			return $this->pageList();
+		}
+
+		if (!empty($result['skipped'])) {
+			$this->_tpl->assign('msg', '区域「' . $region . '」下没有可用辅节点，未同步。');
+			return $this->pageList();
+		}
+
+		$ok = isset($result['ok']) ? intval($result['ok']) : 0;
+		$failed = isset($result['failed']) ? intval($result['failed']) : 0;
+		$msg = '区域「' . $region . '」同步完成：成功 ' . $ok . ' 个节点，失败 ' . $failed . ' 个节点。';
+
+		if (!empty($result['errors']) && is_array($result['errors'])) {
+			$msg .= ' ' . implode('；', array_slice($result['errors'], 0, 3));
+		}
+
+		audit('manynode', 'syncRegion', $region, $failed === 0 ? 'success' : 'error', array(
+			'ok' => $ok,
+			'failed' => $failed,
+			'noise' => substr($noise, 0, 256),
+		));
+		$this->_tpl->assign('msg', $msg);
+		return $this->pageList();
+	}
+
+	/**
+	 * 检查全部辅节点版本（主备 IP 自动选择可用线路）。
+	 */
+	public function checkVersions()
+	{
+		$this->require_post();
+		ob_start();
+		$result = apicall('cdnPrimary', 'check_versions', array());
+		ob_end_clean();
+
+		if (!is_array($result)) {
+			$this->_tpl->assign('msg', '版本检查失败：接口返回异常。');
+			return $this->pageList();
+		}
+
+		$ok = isset($result['ok']) ? intval($result['ok']) : 0;
+		$failed = isset($result['failed']) ? intval($result['failed']) : 0;
+		$outdated = isset($result['outdated']) ? intval($result['outdated']) : 0;
+		$msg = '版本检查完成：可达 ' . $ok . ' 个，不可达 ' . $failed . ' 个，落后 ' . $outdated . ' 个。';
+
+		if (!empty($result['errors']) && is_array($result['errors'])) {
+			$msg .= ' ' . implode('；', array_slice($result['errors'], 0, 3));
+		}
+
+		audit('manynode', 'checkVersions', 'all', $failed === 0 ? 'success' : 'error', array(
+			'ok' => $ok,
+			'failed' => $failed,
+			'outdated' => $outdated,
+		));
+		$this->_tpl->assign('msg', $msg);
+		return $this->pageList();
+	}
+
+	/**
+	 * 一键升级：触发各辅节点执行数据库结构升级并回写新版本。
+	 * 节点代码本身仍随镜像更新；本动作补上 CDNBEST 的「一键升级节点」闭环。
+	 */
+	public function upgradeNodes()
+	{
+		$this->require_post();
+		ob_start();
+		$result = apicall('cdnPrimary', 'upgrade_nodes', array());
+		ob_end_clean();
+
+		if (!is_array($result)) {
+			$this->_tpl->assign('msg', '一键升级失败：接口返回异常。');
+			return $this->pageList();
+		}
+
+		if (!empty($result['skipped'])) {
+			$this->_tpl->assign('msg', '未配置辅节点，无需升级。');
+			return $this->pageList();
+		}
+
+		$ok = isset($result['ok']) ? intval($result['ok']) : 0;
+		$failed = isset($result['failed']) ? intval($result['failed']) : 0;
+		$upgraded = isset($result['upgraded']) ? intval($result['upgraded']) : 0;
+		$msg = '一键升级完成：成功 ' . $ok . ' 个节点（其中 ' . $upgraded . ' 个执行了结构升级），失败 ' . $failed . ' 个。';
+
+		if (!empty($result['errors']) && is_array($result['errors'])) {
+			$msg .= ' ' . implode('；', array_slice($result['errors'], 0, 3));
+		}
+
+		audit('manynode', 'upgradeNodes', 'all', $failed === 0 ? 'success' : 'error', array(
+			'ok' => $ok,
+			'failed' => $failed,
+			'upgraded' => $upgraded,
 		));
 		$this->_tpl->assign('msg', $msg);
 		return $this->pageList();

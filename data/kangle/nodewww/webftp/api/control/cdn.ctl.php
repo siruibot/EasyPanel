@@ -114,6 +114,50 @@ class CdnControl extends Control
 		whm_return(200, $ret);
 	}
 
+	/**
+	 * 主节点一键升级调用：执行本节点数据库结构升级并刷新版本号。
+	 * 代码文件随节点镜像更新；本接口补齐升级后的库结构/版本收尾，
+	 * 与 admin/control/session.ctl.php::upgrade() 的 upgrade_sql 口径一致。
+	 * 仅持有 skey 的主节点可调用（api/index.php 统一验签）。
+	 */
+	public function upgrade()
+	{
+		$want = EASYPANEL_VERSION;
+		$current = daocall('setting', 'get', array('EASYPANEL_VERSION'));
+
+		if (is_scalar($current) && strval($current) === $want) {
+			whm_return(200, array('version' => get_number_version(), 'upgraded' => 0));
+		}
+
+		$db = db_connect(null);
+
+		if (!$db) {
+			whm_return(500, array('error' => '不能打开节点数据库'));
+		}
+
+		apicall('cron', 'install_system_cron');
+		apicall('utils', 'createDnsDb', array());
+		$sqlfile = dirname(dirname(dirname(__FILE__))) . '/admin/control/upgrade.sql';
+
+		if (!is_file($sqlfile)) {
+			whm_return(500, array('error' => '升级脚本不存在'));
+		}
+
+		if (!apicall('install', 'executeSql', array($db, $sqlfile))) {
+			whm_return(500, array('error' => '执行数据库升级脚本失败'));
+		}
+
+		if (!apicall('install', 'writeVersion')) {
+			whm_return(500, array('error' => '写入安装版本失败'));
+		}
+
+		if (!daocall('setting', 'add', array('EASYPANEL_VERSION', $want))) {
+			whm_return(500, array('error' => '写入版本设置失败'));
+		}
+
+		whm_return(200, array('version' => get_number_version(), 'upgraded' => 1));
+	}
+
 	public function del_cdn()
 	{
 		$vhost = ep_request_str('vhost');

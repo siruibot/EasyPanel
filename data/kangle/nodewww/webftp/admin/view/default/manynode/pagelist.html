@@ -17,6 +17,13 @@
               onsubmit="return confirm('确认立即把全部站点 / 证书 / 缓存策略同步到所有辅节点？节点较多时可能耗时较长。');">
           <button type="submit" class="btn btn-sm"><i data-lucide="refresh-cw"></i> 全部同步</button>
         </form>
+        <form action="?c=manynode&a=checkVersions" method="post" style="display:inline;margin-left:8px;">
+          <button type="submit" class="btn btn-sm"><i data-lucide="search-check"></i> 检查版本</button>
+        </form>
+        <form action="?c=manynode&a=upgradeNodes" method="post" style="display:inline;margin-left:8px;"
+              onsubmit="return confirm('确认升级全部辅节点？将触发节点执行数据库结构升级并刷新版本，节点较多时可能耗时较长。');">
+          <button type="submit" class="btn btn-sm"><i data-lucide="arrow-up-circle"></i> 一键升级</button>
+        </form>
         <form action="?c=manynode&a=autoSync" method="post" style="display:inline;margin-left:8px;"
               onsubmit="return confirm('{{if $auto_sync}}确认关闭自动同步？关闭后新增/修改的站点需手动同步到辅节点。{{else}}确认开启自动同步？将每 {{$auto_sync_interval}} 分钟把主节点配置推送到全部辅节点。{{/if}}');">
           <input type="hidden" name="status" value="{{if $auto_sync}}0{{else}}1{{/if}}">
@@ -43,6 +50,36 @@
               </div>
             </div>
           </form>
+          <form action="?c=manynode&a=pageList" method="get" style="margin:0 0 0 16px;" class="ep-form">
+            <input type="hidden" name="c" value="manynode">
+            <input type="hidden" name="a" value="pageList">
+            <div class="form-group" style="margin-bottom:0;">
+              <label>区域筛选:</label>
+              <div class="controls">
+                <select name="region" onchange="this.form.submit()">
+                  <option value="">全部区域</option>
+                  {{foreach from=$regions item=r}}
+                  <option value="{{$r|escape}}" {{if $r==$filter_region}}selected{{/if}}>{{$r|escape}}</option>
+                  {{/foreach}}
+                </select>
+              </div>
+            </div>
+          </form>
+          <form action="?c=manynode&a=syncRegion" method="post" style="margin:0 0 0 16px;" class="ep-form"
+                onsubmit="return confirm('确认把全部站点同步到所选区域的辅节点？');">
+            <div class="form-group" style="margin-bottom:0;">
+              <label>按区域同步:</label>
+              <div class="controls">
+                <select name="region" required>
+                  <option value="">选择区域</option>
+                  {{foreach from=$regions item=r}}
+                  <option value="{{$r|escape}}">{{$r|escape}}</option>
+                  {{/foreach}}
+                </select>
+                <button type="submit" class="btn btn-sm"><i data-lucide="refresh-cw"></i> 同步该区域</button>
+              </div>
+            </div>
+          </form>
         </div>
       </div>
       <div class="ep-table-responsive">
@@ -51,11 +88,13 @@
             <tr>
               <th>操作</th>
               <th>辅节点名称</th>
+              <th>区域</th>
               <th>辅节点IP</th>
               <th>辅节点安全码</th>
               <th>备注</th>
               <th>同步时间</th>
               <th>同步状态</th>
+              <th>版本</th>
               <th>节点状态</th>
               <th>健康</th>
               <th>延迟(ms)</th>
@@ -75,11 +114,13 @@
                 </div>
               </td>
               <td>{{$row.name|escape}}</td>
-              <td>{{$row.host|escape}}:{{$row.port|escape}}</td>
+              <td>{{if $row.region}}{{$row.region|escape}}{{else}}<span class="text-muted">未分组</span>{{/if}}</td>
+              <td>{{$row.host|escape}}:{{$row.port|escape}}{{if $row.backup_host}}<div class="help-text">备用: {{$row.backup_host|escape}}</div>{{/if}}</td>
               <td>{{$row.skey|escape}}</td>
               <td>{{$row.mem|escape}}</td>
               <td>{{if $row.synctime}}{{date('Y-m-d H:i:s',$row.synctime)}}{{/if}}</td>
               <td>{{if $row.syncstatus==1}}<span class="badge badge-success">成功</span>{{elseif $row.syncstatus==0}}<span class="badge badge-warning">等待同步</span>{{else}}<span class="badge badge-danger">失败</span>{{/if}}</td>
+              <td>{{if $row.version}}{{if $row.version>=$master_version}}<span class="badge badge-success">{{$row.version}}</span>{{else}}<span class="badge badge-warning">{{$row.version}} 落后</span>{{/if}}{{else}}<span class="badge">未检查</span>{{/if}}</td>
               <td id='tr{{$row.name|escape}}'><a href="javascript:check_node('{{$row.name|escape:'javascript'}}')">查询状态</a></td>
               <td>{{if $row.health_status==1}}<span class="badge badge-success">up</span>{{elseif $row.health_status==0}}<span class="badge badge-danger">down</span>{{else}}<span class="badge">未探测</span>{{/if}}</td>
               <td>{{if $row.health_status>=0}}{{$row.health_latency}}{{else}}-{{/if}}</td>
@@ -87,7 +128,7 @@
             </tr>
             {{foreachelse}}
             <tr>
-              <td colspan="11">
+              <td colspan="13">
                 <div class="ep-empty">
                   <div class="ep-empty-icon"><i data-lucide="server"></i></div>
                   <h4>暂无数据</h4>
@@ -97,7 +138,7 @@
             </tr>
             {{/foreach}}
             <tr>
-              <td colspan="11" style="text-align:right;">
+              <td colspan="13" style="text-align:right;">
                 {{if $page>1}}
                 <a href='?c=manynode&a=pageList&page=0'>首页</a>
                 <a href='?c=manynode&a=pageList&page={{$page-1}}'>上一页</a>

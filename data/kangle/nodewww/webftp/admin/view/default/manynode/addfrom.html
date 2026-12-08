@@ -23,6 +23,18 @@
   </div>
   </div>
         <div class="form-group">
+          <label>所属区域:</label>
+    <div class="controls">
+    <input name='region' type='text' value="{{$node.region|escape}}" maxlength="32" placeholder="如 华东 / 香港（留空表示未分组）">
+  </div>
+  </div>
+        <div class="form-group">
+          <label>备用节点IP:</label>
+    <div class="controls">
+    <textarea name='backup_host' rows='2' cols='24' placeholder="主 IP 不可达时按顺序尝试，逗号分隔，最多 8 个">{{$node.backup_host|escape}}</textarea>
+  </div>
+  </div>
+        <div class="form-group">
           <label>节点安全码:</label>
     <div class="controls">
     <input name='skey' type='text' value="{{$node.skey|escape}}"  required>

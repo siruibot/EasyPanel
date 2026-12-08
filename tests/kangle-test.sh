@@ -4665,6 +4665,52 @@ body_has "$wildcard_body" "array(\$ret['vhost'], \$domain2, 0, null)" \
   && ok "泛域名占用时按实际被占泛域名解绑" \
   || bad "泛域名占用时仍错误解绑精确域名"
 
+# ── CDN 节点：区域分组 / 主备 IP / 版本与一键升级 ──────────
+# 历史库 manynode 只有基础列，新增列必须请求内惰性迁移，否则未跑 upgrade.sql
+# 的环境一打开多节点页就因 SELECT 缺列整页 500。
+grep -Fq "PRAGMA table_info" "$WEBROOT/framework/dao/manynode.dao.php" \
+  && grep -Fq "'region' => 'TEXT NULL'" "$WEBROOT/framework/dao/manynode.dao.php" \
+  && grep -Fq "'backup_host' => 'TEXT NULL'" "$WEBROOT/framework/dao/manynode.dao.php" \
+  && grep -Fq "'version' => 'INTEGER NOT NULL DEFAULT 0'" "$WEBROOT/framework/dao/manynode.dao.php" \
+  && ok "manynode 新列自愈迁移" \
+  || bad "manynode 新列仍依赖未执行的 upgrade.sql"
+grep -Fq "alter table manynode add column region" "$WEBROOT/admin/control/upgrade.sql" \
+  && grep -Fq "alter table manynode add column backup_host" "$WEBROOT/admin/control/upgrade.sql" \
+  && grep -Fq "alter table manynode add column version" "$WEBROOT/admin/control/upgrade.sql" \
+  && grep -Fq "[region] text NULL" "$WEBROOT/admin/control/kangle.sql" \
+  && ok "安装/升级脚本包含节点新列" \
+  || bad "安装/升级脚本缺少节点新列"
+# 主 IP 不可达时按备用 IP 顺序重试；非法/重复地址要被过滤，避免拼出坏 URL。
+grep -Fq "private function nodeHosts" "$WEBROOT/framework/api/cdnPrimary.api.php" \
+  && grep -Fq "private function resolveNode" "$WEBROOT/framework/api/cdnPrimary.api.php" \
+  && grep -Fq '$this->get_version($candidate)' "$WEBROOT/framework/api/cdnPrimary.api.php" \
+  && ok "CDN 节点主/备 IP 自动故障转移" \
+  || bad "CDN 节点仍只使用主 IP"
+grep -Fq "public function sync_region" "$WEBROOT/framework/api/cdnPrimary.api.php" \
+  && grep -Fq "public function check_versions" "$WEBROOT/framework/api/cdnPrimary.api.php" \
+  && grep -Fq "public function upgrade_nodes" "$WEBROOT/framework/api/cdnPrimary.api.php" \
+  && ok "CDN 支持按区域同步/版本检查/集中升级" \
+  || bad "CDN 缺少区域同步或版本升级能力"
+grep -Fq "public function upgrade()" "$WEBROOT/api/control/cdn.ctl.php" \
+  && grep -Fq "admin/control/upgrade.sql" "$WEBROOT/api/control/cdn.ctl.php" \
+  && grep -Fq "'upgraded' => 1" "$WEBROOT/api/control/cdn.ctl.php" \
+  && ok "辅节点提供受 skey 保护的升级接口" \
+  || bad "辅节点缺少升级接口"
+grep -Fq "private function ensureNodeProbes" "$WEBROOT/admin/control/manynode.ctl.php" \
+  && grep -Fq "private function normalizeBackupHost" "$WEBROOT/admin/control/manynode.ctl.php" \
+  && grep -Fq "public function syncRegion" "$WEBROOT/admin/control/manynode.ctl.php" \
+  && grep -Fq "public function checkVersions" "$WEBROOT/admin/control/manynode.ctl.php" \
+  && grep -Fq "public function upgradeNodes" "$WEBROOT/admin/control/manynode.ctl.php" \
+  && ok "多节点后台接线区域/备用IP/升级动作" \
+  || bad "多节点后台动作不完整"
+grep -Fq "name='region'" "$WEBROOT/admin/view/default/manynode/addfrom.html" \
+  && grep -Fq "name='backup_host'" "$WEBROOT/admin/view/default/manynode/addfrom.html" \
+  && grep -Fq "a=syncRegion" "$WEBROOT/admin/view/default/manynode/pagelist.html" \
+  && grep -Fq "a=upgradeNodes" "$WEBROOT/admin/view/default/manynode/pagelist.html" \
+  && grep -Fq '$master_version' "$WEBROOT/admin/view/default/manynode/pagelist.html" \
+  && ok "多节点页面提供区域/备用IP/版本入口" \
+  || bad "多节点页面缺少区域/升级入口"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

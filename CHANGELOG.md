@@ -6,7 +6,24 @@
 
 ## [Unreleased]
 
+### Added
+- 多节点 CDN 补齐 CDNBEST 的三项集中管控能力：
+  - **区域分组**：辅节点可设置区域，列表支持按区域筛选，并可把站点只同步到
+    指定区域的节点（`cdnPrimary.sync_region`）。
+  - **主/备 IP**：节点可配置最多 8 个备用 IP，版本探测与同步按主 IP → 备用 IP
+    顺序自动选路；新增节点时主备 IP 各自创建健康探测目标，移除的备用 IP
+    会同步清理探测项。
+  - **版本与一键升级**：同步/检查时回写节点版本，列表展示「落后/未检查」；
+    新增 `api/control/cdn.ctl.php::upgrade()`（仅 skey 可调）执行节点数据库
+    结构升级与版本刷新，后台可一键升级全部节点。
+- `manynode` 新增 `region` / `backup_host` / `version` 列，并对历史库做请求内
+  惰性 `ALTER TABLE` 自愈，避免未执行 `upgrade.sql` 的环境因缺列整页 500。
+
 ### Tests
+- 新增 7 条静态断言：`manynode` 新列自愈迁移与安装/升级脚本同步、节点主/备 IP
+  自动故障转移、按区域同步/版本检查/集中升级接口、辅节点受 skey 保护的升级
+  API，以及多节点后台与页面的区域/备用 IP/版本入口。
+
 - 修复测试脚本自身的偶发误报：`set -o pipefail` 下 `printf '%s' "$body" |
   grep -Fq` 命中即退出会让 `printf` 收到 SIGPIPE，把已通过的函数体断言偶发
   判成失败（本轮出现 `delInfo`、上一轮 `writeZoneFile` 各一次，与代码改动
