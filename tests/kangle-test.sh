@@ -3059,8 +3059,9 @@ grep -Fq 'function ep_normalize_docroot' "$RT" \
 # 自愈只回填 webftp_docroot 不够：FileAccess 读 $GLOBALS['user']，深层直链会
 # 在 new FileAccess() 处 exit('doc_root is missing')。
 grep -Fq "\$GLOBALS['user'] = \$u;" "$ROOT/data/kangle/nodewww/webftp/vhost/control/webftp.ctl.php" \
-  && ok "webftp 自愈同时回填 \$GLOBALS['user']" \
-  || bad "webftp 自愈后 FileAccess 仍缺 doc_root"
+  && grep -Fq "\$_SESSION['user'][\$vhost] = \$u;" "$ROOT/data/kangle/nodewww/webftp/vhost/control/webftp.ctl.php" \
+  && ok "webftp 自愈同时回填 \$GLOBALS['user'] 与会话 user 行" \
+  || bad "webftp 自愈后 FileAccess 仍缺 doc_root 或第二次深链复发"
 FM="$ROOT/data/kangle/nodewww/webftp/framework/api/filemanager.api.php"
 sline=$(grep -nF "assertNoSymlink(\$r['abs'])" "$FM" | head -1 | cut -d: -f1)
 rline=$(grep -nF "if (\$r['real'] === false)" "$FM" | head -1 | cut -d: -f1)

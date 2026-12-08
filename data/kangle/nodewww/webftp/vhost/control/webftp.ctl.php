@@ -13,8 +13,13 @@ class WebftpControl extends Control
 		// 自愈逻辑（修复问题[5]）：已登录的 vhost 用户应能直接使用网页 FTP。
 		// webftp() 通过会话变量建立 webftp 上下文；若因任何原因 webftp_user/webftp_docroot
 		// 缺失（会话未建立/丢失），这里从当前 vhost 会话或库记录回退重建，避免 “please login webftp first”。
-		if (empty($_SESSION['webftp_user']) || empty($_SESSION['webftp_docroot'])) {
-			$vhost = getRole('vhost');
+		$vhost = getRole('vhost');
+
+		// 会话里 webftp 上下文齐全但 user 行缺失时，vhost/index.php 注入的
+		// $GLOBALS['user'] 仍为 null；只有上下文缺失才自愈会让第二次深链继续
+		// 报 doc_root is missing。把 user 行也纳入缺失判定。
+		if (empty($_SESSION['webftp_user']) || empty($_SESSION['webftp_docroot'])
+			|| empty($_SESSION['user'][$vhost])) {
 			$u = isset($_SESSION['user'][$vhost]) ? $_SESSION['user'][$vhost] : null;
 			if (empty($u) || empty($u['doc_root'])) {
 				$u = daocall('vhost', 'getVhost', array($vhost));
@@ -26,6 +31,7 @@ class WebftpControl extends Control
 					 * 会话注入）。回填 webftp_docroot 却不回填它时，自愈后仍会
 					 * 在 new FileAccess() 处 exit('doc_root is missing')。 */
 					$GLOBALS['user'] = $u;
+					$_SESSION['user'][$vhost] = $u;
 					$_SESSION['webftp_docroot'] = $root;
 					$_SESSION['webftp_user']     = $u['uid'];
 					$_SESSION['webftp_group']    = $u['gid'];

@@ -241,7 +241,9 @@
   `$_SESSION['webftp_docroot']`，没有回填 `$GLOBALS['user']`；而
   `FileAccess` 只读 `$GLOBALS['user']['doc_root']`，所以自愈后仍在
   `new FileAccess()` 处 `exit('doc_root is missing')`，用户看到空白提示而非
-  文件列表。现从库记录回退时同步回填 `$GLOBALS['user']`。
+  文件列表。现从库记录回退时同步回填 `$GLOBALS['user']` 与
+  `$_SESSION['user'][$vhost]`，并把「会话 user 行缺失」也纳入自愈条件，
+  连续深链不再复发。
 - **DNS 页面全部 500（空 dns.db 无法自愈）**：`UtilsAPI::createDnsDb()` 只在
   `dns.db` 不存在时建表，而 DAO 首次连接 SQLite 就会创建空文件；一旦这个空库
   （或上次初始化未完成留下的半套库）先出现，函数此后永远跳过，`domains` /
