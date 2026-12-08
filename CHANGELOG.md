@@ -22,6 +22,9 @@
   惰性 `ALTER TABLE` 自愈，避免未执行 `upgrade.sql` 的环境因缺列整页 500。
 
 ### Tests
+- 新增 1 条静态断言：CDN 解析检查在 `gethostbynamel()` 前跳过含 `*`
+  的泛域名，避免全部误报「解析失败」。
+
 - 新增 5 条安全预设断言：kangle 全局 `nosniff`、PHP 模板关闭
   `session.upload_progress`、`session.cookie_samesite` 未被空值覆盖、
   php-fpm 容器会话基线，以及 platform-test 中的 SameSite/upload_progress。
@@ -470,6 +473,10 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- **CDN 解析检查误报泛域名**：`checkResolution()` 对 `*.example.com`
+  直接调用 `gethostbynamel()`，该函数对通配符恒返回 false，导致每个泛解析
+  域名都被计入「解析失败」。现跳过含 `*` 的记录，不再污染检查结果。
+
 - **PHP 会话 SameSite 被空值覆盖**：`php-templete.ini` 先在 1258 行设置
   `session.cookie_samesite = Lax`，文件末尾又出现一次空的
   `session.cookie_samesite =`；php.ini 后者生效，SameSite 防护实际失效。

@@ -629,6 +629,9 @@ fi
 # ── 安全预设（参考 EasyPanel 上游 2026 预设 / itzmx 安全防护帖）──
 has data/kangle/etc/config.xml "X-Content-Type-Options" \
   && ok "kangle 全局输出 nosniff" || bad "kangle 未输出 nosniff"
+# 泛域名无法直接做 A 查询，解析检查必须跳过，否则全部误报「解析失败」
+grep -Fq "strpos(\$name, '*') !== false" "$ROOT/data/kangle/nodewww/webftp/admin/control/manynode.ctl.php" \
+  && ok "解析检查跳过泛域名" || bad "泛域名仍被计为解析失败"
 # 上游 2026 安全预设明确默认关闭 session.upload_progress（可预测会话键，
 # 曾被用于 LFI/会话注入链）。
 has data/kangle/ext/tpl_php74/php-templete.ini '^session.upload_progress.enabled = Off' \

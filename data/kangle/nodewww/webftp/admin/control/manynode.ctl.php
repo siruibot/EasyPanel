@@ -846,6 +846,13 @@ class ManynodeControl extends control
 						continue;
 					}
 
+					/* 泛解析域名（*.example.com）无法直接做 A 记录查询：
+					 * gethostbynamel('*.example.com') 恒为 false，原实现会把
+					 * 每个泛域名都计成「解析失败」，误导管理员。直接跳过。 */
+					if (strpos($name, '*') !== false) {
+						continue;
+					}
+
 					$checked++;
 					$resolved = @gethostbynamel($name);
 
