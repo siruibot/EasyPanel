@@ -576,8 +576,14 @@ class VhostAPI extends API
 		$no_del_data = daocall('setting', 'get', array('no_del_data'));
 
 		if (!$no_del_data) {
-			if ($vhost['db_quota'] != 0) {
-				$db = apicall('nodes', 'makeDbProduct', array('localhost', $vhost['db_type']));
+			/* 站点行缺失（重复删除 / DA 删除不存在的账号）时上面已归一为
+			 * array()，继续直取下标的字段一律用 empty/isset 判定，避免 PHP 8
+			 * 的 Undefined array key 告警。 */
+			if (!empty($vhost['db_quota'])) {
+				$db = apicall('nodes', 'makeDbProduct', array(
+					'localhost',
+					isset($vhost['db_type']) ? $vhost['db_type'] : ''
+				));
 
 				if (is_object($db)) {
 					$db->remove($vhost['db_name']);
@@ -593,7 +599,8 @@ class VhostAPI extends API
 				return false;
 			}
 
-			if(!($vhost['cdn']==1 && $vhost['doc_root']=='cdn')){
+			if (!(isset($vhost['cdn']) && $vhost['cdn'] == 1
+				&& isset($vhost['doc_root']) && $vhost['doc_root'] == 'cdn')) {
 				$whmCall = new WhmCall('vhost.whm', 'destroy_vh');
 				$whmCall->addParam('vh', $name);
 				$whmCall->addParam('name', $name);
@@ -611,7 +618,7 @@ class VhostAPI extends API
 			}
 		}
 
-		if (0 < $vhost['recordid']) {
+		if (!empty($vhost['recordid'])) {
 			@apicall('record', 'delDnsdunRecord', array($vhost['recordid']));
 		}
 

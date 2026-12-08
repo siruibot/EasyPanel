@@ -7,11 +7,12 @@
 ## [Unreleased]
 
 ### Tests
-- 新增 3 条静态断言：`addDomains()` 判断 `vhost_domains` 必须用 `!empty()`，
+- 新增 4 条静态断言：`addDomains()` 判断 `vhost_domains` 必须用 `!empty()`，
   `initCommonParams()` 写 `init` 前必须 `isset()` 归一。重新同步传入的是
   vhost 行（无 `vhost_domains`），单站恢复以 `init=false` 同步（无 `init`），
   两处直接取下标在 E_ALL 下会告警；DA API 不带产品（`package` 为空）建站时
-  `sync()` 必须先把配额/目录键归一再用。
+  `sync()` 必须先把配额/目录键归一再用。重复删除或 DA 删除不存在的账号时
+  `del()` 必须对空站点行判空。
 
 - 新增 4 条静态断言：`makeDbProduct()` 必须先用 `is_file()` 判断数据库产品库
   是否存在、`class_exists()` 判断类是否已定义后再 `new`；`addVhost()` 不得直接
@@ -302,6 +303,12 @@
   `username/domain`（`package` 为空），`sync()` 随即读取不存在的
   `web_quota/subdir/db_quota/db_type`。以上均改为按缺失键的隐式值
   （`0`/`空串`）归一，同步参数与降级结果不变。
+
+- **删除不存在站点时的 PHP 8 未定义键告警**：`vhost.api.php::del()` 已把缺失
+  的站点行归一为 `array()`，但后面仍直接读取 `db_quota/cdn/doc_root/recordid`。
+  DA API 重复删除同一账号（或删除已被并发删除的站点）时，E_ALL 下会记录
+  `Undefined array key`。现统一用 `empty()/isset()` 判定，删除流程与其他
+  防御分支保持一致。
 
 - **数据库产品库缺失导致建站/删站直接 500**：`nodes.api.php::makeDbProduct()`
   忽略 `load_lib()` 的失败返回，继续 `new $className()`。站点 `db_type` 为

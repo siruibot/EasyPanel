@@ -4407,6 +4407,12 @@ grep -Fq "'web_quota' => 0, 'subdir' => '', 'db_quota' => 0, 'db_type' => ''" \
   "$WEBROOT/framework/lib/vhostProduct.lib.php" \
   && ok "sync 对无产品建站的缺省配额键归一" \
   || bad "sync 无产品建站仍直接读取缺省配额键"
+# 重复删除 / DA 删除不存在的账号时 vhost 行为空，删除链路不得再直取字段。
+grep -Fq "if (!empty(\$vhost['db_quota']))" "$WEBROOT/framework/api/vhost.api.php" \
+  && grep -Fq "if (!(isset(\$vhost['cdn']) && \$vhost['cdn'] == 1" "$WEBROOT/framework/api/vhost.api.php" \
+  && grep -Fq "if (!empty(\$vhost['recordid']))" "$WEBROOT/framework/api/vhost.api.php" \
+  && ok "删除站点链路对缺失站点行判空" \
+  || bad "删除站点链路仍直接读取缺失站点行"
 
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
