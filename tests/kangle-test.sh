@@ -2535,6 +2535,14 @@ grep -Fq '添加过滤关键字失败' "$ROOT/data/kangle/nodewww/webftp/admin/c
   && ok "新增过滤关键字失败不再静默跳转" \
   || bad "insertResponse 仍忽略入库与链写入结果"
 
+# 空关键词会被 mergeKeyword 拼成 `()|(kw)`：空分支匹配任意响应，等于全站过滤。
+# 导入文件的空行与空提交都必须在入库前拦下。
+grep -Fq "if (trim(\$filter) === '') {" "$ROOT/data/kangle/nodewww/webftp/admin/control/access.ctl.php" \
+  && grep -Fq '关键词不能为空' "$ROOT/data/kangle/nodewww/webftp/admin/control/access.ctl.php" \
+  && grep -Fq "if (\$key === '') {" "$ROOT/data/kangle/nodewww/webftp/admin/control/access.ctl.php" \
+  && ok "过滤关键词拒绝空白项（避免空分支匹配全站）" \
+  || bad "空关键词仍可入库并生成匹配全内容的分支"
+
 grep -Fq '添加 IP 封禁失败' "$ROOT/data/kangle/nodewww/webftp/admin/control/access.ctl.php" \
   && ok "IP 封禁写入失败会如实提示" \
   || bad "addip 仍忽略 addChain 结果"

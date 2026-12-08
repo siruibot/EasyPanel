@@ -7,6 +7,11 @@
 ## [Unreleased]
 
 ### Tests
+- 新增 1 条静态断言：响应内容过滤的空关键词必须在入库前被拒绝——`insertResponse()`
+  对空串/纯空白返回 false，`addfilter()` 明确提示「关键词不能为空」，关键词导入
+  跳过 trim 后的空行。空关键词会被 `mergeKeyword()` 拼成 `()|(kw)`，空分支
+  匹配任意响应，过滤链等于对全站生效。
+
 - 新增 2 条静态断言：`vhost.api.php::addInfo()` / `updateInfo()` 必须先写库、
   再以尽力而为的方式调用 `noticeChange()`，且返回值不得取自 reload 结果；
   断言分别限定在两个函数体内（`updateAll()` 仍有同类 return，不能全文件匹配）。
@@ -308,6 +313,12 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- **空白过滤关键词生成匹配全站响应的空分支**：`admin/control/access.ctl.php`
+  的 `insertResponse()` 不校验关键词，`addfilter()` 空提交或关键词导入文件里的
+  末尾换行/空行都会把空串写入 `filter` 表。`mergeKeyword()` 按 `($kw)|` 拼接后
+  得到 `()|(kw)`，空分组匹配任意位置，响应过滤链对所有 `text/*` 响应生效，
+  站点内容可能被整体拦截/替换。现拒绝空串与纯空白关键词，导入时跳过空行。
+
 - **kangle 不可达时已落库的绑定/更新被报成失败，PHP 版本切换留下半套状态**：
   `vhost.api.php::addInfo()` / `updateInfo()` 在数据库写入成功后直接返回
   `noticeChange()`（reload_vh）的结果。节点配置缺失或 kangle 不可达时 reload

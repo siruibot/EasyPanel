@@ -48,6 +48,13 @@ class AccessControl extends Control
 
 		foreach ($lines as $key) {
 			$key = trim($key);
+
+			/* 文件末尾换行/空行 trim 后为空串。空关键词会被 mergeKeyword 拼成
+			 * `()|(kw)`，空分支匹配所有响应内容，过滤链会对全站生效；必须跳过。 */
+			if ($key === '') {
+				continue;
+			}
+
 			$this->insertResponse($key);
 		}
 
@@ -122,6 +129,14 @@ class AccessControl extends Control
 
 	private function insertResponse($filter)
 	{
+		/* 空关键词入库后 mergeKeyword 会拼出 `()|(kw)`：空分支匹配任意响应，
+		 * 过滤链等于对全站生效。空串/纯空白直接拒绝，不写库也不重建链。 */
+		$filter = is_string($filter) ? $filter : '';
+
+		if (trim($filter) === '') {
+			return false;
+		}
+
 		// 原实现忽略关键字入库与访问链写入结果，addfilter 仍跳回列表：用户以为
 		// 关键字已添加，实际库/链未变，过滤规则不生效。
 		if (!daocall('filter', 'add', array($filter))) {
@@ -146,6 +161,13 @@ class AccessControl extends Control
 		$filter = ep_request_str('filter', '', null, false);
 		$filter = trim($filter, '(');
 		$filter = trim($filter, ')');
+
+		/* 空关键词会被拼成匹配全部内容的空分支；显式拒绝并给出可读提示，
+		 * 而不是落到通用的「数据库或访问链写入异常」。 */
+		if (trim($filter) === '') {
+			$this->assign('msg', '关键词不能为空');
+			return $this->fetch('msg.html');
+		}
 
 		if (!$this->insertResponse($filter)) {
 			$this->assign('msg', '添加过滤关键字失败：数据库或访问链写入异常');
