@@ -92,7 +92,7 @@ class SsoControl extends Control
 		}
 
 		/* 仅放行 ? / # 相对路径与单斜杠路径；//host 是协议相对绝对 URL，必须走主机白名单。 */
-		if (preg_match('#^[?#]#', $url) || preg_match('#^/(?!/)#', $url)) {
+		if (preg_match('/^[?#]/', $url) || preg_match('#^/(?!/)#', $url)) {
 			return $url;
 		}
 

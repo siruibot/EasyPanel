@@ -7,6 +7,9 @@
 ## [Unreleased]
 
 ### Tests
+- 新增 1 条反向静态断言：全仓库不得再出现 `#^[?#]#`（分隔符 `#` 未在
+  字符类内转义，正则编译失败），并断言 `ep_sso_safe_redirect()` 使用
+  `/^[?#]/` 正确放行相对地址。
 - 新增 1 条反向静态断言：DNS 域名添加的校验正则不得再出现 `_-.` 倒序区间；
   同时断言域名先 `strtolower` 归一（域名大小写不敏感）。
 - 新增 1 条静态断言：`api/control/cdn.ctl.php` 的内部辅助
@@ -221,6 +224,11 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- **SSO 相对跳转全部被拒并产生告警**：`ep_sso_safe_redirect()` 与管理端 /
+  站点端 SSO 控制器的 `preg_match('#^[?#]#', $url)` 中，分隔符 `#` 出现在
+  字符类内未转义，PCRE 编译失败（`Unknown modifier ']'`）并返回 `false`。
+  以 `?c=...` / `#...` 开头的站内跳转因此被当成不安全地址，SSO 一律回落到
+  首页；每次登录还会写一条 PHP 告警。三处统一改为 `/^[?#]/`。
 - **DNS 域名添加永远失败**：`admin/control/dnsdomain.ctl.php` 的校验正则
   `[0-9a-zA-Z_-.]+?` 中 `-.` 被解析为倒序区间，`preg_match()` 编译失败返回
   `false`，任何域名都提示「域名不合法」，面板无法新增解析域名。现把 `-` 移到

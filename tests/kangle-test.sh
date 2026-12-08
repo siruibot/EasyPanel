@@ -2569,6 +2569,15 @@ grep -Fq "intval(ep_request_str('t'))" "$ROOT/data/kangle/nodewww/webftp/api/con
   && ok "test_dns 的时间戳参数先转 int" \
   || bad "test_dns 缺 t 时仍会 TypeError 500"
 
+# 分隔符 # 出现在字符类内必须转义，否则 `#^[?#]#` 编译失败，相对地址全被拒。
+if grep -rqF "#^[?#]#" "$ROOT/data/kangle/nodewww/webftp"; then
+  bad "仍有未转义分隔符的 #^[?#]# 正则（SSO 相对跳转失效）"
+else
+  grep -Fq "preg_match('/^[?#]/'" "$ROOT/data/kangle/nodewww/webftp/framework/runtime.php" \
+    && ok "SSO 相对跳转正则使用 / 分隔符且可编译" \
+    || bad "ep_sso_safe_redirect 相对地址放行规则缺失"
+fi
+
 # 字符类里 `-.` 是倒序区间，会让 preg_match 编译失败、任何域名都被拒绝。
 if grep -Fq '[0-9a-zA-Z_-.]+?' "$ROOT/data/kangle/nodewww/webftp/admin/control/dnsdomain.ctl.php"; then
   bad "DNS 域名校验正则仍含倒序区间 _-.，域名添加永远失败"
