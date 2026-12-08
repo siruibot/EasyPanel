@@ -2667,6 +2667,10 @@ grep -Fq 'count(false)' "$ROOT/data/kangle/nodewww/webftp/admin/control/vhost.ct
   && grep -Fq 'count(false)' "$ROOT/data/kangle/nodewww/webftp/admin/control/servers.ctl.php" \
   && ok "站点/服务器列表 DAO 失败降级" \
   || bad "列表页仍直接 count(DAO 结果)"
+# 没有辅服务器时 $row.slaves 未定义，模板 count(null) 在 PHP 8 抛 TypeError。
+grep -Fq "\$li['slaves'] = array();" "$ROOT/data/kangle/nodewww/webftp/admin/control/servers.ctl.php" \
+  && ok "服务器列表为无辅服务器的行补空 slaves" \
+  || bad "无辅服务器时服务器列表仍会 count(null) 500"
 
 grep -Fq 'explode(false)' "$ROOT/data/kangle/nodewww/webftp/vhost/control/domain.ctl.php" \
   && ok "域名后缀文件读取失败不再 TypeError" \

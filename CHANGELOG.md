@@ -7,6 +7,8 @@
 ## [Unreleased]
 
 ### Tests
+- 新增 1 条静态断言：服务器列表必须为没有辅服务器的行补 `slaves = array()`
+  （模板 `count($row.slaves)` 在 PHP 8 下不接受 null）。
 - 新增 1 条行为断言：对不存在的表执行 `db_query(..., 'rows')` 必须返回
   `false` 而不是抛 `PDOException`（PHP 8 默认异常模式会击穿全项目
   `if (!$rows)` 守卫）。
@@ -213,6 +215,10 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- **DNS 服务器列表在「无辅服务器」时 500**：模板对每行执行
+  `count($row.slaves)`，而控制器只给有辅服务器的行追加 `slaves` 键；没有辅
+  服务器（合法配置）时 `count(null)` 在 PHP 8 抛 TypeError。现先为所有行补
+  空数组，再由关联数据填充。
 - **SQL 失败从「可降级」变成整页 500**：`db_query()` 的契约是出错返回
   `false`（全项目数十处 `if (!$rows)` / `if (!$result)` 守卫均按此编写），
   但 PHP 8 起 PDO 默认 `ERRMODE_EXCEPTION`，缺表、缺列、锁超时都会抛

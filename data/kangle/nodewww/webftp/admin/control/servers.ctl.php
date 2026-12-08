@@ -117,6 +117,14 @@ class ServersControl extends Control
 		$list = is_array($list) ? $list : array();
 		$slaves = is_array($slaves) ? $slaves : array();
 
+		/* 模板对每行执行 count($row.slaves)；没有辅服务器时该键不存在，
+		 * PHP 8 会抛 TypeError 让服务器列表页 500。先统一补空数组。 */
+		foreach ($list as &$li) {
+			$li['slaves'] = array();
+		}
+
+		unset($li);
+
 		if (!empty($slaves)) {
 			foreach ($list as &$li) {
 				foreach ($slaves as $sl) {
