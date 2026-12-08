@@ -197,7 +197,7 @@
   改用 `throw new Error($msg)`，`Container::newObject()` 改用 `throw new Error(...)`，
   `runtime.php` 的 `SYS_ROOT` 缺失分支改用 `exit('未定义常量 SYS_ROOT.')`，
   保持原有致命终止语义并消除弃用。
-- `CdnAPI::sync_vhost_domain` 相关链路中 `vhostinfo.getAll` 失败返回 `false`
+- `CdnAPI::getCdnStr()` 中 `vhostinfo.getAll` 失败返回 `false`
   时直接 `foreach` 在 PHP 8 产生告警，统一归一为空数组。
 - `VhostproductControl::editProductForm()` 产品不存在时 `return trigger_error()`
   恒返回 `true`，调度层误判成功并输出空白页，改为回到 `msg.html` 提示页。
