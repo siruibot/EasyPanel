@@ -7,6 +7,9 @@
 ## [Unreleased]
 
 ### Tests
+- 新增 1 条静态断言：`ShellAPI::build_vh()` 在 CLI（`framework/shell.php` 由
+  cron 拉起）下必须对缺失的 `$_SERVER['SERVER_NAME']` 回退，避免告警与
+  `gethostbyname(null)` 弃用。
 - 新增 1 条静态断言：`control.php` / `runtime.php` / `container.php` 不得再用
   PHP 8.4 起弃用的 `trigger_error(..., E_USER_ERROR)`。
 - 新增 1 条静态断言：`curl.lib.php` / `healthprobe.api.php` / `notify.api.php` /
@@ -193,6 +196,10 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- `ShellAPI::build_vh()` 在 CLI 下（`framework/shell.php` 由 cron 拉起）没有
+  `$_SERVER['SERVER_NAME']`：原实现直接读取产生 `Undefined array key` 告警，
+  并把 `null` 传给 `gethostbyname()`（PHP 8.1 起弃用）。改为缺失时回退
+  `gethostname()`，再空则 `localhost`。
 - `trigger_error(..., E_USER_ERROR)` 自 PHP 8.4 起弃用。`Control::__control_exit()`
   改用 `throw new Error($msg)`，`Container::newObject()` 改用 `throw new Error(...)`，
   `runtime.php` 的 `SYS_ROOT` 缺失分支改用 `exit('未定义常量 SYS_ROOT.')`，

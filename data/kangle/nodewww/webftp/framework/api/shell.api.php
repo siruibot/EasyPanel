@@ -128,7 +128,15 @@ class ShellAPI extends API
 
 	private function build_vh($vh)
 	{
-		$self_ip = gethostbyname($_SERVER['SERVER_NAME']);
+		// CLI（framework/shell.php 由 cron 拉起）没有 SERVER_NAME：原实现直接读取
+		// 产生 Undefined array key 告警，并把 null 传给 gethostbyname（PHP 8.1 起弃用）。
+		$self_host = isset($_SERVER['SERVER_NAME']) ? strval($_SERVER['SERVER_NAME']) : strval(gethostname());
+
+		if ($self_host === '') {
+			$self_host = 'localhost';
+		}
+
+		$self_ip = gethostbyname($self_host);
 		// local_cdn_name 为可选配置，getAll 缺键时直接取值 PHP 8 告警；缺省空串，
 		// 后续 !$local_name 回退到本机 IP，与旧代码 null 行为一致。
 		$local_name = isset($this->setting['local_cdn_name']) ? $this->setting['local_cdn_name'] : '';

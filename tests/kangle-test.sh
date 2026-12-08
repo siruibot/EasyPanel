@@ -3976,6 +3976,11 @@ grep -Fq 'daemon($shell_call, ?array $args = null' "$WEBROOT/framework/api/proce
 grep -Fq 'public function sync_vhost_domain($domain, $mode)' "$WEBROOT/framework/api/cdn.api.php" \
   && ok "CdnAPI::sync_vhost_domain 无可选前置参数（PHP 8 兼容）" \
   || bad "CdnAPI::sync_vhost_domain 仍存在可选参数在必选参数之前"
+# CLI 由 cron 拉起 framework/shell.php 时没有 $_SERVER['SERVER_NAME']；
+# build_vh() 直接读取会产生 Undefined array key 告警，并向 gethostbyname 传 null。
+grep -Fq "isset(\$_SERVER['SERVER_NAME']) ? strval(\$_SERVER['SERVER_NAME']) : strval(gethostname())" "$WEBROOT/framework/api/shell.api.php" \
+  && ok "ShellAPI::build_vh CLI 下 SERVER_NAME 缺失有回退" \
+  || bad "ShellAPI::build_vh 仍直接读取 SERVER_NAME"
 # PHP 8.4 起 trigger_error(..., E_USER_ERROR) 已弃用（8.5 仍会先发弃用再致命）。
 if grep -Fq 'throw new Error($msg);' "$WEBROOT/framework/control.php" \
   && grep -Fq "exit('未定义常量 SYS_ROOT.');" "$WEBROOT/framework/runtime.php" \
