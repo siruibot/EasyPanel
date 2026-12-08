@@ -479,6 +479,15 @@ else
 fi
 has data/kangle/nodewww/webftp/framework/lib/db.lib.php 'PRAGMA secure_delete = ON' \
   && ok "vhs.db 启用安全删除" || bad "vhs.db 未启用安全删除"
+# PHP 8 的 PDO 默认抛异常，db_query 契约是失败返回 false；否则调用方的
+# if (!$rows) 守卫全部失效，缺表/缺列会放大成整页 500。
+__dq="$(php -r 'require $argv[1]; $p = new PDO("sqlite::memory:"); var_export(db_query($p, "SELECT * FROM no_such_table", "rows"));' \
+  "$ROOT/data/kangle/nodewww/webftp/framework/lib/db.lib.php" 2>/dev/null || true)"
+if [[ "$__dq" == "false" ]]; then
+  ok "db_query 在 SQL 出错时按契约返回 false"
+else
+  bad "db_query 仍抛 PDOException（PHP 8 默认异常模式）"
+fi
 if php -r 'exit(in_array("sqlite", PDO::getAvailableDrivers()) ? 0 : 1);' >/dev/null 2>&1; then
   __tmpd="$(mktemp -d)"
   __jm="$(php -r 'require $argv[1]; $db = db_connectx("sqlite:" . $argv[2]); if (!$db) exit(2); $db->exec("CREATE TABLE IF NOT EXISTS t(x)"); echo $db->query("PRAGMA journal_mode")->fetchColumn();' \

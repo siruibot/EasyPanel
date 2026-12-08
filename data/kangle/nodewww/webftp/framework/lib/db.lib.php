@@ -49,11 +49,21 @@ function db_connect($dsn = null)
 
 function db_query(PDO $db, $sql, $ret_type = 'result')
 {
-	if ($ret_type == 'result') {
-		$result = $db->exec($sql);
+	/* PHP 8 起 PDO 默认 ERRMODE_EXCEPTION，SQL 错误（缺表/缺列/锁超时）会
+	 * 直接抛 PDOException，而全项目数十处调用都按「失败返回 false」写了
+	 * if (!$rows) 守卫（PHP 5/7 的默认 SILENT 行为）。不捕获就会把可降级
+	 * 的查询失败放大成整页 500。这里恢复原契约，异常只记录错误信息。 */
+	try {
+		if ($ret_type == 'result') {
+			$result = $db->exec($sql);
+		}
+		else {
+			$result = $db->query($sql);
+		}
 	}
-	else {
-		$result = $db->query($sql);
+	catch (PDOException $e) {
+		error_log('db_query failed: ' . $e->getMessage());
+		return false;
 	}
 
 	if (!$result && $db->errorCode() != '00000') {

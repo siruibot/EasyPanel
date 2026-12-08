@@ -7,6 +7,9 @@
 ## [Unreleased]
 
 ### Tests
+- 新增 1 条行为断言：对不存在的表执行 `db_query(..., 'rows')` 必须返回
+  `false` 而不是抛 `PDOException`（PHP 8 默认异常模式会击穿全项目
+  `if (!$rows)` 守卫）。
 - 新增 1 条静态断言：`webftp` 控制器自愈时必须同时回填
   `$GLOBALS['user']`（`FileAccess` 只读该全局，缺失时直接 `exit`）。
 - 新增 1 条静态断言：`createDnsDb()` 必须对 `domains/records/views` 使用
@@ -210,6 +213,11 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- **SQL 失败从「可降级」变成整页 500**：`db_query()` 的契约是出错返回
+  `false`（全项目数十处 `if (!$rows)` / `if (!$result)` 守卫均按此编写），
+  但 PHP 8 起 PDO 默认 `ERRMODE_EXCEPTION`，缺表、缺列、锁超时都会抛
+  `PDOException`，守卫全部失效。现捕获异常、记录错误信息并返回 `false`，
+  恢复原有降级语义（显式 `try/catch` 的调用方行为不变）。
 - **网页文件管理深链报 `doc_root is missing`**：`WebftpControl` 构造函数在会话
   缺少 `webftp_docroot` 时会从数据库重建上下文，但只写了
   `$_SESSION['webftp_docroot']`，没有回填 `$GLOBALS['user']`；而
