@@ -157,7 +157,9 @@ class PhpsetControl extends Control
 		if(!is_dir($this->ini_dir)) mkdir($this->ini_dir);
 
 		$vhostinfo = apicall('vhostinfo', 'get2', array(getRole('vhost'), 'moduleversion', 101));
-		$this->php_name = $vhostinfo['value'];
+		// 站点未绑定 PHP 或查询失败时返回 false/空行：原实现直接取 ['value'] 会告警，
+		// 并把后文的 ext 路径拼成 /vhs/kangle/ext//... 读到错误文件。
+		$this->php_name = (is_array($vhostinfo) && isset($vhostinfo['value'])) ? strval($vhostinfo['value']) : '';
 	}
 
 	private function getCurrentExtensions($ini_data)
@@ -169,6 +171,8 @@ class PhpsetControl extends Control
 
 		$file_list = [];
 		$files = scandir($extension_dir);
+		// 目录存在但不可读时 scandir 返回 false，foreach(false) 在 PHP 8 告警。
+		if (!is_array($files)) return [];
 		foreach($files as $file){
             if($file == '.' || $file == '..') continue;
 			$file_list[] = $file;
@@ -195,8 +199,8 @@ class PhpsetControl extends Control
 
 	private function getCurrentConfigs($ini_data)
 	{
-		$templete_file = '/vhs/kangle/ext/'.$this->php_name.'/php-templete.ini';
-		$templete_data = @file_get_contents($templete_file);
+		$templete_file = $this->php_name === '' ? '' : '/vhs/kangle/ext/'.$this->php_name.'/php-templete.ini';
+		$templete_data = $templete_file === '' ? false : @file_get_contents($templete_file);
 		if($templete_data === false) $templete_data = '';
 
 		$list = [];

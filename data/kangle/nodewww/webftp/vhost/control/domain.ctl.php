@@ -50,27 +50,40 @@ class DomainControl extends Control
 			foreach ($list as $domain) {
 				$isSsl = 0;
 				$proto = null;
-				if(substr($domain['value'], 0, 9) == 'server://'){
-					$start = strpos($domain['value'],'nodes=')+6;
-					$end = strpos($domain['value'],':',$start);
-					$end2 = strpos($domain['value'],':',$end+1);
-					$dir = substr($domain['value'], $start, $end - $start);
-					$port = substr($domain['value'], $end+1, $end2 - $end - 1);
-					if($port != '443s' && $port != '80'){
-						$dir .= ':' . $port;
+				$value = isset($domain['value']) ? strval($domain['value']) : '';
+
+				if(substr($value, 0, 9) == 'server://'){
+					$npos = strpos($value, 'nodes=');
+					$start = $npos === false ? false : $npos + 6;
+					$end = $start === false ? false : strpos($value, ':', $start);
+					$end2 = $end === false ? false : strpos($value, ':', $end + 1);
+
+					/* 回源串不完整（如 server://nodes=1.2.3.4 缺端口）时 $end / $end2
+					 * 为 false，原实现用它们算 substr 长度会得到空子目录并把端口
+					 * 拼成「:」；此时直接展示原始值。 */
+					if ($start === false || $end === false || $end2 === false) {
+						$dir = $value;
+					} else {
+						$dir = substr($value, $start, $end - $start);
+						$port = substr($value, $end+1, $end2 - $end - 1);
+
+						if($port != '443s' && $port != '80'){
+							$dir .= ':' . $port;
+						}
 					}
-					if(strpos($domain['value'], 'proto=tcp')){
+
+					if(strpos($value, 'proto=tcp')){
 						$proto = 'tcp';
-					}elseif(strpos($domain['value'], 'proto=https')){
+					}elseif(strpos($value, 'proto=https')){
 						$proto = 'https';
-					}elseif(strpos($domain['value'], '|') && strpos($domain['value'], ':443s:')){
+					}elseif(strpos($value, '|') && strpos($value, ':443s:')){
 						$proto = 'follow';
 					}
-					if(strpos($domain['value'],';') && strpos($domain['value'],'.crt') && strpos($domain['value'],'.key')){
+					if(strpos($value,';') && strpos($value,'.crt') && strpos($value,'.key')){
 						$isSsl = 1;
 					}
 				}else{
-					$dir = substr($domain['value'], 7, strlen($domain['value']));
+					$dir = substr($value, 7, strlen($value));
 					$dir = trim($dir, '/');
 				}
 				$domain['value'] = $dir;
@@ -337,25 +350,25 @@ class DomainControl extends Control
 			}
 		}
 
-		if ($user['domain'] == 0) {
+		if (!isset($user['domain']) || $user['domain'] == 0) {
 			exit('该空间不允许绑定域名');
 		}
 
-		if (0 < $user['domain']) {
+		if (0 < intval($user['domain'])) {
 			$count = daocall('vhostinfo', 'getDomainCount', array($vhost));
 			if ($count && $user['domain'] <= $count) {
 				exit('该空间绑定域名数限制为:' . $user['domain'] . '个');
 			}
 		}
 
-		if ($user['cdn']){
+		if (!empty($user['cdn'])){
 			if(($proto=='tcp' || strpos($subdir, 'proto=tcp')) && !getRole('admin')){
 				exit('tcp回源协议只能由管理员添加');
 			}
 		}
-		elseif ($user['subdir_flag'] == 1) {
-			if (!daocall('vhostinfo', 'checkDomainSubdir', array($vhost, $subdir, $user['max_subdir']))) {
-				exit('最多绑定子目录限制为:' . $user['max_subdir']);
+		elseif (isset($user['subdir_flag']) && $user['subdir_flag'] == 1) {
+			if (!daocall('vhostinfo', 'checkDomainSubdir', array($vhost, $subdir, isset($user['max_subdir']) ? $user['max_subdir'] : 0))) {
+				exit('最多绑定子目录限制为:' . (isset($user['max_subdir']) ? $user['max_subdir'] : 0));
 			}
 		}
 		else {

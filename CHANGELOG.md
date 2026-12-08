@@ -54,6 +54,8 @@
   域名替换分支证书绑定判空。
 - 新增 3 条静态断言：防注入列表初始化、CC 防护 `doc_root` 判空、
   上传防护残链属性判空。
+- 新增 4 条静态断言：回源串不完整时不再截断、绑定域名配额键判空、
+  PHP 版本取值判空、PHP 模板路径判空。
 
 ### Security
 - 通知通道（Webhook / SMTP）不再关闭 TLS 证书校验：推送正文含告警详情、Webhook
@@ -139,6 +141,15 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- `vhost/control/domain.ctl.php::show()` 解析 `server://` 回源串时直接用
+  `strpos` 结果做偏移：缺少 `nodes=` 或端口段时 `$end` / `$end2` 为 `false`，
+  `substr` 取到负长度，子目录显示为空、端口被拼成孤立的 `:`。现逐段判空，
+  串不完整时原样展示。`addDomain()` 对 `$user['domain']` / `subdir_flag` /
+  `max_subdir` 直取，站点行缺键时告警并误报「该空间不允许绑定域名」。
+- `vhost/control/phpset.ctl.php::__construct()` 直接取 `get2()` 结果的
+  `value`：站点未绑定 PHP 或查询失败时为 `false`，`php_name` 变空，
+  `getCurrentConfigs()` 拼出 `/vhs/kangle/ext//php-templete.ini`，
+  `getCurrentExtensions()` 的 `scandir` 也未判失败返回。
 - `vhost/control/antisql.ctl.php::antisqlFrom()` 的 `$sql` 只在链存在时定义，
   无规则时模板 `foreach $sql` 产生未定义变量告警；现初始化并始终 assign。
 - `vhost/control/anticc.ctl.php::anticcFrom()` 直接使用 `getVhost()` 结果的

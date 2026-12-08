@@ -3751,6 +3751,21 @@ grep -Fq "\$filename_attr = isset(\$ch['filename'])" "$WEBROOT/vhost/control/ant
   && ok "上传防护残链属性判空" \
   || bad "antiupload 仍直接取 filename 属性"
 
+# 回源串缺端口时 substr 负长度会算出空子目录；站点行缺 domain 键会告警并误报限制。
+grep -Fq '$start === false || $end === false || $end2 === false' "$WEBROOT/vhost/control/domain.ctl.php" \
+  && ok "回源串不完整时不再截断" \
+  || bad "domain 仍用 false 偏移截断回源串"
+grep -Fq "!isset(\$user['domain'])" "$WEBROOT/vhost/control/domain.ctl.php" \
+  && ok "绑定域名配额键判空" \
+  || bad "domain 仍直接读 user[domain]"
+# 未绑定 PHP 时 php_name 为空，原实现拼出 /vhs/kangle/ext//php-templete.ini。
+grep -Fq "\$this->php_name = (is_array(\$vhostinfo)" "$WEBROOT/vhost/control/phpset.ctl.php" \
+  && ok "PHP 版本取值判空" \
+  || bad "phpset 仍直接取 php_name"
+grep -Fq "\$templete_file === '' ? false : @file_get_contents" "$WEBROOT/vhost/control/phpset.ctl.php" \
+  && ok "PHP 模板路径判空" \
+  || bad "phpset 仍用空 php_name 拼路径"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1
