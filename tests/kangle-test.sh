@@ -113,6 +113,20 @@ has data/kangle/nodewww/webftp/framework/api/whm.api.php "node_cfg" \
 grep -Fq '!isset($this->result[$name])' "$ROOT/data/kangle/nodewww/webftp/framework/lib/whm.lib.php" \
   && grep -Fq "isset(\$this->result[\$name]) ? \$this->result[\$name] : array()" "$ROOT/data/kangle/nodewww/webftp/framework/lib/whm.lib.php" \
   && ok "WHM 结果读取兼容缺失节点" || bad "WHM 结果读取未定义节点"
+# WHM XML 遍历：文本/空白节点不是元素，continue 前必须推进下标，否则死循环
+grep -Fq 'if (!$node || $node->nodeType != 1)' "$ROOT/data/kangle/nodewww/webftp/framework/lib/whm.lib.php" \
+  && ok "parseWhmNode 遍历先推进下标" || bad "parseWhmNode 仍会在文本节点上空转"
+grep -Fq 'isset($this->childs[$name])' "$ROOT/data/kangle/nodewww/webftp/framework/lib/whm.lib.php" \
+  && ok "WhmValue 子节点读取判空" || bad "WhmValue 子节点下标未判空"
+grep -Fq 'if (!$result_node)' "$ROOT/data/kangle/nodewww/webftp/framework/lib/whmdom.lib.php" \
+  && ok "whmdom 缺 result 节点先判空" || bad "whmdom 缺 result 节点会致命"
+grep -Fq 'isset($this->result[$name]) ? $this->result[$name] : array()' "$ROOT/data/kangle/nodewww/webftp/framework/lib/whmdom.lib.php" \
+  && ok "whmdom 结果读取判空" || bad "whmdom 结果读取未判空"
+# access.xml.db 在站点目录内可被改写，打开失败不能把文件管理器整体 500
+grep -Fq '无法打开文件权限库' "$ROOT/data/kangle/nodewww/webftp/framework/lib/webftp.lib.php" \
+  && ok "文件权限库打开失败降级" || bad "文件权限库打开失败未捕获"
+grep -Fq 'if (!$this->pdo) {' "$ROOT/data/kangle/nodewww/webftp/framework/lib/webftp.lib.php" \
+  && ok "无权限库时读写安全返回" || bad "无权限库时仍解引用 PDO"
 has data/kangle/nodewww/webftp/framework/api/crontab.api.php "node_cfg" \
   && ok "每日任务遍历节点配置" || bad "每日任务仍依赖缺失 nodes DAO"
 # ── 模板回显转义（数据库/请求数据进属性上下文）──────────────
@@ -1070,7 +1084,14 @@ while IFS= read -r f; do
     case "$blk" in
       *'$this->whm ='*) continue ;;
     esac
-    printf '%s' "$blk" | grep -qF 'if (!$whm) {' || mk_unguarded="$mk_unguarded $f:$ln"
+    case "$blk" in
+      *'if (!$whm) {'*) ;;
+      *)
+        # 不用 `printf | grep -q`：脚本开了 pipefail，grep 命中后提前退出会
+        # 让 printf 收到 SIGPIPE（141），整条管道判为失败，产生随机误报。
+        mk_unguarded="$mk_unguarded $f:$ln"
+        ;;
+    esac
   done < <(grep -nF "apicall('nodes', 'makeWhm'" "$f" 2>/dev/null)
 done < <(find "$ROOT/data/kangle/nodewww/webftp" -type f -name '*.php')
 if [ -n "$mk_unguarded" ]; then

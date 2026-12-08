@@ -8,13 +8,13 @@ class FileAccess
 	public function __construct($is_write = true)
 	{
 		$user = $GLOBALS['user'];
-		$this->doc_root = $user['doc_root'];
+		$this->doc_root = isset($user['doc_root']) ? $user['doc_root'] : '';
 
 		if (!$this->doc_root) {
 			exit('doc_root is missing');
 		}
 
-		$this->vhost = $user['name'];
+		$this->vhost = isset($user['name']) ? $user['name'] : '';
 		load_lib('pub:access');
 		$db = $this->doc_root . '/access.xml.db';
 		$exsit = file_exists($db);
@@ -24,7 +24,18 @@ class FileAccess
 		}
 
 		$dsn = 'sqlite:' . $db;
-		$this->pdo = new PDO($dsn);
+
+		/* access.xml.db 位于站点目录内，站点用户可 chmod/改坏它。PDO 打开
+		 * 失败会抛 PDOException，面板以 root 运行时报 500；这里降级为
+		 * 「无权限库」继续浏览文件，不因为一个统计库拖垮整个文件管理器。 */
+		try {
+			$this->pdo = new PDO($dsn);
+		}
+		catch (Exception $e) {
+			$this->pdo = null;
+			error_log('EasyPanel: 无法打开文件权限库 ' . $db . ': ' . $e->getMessage());
+			return NULL;
+		}
 
 		if (!$exsit) {
 			$this->init();
@@ -58,6 +69,10 @@ class FileAccess
 
 	public function add($file, $is_dir, $action)
 	{
+		if (!$this->pdo) {
+			return false;
+		}
+
 		$this->del($file);
 		/* 文件名与动作都来自站点用户的请求（file / auth 用户名 / ip），
 		 * 用预处理绑定参数，避免单引号闭合 SQL。站点用户虽可改写自己的
@@ -75,6 +90,10 @@ class FileAccess
 
 	public function del($file)
 	{
+		if (!$this->pdo) {
+			return false;
+		}
+
 		$stmt = $this->pdo->prepare('SELECT is_dir,action FROM file_access WHERE file=?');
 
 		if ($stmt === false || !$stmt->execute(array($file))) {
@@ -100,6 +119,10 @@ class FileAccess
 
 	public function sync_access($is_dir, $action)
 	{
+		if (!$this->pdo) {
+			return false;
+		}
+
 		$is_dir = intval($is_dir);
 		$stmt = $this->pdo->prepare('SELECT file FROM file_access WHERE is_dir=? AND action=?');
 		$result = ($stmt !== false && $stmt->execute(array($is_dir, $action))) ? $stmt : false;
@@ -193,6 +216,11 @@ class FileAccess
 	public function sync()
 	{
 		$this->init_access();
+
+		if (!$this->pdo) {
+			return false;
+		}
+
 		$sql = 'SELECT is_dir,action FROM file_access group by is_dir,action';
 		$result = $this->pdo->query($sql);
 

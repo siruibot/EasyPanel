@@ -301,13 +301,13 @@ function parseWhmNode($result_node, $level)
 
 	while ($i < $nodes->length) {
 		$node = $nodes->item($i);
+		/* 下标必须先自增：XML 里的空白/文本节点 nodeType 不是 1，原实现
+		 * 在这类节点上 continue 而不推进 $i，while 会原地空转把 PHP 进程
+		 * 挂死（面板请求一直转圈直到超时）。 */
+		++$i;
 
-		if ($node->nodeType != 1) {
+		if (!$node || $node->nodeType != 1) {
 			continue;
-		}
-
-		if (!$node) {
-			break;
 		}
 
 		$cn = $node->childNodes;
@@ -322,7 +322,6 @@ function parseWhmNode($result_node, $level)
 
 		$value->addDomAttribute($node->attributes);
 		$result->add($value);
-		++$i;
 	}
 
 	return $result;
@@ -346,7 +345,9 @@ class WhmValue extends ArrayObject
 
 	public function offsetGet($name)
 	{
-		return $this->childs[$name];
+		// 子节点下标可能不存在（响应结构随 kangle 版本变化），直接取会
+		// 触发 Undefined array key 告警并返回 null 给调用方。
+		return isset($this->childs[$name]) ? $this->childs[$name] : null;
 	}
 
 	public function count()

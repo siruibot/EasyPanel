@@ -7,6 +7,9 @@
 ## [Unreleased]
 
 ### Tests
+- `tests/kangle-test.sh` 的 `makeWhm` 判空扫描原用 `printf | grep -q`：脚本启用
+  `set -o pipefail` 后，`grep -q` 命中即退出会让 `printf` 收到 SIGPIPE（141），
+  整条管道被判为失败，随机误报「makeWhm 结果未判空」；现改为纯 `case` 匹配。
 - 新增 PHP 纯函数单元测试 `tests/php/path_test.php`：覆盖路径段解析 `path_segments()` /
   `path_has_traversal()` 对 `..`、`../`、`./x`、`a..b`、`...`、`..x`、`a/../b`、
   `a\..\b` 及空串、非字符串输入的行为，并断言 `splitdir()` 与 `path_segments()` 一致。
@@ -104,6 +107,18 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- `whm.lib.php::parseWhmNode()` 在 XML 文本/空白节点上 `continue` 却没有推进
+  `$i`，`while` 会停在同一节点无限空转，面板请求一直挂到超时；现先自增再判断
+  节点类型，并对 `DOMNodeList::item()` 返回 `null` 先判空。`WhmValue::offsetGet()`
+  缺键时返回 `null`，消除 PHP 8 未定义下标告警。
+- `whmdom.lib.php` 同类问题一并修复：响应缺少 `<result>` 节点时不再对 `null`
+  解引用 `attributes`（PHP 8 致命）；遍历循环先推进下标；`WhmdomResult::get()`
+  缺节点返回 `false`、`getAll()` 返回空数组，不再对非数组执行下标/`count()`；
+  `WHM_CALL_METHOD` 重复定义加 `defined()` 保护。
+- 站点文件权限库 `access.xml.db` 位于站点目录内，站点用户可改写或改权限；
+  `FileAccess` 构造时 `new PDO()` 抛 `PDOException` 会让以 root 运行的面板直接
+  500。现捕获异常降级为「无权限库」继续浏览文件，`add/del/sync/sync_access`
+  在无 PDO 时安全返回失败。
 - WHM 客户端在连接失败时返回 `false`、XML 解析失败时返回 `null`，但迁移控制器
   （添加/查询/完成/产品迁移）、站点 shell 查询、`migrate.api.php::whmShell()` 与
   `whm_return2()` 只判 `false`：`null` 落入对象分支后解引用 `->getCode()` / `->status`

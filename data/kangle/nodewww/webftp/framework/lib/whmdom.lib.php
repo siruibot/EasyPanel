@@ -55,13 +55,18 @@ class WhmdomResult
 
 	public function get($name, $index = 0)
 	{
-		$value = $this->result[$name];
-		return $value[$index];
+		// 缺失节点不能直接取下标的到 false 上，PHP 8 会先报 Undefined key
+		// 再对非数组执行 count()/下标访问。
+		if (!isset($this->result[$name]) || !isset($this->result[$name][$index])) {
+			return false;
+		}
+
+		return $this->result[$name][$index];
 	}
 
 	public function getAll($name)
 	{
-		return $this->result[$name];
+		return isset($this->result[$name]) ? $this->result[$name] : array();
 	}
 
 	public function getCode()
@@ -123,7 +128,16 @@ class WhmdomClient
 		}
 
 		$result_node = $whm->getElementsByTagName('result')->item(0);
-		$status = $result_node->attributes->getNamedItem('status')->nodeValue;
+
+		/* 合法 XML 不一定带 <result>（例如网关返回的错误页），item(0) 为
+		 * null 时直接 ->attributes 在 PHP 8 是致命错误。 */
+		if (!$result_node) {
+			$this->err_msg = 'no result node';
+			return false;
+		}
+
+		$status_node = $result_node->attributes->getNamedItem('status');
+		$status = $status_node ? $status_node->nodeValue : '';
 		$nodes = $result_node->childNodes;
 		$result = new WhmResult();
 		$result->status = $status;
@@ -136,12 +150,15 @@ class WhmdomClient
 				break;
 			}
 
+			/* 先自增再判断：文本/空白节点不是元素，原实现在 continue 分支
+			 * 不推进 $i，循环永远停在同一节点上（请求挂死）。 */
+			++$i;
+
 			if ($node->nodeType != 1) {
 				continue;
 			}
 
 			$result->add($node->nodeName, $node->nodeValue);
-			++$i;
 		}
 
 		return $result;
@@ -172,6 +189,9 @@ class WhmdomClient
 	}
 }
 
-define('WHM_CALL_METHOD', 'GET');
+// whm.lib.php 已定义同名常量（POST）；同时加载两个库时重复 define 会告警。
+if (!defined('WHM_CALL_METHOD')) {
+	define('WHM_CALL_METHOD', 'GET');
+}
 
 ?>
