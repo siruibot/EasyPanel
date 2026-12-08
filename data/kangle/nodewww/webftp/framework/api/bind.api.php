@@ -199,6 +199,16 @@ class BindAPI extends API
 	 */
 	public function writeZoneFile($domain, $reload = true)
 	{
+		/* $domain 会经 getHashDir() 拼进 zonedir，并作为 $ORIGIN 写入 zone。
+		 * domainInit() 等入口直接把请求参数透传进来，若含 `../` 可在 zone 目录
+		 * 之外递归建目录，换行还会注入 zone 指令。此处按域名 API 同口径兜底，
+		 * 保证所有调用方都不能把非域名写进路径。 */
+		if (!is_string($domain) || $domain === '' || strlen($domain) > 253
+			|| preg_match('/[\s\x00-\x1F\x7F"\'\\\\\/;]/', $domain)) {
+			$this->setErrorMsg("域名格式非法");
+			return false;
+		}
+
 		$views = daocall("views", "viewsList", array());
 		$this->views = $views;
 		if (!is_array($views) || count($views) <= 0) {

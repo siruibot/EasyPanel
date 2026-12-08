@@ -7,6 +7,12 @@
 ## [Unreleased]
 
 ### Tests
+- 新增 1 条静态断言：`bind.api.php` 的 `writeZoneFile()` 必须在调用
+  `getHashDir()` 之前校验 `$domain`（`is_string` + 域名正则）。`$domain`
+  会拼进 zonedir 并作为 `$ORIGIN` 写入 zone 文件，而 `domainInit()` 直接把
+  请求参数透传进来；`../` 可在 zone 目录之外递归建目录，换行还能注入 zone
+  指令。
+
 - 新增 2 条静态断言：`dnsapi.api.php` 的 Cloudflare 归属 zone 发现必须先判
   `is_array($r['result'])` 再 `reset()`，且 zone 元素必须是数组并带标量
   `id`；`rootDomainGuess()` 在候选为空时必须返回空串。前者在远端 `result`
@@ -400,6 +406,16 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- **DNS 域名初始化可把 zone 目录写到站点目录之外**：`dnsdomain.ctl.php` 的
+  `domainInit()` 直接把请求参数 `domain` 传给 `bind::writeZoneFile()`，而
+  `writeZoneFile()` 未做域名校验就经 `getHashDir()` 拼出
+  `zonedir/<md5前两位>/<domain>` 并递归 `mkdir`。由于目录创建发生在域名
+  存在性查询之前，`?c=dnsdomain&a=domainInit&domain=../../../../tmp/x`
+  会在 zone 目录之外创建目录；换行字符还会经 `$ORIGIN` 注入 zone 指令。
+  现于 `writeZoneFile()` 入口按 `domain.api.php` 同口径校验域名（拒绝空白/
+  控制字符/引号/反斜杠/斜杠/分号），非法域名直接返回失败，所有调用方
+  （含 `domainInit`）统一受保护。
+
 - **DNS 凭据探测 / TXT 记录管理遇到异常 Cloudflare 响应时 500，或空 zone 被
   直接下发给 provider**：`cf_zone_of()` 对 `zones?name=` 返回的 `result` 直接
   `reset()` 并取 `['id']`；若 `result` 非数组（兼容网关/中间设备改写响应），

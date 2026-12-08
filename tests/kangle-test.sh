@@ -552,6 +552,14 @@ printf '%s' "$root_guess_body" | grep -Fq 'if (!$c) {' \
   && printf '%s' "$root_guess_body" | grep -Fq "return '';" \
   && ok "rootDomainGuess 空候选返回空串" \
   || bad "rootDomainGuess 空候选仍返回 false 绕过域名校验"
+# writeZoneFile 的 $domain 会经 getHashDir() 拼进 zonedir；domainInit() 等
+# 入口直接透传请求参数，未校验时 `../` 可在 zone 目录之外递归建目录，
+# 换行还可注入 zone 指令。必须在拼路径前按域名 API 同口径拒绝。
+zone_guard_body=$(grep -A14 'public function writeZoneFile' "$ROOT/data/kangle/nodewww/webftp/framework/api/bind.api.php")
+printf '%s' "$zone_guard_body" | grep -Fq 'is_string($domain)' \
+  && printf '%s' "$zone_guard_body" | grep -Fq 'preg_match' \
+  && ok "writeZoneFile 校验域名后再拼 zone 路径" \
+  || bad "writeZoneFile 仍以未校验域名拼路径"
 grep -Fq 'Trying to access array offset on null' "$ROOT/data/kangle/nodewww/webftp/framework/dao/setting.dao.php" \
   && ok "设置表为空时 getAll 返回空数组" \
   || bad "getAll 可能返回 null 导致入口告警"
