@@ -14,26 +14,19 @@ class WhmAPI extends API
 
 	public function refreshTemplete($host)
 	{
-		/* 节点来自 node.cfg.php；本仓库没有 nodes / vhosttemplete DAO，
-		 * 原实现会对不存在的数据表调用 daocall 并直接致命。这里只做节点连通性校验。 */
-		$node = (isset($GLOBALS['node_cfg'][$host]) && is_array($GLOBALS['node_cfg'][$host]))
-			? $GLOBALS['node_cfg'][$host] : null;
+		/* 原实现调用了 WhmClient 中已不存在的方法，且 WhmCall 少传 package 参数：
+		 * 只要节点配置存在就必然抛「Call to undefined method」或
+		 * ArgumentCountError，刷新模板请求直接 500。统一改走 makeWhm()
+		 * （内部设置 URL 与 Basic 认证），并按当前 API 补齐 package。 */
+		$whm = apicall('nodes', 'makeWhm', array($host));
 
-		if (!$node) {
+		if (!$whm) {
 			return false;
 		}
 
-		$whm = new WhmClient();
+		$call = new WhmCall('core.whm', 'list_tvh');
 
-		if (!isset($node['user'], $node['passwd'], $node['host'], $node['port'])) {
-			return false;
-		}
-
-		$whm->setAuth($node['user'], $node['passwd']);
-		$whm->setWhmUrl('http://' . $node['host'] . ':' . $node['port'] . '/core.whm');
-		$call = new WhmCall('list_tvh');
-
-		return $whm->call($call) ? true : false;
+		return $whm->call($call, 5) ? true : false;
 	}
 }
 

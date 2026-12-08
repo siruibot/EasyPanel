@@ -107,8 +107,8 @@ if grep -rEq "daocall\('(nodes|vhosttemplete|vhostproduct|admin_user|money|user)
 else
   ok "无指向不存在 DAO 的调用"
 fi
-has data/kangle/nodewww/webftp/framework/api/whm.api.php "node_cfg" \
-  && ok "whm 模板刷新读取节点配置" || bad "whm 模板刷新仍依赖缺失 DAO"
+has data/kangle/nodewww/webftp/framework/api/whm.api.php "apicall('nodes', 'makeWhm'" \
+  && ok "whm 模板刷新经 makeWhm 读取节点配置" || bad "whm 模板刷新仍依赖缺失 DAO"
 # WHM 响应缺节点是常态，读取下标的两个入口都必须先判定存在
 grep -Fq '!isset($this->result[$name])' "$ROOT/data/kangle/nodewww/webftp/framework/lib/whm.lib.php" \
   && grep -Fq "isset(\$this->result[\$name]) ? \$this->result[\$name] : array()" "$ROOT/data/kangle/nodewww/webftp/framework/lib/whm.lib.php" \
@@ -4219,6 +4219,16 @@ grep -Fq "intval(\$setting['admin_login_img_sum'])" "$WEBROOT/admin/control/sess
   && [ "$(grep -c "function_exists('imageCreate')" "$WEBROOT/vhost/control/session.ctl.php")" -ge 1 ] \
   && ok "验证码端点对 GD 缺失有守卫" \
   || bad "验证码端点仍可能在无 GD 时调用 imageCreate()"
+
+# WhmAPI::refreshTemplete() 曾调用已不存在的 WhmClient::setWhmUrl()，且
+# WhmCall 少传 package 参数：节点配置存在时刷新模板必然 500。现必须走
+# makeWhm() 并补齐 core.whm 包名。
+grep -Fq "apicall('nodes', 'makeWhm', array(\$host))" "$WEBROOT/framework/api/whm.api.php" \
+  && grep -Fq "new WhmCall('core.whm', 'list_tvh')" "$WEBROOT/framework/api/whm.api.php" \
+  && ! grep -Fq "setWhmUrl" "$WEBROOT/framework/api/whm.api.php" \
+  && ! grep -Fq "new WhmCall('list_tvh')" "$WEBROOT/framework/api/whm.api.php" \
+  && ok "刷新模板改用当前 WhmClient API（不再 undefined method）" \
+  || bad "刷新模板仍调用不存在的 WhmClient 方法/缺 WhmCall 参数"
 
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"

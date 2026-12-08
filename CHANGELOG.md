@@ -7,6 +7,10 @@
 ## [Unreleased]
 
 ### Tests
+- 新增 1 条静态断言：`WhmAPI::refreshTemplete()` 必须走
+  `apicall('nodes','makeWhm')` 并使用 `new WhmCall('core.whm','list_tvh')`；
+  不得再出现已删除的 `setWhmUrl()` 或单参数 `new WhmCall('list_tvh')`。
+
 - 新增 2 条静态断言：管理员端与站点端验证码位数必须先 `intval` 并夹取
   1-20（原值来自文本框，非数字直接参与 `* 25` 在 PHP 8 抛 TypeError，
   0/负数让 `imageCreate()` 抛 ValueError，超大值耗尽内存）；两端都必须有
@@ -244,6 +248,13 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- **刷新模板必然 500**：`WhmAPI::refreshTemplete()` 仍调用已被移除的
+  `WhmClient::setWhmUrl()`，且 `WhmCall` 只传了一个参数（构造函数要求
+  `package` + `callName`）。只要节点配置存在，后台「刷新模板」就会依次触发
+  `Call to undefined method WhmClient::setWhmUrl()`（或补上方法名后的
+  `ArgumentCountError`），整个请求 500。现改走 `NodesAPI::makeWhm()`
+  （内部设置 URL 与 Basic 认证）并使用 `new WhmCall('core.whm','list_tvh')`，
+  与 `listSubTemplete()` 的调用方式一致；节点不可达时按原契约返回 `false`。
 - **验证码位数配置非法导致登录页 500**：安全设置页的「图片字数」是自由文本，
   保存时未校验，`initImg()` 直接拿它参与 `$number * 25`。填入 `abc` 时
   PHP 8 抛 `TypeError: Unsupported operand types: string * int`；填 `0` 或
