@@ -2569,6 +2569,11 @@ grep -Fq "intval(ep_request_str('t'))" "$ROOT/data/kangle/nodewww/webftp/api/con
   && ok "test_dns 的时间戳参数先转 int" \
   || bad "test_dns 缺 t 时仍会 TypeError 500"
 
+# 内部辅助方法不能是 public：否则 ?a=stdClassToArray 会被派发并因缺参 500。
+grep -Fq 'private function stdClassToArray' "$ROOT/data/kangle/nodewww/webftp/api/control/cdn.ctl.php" \
+  && ok "CDN 内部辅助方法不再暴露为 API 动作" \
+  || bad "stdClassToArray 仍可被直接派发并 500"
+
 grep -Fq 'chmod 失败时私钥仍保持' "$ROOT/data/kangle/nodewww/webftp/framework/api/vhost.api.php" \
   && ok "setSystemFile 校验私钥 chmod 结果" \
   || bad "setSystemFile 仍忽略 chmod 返回值"

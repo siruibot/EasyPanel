@@ -385,8 +385,14 @@ class CdnControl extends Control
 	 * Enter description here ...
 	 * @param unknown_type $arr
 	 */
-	public function stdClassToArray($arr)
+	private function stdClassToArray($arr)
 	{
+		$ar = array();
+
+		if (!is_array($arr) && !is_object($arr)) {
+			return $ar;
+		}
+
 		foreach ($arr as $a) {
 			$ar[] = (array) $a;
 		}

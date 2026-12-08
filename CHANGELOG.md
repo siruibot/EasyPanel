@@ -7,6 +7,8 @@
 ## [Unreleased]
 
 ### Tests
+- 新增 1 条静态断言：`api/control/cdn.ctl.php` 的内部辅助
+  `stdClassToArray()` 必须是 `private`（public 会被调度器当成动作，缺参即 500）。
 - 新增 1 条静态断言：节点心跳 `test_dns` 的 `t` 参数必须先 `intval`
   （缺失时为 `'' - int`，PHP 8 抛 TypeError）。
 - 新增 1 条静态断言：服务器列表必须为没有辅服务器的行补 `slaves = array()`
@@ -217,6 +219,10 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- **节点 API 内部方法可被直接调用并 500**：`api/control/cdn.ctl.php` 的
+  `stdClassToArray()` 原本是 `public`，调度器把它当成一个动作；
+  请求 `?c=cdn&a=stdClassToArray`（无 `arr` 参数）直接抛
+  `ArgumentCountError`。现改为 `private`，顺带初始化空输入时的返回值。
 - **节点心跳缺参 500**：`api/control/dns.ctl.php::test_dns()` 直接拿
   `ep_request_str('t')` 参与 `abs($t - time())`；节点未传 `t` 或传非数字时
   `'' - int` 在 PHP 8 抛 `TypeError: Unsupported operand types`，被调用方只能
