@@ -1,6 +1,10 @@
 <?php
 class WebappAPI extends API
 {
+	// 远端 Whm 交互失败时写入错误信息。未声明会在 PHP 8.2+ 触发
+	// "Creation of dynamic property" 弃用告警（getInfo 的失败分支必走）。
+	public $err_msg = '';
+
 	public function getDomainInfo($vhost)
 	{
 		$node = apicall('vhost', 'getNode', array($vhost));

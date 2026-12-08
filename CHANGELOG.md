@@ -7,6 +7,8 @@
 ## [Unreleased]
 
 ### Tests
+- 新增 1 条静态断言：`WebappAPI::$err_msg` 与 `BackupAPI::$log_bin` 必须显式声明
+  属性，防止 PHP 8.2+ 写入未声明属性触发 "Creation of dynamic property" 弃用告警。
 - 新增 3 条静态断言：`Container::getInstance()` 必须声明为 `static`（否则
   `runtime.php` 静态调用在 PHP 8 抛致命 Error）、`runtime.php::microtime_float()`
   使用规范 `(float)` 转换（PHP 8.5 弃用 `(double)`）、保留域名全局变量在
@@ -167,6 +169,11 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- `framework/api/webapp.api.php::WebappAPI` 与 `framework/api/backup.api.php::BackupAPI`
+  在失败/探测分支写入未声明的 `$this->err_msg` / `$this->log_bin`。PHP 8.2 起
+  写入未声明属性触发 `Creation of dynamic property ... is deprecated`，且远端
+  Whm 不可达时 `getInfo()` 每次都会走到该分支。现显式声明属性（`err_msg`
+  初值空串、`log_bin` 无初值），行为不变。
 - `framework/container.php::getInstance()` 被声明为非静态方法，但
   `runtime.php` 的 `newapi()` / `newdao()` / `BaseCall()` 均以
   `Container::getinstance()` 静态调用。PHP 8.0 起静态调用非静态方法抛出致命

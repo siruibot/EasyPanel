@@ -3907,6 +3907,13 @@ grep -Fq "if (!isset(\$GLOBALS['reserv_domain']) || !is_array(\$GLOBALS['reserv_
   && grep -Fq "isset(\$GLOBALS['reserv_domain']) && is_array(\$GLOBALS['reserv_domain'])" "$WEBROOT/vhost/control/domain.ctl.php" \
   && ok "保留域名全局变量缺省归一（避免 array_unique(null) 致命）" \
   || bad "reserv_domain 仍可能以 null 传入 array_unique"
+# PHP 8.2+ 弃用动态属性：写入未声明的 $this->prop 会触发
+# "Creation of dynamic property" 告警。WebappAPI::err_msg 与 BackupAPI::log_bin
+# 均只在失败/探测分支写入，必须显式声明属性。
+grep -Fq "public \$err_msg = '';" "$WEBROOT/framework/api/webapp.api.php" \
+  && grep -Fq "private \$log_bin;" "$WEBROOT/framework/api/backup.api.php" \
+  && ok "WebappAPI/BackupAPI 动态属性已声明（PHP 8.2+ 兼容）" \
+  || bad "存在未声明的动态属性写入（PHP 8.2+ 弃用告警）"
 
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"

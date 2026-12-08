@@ -29,6 +29,9 @@ class BackupAPI extends API
 	private $storage = null;
 	private $isbackup_web;
 	private $isbackup_mysql;
+	/* MySQL 二进制日志探测结果（SHOW VARIABLES 的 log_bin）。未声明会在
+	 * PHP 8.2+ 写入时触发 "Creation of dynamic property" 弃用告警。 */
+	private $log_bin;
 	/* T-BRI：并发备份互斥锁句柄（本单元新增 hourly cron 后才可能出现重叠） */
 	private $lockfp = null;
 	/* 构造时的进程工作目录，析构时恢复，避免 chdir 泄漏到后续请求/任务 */
