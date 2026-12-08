@@ -40,16 +40,23 @@ class RewritesControl extends Control
 	public function show()
 	{
 		$vhost = getRole('vhost');
-		$user = $_SESSION['user'][$vhost];
-		if ($user['cdn'])exit("not support");
+		/* 会话里没有 user 行时回落数据库：否则 doc_root 为空，下面拼出的
+		 * .htaccess 路径会落到站点目录之外。 */
+		$user = ep_vhost_user($vhost);
+		if (!empty($user['cdn']))exit("not support");
+		$doc_root = isset($user['doc_root']) ? strval($user['doc_root']) : '';
+
+		if ($doc_root === '') {
+			exit('站点目录配置非法');
+		}
 
 		$id = isset($_GET['id'])?intval($_GET['id']):0;
 		$paths = $this->getPathList($vhost);
 		if(isset($paths[$id])){
 			if($paths[$id] == '/'){
-				$file = $user['doc_root'] . '/.htaccess';
+				$file = $doc_root . '/.htaccess';
 			}else{
-				$file = $user['doc_root'] . $paths[$id] . '/.htaccess';
+				$file = $doc_root . $paths[$id] . '/.htaccess';
 			}
 
 			change_to_user($user['uid'], $user['gid']);
@@ -72,8 +79,13 @@ class RewritesControl extends Control
 	{
 		$this->require_post();
 		$vhost = getRole('vhost');
-		$user = $_SESSION['user'][$vhost];
-		if ($user['cdn'])exit("not support");
+		$user = ep_vhost_user($vhost);
+		if (!empty($user['cdn']))exit("not support");
+		$doc_root = isset($user['doc_root']) ? strval($user['doc_root']) : '';
+
+		if ($doc_root === '') {
+			exit('站点目录配置非法');
+		}
 
 		$id = isset($_POST['id'])?intval($_POST['id']):exit('请选择目录');
 		// content[] 数组会让 file_put_contents() 在 PHP 8 抛 TypeError；只接受字符串。
@@ -86,9 +98,9 @@ class RewritesControl extends Control
 		}
 
 		if($paths[$id] == '/'){
-			$dir = $user['doc_root'];
+			$dir = $doc_root;
 		}else{
-			$dir = $user['doc_root'] . $paths[$id];
+			$dir = $doc_root . $paths[$id];
 		}
 
 		change_to_user($user['uid'], $user['gid']);
@@ -124,8 +136,13 @@ class RewritesControl extends Control
 	{
 		$this->require_post();
 		$vhost = getRole('vhost');
-		$user = $_SESSION['user'][$vhost];
-		if ($user['cdn'])exit("not support");
+		$user = ep_vhost_user($vhost);
+		if (!empty($user['cdn']))exit("not support");
+		$doc_root = isset($user['doc_root']) ? strval($user['doc_root']) : '';
+
+		if ($doc_root === '') {
+			exit('站点目录配置非法');
+		}
 
 		$id = isset($_POST['id'])?intval($_POST['id']):exit('请选择目录');
 		$paths = $this->getPathList($vhost);
@@ -135,9 +152,9 @@ class RewritesControl extends Control
 		}
 
 		if($paths[$id] == '/'){
-			$file = $user['doc_root'] . '/.htaccess';
+			$file = $doc_root . '/.htaccess';
 		}else{
-			$file = $user['doc_root'] . $paths[$id] . '/.htaccess';
+			$file = $doc_root . $paths[$id] . '/.htaccess';
 		}
 
 		change_to_user($user['uid'], $user['gid']);

@@ -221,6 +221,34 @@ function ep_request_str($key, $default = '', $src = null, $trim = true)
 	return $trim ? trim($value) : $value;
 }
 
+/**
+ * 当前登录站点的用户行：优先会话缓存，缺失时回落数据库并归一为数组。
+ *
+ * 站点的 user 行只在 index::main() 里写入会话；用户直接打开某个子页面
+ * （收藏的 URL、刷新过期的会话等）时该键不存在。各控制器原先直接
+ * `$_SESSION['user'][$vhost]['doc_root']` 取值，PHP 8 下既产生未定义下标
+ * 告警，又会让 doc_root 退化成空串——伪静态编辑等按 `'' . 路径` 拼出的
+ * 落点会跑到站点目录之外。统一走本函数可同时消除告警与路径退化。
+ *
+ * @param string $vhost
+ * @return array
+ */
+function ep_vhost_user($vhost)
+{
+	$vhost = is_scalar($vhost) ? strval($vhost) : '';
+
+	if ($vhost !== '' && isset($_SESSION['user'][$vhost]) && is_array($_SESSION['user'][$vhost])) {
+		return $_SESSION['user'][$vhost];
+	}
+
+	if ($vhost === '') {
+		return array();
+	}
+
+	$user = daocall('vhost', 'getVhost', array($vhost));
+	return is_array($user) ? $user : array();
+}
+
 function filterParam($param, $type = 'param')
 {
 	if ($param === null || is_array($param) || is_object($param)) {

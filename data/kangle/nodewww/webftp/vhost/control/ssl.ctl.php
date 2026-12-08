@@ -82,7 +82,7 @@ class SslControl extends Control
 		$certificate = ep_request_str('certificate', '', null, false);
 		$certificate_key = ep_request_str('certificate_key', '', null, false);
 		$vhost = getRole('vhost');
-		$user = $_SESSION['user'][$vhost];
+		$user = ep_vhost_user($vhost);
 
 		if (!empty($certificate) && !empty($certificate_key)){
 			$check = $this->check_cert($certificate, $certificate_key);
@@ -312,7 +312,7 @@ class SslControl extends Control
 		$info = $info[0];
 		$certificate = ep_request_str('certificate', '', null, false);
 		$certificate_key = ep_request_str('certificate_key', '', null, false);
-		$user = $_SESSION['user'][$vhost];
+		$user = ep_vhost_user($vhost);
 
 		if (!empty($certificate) && !empty($certificate_key)){
 			$check = $this->check_cert($certificate, $certificate_key);

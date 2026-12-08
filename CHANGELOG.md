@@ -39,6 +39,9 @@
   即中止翻转。
 - 新增 6 条静态断言：流量库降级时 `getListflow` 结果变量初始化、域名页与模板
   变量页会话缺失回落数据库并判空、域名页 SSL 判断先判 `port`、MIME 列表初始化。
+- 新增 10 条静态断言：`ep_vhost_user()` 存在、伪静态 / 首页 / 域名 / 模板变量 /
+  SSL 五个控制器不再直接读取会话 user 行、伪静态落点基于已校验 `doc_root`、
+  域名信息查询与域名占用判断判空、容量刷新读取站点额度判空。
 
 ### Security
 - 通知通道（Webhook / SMTP）不再关闭 TLS 证书校验：推送正文含告警详情、Webhook
@@ -124,6 +127,21 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- 站点会话中的 user 行只在 `index::main()` 写入；用户直接打开收藏的子页面或会话
+  被裁剪后，`$_SESSION['user'][$vhost]` 不存在。伪静态编辑
+  （`rewrites.ctl.php`）会因此把 `doc_root` 取成空串，`'' . '/.htaccess'` 的
+  落点变成文件系统根目录，等于把 `/.htaccess` 写到站点目录之外；域名页、模板
+  变量页、SSL 页、webftp / dbadmin / 容量刷新同样会读缺失下标并走错分支。现新增
+  `ep_vhost_user()`（会话优先、缺失回落 `getVhost()` 并归一为数组），上述控制器
+  统一改用；伪静态的 show/edit/del 另在 `doc_root` 为空时直接中止。
+- `domain.ctl.php::info()` 对 `vhostinfo::getInfo()` 的返回值直接取 `$ret[0]`
+  与 `['value']`：查询失败返回 `false` 或空数组时 PHP 8 告警；`add()` 在域名被
+  占用时对 `getVhost()` 的 `false` 取 `status`，数据库异常时把「查询失败」误判成
+  「未被暂停」并提示已被他人绑定。现分别判空并给出明确提示。
+- `index.ctl.php::refreshDbUsed()` 直接读会话 `status` / `db_quota`：会话缺失时
+  `null != 3` 成立，有数据库额度的站点会被误判为「无需刷新」；现改用
+  `ep_vhost_user()` 并显式 `intval`。顺手清理 `ftp()` 中未使用的 `$user` 赋值与
+  `ftpForm()` 的 `$user = $user = ...` 重复赋值。
 - `Flow::getListflow()` 的 `$result` 只在 `$this->pdo` 为对象时赋值：流量库损坏
   被降级为 `pdo=false` 后，随后的 `if ($result)` 在 PHP 8 报未定义变量；现初始化为
   `false`。

@@ -866,7 +866,7 @@ if grep -Fq "\$quota = \$_SESSION['quota'][\$vhost];" "$ROOT/data/kangle/nodewww
 else
   ok "用户首页 quota 读取有兜底"
 fi
-grep -Fq "isset(\$_SESSION['user'][\$vhost])" "$ROOT/data/kangle/nodewww/webftp/vhost/control/index.ctl.php" \
+grep -Fq "ep_vhost_user(\$vhost)" "$ROOT/data/kangle/nodewww/webftp/vhost/control/index.ctl.php" \
   && ok "用户布局对会话缺失有回落" || bad "用户布局会话缺失会告警"
 
 # ── 模板元素 ID 唯一性 ──────────────────────────────────
@@ -3541,7 +3541,7 @@ grep -Fq '$sp = array();' "$WEBROOT/vhost/control/speed.ctl.php" \
 grep -Fq 'if (is_array($user) && $user)' "$WEBROOT/vhost/control/index.ctl.php" \
   && ok "站点首页对缺失站点行判空" \
   || bad "站点首页仍对 false 写 node"
-grep -Fq "isset(\$_SESSION['user'][\$vhost])" "$WEBROOT/vhost/control/index.ctl.php" \
+grep -Fq "ep_vhost_user(\$vhost)" "$WEBROOT/vhost/control/index.ctl.php" \
   && ok "module 动作会话读取判空" \
   || bad "module 动作仍直接读取会话"
 grep -Fq "is_array(\$vhostinfo) && isset(\$vhostinfo['value'])" "$WEBROOT/vhost/control/index.ctl.php" \
@@ -3608,14 +3608,14 @@ grep -Fq '$result = false;' "$WEBROOT/framework/lib/flow.lib.php" \
   || bad "流量库不可用时读取未定义 result"
 
 # 站点域名/模板变量页：会话缺少 user 行时回落数据库并判空。
-grep -Fq "isset(\$_SESSION['user'][\$vhost])" "$WEBROOT/vhost/control/domain.ctl.php" \
+grep -Fq "ep_vhost_user(\$vhost)" "$WEBROOT/vhost/control/domain.ctl.php" \
   && grep -Fq "!empty(\$user['cdn'])" "$WEBROOT/vhost/control/domain.ctl.php" \
   && ok "域名页会话与 CDN 标记判空" \
   || bad "域名页仍直接读取会话 user 行"
 grep -Fq "isset(\$user['port']) && strpos(\$user['port'], 's')" "$WEBROOT/vhost/control/domain.ctl.php" \
   && ok "域名页 SSL 判断先判端口" \
   || bad "域名页仍对缺失 port 调用 strpos"
-grep -Fq "isset(\$_SESSION['user'][\$vhost])" "$WEBROOT/vhost/control/tplenv.ctl.php" \
+grep -Fq "ep_vhost_user(\$vhost)" "$WEBROOT/vhost/control/tplenv.ctl.php" \
   && grep -Fq "isset(\$user['templete'])" "$WEBROOT/vhost/control/tplenv.ctl.php" \
   && ok "模板变量页会话读取判空" \
   || bad "模板变量页仍直接读取会话 user 行"
@@ -3624,6 +3624,34 @@ grep -Fq "isset(\$_SESSION['user'][\$vhost])" "$WEBROOT/vhost/control/tplenv.ctl
 grep -Fq '$mime = array();' "$WEBROOT/vhost/control/mime.ctl.php" \
   && ok "MIME 规则列表已初始化" \
   || bad "无 MIME 规则时 mime 未初始化"
+
+# 站点 user 行统一读取：会话缺失时回落数据库，杜绝 doc_root 退化为空串。
+grep -Fq 'function ep_vhost_user(' "$WEBROOT/framework/runtime.php" \
+  && ok "提供站点用户行统一读取函数" \
+  || bad "缺少 ep_vhost_user"
+for f in rewrites index domain tplenv ssl; do
+  if grep -Fq "= \$_SESSION['user'][\$vhost];" "$WEBROOT/vhost/control/$f.ctl.php"; then
+    bad "$f.ctl.php 仍直接读取会话 user 行"
+  else
+    ok "$(basename "$f.ctl.php") 会话 user 行已收口"
+  fi
+done
+# 伪静态编辑：doc_root 为空时必须中止，不能把 .htaccess 写到站点目录之外。
+grep -Fq "\$doc_root === ''" "$WEBROOT/vhost/control/rewrites.ctl.php" \
+  && grep -Fq "\$doc_root . '/.htaccess'" "$WEBROOT/vhost/control/rewrites.ctl.php" \
+  && ok "伪静态路径基于已校验的 doc_root" \
+  || bad "伪静态仍可能写到站点目录外"
+# 域名信息/绑定：DAO 失败返回 false 时不得直接取下标。
+grep -Fq "is_array(\$ret) && !empty(\$ret[0])" "$WEBROOT/vhost/control/domain.ctl.php" \
+  && ok "域名信息查询结果判空" \
+  || bad "域名信息仍对 false 取 [0]"
+grep -Fq "!is_array(\$vhostinfo) || !isset(\$vhostinfo['status'])" "$WEBROOT/vhost/control/domain.ctl.php" \
+  && ok "域名占用判断先校验站点行" \
+  || bad "域名占用判断仍对 false 取 status"
+# 数据库容量刷新：会话缺失时不能把有额度的站点判成「无需刷新」。
+grep -Fq '$db_quota = isset($user['"'"'db_quota'"'"'])' "$WEBROOT/vhost/control/index.ctl.php" \
+  && ok "容量刷新读取站点额度判空" \
+  || bad "容量刷新仍直接取会话 db_quota"
 
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"

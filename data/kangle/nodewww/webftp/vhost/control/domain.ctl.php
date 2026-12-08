@@ -15,15 +15,8 @@ class DomainControl extends Control
 	public function show()
 	{
 		$vhost = getRole('vhost');
-		/* 用户可能直接打开域名页（未先经过首页），会话里还没有 user 行；
-		 * 与 index.ctl.php::top() 同款：缺失时回落到数据库并归一为数组。 */
-		$user = (isset($_SESSION['user'][$vhost]) && is_array($_SESSION['user'][$vhost]))
-			? $_SESSION['user'][$vhost] : daocall('vhost', 'getVhost', array($vhost));
-
-		if (!is_array($user)) {
-			$user = array();
-		}
-
+		/* 用户可能直接打开域名页（未先经过首页），缺失会话时回落数据库。 */
+		$user = ep_vhost_user($vhost);
 		$cname_host = daocall('setting', 'get', array('cname_host'));
 
 		if ($cname_host) {
@@ -121,13 +114,7 @@ class DomainControl extends Control
 		$vhost = getRole('vhost');
 		$this->_tpl->assign('action', 'add');
 		/* 同 show()：会话缺少 user 行时回落数据库，避免未定义下标。 */
-		$user = (isset($_SESSION['user'][$vhost]) && is_array($_SESSION['user'][$vhost]))
-			? $_SESSION['user'][$vhost] : daocall('vhost', 'getVhost', array($vhost));
-
-		if (!is_array($user)) {
-			$user = array();
-		}
-
+		$user = ep_vhost_user($vhost);
 		$this->_tpl->assign('subdir_flag', isset($user['subdir_flag']) ? $user['subdir_flag'] : 0);
 		$this->_tpl->assign('default_subdir', isset($user['subdir']) ? $user['subdir'] : '');
 		return $this->_tpl->fetch('domain/add.html');
@@ -161,14 +148,15 @@ class DomainControl extends Control
 	public function info()
 	{
 		$vhost = getRole('vhost');
-		$user = $_SESSION['user'][$vhost];
+		$user = ep_vhost_user($vhost);
 		// trim() 参数加 is_scalar 守卫：PHP 8 下 $_* 可能为数组，trim(array) 抛 TypeError，未定义或数组时降级为空串。
 		$domain = strtolower(ep_request_str('domain'));
 		$ret = daocall('vhostinfo', 'getInfo', array($vhost, 0, $domain));
-		if($ret[0]){
+		/* 查询失败返回 false / 无记录时为空数组，$ret[0] 在 PHP 8 会告警。 */
+		if (is_array($ret) && !empty($ret[0])) {
 			$result['code'] = 0;
-			$value = $ret[0]['value'];
-			if ($user['cdn']) {
+			$value = isset($ret[0]['value']) ? strval($ret[0]['value']) : '';
+			if (!empty($user['cdn'])) {
 				$result['cdn'] = 1;
 				$proto = 'http';
 				if(substr($value, 0, 9) == 'server://'){
@@ -225,6 +213,10 @@ class DomainControl extends Control
 			if ($ret) {
 				if (($ret['vhost'] != $vhost)) {
 					$vhostinfo = daocall('vhost', 'getVhost', array($ret['vhost']));
+					if(!is_array($vhostinfo) || !isset($vhostinfo['status'])) {
+						exit('该域名已被他人绑定，请联系管理员');
+					}
+
 					if($vhostinfo['status']==1){
 						//如果是已暂停的用户，可以强制取消绑定域名
 						if (!apicall('vhost', 'delInfo', array($ret['vhost'], $domain, 0, null))) {
@@ -247,6 +239,10 @@ class DomainControl extends Control
 				if ($ret) {
 					if (($ret['vhost'] != $vhost)) {
 						$vhostinfo = daocall('vhost', 'getVhost', array($ret['vhost']));
+						if(!is_array($vhostinfo) || !isset($vhostinfo['status'])) {
+							exit('该域名已被他人绑定，请联系管理员');
+						}
+
 						if($vhostinfo['status']==1){
 							if (!apicall('vhost', 'delInfo', array($ret['vhost'], $domain, 0, null))) {
 								exit('该域名已被他人绑定，请联系管理员(del)');
@@ -307,8 +303,8 @@ class DomainControl extends Control
 			}
 		}
 
-		$user = $_SESSION['user'][$vhost];
-		if ($user['cdn'] && strncasecmp($subdir, 'http://', 7) != 0 && strncasecmp($subdir, 'https://', 8) != 0 && strncasecmp($subdir, 'server://', 9) != 0) {
+		$user = ep_vhost_user($vhost);
+		if (!empty($user['cdn']) && strncasecmp($subdir, 'http://', 7) != 0 && strncasecmp($subdir, 'https://', 8) != 0 && strncasecmp($subdir, 'server://', 9) != 0) {
 			if(strpos($subdir,':')!==false){
 				$port = substr($subdir, strpos($subdir,':')+1);
 				$subdir = substr($subdir, 0, strpos($subdir,':'));
@@ -426,10 +422,11 @@ class DomainControl extends Control
 			exit('删除域名失败');
 		}
 
-		$user = $_SESSION['user'][$vhost];
-		if ($user['cdn']){
-			$file = $user['doc_root'] . '/' . $domain . '.crt';
-			$keyfile = $user['doc_root'] . '/' . $domain . '.key';
+		$user = ep_vhost_user($vhost);
+		if (!empty($user['cdn'])){
+			$doc_root = isset($user['doc_root']) ? strval($user['doc_root']) : '';
+			$file = $doc_root . '/' . $domain . '.crt';
+			$keyfile = $doc_root . '/' . $domain . '.key';
 			if(file_exists($file)){
 				unlink($file);
 			}

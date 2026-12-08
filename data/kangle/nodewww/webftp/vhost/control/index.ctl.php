@@ -40,8 +40,7 @@ class IndexControl extends Control
 		$vhost = getRole('vhost');
 		/* 直接打开该动作时会话里可能还没有 user 行（未经过首页初始化），
 		 * 未加 isset 会触发 PHP 8 未定义下标，并把 null 传给 modcall。 */
-		$user = (isset($_SESSION['user'][$vhost]) && is_array($_SESSION['user'][$vhost]))
-			? $_SESSION['user'][$vhost] : array();
+		$user = ep_vhost_user($vhost);
 		$module = isset($user['module']) ? $user['module'] : '';
 
 		if (!$module) {
@@ -123,8 +122,7 @@ class IndexControl extends Control
 		$this->assign('vhost', $vhost);
 		/* 用户可能直接打开子页面（未先经过首页），此时会话里还没有 user/quota，
 		 * 直接下标访问在 PHP 8 会告警；缺失时回落到数据库 / 空数组。 */
-		$user = isset($_SESSION['user'][$vhost]) && is_array($_SESSION['user'][$vhost])
-			? $_SESSION['user'][$vhost] : daocall('vhost', 'getVhost', array($vhost));
+		$user = ep_vhost_user($vhost);
 
 		if (!is_array($user)) {
 			$user = array();
@@ -266,7 +264,7 @@ class IndexControl extends Control
 	public function webftp()
 	{
 		$vhost = getRole('vhost');
-		$user = $_SESSION['user'][$vhost];
+		$user = ep_vhost_user($vhost);
 		$root = ep_normalize_docroot(isset($user['doc_root']) ? $user['doc_root'] : '');
 
 		if ($root === '') {
@@ -274,8 +272,8 @@ class IndexControl extends Control
 		}
 
 		$_SESSION['webftp_docroot'] = $root;
-		$_SESSION['webftp_user'] = $user['uid'];
-		$_SESSION['webftp_group'] = $user['gid'];
+		$_SESSION['webftp_user'] = isset($user['uid']) ? $user['uid'] : '';
+		$_SESSION['webftp_group'] = isset($user['gid']) ? $user['gid'] : '';
 		ob_clean();
 		header('Location: ?c=webftp&a=enter');
 	}
@@ -283,8 +281,8 @@ class IndexControl extends Control
 	public function dbadmin()
 	{
 		$vhost = getRole('vhost');
-		$user = $_SESSION['user'][$vhost];
-		$dbName = $user['db_name'];
+		$user = ep_vhost_user($vhost);
+		$dbName = isset($user['db_name']) ? $user['db_name'] : '';
 
 		$ssoConfig = '/vhs/kangle/nodewww/dbadmin_sso_config.php';
 		$ssoLib = '/vhs/kangle/nodewww/dbadmin_sso_lib.php';
@@ -392,7 +390,6 @@ class IndexControl extends Control
 	public function ftp()
 	{
 		$vhost = getRole('vhost');
-		$user = $_SESSION['user'][$vhost];
 		$ftp_subdir = ep_request_str('ftp_subdir', '', null, false);
 
 		// 按路径段精确拒绝 '..'：strstr 子串匹配会误伤 .../..x 等合法目录名，
@@ -412,7 +409,7 @@ class IndexControl extends Control
 	public function ftpForm()
 	{
 		$vhost = getRole('vhost');
-		$user = $user = daocall('vhost', 'getVhost', array($vhost));
+		$user = ep_vhost_user($vhost);
 		$this->_tpl->assign('user', $user);
 		return $this->_tpl->fetch('ftp.html');
 	}
@@ -421,8 +418,11 @@ class IndexControl extends Control
 	{
 		$this->require_post();
 		$vhost = getRole('vhost');
-		$user = $_SESSION['user'][$vhost];
-		if($user['status']!=3 || $user['db_quota']==0) exit('无需刷新');
+		$user = ep_vhost_user($vhost);
+		$status = isset($user['status']) ? intval($user['status']) : 0;
+		$db_quota = isset($user['db_quota']) ? intval($user['db_quota']) : 0;
+
+		if($status != 3 || $db_quota == 0) exit('无需刷新');
 
 		$db = apicall('nodes', 'makeDbProduct', array('localhost'));
 
@@ -433,7 +433,7 @@ class IndexControl extends Control
 		$db_used = $db->used($vhost, true);
 
 		if($db_used!==false){
-			if($db_used < $user['db_quota']){
+			if($db_used < $db_quota){
 				// changeStatus 失败时站点仍处于暂停状态，原实现仍提示「恢复成功」。
 				if (!apicall('vhost', 'changeStatus', array('localhost', $vhost, 0))) {
 					exit('数据库容量已恢复，但自动解封失败，请联系管理员');
