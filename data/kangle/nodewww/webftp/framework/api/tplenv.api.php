@@ -12,11 +12,20 @@ class TplenvAPI extends API
 
 	public function hasEnv($templete, $subtemplete)
 	{
-		if (0 < count($GLOBALS['tplenv'][$templete])) {
+		/* tplenv.cfg.php 缺失（本仓库未随包发布该配置）或模板名不在配置里时，
+		 * 下标取到 null；count(null) 在 PHP 8 抛 TypeError，站点面板首页
+		 * （vhost/control/index.ctl.php::top）会整页 500。这里先归一为空数组。 */
+		$env = (isset($GLOBALS['tplenv']) && is_array($GLOBALS['tplenv'])) ? $GLOBALS['tplenv'] : array();
+		$templete = is_scalar($templete) ? strval($templete) : '';
+		$subtemplete = is_scalar($subtemplete) ? strval($subtemplete) : '';
+
+		if (!empty($env[$templete]) && is_array($env[$templete])) {
 			return true;
 		}
 
-		if (0 < count($GLOBALS['tplenv'][$templete . ':' . $subtemplete])) {
+		$key = $templete . ':' . $subtemplete;
+
+		if (!empty($env[$key]) && is_array($env[$key])) {
 			return true;
 		}
 
@@ -25,8 +34,13 @@ class TplenvAPI extends API
 
 	public function getEnv($templete, $subtemplete)
 	{
-		$env = @array_merge((array) $GLOBALS['tplenv'][$templete], (array) $GLOBALS['tplenv'][$templete . ':' . $subtemplete]);
-		return $env;
+		$env = (isset($GLOBALS['tplenv']) && is_array($GLOBALS['tplenv'])) ? $GLOBALS['tplenv'] : array();
+		$templete = is_scalar($templete) ? strval($templete) : '';
+		$subtemplete = is_scalar($subtemplete) ? strval($subtemplete) : '';
+		$key = $templete . ':' . $subtemplete;
+		$base = isset($env[$templete]) && is_array($env[$templete]) ? $env[$templete] : array();
+		$sub = isset($env[$key]) && is_array($env[$key]) ? $env[$key] : array();
+		return array_merge($base, $sub);
 	}
 
 	public function setEnv($vhost, $templete, $subtemplete, $name, $value)
@@ -47,22 +61,35 @@ class TplenvAPI extends API
 
 	public function checkEnv($name, $value, $arr)
 	{
-		if (!is_array($arr[$name])) {
+		$name = is_scalar($name) ? strval($name) : '';
+
+		/* 调用方可能传入缺失的规则（settingrule 下标不存在）或格式不完整的
+		 * 配置：先逐层判空，避免 Undefined index 与 count(null) TypeError。 */
+		if (!is_array($arr) || !isset($arr[$name]) || !is_array($arr[$name])) {
 			return ENV_CHECK_NOT_FOUND;
 		}
 
-		switch ($arr[$name]['value'][0]) {
+		$rule = $arr[$name];
+
+		if (!isset($rule['value'][0])) {
+			return ENV_CHECK_NOT_FOUND;
+		}
+
+		switch ($rule['value'][0]) {
 		case 'TEXT':
-			if (preg_match($arr[$name]['value'][1], $value)) {
+			if (isset($rule['value'][1]) && is_string($rule['value'][1])
+				&& @preg_match($rule['value'][1], $value)) {
 				return ENV_CHECK_SUCCESS;
 			}
 
 			return ENV_CHECK_FAILED;
 		case 'RADIO':
+			$options = isset($rule['value'][1]) && is_array($rule['value'][1]) ? $rule['value'][1] : array();
 			$n = 0;
+			$count = count($options);
 
-			while ($n < count($arr[$name]['value'][1])) {
-				if ($value == $arr[$name]['value'][1][$n][1]) {
+			while ($n < $count) {
+				if (isset($options[$n][1]) && $value == $options[$n][1]) {
 					return ENV_CHECK_SUCCESS;
 				}
 

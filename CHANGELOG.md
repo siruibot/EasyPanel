@@ -26,6 +26,9 @@
   产品检查结果变量初始化、站点详情产品名判空、SMTP 失败原因在关闭连接前读取、
   流量库打开失败降级、认证用户查询失败不覆盖 htpasswd、cron 查询失败不删除磁盘
   任务文件、系统信息 uptime 初始化。
+- 新增 7 条静态断言：模板环境检查在 `$GLOBALS['tplenv']` 缺失时不得 `count(null)`、
+  规则逐层判空、辅节点更新按 DAO 关联数组契约取单条旧记录、计划任务失败原因读取前
+  判空、管理首页数据库巡检结果判空、DNS 库创建失败可降级。
 
 ### Security
 - 通知通道（Webhook / SMTP）不再关闭 TLS 证书校验：推送正文含告警详情、Webhook
@@ -111,6 +114,23 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- `TplenvAPI::hasEnv()` / `getEnv()` 直接读取 `$GLOBALS['tplenv'][$templete]`：
+  `tplenv.cfg.php` 未随本仓库发布，全局数组通常不存在，`count(null)` 在 PHP 8
+  抛 `TypeError`，站点面板首页（`vhost/control/index.ctl.php::top`）整页 500。
+  现配置缺失时归一为空数组，模板名非标量也安全降级。`checkEnv()` 同步逐层判空，
+  缺失规则返回 `ENV_CHECK_NOT_FOUND`，规则 `value` 结构不完整时按校验失败处理，
+  不再出现未定义下标与 `count(null)`。
+- `SlaveAPI::slaveUpdate()` 调用 `slavesGet()` 时传了两个位置参数，但该方法只接受
+  `array('server'=>..., 'slave'=>...)` 关联数组：条件被忽略后返回全部辅节点列表，
+  随后 `$slave['ns']` 读不到，比较恒为不等，每次保存都会多做一次 named 重建并产生
+  PHP 8 未定义下标告警。现按 DAO 契约取单条旧记录并判空。
+- `admin/control/func.ctl.php::resetCrontab()` 先 `unset($GLOBALS['cmd_run_error'])`，
+  失败分支又直接读取该全局，PHP 8 报未定义下标且错误详情丢失；现读取前判空。
+- `admin/control/index.ctl.php::main()` 对 `daocall('vhost','isok')` 的返回值直接取
+  `['integrity_check']`：巡检查询失败返回 `false` 时产生 PHP 8 告警；现先判数组与键。
+- `UtilsAPI::createDnsDb()` 在 `safe_dir` 不可写或 sqlite 扩展缺失时 `new PDO()`
+  抛 `PDOException`，而该函数在登录/初始化流程中调用，会打断整个请求；现捕获异常、
+  记录失败原因并返回 `false`。
 - `http3.api.php` 与 `webwaf.api.php` 的探测缓存键常量被写成了含 U+2026 省略号的
   残缺串（`http3_sup…ache` / `safeli…ache`），与文件头注释及运维清缓存使用的
   真实键名不一致：缓存读写的虽然是同一个错误键，但按文档键名清理/排查永远命中

@@ -3484,6 +3484,41 @@ grep -Fq "\$res = array('uptime' => '');" "$WEBROOT/framework/lib/sysinfo.lib.ph
   && ok "系统信息 uptime 已初始化" \
   || bad "短运行时间机器的 uptime 仍读写未定义变量"
 
+# tplenv.cfg.php 未随仓库发布，$GLOBALS['tplenv'] 常为未定义；站点首页
+# hasEnv() 若直接 count() 会在 PHP 8 抛 TypeError 整页 500。
+if grep -Fq "count(\$GLOBALS['tplenv'][\$templete])" "$WEBROOT/framework/api/tplenv.api.php"; then
+  bad "模板环境检查仍对缺失配置 count()"
+else
+  ok "模板环境检查不再 count(null)"
+fi
+grep -Fq "isset(\$GLOBALS['tplenv']) && is_array(\$GLOBALS['tplenv'])" "$WEBROOT/framework/api/tplenv.api.php" \
+  && ok "模板环境配置缺失安全降级" \
+  || bad "模板环境配置缺失未归一为空数组"
+grep -Fq "!is_array(\$arr) || !isset(\$arr[\$name])" "$WEBROOT/framework/api/tplenv.api.php" \
+  && ok "模板环境规则逐层判空" \
+  || bad "checkEnv 仍可能读取缺失规则"
+
+# slavesGet() 只认关联数组；传位置参数会返回全部行，$slave['ns'] 读不到。
+grep -Fq "array('server' => \$server, 'slave' => \$oldslave)" "$WEBROOT/framework/api/slave.api.php" \
+  && grep -Fq "isset(\$slave['ns'])" "$WEBROOT/framework/api/slave.api.php" \
+  && ok "辅节点更新按 DAO 契约取旧记录" \
+  || bad "辅节点更新仍传错参数并把列表当单行"
+
+# resetCrontab 刚 unset 的全局在失败分支被直接读取。
+grep -Fq "isset(\$GLOBALS['cmd_run_error'])" "$WEBROOT/admin/control/func.ctl.php" \
+  && ok "计划任务失败原因读取前判空" \
+  || bad "resetCrontab 仍读取已 unset 的全局"
+
+# 数据库巡检失败返回 false，直接取下标会告警。
+grep -Fq "isset(\$dbisok['integrity_check'])" "$WEBROOT/admin/control/index.ctl.php" \
+  && ok "管理首页数据库巡检结果判空" \
+  || bad "管理首页仍对 false 取 integrity_check"
+
+# 登录流程创建 DNS 库，目录不可写时 new PDO 抛异常不能打断整个请求。
+grep -Fq '创建 DNS 数据库失败' "$WEBROOT/framework/api/utils.api.php" \
+  && ok "DNS 库创建失败可降级" \
+  || bad "DNS 库创建异常仍会 fatal"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

@@ -32,12 +32,15 @@ class FuncControl extends control
 
 		if (@!apicall('cron', 'install_system_cron', array())) {
 			$json['code'] = 400;
+			// 上面刚 unset 了该全局，失败时直接读取在 PHP 8 会报未定义下标，
+			// 错误详情反而被吞掉；先取安全默认值。
+			$err = isset($GLOBALS['cmd_run_error']) ? $GLOBALS['cmd_run_error'] : '';
 
 			if (is_win()) {
-				$json['msg'] = $GLOBALS['cmd_run_error'] . '请到控制面板的计划任务中删除名称为ep_sync_flow的计划任务,再执行本次操作';
+				$json['msg'] = $err . '请到控制面板的计划任务中删除名称为ep_sync_flow的计划任务,再执行本次操作';
 			}
 			else {
-				$json['msg'] = $GLOBALS['cmd_run_error'] . '请删除/etc/cron.d/ep_sync_flow的计划任务,再执行本次操作';
+				$json['msg'] = $err . '请删除/etc/cron.d/ep_sync_flow的计划任务,再执行本次操作';
 			}
 		}
 

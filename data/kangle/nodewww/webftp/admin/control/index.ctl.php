@@ -110,7 +110,8 @@ class IndexControl extends Control
 		}
 
 		$dbisok = daocall('vhost', 'isok', null);
-		$this->assign('dbisok', $dbisok['integrity_check']);
+		// 数据库巡检失败返回 false，直接取 ['integrity_check'] 在 PHP 8 告警。
+		$this->assign('dbisok', (is_array($dbisok) && isset($dbisok['integrity_check'])) ? $dbisok['integrity_check'] : '');
 		$info = apicall('nodes', 'getKangleInfo', array('localhost'));
 
 		// Kangle 控制台暂时不可达时 apicall 会返回 false；模板直接调用
