@@ -7,6 +7,11 @@
 ## [Unreleased]
 
 ### Tests
+- 新增 2 条静态断言：管理员端与站点端验证码位数必须先 `intval` 并夹取
+  1-20（原值来自文本框，非数字直接参与 `* 25` 在 PHP 8 抛 TypeError，
+  0/负数让 `imageCreate()` 抛 ValueError，超大值耗尽内存）；两端都必须有
+  `function_exists('imageCreate')` 守卫（GD 未安装时不得调用未定义函数）。
+
 - 新增 8 条静态断言：`Control::$__out/$_tpl` 必须为实例属性（不得 `static`）；
   `Container::getObj()` 不得按引用返回；`EP_KEY_FILE` 必须在 `config.php` 之后
   定义；`getTitle()` / `getListDir()` 不得再读未初始化键 / 从 `false` 追加；
@@ -239,6 +244,12 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- **验证码位数配置非法导致登录页 500**：安全设置页的「图片字数」是自由文本，
+  保存时未校验，`initImg()` 直接拿它参与 `$number * 25`。填入 `abc` 时
+  PHP 8 抛 `TypeError: Unsupported operand types: string * int`；填 `0` 或
+  负数时 `imageCreate()`/`imageCreateTrueColor()` 抛 `ValueError`；填入极大值
+  则按 25px/字申请内存。管理员端与站点端现统一 `intval` 并夹到 1-20，
+  同时补 `function_exists('imageCreate')` 守卫，GD 未安装时不再 500。
 - **控制器基类每次实例化都触发弃用/通知**：`Control` 把 `$__out`、`$_tpl`
   声明为 `static`，却在构造函数里用 `$this->` 赋值。PHP 8.2+ 会产生
   「Accessing static property as non static」并额外创建动态属性（弃用），

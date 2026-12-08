@@ -68,11 +68,22 @@ class SessionControl extends Control
 	{
 		$img_height = 40;
 		$setting = daocall('setting', 'getAll', array());
-		$number = !empty($setting['vhost_login_img_sum']) ? $setting['vhost_login_img_sum'] : 6;
+		/* 与管理员端同样收敛：非数字字符串参与 `* 25` 在 PHP 8 抛 TypeError，
+		 * 0/负数会让 imageCreate() 抛 ValueError，过大则耗尽内存。 */
+		$number = !empty($setting['vhost_login_img_sum']) ? intval($setting['vhost_login_img_sum']) : 6;
+
+		if ($number < 1 || $number > 20) {
+			$number = 6;
+		}
+
 		$img_width = $number * 25;
 		$display_str = '123456789abcdefghijkmnpqrstuvwxyz';
 
 		if (ep_request_str('action') === 'init') {
+			if (!function_exists('imageCreate')) {
+				exit();
+			}
+
 			$i = 0;
 			$str = '';
 

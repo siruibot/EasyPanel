@@ -99,11 +99,24 @@ class SessionControl extends Control
 	{
 		$img_height = 40;
 		$setting = daocall('setting', 'getAll', array());
-		$number = !empty($setting['admin_login_img_sum']) ? $setting['admin_login_img_sum'] : 6;
+		/* 该值来自安全设置页的文本框，未做数字校验。直接参与 `* 25` 时，
+		 * 非数字字符串在 PHP 8 抛 TypeError（500），0/负数会让 imageCreate()
+		 * 抛 ValueError。统一转 int 并夹到 1-20（宽度 25-500px）。
+		 * GD 未安装时 imageCreate() 是未定义函数，同样会 500，先明确退出。 */
+		$number = !empty($setting['admin_login_img_sum']) ? intval($setting['admin_login_img_sum']) : 6;
+
+		if ($number < 1 || $number > 20) {
+			$number = 6;
+		}
+
 		$img_width = $number * 25;
 		$display_str = '123456789abcdefghijkmnpqrstuvwxyz';
 
 		if (ep_request_str('action') === 'init') {
+			if (!function_exists('imageCreate')) {
+				exit();
+			}
+
 			$i = 0;
 			$str = '';
 

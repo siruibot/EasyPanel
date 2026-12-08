@@ -4205,6 +4205,21 @@ grep -Fq "assign('list', array())" "$WEBROOT/admin/control/security.ctl.php" \
   && ok "设置/登录/迁移/错误页模板变量已兜底" \
   || bad "仍有页面模板变量未兜底"
 
+# 验证码位数来自安全设置页的自由文本输入。原实现直接 `$number * 25`：
+# 非数字字符串在 PHP 8 抛 TypeError（登录页验证码 500），0/负数会让
+# imageCreate() 抛 ValueError，超大值则耗尽内存。两端都必须 intval 并夹取范围，
+# 且 GD 缺失时不得调用未定义函数。
+grep -Fq "intval(\$setting['admin_login_img_sum'])" "$WEBROOT/admin/control/session.ctl.php" \
+  && grep -Fq "intval(\$setting['vhost_login_img_sum'])" "$WEBROOT/vhost/control/session.ctl.php" \
+  && ! grep -Fq "? \$setting['admin_login_img_sum'] : 6" "$WEBROOT/admin/control/session.ctl.php" \
+  && ! grep -Fq "? \$setting['vhost_login_img_sum'] : 6" "$WEBROOT/vhost/control/session.ctl.php" \
+  && ok "验证码位数先 intval 并夹取范围（非法配置不再 500）" \
+  || bad "验证码位数仍直接参与算术"
+[ "$(grep -c "function_exists('imageCreate')" "$WEBROOT/admin/control/session.ctl.php")" -ge 1 ] \
+  && [ "$(grep -c "function_exists('imageCreate')" "$WEBROOT/vhost/control/session.ctl.php")" -ge 1 ] \
+  && ok "验证码端点对 GD 缺失有守卫" \
+  || bad "验证码端点仍可能在无 GD 时调用 imageCreate()"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1
