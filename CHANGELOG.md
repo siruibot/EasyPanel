@@ -7,6 +7,11 @@
 ## [Unreleased]
 
 ### Tests
+- 新增 3 条静态断言：PHP 8.5 弃用的预定义局部变量 `$http_response_header` 不得
+  再出现在 `whm.lib.php` / `healthprobe.api.php` / `notify.api.php`（改为
+  `fopen` + `stream_get_meta_data()['wrapper_data']` 读取状态行）；`ProcessApi::daemon`
+  的 typed 参数必须写成显式可空 `?array $args = null`（PHP 8.4 弃用隐式可空）；
+  `CdnAPI::sync_vhost_domain` 不得把可选参数声明在必选参数之前（PHP 8 弃用）。
 - 新增 3 条静态断言：`NodesAPI` 的 `makeWhm` / `makeDbProduct` / `isWindows` /
   `getInfo` 在节点配置缺失时必须返回 `false`（不得 `return trigger_error(...)`，
   其返回值为 `true`，会绕过全项目 30+ 处 `if (!$whm)` 守卫）；`checkNodes()`
@@ -183,6 +188,18 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- PHP 8.5 弃用预定义局部变量 `$http_response_header`（每次加载含该变量的文件
+  即触发 `Deprecated`）。`framework/lib/whm.lib.php::callWhm()`、
+  `framework/api/healthprobe.api.php` 的 HTTP 探测退路、
+  `framework/api/notify.api.php::httpRequest()` 的 `allow_url_fopen` 退路改为
+  `fopen` + `stream_get_meta_data($fp)['wrapper_data']` 读取状态行，行为不变
+  （连接失败/正文读取与原先一致，重定向取最终状态行）。
+- `framework/api/process.api.php::ProcessApi::daemon()` 使用
+  `array $args = null`，PHP 8.4 起「隐式可空参数」被弃用，类加载即触发
+  `Deprecated`。改为显式 `?array $args = null`，允许的取值与默认行为不变。
+- `framework/api/cdn.api.php::CdnAPI::sync_vhost_domain($domain = array(), $mode)`
+  把可选参数声明在必选参数之前，PHP 8.0 起弃用并隐式视为必选（默认值无效）。
+  去掉无意义的默认值，与运行时实际行为一致。
 - `framework/api/nodes.api.php` 的 `makeWhm()` / `makeDbProduct()` / `isWindows()` /
   `getInfo()` 在节点配置缺失（`node.cfg.php` 未生成或节点键不存在）时用
   `return trigger_error(...)` 报错，而 PHP 的 `trigger_error()` 返回 `bool true`。

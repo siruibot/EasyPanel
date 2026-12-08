@@ -614,15 +614,24 @@ class HealthprobeApi extends API
 					'verify_peer_name' => false,
 				),
 			));
-			$body = @file_get_contents($url, false, $ctx);
+			$fp = @fopen($url, 'rb', false, $ctx);
 
-			if ($body === false) {
+			if ($fp === false) {
+				$body = false;
 				$err = 'request failed';
 			}
 			else {
-				foreach (isset($http_response_header) ? $http_response_header : array() as $h) {
-					if (preg_match('#^HTTP/\S+\s+(\d{3})#', $h, $m)) {
-						$code = intval($m[1]);
+				$meta = stream_get_meta_data($fp);
+				$body = stream_get_contents($fp);
+				fclose($fp);
+
+				// 响应头从 stream 元数据读取：PHP 8.5 已弃用预定义局部变量
+				// $http_response_header，继续使用每次加载本文件都会产生 Deprecated。
+				if (isset($meta['wrapper_data']) && is_array($meta['wrapper_data'])) {
+					foreach ($meta['wrapper_data'] as $h) {
+						if (is_string($h) && preg_match('#^HTTP/\S+\s+(\d{3})#', $h, $m)) {
+							$code = intval($m[1]);
+						}
 					}
 				}
 			}

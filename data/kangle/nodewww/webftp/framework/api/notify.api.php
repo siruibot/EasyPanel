@@ -1328,12 +1328,23 @@ class NotifyApi extends API
 			$opts['http']['content'] = $body;
 		}
 
-		$resp = @file_get_contents($url, false, stream_context_create($opts));
+		$fp = @fopen($url, 'rb', false, stream_context_create($opts));
+		$resp = false;
 		$code = 0;
 
-		if (isset($http_response_header) && is_array($http_response_header) && isset($http_response_header[0])) {
-			if (preg_match('/\s(\d{3})\s/', $http_response_header[0], $m)) {
-				$code = intval($m[1]);
+		if ($fp !== false) {
+			$meta = stream_get_meta_data($fp);
+			$resp = stream_get_contents($fp);
+			fclose($fp);
+
+			// 响应头从 stream 元数据读取：PHP 8.5 已弃用预定义局部变量
+			// $http_response_header，继续使用每次加载本文件都会产生 Deprecated。
+			if (isset($meta['wrapper_data']) && is_array($meta['wrapper_data'])) {
+				foreach ($meta['wrapper_data'] as $h) {
+					if (is_string($h) && preg_match('/\s(\d{3})\s/', $h, $m)) {
+						$code = intval($m[1]);
+					}
+				}
 			}
 		}
 

@@ -749,7 +749,7 @@ class CdnAPI extends API
 	 * @param array $domain name type value
 	 * @param string $mode add or del
 	 */
-	public function sync_vhost_domain($domain = array(), $mode)
+	public function sync_vhost_domain($domain, $mode)
 	{
 		$nodes = daocall('manynode', 'get');
 

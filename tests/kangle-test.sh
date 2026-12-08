@@ -3954,6 +3954,28 @@ grep -Fq "isset(\$GLOBALS['node_cfg']) && is_array(\$GLOBALS['node_cfg']) ? \$GL
 grep -A12 "private function shellResult" "$WEBROOT/framework/api/restore.api.php" | grep -Fq "!is_object(\$result)" \
   && ok "恢复 shellResult 校验对象（避免 null->getCode 致命）" \
   || bad "恢复 shellResult 仍可能对 null 调 getCode()"
+# PHP 8.5 弃用预定义局部变量 $http_response_header（每次加载文件即触发 Deprecated）。
+# 统一改用 fopen + stream_get_meta_data()['wrapper_data'] 读取状态行。
+if grep -Fq 'isset($http_response_header' "$WEBROOT/framework/lib/whm.lib.php" \
+  "$WEBROOT/framework/api/healthprobe.api.php" "$WEBROOT/framework/api/notify.api.php"; then
+  bad "仍使用 PHP 8.5 弃用的 \$http_response_header"
+else
+  grep -Fq 'stream_get_meta_data' "$WEBROOT/framework/lib/whm.lib.php" \
+    && grep -Fq 'stream_get_meta_data' "$WEBROOT/framework/api/healthprobe.api.php" \
+    && grep -Fq 'stream_get_meta_data' "$WEBROOT/framework/api/notify.api.php" \
+    && ok "响应头改从 stream 元数据读取（PHP 8.5 兼容）" \
+    || bad "未改用 stream_get_meta_data 读取响应头"
+fi
+# PHP 8.4 起弃用「隐式可空参数」：typed 参数默认 null 必须写成 ?array。
+# ProcessApi::daemon(array \$args = null) 每次加载 process.api.php 都会触发 Deprecated。
+grep -Fq 'daemon($shell_call, ?array $args = null' "$WEBROOT/framework/api/process.api.php" \
+  && ok "ProcessApi::daemon 显式可空参数（PHP 8.4+ 兼容）" \
+  || bad "ProcessApi::daemon 仍使用隐式可空 array \$args = null"
+# PHP 8.0 起「可选参数声明在必选参数之前」被弃用且被隐式当作必选：
+# CdnAPI::sync_vhost_domain(\$domain = array(), \$mode) 去掉无意义的默认值即可。
+grep -Fq 'public function sync_vhost_domain($domain, $mode)' "$WEBROOT/framework/api/cdn.api.php" \
+  && ok "CdnAPI::sync_vhost_domain 无可选前置参数（PHP 8 兼容）" \
+  || bad "CdnAPI::sync_vhost_domain 仍存在可选参数在必选参数之前"
 
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"

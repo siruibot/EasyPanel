@@ -235,7 +235,22 @@ class WhmClient
 			$url .= '&' . $call->buildPostData();
 		}
 
-		$msg = @file_get_contents($url, false, stream_context_create($opts));
+		$msg = false;
+		$status_line = '';
+		$fp = @fopen($url, 'rb', false, stream_context_create($opts));
+
+		if ($fp !== false) {
+			$meta = stream_get_meta_data($fp);
+			$msg = stream_get_contents($fp);
+			fclose($fp);
+
+			// 响应头从 stream 元数据读取：PHP 8.5 已弃用预定义局部变量
+			// $http_response_header，继续使用每次加载本文件都会产生 Deprecated。
+			if (isset($meta['wrapper_data']) && is_array($meta['wrapper_data'])
+				&& isset($meta['wrapper_data'][0]) && is_string($meta['wrapper_data'][0])) {
+				$status_line = trim($meta['wrapper_data'][0]);
+			}
+		}
 
 		if ($msg === FALSE) {
 			$this->err_msg = 'cann\'t connect to host' . $url . "\n";
@@ -244,15 +259,12 @@ class WhmClient
 		}
 
 		// 识别 HTTP 401/403 等认证错误，便于上层给出准确提示
-		if (isset($http_response_header) && is_array($http_response_header)) {
-			$status_line = trim($http_response_header[0]);
-			if (preg_match('/^HTTP\/\d\.\d\s+(\d{3})/', $status_line, $m)) {
-				$http_code = intval($m[1]);
-				if ($http_code == 401 || $http_code == 403) {
-					$this->err_msg = 'WHM authentication failed (' . $http_code . ')';
-					setLastError($this->err_msg);
-					return false;
-				}
+		if ($status_line !== '' && preg_match('/^HTTP\/\d\.\d\s+(\d{3})/', $status_line, $m)) {
+			$http_code = intval($m[1]);
+			if ($http_code == 401 || $http_code == 403) {
+				$this->err_msg = 'WHM authentication failed (' . $http_code . ')';
+				setLastError($this->err_msg);
+				return false;
 			}
 		}
 
