@@ -4362,6 +4362,13 @@ else
   ok "已移除 curl_close() 直接调用（PHP 8.5 兼容）"
 fi
 
+# fsockopen('::1', ...) 会走 getaddrinfo 失败、'http://::1:80/' 也不是合法 URL；
+# 健康探测的 tcp/http 必须把 IPv6 字面量包成 [addr]。
+grep -Fq 'private function bracketedHost' "$WEBROOT/framework/api/healthprobe.api.php" \
+  && grep -Fq 'fsockopen($this->bracketedHost($host)' "$WEBROOT/framework/api/healthprobe.api.php" \
+  && grep -Fq "bracketedHost(\$host) . ':' . \$port" "$WEBROOT/framework/api/healthprobe.api.php" \
+  && ok "健康探测 tcp/http 支持 IPv6 字面量" \
+  || bad "IPv6 节点探测恒失败（fsockopen/URL 未加方括号）"
 # 控制器基类把 $__out / $_tpl 声明为 static，却始终以 $this-> 赋值：
 # PHP 8.2+ 每次实例化都会报「Accessing static property as non static」并创建动态属性。
 grep -Fq 'public $_tpl;' "$WEBROOT/framework/control.php" \

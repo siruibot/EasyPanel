@@ -22,6 +22,9 @@
   惰性 `ALTER TABLE` 自愈，避免未执行 `upgrade.sql` 的环境因缺列整页 500。
 
 ### Tests
+- 新增 1 条静态断言：健康探测 tcp/http 必须经 `bracketedHost()` 为 IPv6
+  字面量补方括号，避免节点探测恒判失败。
+
 - 新增 1 条静态断言：CDN 解析检查必须通过 `resolveHostIps()` 同时解析
   A/AAAA，并用 `inet_pton()` 归一比较 IPv6 地址。
 
@@ -491,6 +494,12 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- **IPv6 节点健康探测恒为 down**：`probeTcp()` 直接把 IPv6 字面量交给
+  `fsockopen()`，PHP 会按 `host:port` 解析失败（`getaddrinfo ... Name or
+  service not known`，errno=0）；`probeHttp()` 在未填 URL 时拼出的
+  `http://::1:80/` 也不是合法地址。现统一经 `bracketedHost()` 把 IPv6
+  包成 `[addr]` 后再连接/拼 URL，IPv4 与域名不受影响。
+
 - **CDN 解析检查漏掉 IPv6 节点与 AAAA 记录**：`checkResolution()` 只把
   `FILTER_FLAG_IPV4` 的节点地址计入目标集合，IPv6 字面量随后交给
   `gethostbynamel()`（对 IPv6 恒返回 false），纯 IPv6 节点会被误报为

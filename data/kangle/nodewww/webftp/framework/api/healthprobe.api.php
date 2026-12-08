@@ -538,7 +538,7 @@ class HealthprobeApi extends API
 		$err_no = 0;
 		$err_str = '';
 		$start = microtime(true);
-		$fp = @fsockopen($host, $port, $err_no, $err_str, $timeout);
+		$fp = @fsockopen($this->bracketedHost($host), $port, $err_no, $err_str, $timeout);
 		$ms = intval((microtime(true) - $start) * 1000);
 
 		if (!$fp) {
@@ -562,7 +562,7 @@ class HealthprobeApi extends API
 			}
 
 			$scheme = ($port === 443) ? 'https' : 'http';
-			$url = $scheme . '://' . $host . ':' . $port . '/';
+			$url = $scheme . '://' . $this->bracketedHost($host) . ':' . $port . '/';
 		}
 
 		if (!preg_match('#^https?://#i', $url)) {
@@ -829,6 +829,29 @@ class HealthprobeApi extends API
 	private function targetHost($t)
 	{
 		return isset($t['host']) ? trim(strval($t['host'])) : '';
+	}
+
+	/**
+	 * IPv6 字面量在 fsockopen / URL 中必须加方括号：`fsockopen('::1', ...)`
+	 * 会走 getaddrinfo 失败（errno=0, "Name or service not known"），
+	 * `http://::1:80/` 也不是合法 URL。IPv4 / 域名原样返回。
+	 *
+	 * @param mixed $host
+	 * @return string
+	 */
+	private function bracketedHost($host)
+	{
+		$host = is_scalar($host) ? trim(strval($host)) : '';
+
+		if ($host === '' || $host[0] === '[') {
+			return $host;
+		}
+
+		if (strpos($host, ':') !== false && filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
+			return '[' . $host . ']';
+		}
+
+		return $host;
 	}
 
 	private function targetPort($t)
