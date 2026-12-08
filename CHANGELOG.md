@@ -7,6 +7,14 @@
 ## [Unreleased]
 
 ### Tests
+- 新增 1 条静态断言：`InstallAPI::executeSql()` 必须经 `execOne()` 捕获
+  `PDOException`，且不得再出现 `@$pdo->exec(...)`。PHP 8 的 PDO 默认
+  `ERRMODE_EXCEPTION`，`@` 只能抑制告警、吞不掉异常，升级脚本里重复列等
+  预期噪声会直接 500，后面的失败分类与计数永远执行不到。
+
+- 新增 1 条静态断言：`session.ctl.php::upgrade()` 在 `upgrade_sql()` 返回
+  false 时必须提示「升级失败…版本未更新」，不得继续提示「升级完成」。
+
 - 新增 1 条静态断言：`webftp.ctl.php::editsave()` 读取 `charset` 必须用
   `'param'` 而非 `'word'`。`'word'` 白名单 `[A-Za-z0-9_]` 不含连字符，会把
   `editfrom` 回传的 `UTF-8` 过滤成空串，随后空值检查直接报「编辑失败」，
@@ -324,6 +332,16 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- **安装/升级执行 SQL 时遇到失败直接 500，且「升级失败」被显示成「升级完成」**：
+  PHP 8 起 PDO 默认 `ERRMODE_EXCEPTION`，`framework/api/install.api.php::executeSql()`
+  里 `@$pdo->exec($sql)` 的 `@` 只能抑制告警、吞不掉 `PDOException`。升级脚本
+  重放时「重复列 / 表已存在」本来就被当作预期噪声，却会在第一条失败处抛异常，
+  安装/升级页直接 500，下方的失败分类与 `$failed` 计数永远执行不到。
+  现新增 `execOne()` 统一 `try/catch (PDOException)` 并按 false 返回，重复列
+  仍被容忍，真实失败正常计数。同时 `session.ctl.php::upgrade()` 原来不区分
+  `upgrade_sql()` 的返回值，SQL 失败也提示「升级完成」；现失败时明确提示
+  「升级失败……版本未更新」，不再让用户误以为已升级。
+
 - **网页 FTP 在线编辑无法保存 UTF-8 文件，一律提示「编辑失败」**：
   `vhost/control/webftp.ctl.php::editsave()` 用 `filterParam(..., 'word')` 读取
   `charset`，而 `'word'` 的白名单是 `[A-Za-z0-9_]`，不含连字符。`editfrom`

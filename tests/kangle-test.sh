@@ -2471,6 +2471,18 @@ grep -Fq '导入数据库结构失败' "$ROOT/data/kangle/nodewww/webftp/admin/c
   && ok "首次安装 SQL 失败会中止初始化" \
   || bad "install_sql 失败仍继续写版本并登录"
 
+# PHP 8 的 PDO 默认 ERRMODE_EXCEPTION，@$pdo->exec() 的 @ 吞不掉异常：
+# 升级/安装脚本里重复列等预期噪声会直接 500，后面的失败分类永远不执行。
+grep -Fq 'private function execOne' "$ROOT/data/kangle/nodewww/webftp/framework/api/install.api.php" \
+  && grep -Fq 'catch (PDOException $e)' "$ROOT/data/kangle/nodewww/webftp/framework/api/install.api.php" \
+  && ! grep -Fq '@$pdo->exec' "$ROOT/data/kangle/nodewww/webftp/framework/api/install.api.php" \
+  && ok "executeSql 捕获 PDOException 并按失败计数" \
+  || bad "executeSql 仍让 PDOException 击穿安装/升级页"
+
+grep -Fq '升级失败：执行数据库升级脚本出错' "$ROOT/data/kangle/nodewww/webftp/admin/control/session.ctl.php" \
+  && ok "升级 SQL 失败不再提示升级完成" \
+  || bad "upgrade_sql 失败仍提示升级完成"
+
 grep -Fq '创建站点失败' "$ROOT/data/kangle/nodewww/webftp/api/control/da.ctl.php" \
   && ok "DA 建站接口校验 addVhost 结果" \
   || bad "CMD_API_ACCOUNT_USER 仍无条件返回创建成功"

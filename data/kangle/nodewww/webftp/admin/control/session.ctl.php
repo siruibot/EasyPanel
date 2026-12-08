@@ -177,6 +177,13 @@ class SessionControl extends Control
 
 				daocall('setting', 'add', array('EASYPANEL_VERSION', EASYPANEL_VERSION));
 			}
+			else {
+				/* upgrade_sql() 返回 false 表示 upgrade.sql 里有非「重复列/表已存在」
+				 * 的真实失败。原实现不区分结果，一律提示「升级完成」，用户会以为
+				 * 已升级并继续使用旧库结构；版本号也未写入，下次请求重放。 */
+				$this->_tpl->assign('msg', '升级失败：执行数据库升级脚本出错，版本未更新，请检查数据库权限或联系管理员');
+				return $this->display('msg.html');
+			}
 
 			$this->_tpl->assign('msg', '升级完成,<a href=\'?c=session&a=loginForm\'>点这里登录</a>');
 			return $this->display('msg.html');

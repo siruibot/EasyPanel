@@ -47,10 +47,9 @@ class InstallAPI extends API
 
 			if (substr($files[$i], 0 - 2) == ";\n" || substr($files[$i], 0 - 3) == ";\r\n") {
 				// schema-version-bump：失败落 error_log 便于排查（重放的裸 ALTER duplicate column 属预期噪声，不作验收判据）
-				$r = @$pdo->exec($sql);
+				$r = $this->execOne($pdo, $sql, $msg);
 
 				if ($r === false) {
-					$msg = strval($pdo->errorInfo()[2]);
 					error_log('[upgrade.sql] ' . $msg);
 
 					// 原实现无论成败都返回 true，建表失败也会被当作初始化成功；
@@ -67,10 +66,9 @@ class InstallAPI extends API
 		}
 
 		if ($sql != '') {
-			$r = @$pdo->exec($sql);
+			$r = $this->execOne($pdo, $sql, $msg);
 
 			if ($r === false) {
-				$msg = strval($pdo->errorInfo()[2]);
 				error_log('[upgrade.sql] ' . $msg);
 
 				if (!preg_match('/Duplicate (column|key|entry)|already exists/i', $msg)) {
@@ -81,6 +79,27 @@ class InstallAPI extends API
 
 		// 逐条统计真实失败数，让安装/升级流程能感知并中止，而不是静默继续。
 		return $failed === 0;
+	}
+
+	/**
+	 * 执行单条 SQL 并把失败原因写入 $msg。
+	 *
+	 * PHP 8 起 PDO 默认 ERRMODE_EXCEPTION，exec() 前的 @ 只能抑制
+	 * 告警、不能吞掉 PDOException：升级脚本里重复列/表已存在这类「预期噪声」
+	 * 会直接抛异常击穿安装页（500），下面的失败分类与计数根本无法执行。
+	 * 统一捕获异常并按 false 返回，语义与 SILENT 模式下的 exec() 一致。
+	 */
+	private function execOne($pdo, $sql, &$msg)
+	{
+		$msg = '';
+
+		try {
+			return $pdo->exec($sql);
+		}
+		catch (PDOException $e) {
+			$msg = $e->getMessage();
+			return false;
+		}
 	}
 
 	public function getInstallVersion()
