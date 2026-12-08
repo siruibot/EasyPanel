@@ -1306,7 +1306,6 @@ class NotifyApi extends API
 			$result = curl_exec($ch);
 			$code = intval(curl_getinfo($ch, CURLINFO_HTTP_CODE));
 			$err = curl_error($ch);
-			curl_close($ch);
 
 			if ($result === false) {
 				return array('ok' => false, 'code' => $code, 'body' => '', 'error' => $err !== '' ? $err : 'curl 失败');

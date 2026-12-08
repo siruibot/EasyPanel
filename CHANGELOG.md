@@ -7,6 +7,9 @@
 ## [Unreleased]
 
 ### Tests
+- 新增 1 条静态断言：`curl.lib.php` / `healthprobe.api.php` / `notify.api.php` /
+  `dnsapi.api.php` 不得再直接调用 PHP 8.5 已弃用的 `curl_close()`（8.0 起即为
+  空操作，句柄随作用域自动释放）。
 - 新增 3 条静态断言：PHP 8.5 弃用的预定义局部变量 `$http_response_header` 不得
   再出现在 `whm.lib.php` / `healthprobe.api.php` / `notify.api.php`（改为
   `fopen` + `stream_get_meta_data()['wrapper_data']` 读取状态行）；`ProcessApi::daemon`
@@ -188,6 +191,12 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- `curl_close()` 自 PHP 8.5 起被弃用（PHP 8.0 起已是空操作）。移除
+  `framework/lib/curl.lib.php`、`framework/api/healthprobe.api.php`、
+  `framework/api/notify.api.php`、`framework/api/dnsapi.api.php`、
+  `framework/api/remotestorage.api.php` 中的 7 处直接调用；句柄随局部作用域
+  释放，行为不变。`remotestorage.api.php` 自带的 `curl_close_safe()`（仅在
+  PHP < 8.0 调用）保留。
 - PHP 8.5 弃用预定义局部变量 `$http_response_header`（每次加载含该变量的文件
   即触发 `Deprecated`）。`framework/lib/whm.lib.php::callWhm()`、
   `framework/api/healthprobe.api.php` 的 HTTP 探测退路、

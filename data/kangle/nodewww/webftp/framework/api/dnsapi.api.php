@@ -1061,7 +1061,6 @@ class DnsapiApi extends API
 		$resp = curl_exec($ch);
 		$code = intval(curl_getinfo($ch, CURLINFO_HTTP_CODE));
 		$err = curl_error($ch);
-		curl_close($ch);
 		if ($resp === false) {
 			$this->apilog('dnsapi: 网络错误 ' . $url . ' ' . $err);
 			return array('neterr' => '网络错误：' . $err, 'url' => $url);
@@ -1594,7 +1593,6 @@ class DnsapiApi extends API
 		$resp = curl_exec($ch);
 		$code = intval(curl_getinfo($ch, CURLINFO_HTTP_CODE));
 		$err = curl_error($ch);
-		curl_close($ch);
 		$this->apilog('dnsapi[huaweicloud] POST iam/v3/auth/tokens HTTP ' . $code);
 		if ($resp === false) {
 			return array('err' => '网络错误：' . $err);

@@ -597,7 +597,6 @@ class HealthprobeApi extends API
 			}
 
 			$code = intval(curl_getinfo($ch, CURLINFO_HTTP_CODE));
-			curl_close($ch);
 		}
 		else {
 			$ctx = stream_context_create(array(

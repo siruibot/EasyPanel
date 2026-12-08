@@ -93,13 +93,12 @@ class Curl
 
 		if ($this->result === false) {
 			$this->error = 'curl: ' . curl_error($this->obj);
-			curl_close($this->obj);
+			// curl_close() 自 PHP 8.0 起为空操作、8.5 起已弃用；句柄随作用域释放。
 			return false;
 		}
 
 		$http_code = intval(curl_getinfo($this->obj, CURLINFO_HTTP_CODE));
 		$this->error = '';
-		curl_close($this->obj);
 
 		if ($http_code >= 400) {
 			$this->error = 'HTTP ' . $http_code;

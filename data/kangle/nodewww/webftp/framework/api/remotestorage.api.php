@@ -784,7 +784,6 @@ class SftpStorage extends RemoteStorage
 		$errno = curl_errno($ch);
 		$errmsg = curl_error($ch);
 		$http = intval(curl_getinfo($ch, CURLINFO_HTTP_CODE));
-		curl_close($ch);
 
 		if ($fp) {
 			fclose($fp);
