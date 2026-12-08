@@ -93,7 +93,22 @@ abstract class Product
 			return apicall('vhost', 'resync', array($suser['name'], $sync_db, false));
 		}
 
-		return $this->sync($username, $suser, $info);
+		$synced = $this->sync($username, $suser, $info);
+
+		if (!$synced) {
+			/* create() 已把站点行写入库，随后 sync() 才重载 kangle。重载失败
+			 * （节点配置缺失 / kangle 不可达）时若不回滚，面板会留下一个
+			 * kangle 从未加载的站点；更糟的是同名重试会撞上 checkName 的
+			 * 「该用户名已使用」，用户无法自愈。这里只清理本次新建的站点行
+			 * 与绑定信息（含 addDomains 刚写入的域名）；数据库不自动删除，
+			 * 避免误删迁移/重装场景下同名的历史数据。 */
+			daocall('vhostinfo', 'delAllInfo', array($username));
+			daocall('vhost', 'delVhost', array($username));
+
+			return false;
+		}
+
+		return true;
 	}
 
 	/**

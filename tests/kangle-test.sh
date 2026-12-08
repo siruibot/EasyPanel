@@ -4425,6 +4425,12 @@ grep -Fq '$msg !== true' "$WEBROOT/framework/lib/vhostProduct.lib.php" \
        "$WEBROOT/framework/lib/vhostProduct.lib.php" \
   && ok "checkParam 按严格 true 判定站点名" \
   || bad "checkParam 仍把错误文案当成功"
+# 建站：create() 先落库、sync() 后重载；重载失败必须回滚半成品，否则同名重试
+# 永远撞「该用户名已使用」，面板列表也会出现 kangle 从未加载的站点。
+grep -Fq "daocall('vhost', 'delVhost', array(\$username))" "$WEBROOT/framework/lib/product.lib.php" \
+  && grep -Fq "daocall('vhostinfo', 'delAllInfo', array(\$username))" "$WEBROOT/framework/lib/product.lib.php" \
+  && ok "建站重载失败回滚半成品站点" \
+  || bad "建站重载失败仍保留半成品站点"
 
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
