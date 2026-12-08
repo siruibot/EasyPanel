@@ -7,6 +7,11 @@
 ## [Unreleased]
 
 ### Tests
+- 新增 1 条静态断言：`MysqlDbProduct` / `SqlsrvDbProduct` 的 `connect()` 必须给
+  PDO 选项设置 `PDO::ATTR_ERRMODE => PDO::ERRMODE_SILENT`，`query()` 入口再兜底
+  `setAttribute(...)`。两类全按 `exec()/query()` 返回 false 判错，SQL 失败不得以
+  `PDOException` 击穿建站/删站。
+
 - 新增 1 条静态断言：`FileAccess` 打开 `access.xml.db` 后必须设置
   `PDO::ERRMODE_SILENT`，与全类 `$stmt === false` / `is_object($result)` 判错
   契约一致，站点用户清空/写坏权限库时不得 500。
@@ -350,6 +355,14 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- **数据库产品 SQL 失败会以 PDOException 击穿建站/删站**：`MysqlDbProduct` /
+  `SqlsrvDbProduct` 的 `create()/remove()/password()/used()/dumpOutPassword()`
+  全部依赖 `exec()/query()` 返回 false 判错，但 `connect()` 未设错误模式，PHP 8
+  的 PDO 默认 `ERRMODE_EXCEPTION`。建站时库名重复、节点账号权限不足等预期失败
+  会直接抛异常，调用方拿不到 false，站点创建/删除流程中断（实测注入一个异常模式
+  连接后 `query(['bad sql'])` 抛 `PDOException`）。现两个 `connect()` 显式设
+  `ERRMODE_SILENT`，`query()` 入口再设一次，失败按既有 false 契约友好返回。
+
 - **站点用户写坏 `access.xml.db` 会让文件管理器整页 500**：该库位于站点目录
   内、站点用户可写；文件存在但被清空/写成垃圾时，`new PDO()` 仍成功，
   `FileAccess::list_files()/add()/del()/sync()` 的 query/prepare 在 PHP 8

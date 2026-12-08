@@ -16,7 +16,14 @@ class MysqlDbProduct extends DbProduct
 		}
 
 		try {
-			$this->pdo = new PDO($dsn, $node['db_user'], $node['db_passwd'], array(PDO::ATTR_TIMEOUT => 10));
+			/* 本类 create()/remove()/password()/used()/dumpOutPassword() 全部按
+			 * exec()/query() 返回 false 判错。PHP 8 的 PDO 默认 ERRMODE_EXCEPTION，
+			 * SQL 失败（重复用户、权限不足等）会以 PDOException 击穿建站/删站，
+			 * 而非返回 false 走友好失败，故显式设为静默模式。 */
+			$this->pdo = new PDO($dsn, $node['db_user'], $node['db_passwd'], array(
+				PDO::ATTR_TIMEOUT => 10,
+				PDO::ATTR_ERRMODE => PDO::ERRMODE_SILENT,
+			));
 		}
 		catch (Exception $e) {
 			return false;
@@ -165,6 +172,9 @@ class MysqlDbProduct extends DbProduct
 
 	private function query(array $sqls)
 	{
+		// 与 connect() 的静默模式保持一致：即便 pdo 来自其他注入路径，失败也按
+		// exec() 返回 false + errorCode() 判错，不得抛 PDOException。
+		$this->pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_SILENT);
 		$i = 0;
 
 		while ($i < count($sqls)) {

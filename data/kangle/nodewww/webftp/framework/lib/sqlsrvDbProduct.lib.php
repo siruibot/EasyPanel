@@ -12,7 +12,11 @@ class SqlsrvDbProduct extends DbProduct
 		$dsn = 'sqlsrv:server=' . $server;
 
 		try {
-			$this->pdo = new PDO($dsn, $node['sqlsrv_user'], $node['sqlsrv_passwd']);
+			/* 与 MysqlDbProduct 一致：全类按 exec() 返回 false 判错，PHP 8 默认
+			 * ERRMODE_EXCEPTION 会让 SQL 失败以异常击穿建站流程，显式静默。 */
+			$this->pdo = new PDO($dsn, $node['sqlsrv_user'], $node['sqlsrv_passwd'], array(
+				PDO::ATTR_ERRMODE => PDO::ERRMODE_SILENT,
+			));
 		}
 		catch (Exception $e) {
 			return false;
@@ -112,6 +116,8 @@ class SqlsrvDbProduct extends DbProduct
 
 	public function query(array $sqls)
 	{
+		$this->pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_SILENT);
+
 		foreach ($sqls as $sql) {
 			$result = $this->pdo->exec($sql);
 			if (!$result && $this->pdo->errorCode() != '00000') {

@@ -4053,6 +4053,16 @@ grep -Fq "is_array(\$ret) && isset(\$ret['Password'])" "$WEBROOT/framework/lib/m
   && grep -Fq "query() 失败返回 false" "$WEBROOT/framework/lib/mysqlDbProduct.lib.php" \
   && ok "dumpOutPassword 失败分支守卫（避免 false->fetch 致命错误）" \
   || bad "mysqlDbProduct dumpOutPassword 仍可能对 false 调用 fetch"
+# mysqlDbProduct / sqlsrvDbProduct：create/remove/password/used/dumpOutPassword 均按
+# exec()/query() 返回 false 判错，而 PHP 8 的 PDO 默认 ERRMODE_EXCEPTION 会让 SQL 失败
+# （重复用户、权限不足等）以 PDOException 击穿建站/删站。两类的 connect() 必须显式静默，
+# query() 入口再兜底一次（pdo 经其他路径注入时同样不得抛异常）。
+grep -Fq 'PDO::ATTR_ERRMODE => PDO::ERRMODE_SILENT' "$WEBROOT/framework/lib/mysqlDbProduct.lib.php" \
+  && grep -Fq 'PDO::ATTR_ERRMODE => PDO::ERRMODE_SILENT' "$WEBROOT/framework/lib/sqlsrvDbProduct.lib.php" \
+  && grep -Fq '$this->pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_SILENT)' "$WEBROOT/framework/lib/mysqlDbProduct.lib.php" \
+  && grep -Fq '$this->pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_SILENT)' "$WEBROOT/framework/lib/sqlsrvDbProduct.lib.php" \
+  && ok "数据库产品连接静默模式（SQL 失败返回 false 而非抛异常）" \
+  || bad "mysql/sqlsrv 数据库产品仍可能因 PDOException 击穿建站"
 # 备份/恢复/迁移/CDN/节点 API：getAll 只含已配置键，相关配置均运行时写入，全新安装时缺失
 # 会让 PHP 8 在数十处 \$this->setting['k'] 直读上报 "Undefined array key"。构造时 array_merge
 # 补齐 null 默认：键存在即静默，取值仍为 null，isset/比较/算术与旧代码隐式行为完全一致。
