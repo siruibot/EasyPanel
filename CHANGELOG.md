@@ -37,6 +37,8 @@
   `recordListByDomain` 不得再拼出 `view!='any'='any'` 链式比较、产品保存缺省
   `speed_limit` 安全、产品重名不得 `print_r` 污染响应、健康探测状态写库失败
   即中止翻转。
+- 新增 6 条静态断言：流量库降级时 `getListflow` 结果变量初始化、域名页与模板
+  变量页会话缺失回落数据库并判空、域名页 SSL 判断先判 `port`、MIME 列表初始化。
 
 ### Security
 - 通知通道（Webhook / SMTP）不再关闭 TLS 证书校验：推送正文含告警详情、Webhook
@@ -122,6 +124,17 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- `Flow::getListflow()` 的 `$result` 只在 `$this->pdo` 为对象时赋值：流量库损坏
+  被降级为 `pdo=false` 后，随后的 `if ($result)` 在 PHP 8 报未定义变量；现初始化为
+  `false`。
+- 站点域名页（`vhost/control/domain.ctl.php::show()/addForm()`）与模板变量页
+  （`vhost/control/tplenv.ctl.php`）直接读取 `$_SESSION['user'][$vhost]` 及
+  `cdn` / `port` / `templete` / `subtemplete` 下标：用户不经过首页直接打开子页面
+  时这些键不存在，PHP 8 产生未定义下标告警，域名页还会把空会话当普通站点处理。
+  现与 `index.ctl.php::top()` 一致，缺失时回落 `getVhost()` 并逐项判空。
+- `vhost/control/mime.ctl.php::mimeFrom()` 的 `$mime` 只在存在规则时定义：没有任何
+  MIME 规则时模板仍 `foreach $mime`，产生未定义变量告警；现初始化为空数组并始终
+  assign，同时对 `value` 拆分结果逐项判空。
 - `RecordsDAO::recordListByDomain()` 在 `$any=false` 时把条件拼成
   `view!='any'='any'`：SQLite 按 `(view!='any')='any'` 求值恒假，非 any 视图的
   解析记录永远查不出来，`bind.api.php::getDomainZones()` 生成的 zone 文件因此

@@ -15,11 +15,19 @@ class DomainControl extends Control
 	public function show()
 	{
 		$vhost = getRole('vhost');
-		$user = $_SESSION['user'][$vhost];
+		/* 用户可能直接打开域名页（未先经过首页），会话里还没有 user 行；
+		 * 与 index.ctl.php::top() 同款：缺失时回落到数据库并归一为数组。 */
+		$user = (isset($_SESSION['user'][$vhost]) && is_array($_SESSION['user'][$vhost]))
+			? $_SESSION['user'][$vhost] : daocall('vhost', 'getVhost', array($vhost));
+
+		if (!is_array($user)) {
+			$user = array();
+		}
+
 		$cname_host = daocall('setting', 'get', array('cname_host'));
 
 		if ($cname_host) {
-			$domain_note = 'CNAME解析到：' . str_replace('*',$user['name'],$cname_host);
+			$domain_note = 'CNAME解析到：' . str_replace('*', isset($user['name']) ? $user['name'] : '', $cname_host);
 		}
 		else {
 			// Host 头不可信：非 IP 结果（解析失败会原样返回输入）不写入页面
@@ -42,7 +50,7 @@ class DomainControl extends Control
 			$list = array();
 		}
 
-		if ($user['cdn']) {
+		if (!empty($user['cdn'])) {
 			$domains = array();
 			$id = 0;
 
@@ -94,11 +102,11 @@ class DomainControl extends Control
 			}
 
 			$list = $li;
-			$this->_tpl->assign('subdir_flag', $user['subdir_flag']);
-			$this->_tpl->assign('default_subdir', $user['subdir']);
+			$this->_tpl->assign('subdir_flag', isset($user['subdir_flag']) ? $user['subdir_flag'] : 0);
+			$this->_tpl->assign('default_subdir', isset($user['subdir']) ? $user['subdir'] : '');
 		}
 
-		if (strpos($user['port'], 's')!==false) {
+		if (isset($user['port']) && strpos($user['port'], 's') !== false) {
 			$this->_tpl->assign('ssl', 1);
 		}
 
@@ -112,9 +120,16 @@ class DomainControl extends Control
 	{
 		$vhost = getRole('vhost');
 		$this->_tpl->assign('action', 'add');
-		$user = $_SESSION['user'][$vhost];
-		$this->_tpl->assign('subdir_flag', $user['subdir_flag']);
-		$this->_tpl->assign('default_subdir', $user['subdir']);
+		/* 同 show()：会话缺少 user 行时回落数据库，避免未定义下标。 */
+		$user = (isset($_SESSION['user'][$vhost]) && is_array($_SESSION['user'][$vhost]))
+			? $_SESSION['user'][$vhost] : daocall('vhost', 'getVhost', array($vhost));
+
+		if (!is_array($user)) {
+			$user = array();
+		}
+
+		$this->_tpl->assign('subdir_flag', isset($user['subdir_flag']) ? $user['subdir_flag'] : 0);
+		$this->_tpl->assign('default_subdir', isset($user['subdir']) ? $user['subdir'] : '');
 		return $this->_tpl->fetch('domain/add.html');
 	}
 

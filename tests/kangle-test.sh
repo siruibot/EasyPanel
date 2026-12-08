@@ -3602,6 +3602,29 @@ grep -Fq "if (daocall('healthnode', 'save', array(\$t['name'], \$save)) === fals
   && ok "健康探测状态写库失败即中止翻转" \
   || bad "健康探测忽略状态写库结果"
 
+# 流量库降级时 getListflow 的 $result 必须先初始化。
+grep -Fq '$result = false;' "$WEBROOT/framework/lib/flow.lib.php" \
+  && ok "流量列表查询结果已初始化" \
+  || bad "流量库不可用时读取未定义 result"
+
+# 站点域名/模板变量页：会话缺少 user 行时回落数据库并判空。
+grep -Fq "isset(\$_SESSION['user'][\$vhost])" "$WEBROOT/vhost/control/domain.ctl.php" \
+  && grep -Fq "!empty(\$user['cdn'])" "$WEBROOT/vhost/control/domain.ctl.php" \
+  && ok "域名页会话与 CDN 标记判空" \
+  || bad "域名页仍直接读取会话 user 行"
+grep -Fq "isset(\$user['port']) && strpos(\$user['port'], 's')" "$WEBROOT/vhost/control/domain.ctl.php" \
+  && ok "域名页 SSL 判断先判端口" \
+  || bad "域名页仍对缺失 port 调用 strpos"
+grep -Fq "isset(\$_SESSION['user'][\$vhost])" "$WEBROOT/vhost/control/tplenv.ctl.php" \
+  && grep -Fq "isset(\$user['templete'])" "$WEBROOT/vhost/control/tplenv.ctl.php" \
+  && ok "模板变量页会话读取判空" \
+  || bad "模板变量页仍直接读取会话 user 行"
+
+# MIME 列表为空时模板仍 foreach，必须初始化。
+grep -Fq '$mime = array();' "$WEBROOT/vhost/control/mime.ctl.php" \
+  && ok "MIME 规则列表已初始化" \
+  || bad "无 MIME 规则时 mime 未初始化"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

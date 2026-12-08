@@ -7,15 +7,20 @@ class MimeControl extends Control
 		$mimes = daocall('vhostinfo', 'getInfo', array(getRole('vhost'), 5));
 		// DAO 失败返回 false，count(false) 在 PHP 8 抛 TypeError，MIME 页 500。
 		$mimes = is_array($mimes) ? $mimes : array();
+		/* 没有任何 MIME 规则时模板仍 foreach $mime，未初始化会告警。 */
+		$mime = array();
 
-		if (0 < count($mimes)) {
-			foreach ($mimes as $m) {
-				$exp = explode(',', $m['value']);
-				$mime[] = array('file_ext' => $m['name'], 'mime_type' => $exp[0], 'cache_time' => $exp[2], 'gzip' => $exp[1]);
-			}
-
-			$this->_tpl->assign('mime', $mime);
+		foreach ($mimes as $m) {
+			$exp = explode(',', isset($m['value']) ? strval($m['value']) : '');
+			$mime[] = array(
+				'file_ext' => isset($m['name']) ? $m['name'] : '',
+				'mime_type' => isset($exp[0]) ? $exp[0] : '',
+				'cache_time' => isset($exp[2]) ? $exp[2] : '',
+				'gzip' => isset($exp[1]) ? $exp[1] : ''
+			);
 		}
+
+		$this->_tpl->assign('mime', $mime);
 
 		return $this->_tpl->fetch('mime/mimefrom.html');
 	}

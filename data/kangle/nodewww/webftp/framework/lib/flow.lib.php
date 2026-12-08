@@ -155,6 +155,9 @@ class Flow
 	public function getListflow($table, $t)
 	{
 		$sql = 'select flow/1024 as flow ,flow_cache/1024 as flow_cache,name as name from ' . $table . ' where t=' . $t;
+		/* 流量库打开失败（pdo=false）时 $result 从未赋值，下面 if ($result)
+		 * 在 PHP 8 会报未定义变量；先初始化为 false。 */
+		$result = false;
 
 		if (is_object($this->pdo)) {
 			$result = $this->pdo->query($sql);
