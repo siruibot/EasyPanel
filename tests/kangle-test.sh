@@ -4413,6 +4413,11 @@ grep -Fq "if (!empty(\$vhost['db_quota']))" "$WEBROOT/framework/api/vhost.api.ph
   && grep -Fq "if (!empty(\$vhost['recordid']))" "$WEBROOT/framework/api/vhost.api.php" \
   && ok "删除站点链路对缺失站点行判空" \
   || bad "删除站点链路仍直接读取缺失站点行"
+# 整库备份清单（$vh=null）必须在取下标前判定，mysql_data_dir 未初始化时为 null。
+grep -Fq '$dir = strval($this->mysql_data_dir);' "$WEBROOT/framework/api/backup.api.php" \
+  && ! grep -Fq '$dir = $vh[' "$WEBROOT/framework/api/backup.api.php" \
+  && ok "备份清单写入先判定空站点参数" \
+  || bad "备份清单写入仍先读取空站点参数"
 
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"

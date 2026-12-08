@@ -1636,12 +1636,16 @@ class BackupAPI extends API
 	 */
 	private function writeListFile($list_content, $filename, $vh = null)
 	{
-		$dir = $vh['doc_root'];
-		$name = $vh['name'];
-
+		/* $vh 缺省为 null（整库备份清单）：必须先判定再取下标，
+		 * 否则 PHP 8 会报 Trying to access array offset on null。 */
 		if (!$vh) {
-			$dir = $this->mysql_data_dir;
+			// mysql_data_dir 在未初始化时是 null，strlen(null) 在 PHP 8.1+ 弃用。
+			$dir = strval($this->mysql_data_dir);
 			$name = 'backupmysql';
+		}
+		else {
+			$dir = isset($vh['doc_root']) ? strval($vh['doc_root']) : '';
+			$name = isset($vh['name']) ? $vh['name'] : '';
 		}
 
 		$cut_len = strlen($dir);
