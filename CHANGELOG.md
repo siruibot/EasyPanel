@@ -7,6 +7,11 @@
 ## [Unreleased]
 
 ### Tests
+- 新增 1 条静态断言：`Flow` 打开 `flow.db` 后必须设置
+  `PDO::ERRMODE_SILENT`。该类 `upgrade()/getMonthFlow()/getListflow()` 全按
+  `prepare()/query()` 返回 false 判错，PHP 8 默认异常模式下损坏库会让构造函数
+  内的 `upgrade()` 直接抛 `PDOException`，统计页/用户首页 500。
+
 - 新增 1 条静态断言：备份/恢复的 MySQL 连接必须显式设置
   `PDO::ATTR_ERRMODE => PDO::ERRMODE_SILENT`。逐库 `flush logs` /
   `SHOW DATABASES` / `CREATE DATABASE` 全按 `query()` 返回 false 判错，PHP 8
@@ -360,6 +365,13 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- **`flow.db` 内容损坏会让流量统计页/用户首页 500**：`Flow` 构造时打开 sqlite
+  后未设错误模式（PHP 8 默认 `ERRMODE_EXCEPTION`），文件存在但内容不是数据库
+  时 `new PDO()` 仍成功，构造函数内的 `upgrade()` 执行 `PRAGMA table_info` 立刻
+  抛 `PDOException`（实测 `file is not a database`）；类内既有的
+  `$st === false` 降级分支永远走不到。现连接后显式设为 `ERRMODE_SILENT`，
+  损坏库按「无流量数据」降级。
+
 - **备份/恢复 MySQL 连接在 PHP 8 下把预期失败放大成异常**：`backup.api.php`
   与 `restore.api.php` 的 MySQL 连接均未设错误模式（PHP 8 默认
   `ERRMODE_EXCEPTION`），而后续 `flush logs`、`SHOW DATABASES`、

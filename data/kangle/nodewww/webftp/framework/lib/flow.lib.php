@@ -14,6 +14,12 @@ class Flow
 
 		try {
 			$this->pdo = new PDO($dsn);
+			/* 本类 upgrade()/getMonthFlow() 等全按 prepare()/query() 返回 false
+			 * 判错（`$st === false`）。PHP 8 的 PDO 默认 ERRMODE_EXCEPTION，
+			 * flow.db 内容损坏（file is not a database）或表缺失时，构造函数里的
+			 * upgrade() 会先抛 PDOException，统计页/用户首页直接 500，false 分支
+			 * 永远走不到。显式静默，按「无流量数据」降级。 */
+			$this->pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_SILENT);
 		}
 		catch (Exception $e) {
 			$GLOBALS['last_error'] = '流量数据库不可用：' . $e->getMessage();

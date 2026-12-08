@@ -4070,6 +4070,12 @@ grep -Fq 'PDO::ATTR_ERRMODE => PDO::ERRMODE_SILENT' "$WEBROOT/framework/api/back
   && grep -Fq 'PDO::ATTR_ERRMODE => PDO::ERRMODE_SILENT' "$WEBROOT/framework/api/restore.api.php" \
   && ok "备份/恢复 MySQL 连接静默模式（失败走 false 分支）" \
   || bad "备份/恢复 MySQL 连接仍可能因 PDOException 中断"
+# Flow：upgrade()/getMonthFlow()/getListflow() 全按 prepare()/query() 返回 false 判错。
+# PHP 8 默认 ERRMODE_EXCEPTION 下，flow.db 损坏（file is not a database）时构造函数内
+# 的 upgrade() 会先抛异常，统计页/用户首页 500，故连接后必须显式静默。
+grep -Fq 'PDO::ATTR_ERRMODE, PDO::ERRMODE_SILENT' "$WEBROOT/framework/lib/flow.lib.php" \
+  && ok "流量库连接静默模式（损坏时按无流量降级）" \
+  || bad "Flow 仍可能因损坏的 flow.db 抛异常导致统计页 500"
 # 备份/恢复/迁移/CDN/节点 API：getAll 只含已配置键，相关配置均运行时写入，全新安装时缺失
 # 会让 PHP 8 在数十处 \$this->setting['k'] 直读上报 "Undefined array key"。构造时 array_merge
 # 补齐 null 默认：键存在即静默，取值仍为 null，isset/比较/算术与旧代码隐式行为完全一致。
