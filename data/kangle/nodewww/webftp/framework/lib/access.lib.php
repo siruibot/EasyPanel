@@ -93,6 +93,10 @@ class Access
 
 	private function replaceChain($callName, $table, $arr, $models = null)
 	{
+		if (!$this->whm) {
+			return false;
+		}
+
 		$arr['table_name'] = $table;
 		$whmCall = new WhmCall('core.whm', $callName);
 		$whmCall->multi_param = true;
@@ -161,6 +165,12 @@ class Access
 
 	private function call($callname, $arr)
 	{
+		// makeWhm() 在节点配置缺失时返回 false；原实现直接 ->call() 在 PHP 8
+		// 抛致命错误，所有访问控制表操作（防火墙/防盗链）都会 500。
+		if (!$this->whm) {
+			return false;
+		}
+
 		$whmCall = new WhmCall('core.whm', $callname);
 		$whmCall->multi_param = true;
 		$whmCall->addParam('access', $this->access);

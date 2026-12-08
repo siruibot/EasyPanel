@@ -601,6 +601,11 @@ class CdnAPI extends API
 	public function getflow($prefix = '', $revers = 0)
 	{
 		$whm = apicall('nodes', 'makeWhm', array('localhost'));
+
+		if (!$whm) {
+			return false;
+		}
+
 		$whmCall = new WhmCall('core.whm', 'dump_flow');
 		$whmCall->addParam('prefix', $prefix);
 		$whmCall->addParam('revers', $revers);

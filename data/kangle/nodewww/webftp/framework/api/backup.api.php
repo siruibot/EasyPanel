@@ -1318,6 +1318,13 @@ class BackupAPI extends API
 	public function check_ent()
 	{
 		$whm = apicall('nodes', 'makeWhm', array('localhost'));
+
+		// 节点配置缺失时 makeWhm() 返回 false，原实现直接 ->call() 在 PHP 8
+		// 致命，整轮备份在授权检查阶段中断。
+		if (!$whm) {
+			return true;
+		}
+
 		$whmCall = new WhmCall('core.whm', 'info');
 		$result = $whm->call($whmCall);
 

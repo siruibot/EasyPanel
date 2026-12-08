@@ -42,6 +42,13 @@ class VhostAPI extends API
 	public function getflow($prefix = '', $revers = 0)
 	{
 		$whm = apicall('nodes', 'makeWhm', array('localhost'));
+
+		// 节点配置缺失时 makeWhm() 返回 false，直接 ->call() 在 PHP 8 致命，
+		// 流量统计 / 站点同步任务都会中断。
+		if (!$whm) {
+			return false;
+		}
+
 		$whmCall = new WhmCall('core.whm', 'dump_flow');
 		$whmCall->addParam('prefix', $prefix);
 		$whmCall->addParam('revers', $revers);
@@ -222,6 +229,11 @@ class VhostAPI extends API
 	public function rebootProcess($vh)
 	{
 		$whm = apicall('nodes', 'makeWhm', array('localhost'));
+
+		if (!$whm) {
+			return false;
+		}
+
 		$whmCall = new WhmCall('core.whm', 'kill_process');
 		$whmCall->addParam('vh', $vh);
 		return $whm->call($whmCall, 10);
@@ -230,6 +242,12 @@ class VhostAPI extends API
 	public function noticeChange($node = 'localhost', $name = null, $init = 0)
 	{
 		$whm = apicall('nodes', 'makeWhm', array($node));
+
+		// 节点配置缺失时 makeWhm() 返回 false，直接 ->call() 在 PHP 8 致命。
+		if (!$whm) {
+			return false;
+		}
+
 		$whmCall = new WhmCall('core.whm', 'reload_vh');
 
 		if ($name) {
@@ -459,6 +477,11 @@ class VhostAPI extends API
 	private function sqliteUpdateVirtualHost($node, $name, $attr)
 	{
 		$whm = apicall('nodes', 'makeWhm', array($node));
+
+		if (!$whm) {
+			return false;
+		}
+
 		$whmCall = new WhmCall('core.whm', 'reload_vh');
 		$whmCall->addParam('name', $name);
 		$key = array_keys($attr);
@@ -540,6 +563,14 @@ class VhostAPI extends API
 			}
 
 			$whm = apicall('nodes', 'makeWhm', array($node));
+
+			// 节点配置缺失时 makeWhm() 返回 false，后续 @$whm->call() 在 PHP 8
+			// 依旧是致命错误（@ 只抑制告警，不拦 Error）。此时数据库记录已删，
+			// 必须返回失败让上层感知「站点未从 kangle 摘除」。
+			if (!$whm) {
+				return false;
+			}
+
 			if(!($vhost['cdn']==1 && $vhost['doc_root']=='cdn')){
 				$whmCall = new WhmCall('vhost.whm', 'destroy_vh');
 				$whmCall->addParam('vh', $name);
@@ -590,6 +621,12 @@ class VhostAPI extends API
 	{
 		if (is_win()) {
 			$whm = apicall('nodes', 'makeWhm', array('localhost'));
+
+			// 节点配置缺失时 makeWhm() 返回 false，直接 ->call() 在 PHP 8 致命。
+			if (!$whm) {
+				return false;
+			}
+
 			$whmCall = new WhmCall('vhost.whm', 'acl');
 			$i = 0;
 

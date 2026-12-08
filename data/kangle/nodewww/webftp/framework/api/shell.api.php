@@ -479,6 +479,11 @@ class ShellAPI extends API
 	public function whmshell($call, $vh, $attr = array())
 	{
 		$whm = apicall('nodes', 'makeWhm', array('localhost'));
+
+		if (!$whm) {
+			return false;
+		}
+
 		$whmCall = new WhmCall('shell.whm', $call);
 
 		if ($vh) {
@@ -503,6 +508,11 @@ class ShellAPI extends API
 	public function query($session, $vh)
 	{
 		$whm = apicall('nodes', 'makeWhm', array('localhost'));
+
+		if (!$whm) {
+			return false;
+		}
+
 		$whmCall = new WhmCall('shell.whm', 'query');
 
 		if ($vh) {
@@ -521,6 +531,11 @@ class ShellAPI extends API
 	public function terminate($session, $vh)
 	{
 		$whm = apicall('nodes', 'makeWhm', array('localhost'));
+
+		if (!$whm) {
+			return false;
+		}
+
 		$whmCall = new WhmCall('shell.whm', 'terminate');
 
 		if ($vh) {

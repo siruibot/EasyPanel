@@ -1047,6 +1047,37 @@ grep -Fq '$v = array();' "$WHM_CTL" \
   && ok "空站点列表返回空 JSON 数组" || bad "list_vhost 仍读取未初始化变量"
 grep -Fq "exit('数据库连接失败，请稍后重试');" "$ROOT/data/kangle/nodewww/webftp/vhost/control/index.ctl.php" \
   && ok "站点刷新数据库用量前校验连接结果" || bad "refreshDbUsed 仍直接解引用 false"
+# WHM 返回值可能是 false（连接失败）或 null（XML 解析失败），两者都不能解引用
+MIGRATE_CTL="$ROOT/data/kangle/nodewww/webftp/admin/control/migrate.ctl.php"
+if grep -Fq 'if ($result === false)' "$MIGRATE_CTL"; then
+  bad "迁移控制器仍只判 false，null 会解引用致命"
+else
+  ok "迁移控制器对 callWhm 结果统一 is_object 判空"
+fi
+grep -Fq '远端返回数据不完整' "$MIGRATE_CTL" \
+  && ok "迁移站点数据缺失时中止" || bad "迁移站点数据缺失仍继续建站"
+grep -Fq '!is_object($whmResult)' "$WHM_CTL" \
+  && ok "whm_return2 兼容 null 结果" || bad "whm_return2 仍把 null 当对象解引用"
+grep -Fq '!is_object($result)' "$ROOT/data/kangle/nodewww/webftp/vhost/control/shell.ctl.php" \
+  && ok "站点 shell 查询兼容 null 结果" || bad "站点 shell 查询仍只判 false"
+# 所有 apicall('nodes','makeWhm') 的结果都必须先判空（构造函数赋值除外；
+# nodes.ctl.php 的调用已在外层做 isset + is_array 校验，单独排除）。
+mk_unguarded=""
+while IFS= read -r f; do
+  case "$f" in */admin/control/nodes.ctl.php) continue ;; esac
+  while IFS=: read -r ln _; do
+    blk=$(awk -v s="$ln" 'NR>=s && NR<=s+9' "$f")
+    case "$blk" in
+      *'$this->whm ='*) continue ;;
+    esac
+    printf '%s' "$blk" | grep -qF 'if (!$whm) {' || mk_unguarded="$mk_unguarded $f:$ln"
+  done < <(grep -nF "apicall('nodes', 'makeWhm'" "$f" 2>/dev/null)
+done < <(find "$ROOT/data/kangle/nodewww/webftp" -type f -name '*.php')
+if [ -n "$mk_unguarded" ]; then
+  bad "makeWhm 结果未判空:$mk_unguarded"
+else
+  ok "makeWhm 结果统一判空"
+fi
 
 if command -v php >/dev/null 2>&1; then
   d=$(mktemp -d 2>/dev/null)

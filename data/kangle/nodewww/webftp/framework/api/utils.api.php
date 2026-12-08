@@ -206,6 +206,11 @@ class UtilsAPI extends API
 	public function reboot_system()
 	{
 		$whm = apicall('nodes', 'makeWhm', array('localhost'));
+
+		if (!$whm) {
+			return false;
+		}
+
 		$whmCall = new WhmCall('vhost.whm', 'reboot_system');
 		return $whm->call($whmCall, 10);
 	}

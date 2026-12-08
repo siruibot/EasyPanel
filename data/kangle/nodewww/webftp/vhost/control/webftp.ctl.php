@@ -584,6 +584,13 @@ class WebftpControl extends Control
 
 		if (strncasecmp(PHP_OS, 'WIN', 3) == 0) {
 			$whm = apicall('nodes', 'makeWhm', array('localhost'));
+
+			// 节点配置缺失时 makeWhm() 返回 false，原实现直接 ->call() 致命。
+			if (!$whm) {
+				$this->assign('msg', '权限设置失败');
+				return $this->index();
+			}
+
 			$whmCall->addParam('subdir', '0');
 			$whmCall->addParam('vh', getRole('vhost'));
 
@@ -813,6 +820,14 @@ class WebftpControl extends Control
 	private function whmopfile($op, $files, $dst, $arr = null)
 	{
 		$whm = apicall('nodes', 'makeWhm', array('localhost'));
+
+		// 节点配置缺失时 makeWhm() 返回 false，直接 ->call() 在 PHP 8 致命；
+		// 前端按 XML 解析响应，这里必须返回完整且可解析的失败结果。
+		if (!$whm) {
+			header('Content-Type: text/xml; charset=utf-8');
+			exit('<?xml version="1.0" encoding="utf-8"?><result code=\'500\'/>');
+		}
+
 		$whmCall = new WhmCall('webapp.whm', $op);
 		$whmCall->addParam('vh', getRole('vhost'));
 		$root = rtrim($_SESSION['webftp_docroot'], '/\\');

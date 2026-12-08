@@ -1,12 +1,15 @@
 <?php
 function whm_return2($whmResult, $info = null)
 {
-	if ($whmResult === false) {
-		$status = 500;
+	if ($whmResult === true) {
+		$status = 200;
 		$ret = array();
 	}
-	else if ($whmResult === true) {
-		$status = 200;
+	/* callWhm() 在连接失败时返回 false、XML 解析失败时返回 null；两者都不是
+	 * WhmResult。原实现只判 false，null 会落入对象分支并解引用 ->status，
+	 * PHP 8 抛致命错误，接口只得到截断响应。 */
+	else if (!is_object($whmResult)) {
+		$status = 500;
 		$ret = array();
 	}
 	else {

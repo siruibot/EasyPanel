@@ -10,6 +10,12 @@ class WebappAPI extends API
 		}
 
 		$whm = apicall('nodes', 'makeWhm', array($node));
+
+		// 节点配置缺失时 makeWhm() 返回 false，直接 ->call() 在 PHP 8 致命。
+		if (!$whm) {
+			return false;
+		}
+
 		$whmCall = new WhmCall('core.whm', 'info_domain');
 		$whmCall->addParam('name', $vhost);
 		return $whm->call($whmCall, 10);
@@ -24,6 +30,11 @@ class WebappAPI extends API
 		}
 
 		$whm = apicall('nodes', 'makeWhm', array($node));
+
+		if (!$whm) {
+			return false;
+		}
+
 		$whmCall = new WhmCall('core.whm', 'info_vh');
 		$whmCall->addParam('name', $vhost);
 		$result = $whm->call($whmCall, 10);
@@ -33,7 +44,9 @@ class WebappAPI extends API
 		}
 
 		$add_dir = $result->get('add_dir');
-		$hosts = $result->get('host');
+		// get() 在节点缺失时返回 false，直接 explode() 会拿到 bool；
+		// 统一转成字符串再拆分，避免 PHP 8 类型告警污染 JSON/XML 响应。
+		$hosts = (string) $result->get('host');
 		$host = explode("\n", $hosts);
 		$finded = false;
 

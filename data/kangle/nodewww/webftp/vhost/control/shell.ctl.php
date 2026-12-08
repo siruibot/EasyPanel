@@ -188,7 +188,9 @@ class ShellControl extends Control
 		$session = filterParam(ep_request_str('session', '', null, false));
 		$result = apicall('shell', 'query', array($session, $vh));
 
-		if ($result === false) {
+		// 连接失败返回 false，XML 解析失败返回 null；只判 false 会让 null
+		// 落到 else 分支，$result->getCode() 在 PHP 8 致命。
+		if (!is_object($result)) {
 			$ret['code'] = '500';
 			$ret['out'] = null;
 		}
@@ -209,7 +211,7 @@ class ShellControl extends Control
 	{
 		$result = apicall('shell', 'whmshell', array($call, getRole('vhost'), $attr));
 
-		if ($result === false) {
+		if (!is_object($result)) {
 			trigger_error('调用shell失败');
 			return false;
 		}

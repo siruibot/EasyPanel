@@ -89,7 +89,9 @@ class MigrateAPI extends API
 	{
 		$result = apicall('shell', 'whmshell', array($call, $vh, $attr));
 
-		if ($result === false) {
+		// whmshell() 连接失败返回 false、XML 解析失败返回 null；只判 false
+		// 会让 null 继续传给调用方，后续 ->getCode() 在 PHP 8 致命。
+		if (!is_object($result)) {
 			trigger_error('调用shell失败');
 			return false;
 		}

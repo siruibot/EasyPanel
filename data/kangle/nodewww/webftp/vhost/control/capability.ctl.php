@@ -25,6 +25,11 @@ class CapabilityControl extends Control
 	public function capabilityGet()
 	{
 		header('Content-Type: application/json; charset=utf-8');
+
+		if (!$this->whm) {
+			exit(json_encode(array('error' => 1)));
+		}
+
 		$whmCall = new WhmCall('core.whm', 'get_load');
 		$whmCall->addParam('vh', getRole('vhost'));
 		$result = $this->whm->call($whmCall);

@@ -104,6 +104,22 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- WHM 客户端在连接失败时返回 `false`、XML 解析失败时返回 `null`，但迁移控制器
+  （添加/查询/完成/产品迁移）、站点 shell 查询、`migrate.api.php::whmShell()` 与
+  `whm_return2()` 只判 `false`：`null` 落入对象分支后解引用 `->getCode()` / `->status`
+  在 PHP 8 抛致命错误，接口只得到截断的 500。现统一用 `is_object()` 判定，
+  失败返回可读状态码。
+- 迁移控制器解析远端 `vh` 数据时直接读取 `$vhs['vh']['name']`：远端返回体缺失或
+  损坏会产生未定义下标，拼出的空前缀站点名一路传到建站与 `unlink`。现先校验结构，
+  不完整时中止并提示「远端返回数据不完整」；模板名/产品 ID/数据库口令/域名列表
+  也改为缺字段时安全降级。产品列表接口原用 `$result != 204` 比较对象（恒为真），
+  已改为按 `getCode()` 判断并初始化结果数组。
+- 多处 `apicall('nodes','makeWhm')` 结果未判空即 `->call()`：`shell.api.php` 的
+  `whmshell()/query()/terminate()`、`vhost.api.php` 的 `getflow()/rebootProcess()`、
+  `noticeChange()/sqliteUpdateVirtualHost()/del()/setSystemFile()`、`cdn.api.php`、
+  `utils.api.php`、`webapp.api.php`、`access.lib.php`、`vhostProduct.lib.php`、
+  站点 `capability/indexfile/webftp` 控制器与备份授权检查。节点配置缺失时
+  直接致命，现统一判空并返回失败（`Access` 类在 `call()/replaceChain()` 入口判空）。
 - 数据库连接失败时，WHM `getDbUsed()`、站点 `refreshDbUsed()` 与节点
   `delMysqlTestDatabase()` 仍直接调用 `false->used()` / `false->delTestDatabase()`，
   PHP 8 抛致命错误，容量查询、解封刷新和测试库清理只得到截断响应。现统一先校验

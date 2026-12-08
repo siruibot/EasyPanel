@@ -48,9 +48,12 @@ class MigrateControl extends Control
 	{
 		if ($this->migrate_host != '' && $this->migrate_skey != '') {
 			$result = $this->callWhm('list_vhost');
-			if ($result !== false && $result != 500) {
-				$vhs = json_decode($result->get('vh'));
-				$this->_tpl->assign('vhs', $vhs);
+
+			/* callWhm() 连接失败返回 false、XML 解析失败返回 null，只有对象
+			 * 才能解引用；原实现用 `!= 500` 比较对象恒为真，null 会直接致命。 */
+			if (is_object($result) && $result->getCode() != 500) {
+				$vhs = json_decode((string) $result->get('vh'), true);
+				$this->_tpl->assign('vhs', is_array($vhs) ? $vhs : array());
 			}
 		}
 
@@ -346,9 +349,17 @@ class MigrateControl extends Control
 			$this->migrate_result(500, 'shell返回错误');
 		}
 
-		$vhs = (array) json_decode(base64_decode($result->get('vh')));
-		$vh_info = (array) $vhs['vh'];
-		$vh_info['name'] = $this->setting['migrate_prefix'] . $vh_info['name'];
+		$vhs = json_decode(base64_decode((string) $result->get('vh')), true);
+
+		// 远端返回体缺失/损坏时不再继续：原实现让 $vhs['vh'] 为未定义下标，
+		// 拼出的空站点名会一路传到建站与 unlink，产生难以定位的副作用。
+		if (!is_array($vhs) || !isset($vhs['vh']) || !is_array($vhs['vh'])
+			|| !isset($vhs['vh']['name']) || (string) $vhs['vh']['name'] === '') {
+			$this->migrate_result(500, '远端返回数据不完整');
+		}
+
+		$vh_info = $vhs['vh'];
+		$vh_info['name'] = $this->setting['migrate_prefix'] . (string) $vh_info['name'];
 
 		if ($this->setting['migrate_change_uid'] == 1) {
 			$vh_info['uid'] = null;
@@ -371,15 +382,16 @@ class MigrateControl extends Control
 
 		$templete_name = (array) $result->getAll('name');
 		$templete_check = false;
+		$vh_info_templete = isset($vh_info['templete']) ? strval($vh_info['templete']) : '';
 
 		foreach ($templete_name as $t_name) {
-			if ($vh_info['templete'] == $t_name) {
+			if ($vh_info_templete == $t_name) {
 				$templete_check = true;
 			}
 		}
 
 		if ($templete_check != true) {
-			$this->migrate_result(500, '本地没有该模板' . $vh_info['templete'] . ',请先增加该模板');
+			$this->migrate_result(500, '本地没有该模板' . $vh_info_templete . ',请先增加该模板');
 		}
 
 		load_lib('pub:product');
@@ -389,25 +401,31 @@ class MigrateControl extends Control
 		$vh_info['init'] = 1;
 		$product = apicall('product', 'newProduct', array('vhost'));
 
-		if (!$product->sell(getRole('admin'), intval($vh_info['product_id']), $vh_info)) {
+		if (!$product->sell(getRole('admin'), intval(isset($vh_info['product_id']) ? $vh_info['product_id'] : 0), $vh_info)) {
 			$this->migrate_result(500, '账号创建失败');
 		}
 
-		daocall('vhost', 'setPasswd', array($vh_info['name'], $vh_info['passwd']));
-		$db_password = $vhs['db_password'];
+		daocall('vhost', 'setPasswd', array($vh_info['name'], isset($vh_info['passwd']) ? $vh_info['passwd'] : ''));
+		$db_password = isset($vhs['db_password']) ? $vhs['db_password'] : '';
 
 		if ($db_password) {
-			$db = apicall('nodes', 'makeDbProduct', array('localhost', $vh_info['db_type']));
+			$db_type = isset($vh_info['db_type']) ? $vh_info['db_type'] : 'mysql';
+			$db = apicall('nodes', 'makeDbProduct', array('localhost', $db_type));
 
 			if (is_object($db)) {
 				$db->dumpInPassword($vh_info['name'], $db_password);
 			}
 		}
 
-		$domain_info = (array) $vhs['info'];
+		$domain_info = isset($vhs['info']) ? (array) $vhs['info'] : array();
 
 		foreach ($domain_info as $domain) {
 			$domain = (array) $domain;
+
+			// 远端数据可能缺字段，缺了继续拼进 daocall 只会产生告警与半条绑定。
+			if (!isset($domain['name'], $domain['type'], $domain['value'])) {
+				continue;
+			}
 
 			if (!daocall('vhostinfo', 'findDomain', array($domain['name'], $this->setting['migrate_prefix'] . $vh))) {
 				apicall('vhost', 'addInfo', array($this->setting['migrate_prefix'] . $vh, $domain['name'], $domain['type'], $domain['value']));
@@ -477,7 +495,9 @@ class MigrateControl extends Control
 			$result = apicall('shell', 'query', array($session, $vh));
 		}
 
-		if ($result === false) {
+		// 连接失败返回 false、XML 解析失败返回 null；只判 false 会让 null
+		// 落到 else 分支，$result->getCode() 在 PHP 8 致命。
+		if (!is_object($result)) {
 			$ret['code'] = '500';
 			$ret['out'] = null;
 		}
@@ -516,7 +536,8 @@ class MigrateControl extends Control
 		$arr['vh'] = $vh;
 		$result = $this->callWhm('migrate_complete', $arr);
 
-		if ($result === false) {
+		// callWhm() 连接失败返回 false、XML 解析失败返回 null，二者都必须中止。
+		if (!is_object($result)) {
 			$this->migrate_result(500);
 		}
 
@@ -549,11 +570,16 @@ class MigrateControl extends Control
 	public function migrateProductFrom()
 	{
 		$result = $this->callWhm('migrate_list_product');
-		if ($result !== false && $result != 204) {
-			$products = json_decode(base64_decode($result->get('products')));
 
-			foreach ($products as $product) {
-				$p[] = (array) $product;
+		// 原实现用 `$result != 204` 比较对象（恒为真），且 null 会直接解引用。
+		if (is_object($result) && $result->getCode() != 204) {
+			$products = json_decode(base64_decode((string) $result->get('products')), true);
+			$p = array();
+
+			if (is_array($products)) {
+				foreach ($products as $product) {
+					$p[] = (array) $product;
+				}
 			}
 
 			$this->_tpl->assign('products', $p);
@@ -573,7 +599,7 @@ class MigrateControl extends Control
 
 		$result = $this->callWhm('migrate_product', $arr);
 
-		if ($result === false) {
+		if (!is_object($result)) {
 			$this->migrate_result(500, 'shell返回失败');
 		}
 

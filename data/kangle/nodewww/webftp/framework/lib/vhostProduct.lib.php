@@ -114,6 +114,14 @@ class VhostProduct extends Product
 
 		$param = $params['name'];
 		$whm = apicall('nodes', 'makeWhm', array($params['node']));
+
+		// 节点配置缺失时 makeWhm() 返回 false，直接 ->call() 在 PHP 8 致命，
+		// 站点创建会在真正开始前中断且调用方拿不到可读错误。
+		if (!$whm) {
+			setLastError('节点配置缺失或不可用，无法重载站点');
+			return false;
+		}
+
 		$whmCall = new WhmCall('core.whm', 'reload_vh');
 		$whmCall->addParam('name', $params['name']);
 
@@ -147,6 +155,11 @@ class VhostProduct extends Product
 	{
 		if ($params['module']) {
 			$whm = apicall('nodes', 'makeWhm', array($params['node']));
+
+			if (!$whm) {
+				return;
+			}
+
 			$module = $params['module'];
 			$whmCall = new WhmCall('vhost.whm', 'init_vh');
 			$this->initCommonParams($whmCall, $params);
