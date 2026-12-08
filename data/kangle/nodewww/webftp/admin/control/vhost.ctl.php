@@ -13,7 +13,8 @@ class VhostControl extends Control
 
 		if ($list) {
 			$product_info = apicall('product', 'getVhostProduct', array($list['product_id']));
-			$list['product_name'] = $product_info['name'];
+			// 产品被删除后 getVhostProduct 返回 false，直接取 ['name'] 在 PHP 8 告警。
+			$list['product_name'] = (is_array($product_info) && isset($product_info['name'])) ? $product_info['name'] : '';
 			$this->_tpl->assign('row', $list);
 			$list = daocall('vhostinfo', 'getDomain', array($list['name']));
 			$this->_tpl->assign('list', $list);

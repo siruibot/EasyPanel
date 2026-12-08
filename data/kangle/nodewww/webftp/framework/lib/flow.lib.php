@@ -8,7 +8,17 @@ class Flow
 		$file = $GLOBALS['safe_dir'] . $db;
 		$exsit = file_exists($file);
 		$dsn = 'sqlite:' . $file;
-		$this->pdo = new PDO($dsn);
+		// 流量库损坏 / 目录不可写时 new PDO 抛异常，原实现让统计页直接 500。
+		// 本类各方法已按 is_object($this->pdo) 判空，这里降级为「无流量数据」。
+		$this->pdo = false;
+
+		try {
+			$this->pdo = new PDO($dsn);
+		}
+		catch (Exception $e) {
+			$GLOBALS['last_error'] = '流量数据库不可用：' . $e->getMessage();
+			return;
+		}
 
 		if (!$exsit) {
 			$this->init();

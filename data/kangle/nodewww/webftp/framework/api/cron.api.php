@@ -156,6 +156,13 @@ class CronAPI extends API
 
 		$crons = daocall('cron', 'get', array($vhost));
 
+		// 查询失败返回 false，必须与「确实没有任务」区分：否则数据库短暂异常
+		// 就会把磁盘上的 cron XML 删掉，导致该站点所有计划任务停摆。
+		if ($crons === false) {
+			setLastError('读取计划任务失败（数据库异常）');
+			return false;
+		}
+
 		if (!$crons) {
 			return $this->unlinkCronFile($vhost);
 		}

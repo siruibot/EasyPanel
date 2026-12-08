@@ -24,7 +24,7 @@ class Http3API extends API
 	const BIN = '/vhs/kangle/bin/kangle';
 
 	/** 探测缓存键，值格式 "ts:0|1" */
-	const CACHE_KEY = 'http3_sup…ache';
+	const CACHE_KEY = 'http3_support_cache';
 
 	/** 强制显示钩子键（验收/演示用，置 '1' 即视为支持） */
 	const FORCE_KEY = 'http3_force_show';

@@ -524,8 +524,11 @@ class NotifyApi extends API
 		$expect = $this->smtpRead($fp, array(220));
 
 		if ($expect === false) {
+			// 必须先读超时标记再 fclose：已关闭的资源传给 stream_get_meta_data()
+			// 在 PHP 8 会抛 TypeError，真实失败原因被吞成「发送异常」。
+			$last = $this->smtpLastError($fp);
 			fclose($fp);
-			return $this->fail('SMTP 连接后未收到 220 欢迎语' . ($this->smtpLastError($fp) !== '' ? '：' . $this->smtpLastError($fp) : ''));
+			return $this->fail('SMTP 连接后未收到 220 欢迎语' . ($last !== '' ? '：' . $last : ''));
 		}
 
 		// EHLO 失败退回 HELO（少数老服务）

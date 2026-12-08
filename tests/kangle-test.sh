@@ -3439,6 +3439,51 @@ grep -Fq 'path_is_safe_subpath($vh)' "$WEBROOT/framework/api/migrate.api.php" \
   && ok "迁移导出/清理的 vh 参数拒绝目录穿越" \
   || bad "migrate 仍可借 vh 删除临时目录外文件"
 
+# 探测缓存键曾被替换成含 U+2026 省略号的残缺串，与文件头注释/运维清缓存
+# 使用的真实键名不一致，缓存永远对不上。
+grep -Fq "const CACHE_KEY = 'http3_support_cache';" "$WEBROOT/framework/api/http3.api.php" \
+  && grep -Fq "const CACHE_KEY = 'safeline_probe_cache';" "$WEBROOT/framework/api/webwaf.api.php" \
+  && ! grep -Fq "…" "$WEBROOT/framework/api/http3.api.php" \
+  && ! grep -Fq "…" "$WEBROOT/framework/api/webwaf.api.php" \
+  && ok "HTTP/3 与雷池探测缓存键为完整键名" \
+  || bad "探测缓存键仍含省略号残缺字符"
+
+# 非 vhost 类型的产品检查不进入 switch 分支，未初始化 $result 时 PHP 8 会告警。
+grep -Fq '$result = false;' "$WEBROOT/admin/control/product.ctl.php" \
+  && ok "产品检查结果变量已初始化" \
+  || bad "product::check 仍可能读取未定义 \$result"
+
+# 产品被删除后 getVhostProduct 返回 false，直接取 ['name'] 会告警。
+grep -Fq "is_array(\$product_info) && isset(\$product_info['name'])" "$WEBROOT/admin/control/vhost.ctl.php" \
+  && ok "站点详情读取产品名先判空" \
+  || bad "站点详情仍对 false 取产品下标"
+
+# SMTP 欢迎语失败分支曾在 fclose 之后读流元数据（PHP 8 TypeError）。
+grep -Fq '$last = $this->smtpLastError($fp);' "$WEBROOT/framework/api/notify.api.php" \
+  && ok "SMTP 失败原因在关闭连接前读取" \
+  || bad "SMTP 仍对已关闭流调用 stream_get_meta_data"
+
+# 流量库损坏/不可写时 new PDO 抛异常，必须以无数据降级而非整页 fatal。
+grep -Fq '$this->pdo = false;' "$WEBROOT/framework/lib/flow.lib.php" \
+  && grep -Fq '流量数据库不可用' "$WEBROOT/framework/lib/flow.lib.php" \
+  && ok "流量库打开失败降级为无数据" \
+  || bad "流量库异常仍会 fatal 打断统计页"
+
+# 认证用户查询失败若写成空 htpasswd，会把站点全部认证用户清空。
+grep -Fq '读取 HTTP 认证用户失败' "$WEBROOT/framework/api/httpauth.api.php" \
+  && ok "认证用户查询失败不覆盖 htpasswd" \
+  || bad "查询失败仍写空 htpasswd，全部认证用户被清空"
+
+# 站点 cron 查询失败与「确实没有任务」必须区分，否则数据库抖动会删掉 cron XML。
+grep -Fq '读取计划任务失败（数据库异常）' "$WEBROOT/framework/api/cron.api.php" \
+  && ok "cron 查询失败不删除磁盘任务文件" \
+  || bad "数据库抖动会误删站点 cron XML"
+
+# 开机不足 1 小时时 days/hours 均为 0，累加 uptime 前必须先初始化。
+grep -Fq "\$res = array('uptime' => '');" "$WEBROOT/framework/lib/sysinfo.lib.php" \
+  && ok "系统信息 uptime 已初始化" \
+  || bad "短运行时间机器的 uptime 仍读写未定义变量"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

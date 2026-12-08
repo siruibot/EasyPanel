@@ -85,10 +85,13 @@ class ProductControl extends Control
 		$name = ep_request_str('name');
 		$this->_tpl->assign('product_type', $product_type);
 		$this->_tpl->assign('param', $name);
+		// 非 vhost 类型不进入分支：不初始化 $result 时 PHP 8 会对未定义变量告警。
+		$result = false;
 
 		switch ($product_type) {
 		case 'vhost':
 			$result = daocall('vhost', 'check', array($name));
+			break;
 		}
 
 		if ($result) {

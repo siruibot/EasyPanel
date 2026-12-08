@@ -22,6 +22,10 @@
 - 新增监控契约回归：`dns.sh --status --json`、`security.sh --check --json`、
   `ep.sh status --json` 的输出必须能被 JSON 解析器接受（`ep.sh` 与外部监控直接
   消费这些接口，格式损坏会导致采集失败）。
+- 新增 8 条静态断言：HTTP/3 与雷池探测缓存键必须是完整键名（防省略号残缺串回归）、
+  产品检查结果变量初始化、站点详情产品名判空、SMTP 失败原因在关闭连接前读取、
+  流量库打开失败降级、认证用户查询失败不覆盖 htpasswd、cron 查询失败不删除磁盘
+  任务文件、系统信息 uptime 初始化。
 
 ### Security
 - 通知通道（Webhook / SMTP）不再关闭 TLS 证书校验：推送正文含告警详情、Webhook
@@ -107,6 +111,34 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- `http3.api.php` 与 `webwaf.api.php` 的探测缓存键常量被写成了含 U+2026 省略号的
+  残缺串（`http3_sup…ache` / `safeli…ache`），与文件头注释及运维清缓存使用的
+  真实键名不一致：缓存读写的虽然是同一个错误键，但按文档键名清理/排查永远命中
+  不到，且键名带非 ASCII 字符易被 SQL 层二次转义。现恢复为
+  `http3_support_cache` / `safeline_probe_cache`。
+- `admin/control/product.ctl.php::check()` 只在 `product_type==vhost` 分支给
+  `$result` 赋值，其它类型直接读取未定义变量，PHP 8 每次请求产生告警；现先初始化为
+  `false` 并补 `break`。
+- `admin/control/vhost.ctl.php::getUser()` 对 `getVhostProduct()` 的返回值直接取
+  `['name']`：产品被删除后该方法返回 `false`，PHP 8 触发「Trying to access array
+  offset on bool」，站点详情页出现告警；现先判数组与键存在。
+- `notify.api.php::sendSmtp()` 在 `fclose($fp)` 之后才调用 `smtpLastError($fp)`：
+  已关闭的资源传给 `stream_get_meta_data()` 在 PHP 8 抛 `TypeError`，超时/欢迎语
+  失败的真实原因被吞成通用「发送异常」；现在关闭连接前读取超时标记。
+- `framework/lib/flow.lib.php` 构造函数直接 `new PDO()`：流量库文件损坏或目录不
+  可写时抛 `PDOException`，流量统计页与依赖流量数据的入口整页 fatal。现捕获异常并
+  把 `$this->pdo` 置为 `false`（本类各方法本就按 `is_object($this->pdo)` 判空），
+  降级为「无流量数据」。
+- `HttpauthAPI::sync()` 未校验 `daocall('httpauth','getAll')` 的返回值：DAO 查询
+  失败返回 `false` 时 `foreach` 空转并把站点 `.htpasswd` 覆盖成空文件，数据库短暂
+  异常会让该站点全部 HTTP 认证用户被锁在门外；现查询失败直接返回错误，不改写文件。
+- `CronAPI::sync()` 把 `daocall('cron','get')` 返回的 `false`（查询失败）与「确实
+  没有任务」混为一谈，都会 `unlinkCronFile()`；数据库抖动会误删磁盘上的站点 cron
+  XML，计划任务在下次编辑前全部停摆。现仅对空数组执行删除，查询失败时保留文件并报错。
+- `sysinfo.lib.php` 的 `sys_linux()` / `sys_windows()` 在开机不足 1 小时（days 与
+  hours 都为 0）时直接对未初始化的 `$res['uptime']` 执行 `.=`，PHP 8 产生未定义
+  变量/下标告警；现先初始化为空串。`sys_info()` 在未知平台返回未定义的 `$sysInfo`，
+  一并改为 `false`。
 - `VhostDAO::expireUser()` 用 `expire_time2 <NOW()` 关停到期站点：该列存的是
   unix 时间戳，SQLite 又没有 `NOW()` 函数，整条 UPDATE 直接失败，到期站点永远
   不会被关停；现改为与 `time()` 比较，并限定 `expire_time2 > 0`。

@@ -52,6 +52,12 @@ class HttpauthAPI extends API
 	{
 		$users = daocall('httpauth', 'getAll', array($vhost));
 
+		// 查询失败返回 false：若继续写成空文件，会把该站点全部认证用户清空。
+		if (!is_array($users)) {
+			$GLOBALS['last_error'] = '读取 HTTP 认证用户失败';
+			return false;
+		}
+
 		$str = '';
 
 		foreach ($users as $user) {

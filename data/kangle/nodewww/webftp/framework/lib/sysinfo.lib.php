@@ -12,6 +12,9 @@ function sys_linux()
 	$days = floor($hours / 24);
 	$hours = floor($hours - $days * 24);
 	$min = floor($min - $days * 60 * 24 - $hours * 60);
+	// 开机不足 1 小时时 days/hours 都为 0，下面直接 .= 会读写未定义变量；
+	// 预先初始化，短运行时间的机器不再产生 PHP 8 告警。
+	$res = array('uptime' => '');
 
 	if ($days !== 0) {
 		$res['uptime'] = $days . '天';
@@ -92,6 +95,8 @@ function sys_windows()
 	$days = floor($hours / 24);
 	$hours = floor($hours - $days * 24);
 	$min = floor($min - $days * 60 * 24 - $hours * 60);
+	// 与 sys_linux() 同款：开机不足 1 小时时 uptime 键尚未创建。
+	$res = array('uptime' => '');
 
 	if ($days !== 0) {
 		$res['uptime'] = $days . '天';
@@ -156,7 +161,8 @@ function sys_info()
 		break;
 	}
 
-	return $sysInfo;
+	// 未知平台没有 $sysInfo 变量，原实现返回未定义变量（PHP 8 告警 + null）。
+	return false;
 }
 
 

@@ -32,7 +32,7 @@ class WebwafAPI extends API
 	const BIN = '/vhs/kangle/bin/kangle';
 
 	/** 探测缓存 setting 键 */
-	const CACHE_KEY = 'safeli…ache';
+	const CACHE_KEY = 'safeline_probe_cache';
 
 	/** 探测缓存有效期（秒） */
 	const CACHE_TTL = 3600;
