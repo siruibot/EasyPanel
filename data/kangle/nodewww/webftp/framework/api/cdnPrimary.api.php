@@ -297,7 +297,11 @@ class CdnPrimaryAPI extends API
 
 		$result = $whm->callEpanel($whmCall, 60);
 
-		if ($result === false) {
+		/* callEpanel 有两种失败：连接失败返回 false，响应体无法解析为 XML
+		 * （节点重启/反代返回 200 的纯文本或 HTML）返回 null。只判 === false
+		 * 会让 null 落到 $result->getCode()，PHP 8 抛致命 Error，cron 全量
+		 * 同步被单个异常节点打断。 */
+		if (!is_object($result)) {
 			return false;
 		}
 
@@ -325,7 +329,8 @@ class CdnPrimaryAPI extends API
 
 		$result = $whm->callEpanel($whmCall, 120);
 
-		if ($result === false) {
+		// 同 get_version()：XML 解析失败时返回 null，必须先判对象再取 code。
+		if (!is_object($result)) {
 			return false;
 		}
 

@@ -3094,6 +3094,15 @@ grep -Fq '导致证书文件 mtime 取不到' "$ROOT/data/kangle/nodewww/webftp/
 grep -Fq 'basename() 已折叠为单段，精确匹配' "$ROOT/data/kangle/nodewww/webftp/framework/api/cdnPrimary.api.php" \
   && ok "cdnPrimary read_file_b64 不再用 strpos 误伤 ..x 文件名" \
   || bad "cdnPrimary read_file_b64 仍用 strpos 子串匹配 .."
+# callEpanel 的失败有两种：false（连不上）与 null（响应无法解析为 XML）。
+# get_version/get_vhost_info 只判 === false 时，null 会落到 ->getCode()，
+# PHP 8 直接抛 Error，cron 全量同步被单个异常节点打断。
+CDNP="$ROOT/data/kangle/nodewww/webftp/framework/api/cdnPrimary.api.php"
+grep -Fq 'callEpanel 有两种失败' "$CDNP" \
+  && grep -Fq '同 get_version()：XML 解析失败时返回 null' "$CDNP" \
+  && [ "$(grep -Fc 'if (!is_object($result))' "$CDNP")" -ge 2 ] \
+  && ok "cdnPrimary 节点返回非 XML 时降级为失败，不再 null->getCode 致命" \
+  || bad "cdnPrimary 仍只判 === false，null 结果会致命"
 grep -Fq '下方扩展名白名单已限定单段文件名' "$ROOT/data/kangle/nodewww/webftp/framework/api/cdnSlave.api.php" \
   && ok "cdnSlave safe_filename 不再用 strpos 误伤 a..b.xml" \
   || bad "cdnSlave safe_filename 仍用 strpos 子串匹配 .."

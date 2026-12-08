@@ -7,6 +7,12 @@
 ## [Unreleased]
 
 ### Tests
+- 新增 1 条静态断言：`cdnPrimary.api.php` 的 `get_version()` 与
+  `get_vhost_info()` 必须在 `callEpanel()` 后先 `is_object($result)` 再取
+  `getCode()`。`callEpanel()` 连接失败返回 `false`，但响应体无法解析为 XML
+  时返回 `null`；只判 `=== false` 会让 `null->getCode()` 在 PHP 8 抛致命
+  `Error`。
+
 - 新增 1 条静态断言：`dnssync.api.php` 的失败日志必须走
   `resultLogText()`（基于 `getResult()` + `json_encode`），且不得再出现
   `implode(..., $result)`。`$result` 是 `WhmResult` 对象而非数组，PHP 8
@@ -381,6 +387,17 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- **CDN 辅节点返回非 XML 时 `cdnPrimary` 致命，cron 全量同步被中断**：
+  `CdnPrimaryAPI::get_version()` / `get_vhost_info()` 对
+  `callEpanel()` 只判 `$result === false`。但 `callWhm()` 还有第二种失败：
+  响应体解析不成 XML（节点重启、反代/网关返回 200 的纯文本或 HTML）时返回
+  `null`。`null->getCode()` 在 PHP 8 抛
+  `Error: Call to a member function getCode() on null`。`sync_node()` 由
+  crontab `cdn_ctl.php` 与后台「节点管理」调用，单个异常节点即可打断整轮
+  `sync_all()`。现已把两处守卫改为优先 `is_object($result)`；实测对返回
+  `200` + `Bad Gateway` 文本的节点，`sync_node()` 与 `get_vhost_info()`
+  均安全返回 `false`（修复前均抛上述致命错误）。
+
 - **DNS 从节点同步失败时抛 `TypeError`，面板 500 而非如实报错**：
   `DnssyncApi::syncNodeDns()/syncNodeInit()` 在远端返回非 200 时调用
   `@implode(' ', $result)` / `@implode("\n", $result)` 记录日志，但
