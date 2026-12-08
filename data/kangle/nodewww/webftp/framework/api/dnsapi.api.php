@@ -1128,6 +1128,11 @@ class DnsapiApi extends API
 	private function rootDomainGuess($name)
 	{
 		$c = $this->zoneCandidates($name, '');
+		// end() 在空数组上返回 false，而调用方用 `$target === ''` 判定「未填域名」；
+		// false !== '' 会绕过该检查，把空 zone 传给各 provider。统一返回字符串。
+		if (!$c) {
+			return '';
+		}
 		return end($c);
 	}
 
@@ -2312,9 +2317,14 @@ class DnsapiApi extends API
 			if (isset($r['err'])) {
 				return $r;
 			}
-			if (!empty($r['result'])) {
+			if (!empty($r['result']) && is_array($r['result'])) {
 				$z = reset($r['result']);
-				return array('id' => $z['id'], 'zone' => $cand);
+				// 响应 result 非数组（被兼容网关/中间设备改写）时 reset() 会抛
+				// TypeError；数组元素不是 zone 对象时取 ['id'] 同样致命。只接受
+				// 结构正确的候选，否则继续尝试下一个候选域名。
+				if (is_array($z) && isset($z['id']) && is_scalar($z['id'])) {
+					return array('id' => $z['id'], 'zone' => $cand);
+				}
 			}
 		}
 		return array('err' => '未找到归属 zone');

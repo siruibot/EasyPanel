@@ -7,6 +7,13 @@
 ## [Unreleased]
 
 ### Tests
+- 新增 2 条静态断言：`dnsapi.api.php` 的 Cloudflare 归属 zone 发现必须先判
+  `is_array($r['result'])` 再 `reset()`，且 zone 元素必须是数组并带标量
+  `id`；`rootDomainGuess()` 在候选为空时必须返回空串。前者在远端 `result`
+  被改写为非数组时 `reset(string)` 抛 `TypeError`，后者 `end([])` 返回
+  `false` 会绕过调用方 `$target === ''` 的「未填域名」校验，把空 zone 交给
+  各 provider。
+
 - 新增 1 条静态断言：`cdn.api.php` 必须对远端节点返回的 vhost `name` 做字符串
   校验（`delPrefix()` 的 `!is_string($vh['name'])`、`getNvhs()` 的
   `is_string($r['name'])`、`arr2ToArr1()` 的 `is_scalar($ar[$filed])`）。
@@ -393,6 +400,16 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- **DNS 凭据探测 / TXT 记录管理遇到异常 Cloudflare 响应时 500，或空 zone 被
+  直接下发给 provider**：`cf_zone_of()` 对 `zones?name=` 返回的 `result` 直接
+  `reset()` 并取 `['id']`；若 `result` 非数组（兼容网关/中间设备改写响应），
+  `reset(string)` 在 PHP 8 抛 `TypeError`，数组元素不是 zone 对象时取 `['id']`
+  同样致命。现先校验 `is_array($r['result'])`、元素为数组且 `id` 为标量，
+  结构不符则继续尝试下一候选。另 `rootDomainGuess()` 无候选时返回 `false`
+  （`end([])`），而 `listRecords()` 用 `$target === ''` 判定未填域名，`false`
+  会绕过校验并把空 zone 传给各 provider；现无候选统一返回空串，正常进入
+  「请先填写域名」提示。
+
 - **CDN 同步遇到远端异常 vhost 数据结构时致命，整轮同步中断**：
   `CdnAPI::delPrefix()` 对远端 `getflow2` 返回的 `$vh['name']` 直接调
   `strlen()`/`substr()`，`getNvhs()` 直接以 `$r['name']` 作数组键，

@@ -539,6 +539,19 @@ fi
 grep -Fq '凭据字段只接受字符串标量' "$ROOT/data/kangle/nodewww/webftp/framework/api/dnsapi.api.php" \
   && ok "DNS 凭据字段拒绝嵌套数组" \
   || bad "DNS 凭据字段仍可能对数组 trim()"
+# Cloudflare 的归属 zone 来自远端 JSON：result 非数组时 reset() 会抛 TypeError，
+# 数组元素不是 zone 对象时取 ['id'] 同样致命，TXT 管理/凭据探测整页 500。
+grep -Fq "!empty(\$r['result']) && is_array(\$r['result'])" "$ROOT/data/kangle/nodewww/webftp/framework/api/dnsapi.api.php" \
+  && grep -Fq "is_array(\$z) && isset(\$z['id']) && is_scalar(\$z['id'])" "$ROOT/data/kangle/nodewww/webftp/framework/api/dnsapi.api.php" \
+  && ok "Cloudflare zone 发现先校验 result 结构" \
+  || bad "Cloudflare zone 发现仍可能对非数组 result reset()"
+# end() 在空候选上返回 false，而 listRecords 用 `$target === ''` 判定未填域名；
+# false 会绕过该校验，把空 zone 交给各 provider 产生误导性接口错误。
+root_guess_body=$(grep -A7 'private function rootDomainGuess' "$ROOT/data/kangle/nodewww/webftp/framework/api/dnsapi.api.php")
+printf '%s' "$root_guess_body" | grep -Fq 'if (!$c) {' \
+  && printf '%s' "$root_guess_body" | grep -Fq "return '';" \
+  && ok "rootDomainGuess 空候选返回空串" \
+  || bad "rootDomainGuess 空候选仍返回 false 绕过域名校验"
 grep -Fq 'Trying to access array offset on null' "$ROOT/data/kangle/nodewww/webftp/framework/dao/setting.dao.php" \
   && ok "设置表为空时 getAll 返回空数组" \
   || bad "getAll 可能返回 null 导致入口告警"
