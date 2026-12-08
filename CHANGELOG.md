@@ -7,6 +7,9 @@
 ## [Unreleased]
 
 ### Tests
+- 新增 1 条静态断言：`vhost.api.php::delInfo()` 以库删除结果为准，
+  `noticeChange()` 的 reload 失败不再反转已完成的删除。
+
 - 新增 7 条静态断言：覆盖 `S_IFDIR` 两处判重、后台恢复向导 `dir/cmd`、
   站点错误页 `info`、伪静态 `res/at`、模板环境 `msg`、主节点名称
   `local_cdn_name`、数据迁移 `vhs/scr`、管理员查站 `row/msg` 的初始化。
@@ -269,6 +272,15 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- **删除域名在节点 reload 失败时误报失败且跳过证书清理**：
+  `framework/api/vhost.api.php::delInfo()` 先删除库中记录，再把
+  `noticeChange()`（节点 `reload_vh`）的返回值当作删除结果。节点配置缺失或
+  reload 失败时返回 false，调用方 `vhost/control/domain.ctl.php::del()` 据此
+  提示「删除域名失败」并跳过 `.crt`/`.key` 清理；而库记录其实已删，用户重试
+  也找不到记录。现改为库删除成功即返回 true，reload 作为尽力而为的副作用，
+  证书清理与成功提示得以正常执行。同一修正也让错误页、文件保护、MIME、SSI 的
+  删除在 reload 失败时按实际库结果反馈。
+
 - **多处在正常访问下产生「未定义变量」告警**：真实错误日志
   （`data/kangle/var/log/php-error.log`）确认以下模板在无对应数据时直接输出
   控制器从未赋值的变量，PHP 8 每次打开页面都会告警（生产 `error_reporting`

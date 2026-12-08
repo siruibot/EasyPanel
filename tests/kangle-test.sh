@@ -4333,6 +4333,16 @@ grep -Fq "\$this->assign('row', array());" "$WEBROOT/admin/control/vhost.ctl.php
   && ok "管理员查站页预置 row/msg" \
   || bad "管理员查站页仍可能读取未定义的 row"
 
+# delInfo 先删库再 reload；reload 失败时不能把已完成的删除报成失败，
+# 否则调用方跳过证书清理，且重试时记录已不存在。只在 delInfo 函数体内判定
+# （addInfo 仍有同名 return，不能全文件匹配）。
+delinfo_body=$(awk '/public function delInfo\(/,/^\t\}/' "$WEBROOT/framework/api/vhost.api.php")
+printf '%s' "$delinfo_body" | grep -Fq '$this->noticeChange($node, $user);' \
+  && ! printf '%s' "$delinfo_body" | grep -Fq 'return $this->noticeChange($node, $user);' \
+  && printf '%s' "$delinfo_body" | grep -Fq 'return true;' \
+  && ok "delInfo 以库删除结果为准（reload 失败不再误报）" \
+  || bad "delInfo 仍把 reload 失败当成删除失败"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

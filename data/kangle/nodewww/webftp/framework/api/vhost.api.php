@@ -391,11 +391,17 @@ class VhostAPI extends API
 	{
 		$node = $this->getNode($user);
 
-		if (daocall('vhostinfo', 'delInfo', array($user, $name, $type, $value))) {
-			return $this->noticeChange($node, $user);
+		if (!daocall('vhostinfo', 'delInfo', array($user, $name, $type, $value))) {
+			return false;
 		}
 
-		return false;
+		/* 记录已从库中删除。noticeChange() 在节点配置缺失或 reload_vh 失败时
+		 * 返回 false，若把它当成删除失败，调用方会提示「删除域名失败」并跳过
+		 * 证书清理，用户重试时又找不到记录。reload 属于尽力而为的副作用，
+		 * 不应反转已完成的删除结果。 */
+		$this->noticeChange($node, $user);
+
+		return true;
 	}
 
 	public function addInfos($user, $infos)
