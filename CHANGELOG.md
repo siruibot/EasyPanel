@@ -7,6 +7,10 @@
 ## [Unreleased]
 
 ### Tests
+- 新增 4 条静态断言：`php_precreate` 重建读取版本判空、删除站点读取
+  `module` / `cron` 判空、`DbProduct::getUser` 取库名判空、CDN 节点 API
+  的 `getflow` 致命 `->get()` / `sync_vhost_cdn` 的 `uid` 下标 / `list_vh`
+  的 `foreach(false)` 失败分支判空。
 - 新增 6 条静态断言：SSL 表单在站点行读取失败时给出明确提示且 `port` / `http2`
   判键、SSI 规则列表查询失败不得 `foreach(false)` 且 `name` 判键、
   首页与 `php` 模块对 `php_get_version()` 的 `false` 返回先判 `is_array`。
@@ -144,6 +148,18 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- `modules/php/php.php::php_precreate()` 重建分支直接取 `get2()` 结果的
+  `value`：站点未设置过 PHP 版本或查询失败时为 `false`，`$vhostinfo['value']`
+  在 PHP 8 告警。现判空后回落默认版本，与首页 `phpset` 同口径。
+- `framework/api/vhost.api.php::del()` 在删除站点时直接读取 `getVhost()`
+  结果的 `module` / `cron`：站点行读取失败返回 `false`，下标访问告警。
+  现归一为空数组并用 `isset` 逐项判键，行缺失时跳过模块与计划任务清理。
+- `framework/lib/dbProduct.lib.php::getUser()` 直接取 `getVhost()` 结果的
+  `db_name`：查询失败返回 `false` 时下标告警。现判空，缺失时回落用站点名作库名。
+- `api/control/cdn.ctl.php` 三个废弃但可达的节点 API 入口未判空：`getflow()`
+  对 `apicall` 失败返回的 `false` 直接 `->get()` 在 PHP 8 抛致命 TypeError；
+  `sync_vhost_cdn()` 的 `$oldvhost['uid']`、`list_vh()` 的 `foreach ($vhs)`
+  在查询失败时告警。现分别用 `is_object` / `is_array` 兜底。
 - `vhost/control/ssl.ctl.php` 的 `sslForm()` 与 `domainSslForm()` 直接使用
   `getVhost()` 返回值：站点已删除或查询失败时为 `false`，`$user['port']` 等
   下标访问在 PHP 8 告警，`strpos(null,'s')` 还把「读取失败」误报成

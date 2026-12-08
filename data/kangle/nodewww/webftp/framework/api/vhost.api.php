@@ -540,6 +540,9 @@ class VhostAPI extends API
 	public function del($node, $name)
 	{
 		$vhost = daocall('vhost', 'getVhost', array($name));
+		/* 站点行读取失败时 getVhost 返回 false，直接取 module/cron 下标在 PHP 8
+		 * 会告警；这里只据原值清理模块与计划任务，行缺失时本就无内容需清理。 */
+		$vhost = is_array($vhost) ? $vhost : array();
 		daocall('vhostinfo', 'delAllInfo', array($name));
 		daocall('vhost', 'delVhost', array($name));
 
@@ -547,9 +550,9 @@ class VhostAPI extends API
 			apicall('cdnPrimary', 'daemon_sync', array('-' . $name));
 		}
 
-		$module = $vhost['module'];
+		$module = isset($vhost['module']) ? $vhost['module'] : '';
 
-		if (0 < $vhost['cron']) {
+		if (isset($vhost['cron']) && 0 < $vhost['cron']) {
 			apicall('cron', 'delAll', array($name));
 		}
 

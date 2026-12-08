@@ -7,7 +7,8 @@ abstract class DbProduct
 	{
 		$vhost_info = daocall('vhost', 'getVhost', array($name));
 
-		if ($vhost_info['db_name'] != '') {
+		/* getVhost 失败返回 false，取下标在 PHP 8 会告警；行缺失时回落用站点名作库名。 */
+		if (is_array($vhost_info) && isset($vhost_info['db_name']) && $vhost_info['db_name'] != '') {
 			return $vhost_info['db_name'];
 		}
 

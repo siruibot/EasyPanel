@@ -3791,6 +3791,26 @@ grep -Fq "\$versions = is_array(\$versions) ? \$versions : array();" "$WEBROOT/m
   && ok "PHP 版本列表判空（模块）" \
   || bad "php 模块仍 count/array_key_exists(false)"
 
+# php_precreate 重建时 get2 失败返回 false，直接取 value 会告警。
+grep -Fq "is_array(\$vhostinfo) && isset(\$vhostinfo['value'])" "$WEBROOT/modules/php/php.php" \
+  && ok "PHP 重建读取版本判空" \
+  || bad "php_precreate 仍直接取 vhostinfo[value]"
+# 删除站点时 getVhost 可能返回 false，module/cron 下标需判空。
+grep -Fq "\$vhost = is_array(\$vhost) ? \$vhost : array();" "$WEBROOT/framework/api/vhost.api.php" \
+  && grep -Fq "isset(\$vhost['cron']) && 0 < \$vhost['cron']" "$WEBROOT/framework/api/vhost.api.php" \
+  && ok "删除站点读取 module/cron 判空" \
+  || bad "vhost.del 仍直接取 vhost[module/cron]"
+# DbProduct::getUser 取库名时 getVhost 可能失败。
+grep -Fq "is_array(\$vhost_info) && isset(\$vhost_info['db_name'])" "$WEBROOT/framework/lib/dbProduct.lib.php" \
+  && ok "DB 产品取站点库名判空" \
+  || bad "dbProduct 仍直接取 vhost_info[db_name]"
+# 节点 API：getflow ->get() 致命、sync_vhost_cdn uid 下标、list_vh foreach(false)。
+grep -Fq "if (!is_object(\$result))" "$WEBROOT/api/control/cdn.ctl.php" \
+  && grep -Fq "is_array(\$oldvhost) && !empty(\$oldvhost['uid'])" "$WEBROOT/api/control/cdn.ctl.php" \
+  && grep -Fq "if (is_array(\$vhs))" "$WEBROOT/api/control/cdn.ctl.php" \
+  && ok "CDN 节点 API 失败分支判空" \
+  || bad "cdn 节点 API 仍有未判空的 false 消费"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

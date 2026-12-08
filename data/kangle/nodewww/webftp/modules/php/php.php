@@ -7,8 +7,10 @@ function php_precreate($params)
 	if ($params['resync']==1) {
 
 		$vhostinfo = apicall('vhostinfo', 'get2', array($params['name'], 'moduleversion', 101));
-		$value = $vhostinfo['value'];
-		if(!$value) $value = $default_version;
+		/* 站点未设置过 PHP 版本或查询失败时 get2 返回 false，直接取 value 在
+		 * PHP 8 会告警；与 index.phpset 同口径判空，缺省回落默认版本。 */
+		$value = (is_array($vhostinfo) && isset($vhostinfo['value'])) ? strval($vhostinfo['value']) : '';
+		if($value === '') $value = $default_version;
 		$prefix = php_get_handler_prefix($value);
 		apicall('vhost', 'addInfo', array($params['name'], '1,php', 3, '1,'.$prefix.$value.',*', false));
 		apicall('vhost', 'addInfo', array($params['name'], 'moduleversion', 101, $value, false));

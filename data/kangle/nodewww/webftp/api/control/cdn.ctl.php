@@ -254,7 +254,9 @@ class CdnControl extends Control
 		$arr = $vhostinfo;
 		$arr['name'] = $prefix . $vhost_name;
 		$oldvhost = daocall('vhost', 'getVhost', array($arr['name']));
-		$uid = $oldvhost['uid'] ? $oldvhost['uid'] : null;
+		/* 站点不存在时 getVhost 返回 false，取 uid 下标在 PHP 8 会告警；
+		 * 新建场景没有旧 uid，归一则跳过复用。 */
+		$uid = (is_array($oldvhost) && !empty($oldvhost['uid'])) ? $oldvhost['uid'] : null;
 		$xmlfilename = $arr['name'] . '.xml';
 		$arr['web_quota'] = 0;
 		$arr['db_quota'] = 0;
@@ -524,8 +526,11 @@ class CdnControl extends Control
 		$vhs = daocall('vhost', 'listVhost', array(null));
 		echo "<vhs>\n";
 
-		foreach ($vhs as $vh) {
-			$this->build_vh($vh);
+		/* listVhost 查询失败返回 false，foreach(false) 在 PHP 8 会告警。 */
+		if (is_array($vhs)) {
+			foreach ($vhs as $vh) {
+				$this->build_vh($vh);
+			}
 		}
 
 		echo "</vhs>\n";
@@ -554,6 +559,10 @@ class CdnControl extends Control
 		apicall('vhost', 'noticeChange', array('localhost', false));
 		$result = apicall('cdn', 'getflow', array($prefix, 0));
 		echo 'status=200|';
+		/* 节点不可达时 apicall 返回 false，直接 ->get() 在 PHP 8 抛致命 TypeError。 */
+		if (!is_object($result)) {
+			return '';
+		}
 		return $result->get('flow', 0);
 	}
 
