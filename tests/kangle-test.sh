@@ -127,6 +127,12 @@ grep -Fq '无法打开文件权限库' "$ROOT/data/kangle/nodewww/webftp/framewo
   && ok "文件权限库打开失败降级" || bad "文件权限库打开失败未捕获"
 grep -Fq 'if (!$this->pdo) {' "$ROOT/data/kangle/nodewww/webftp/framework/lib/webftp.lib.php" \
   && ok "无权限库时读写安全返回" || bad "无权限库时仍解引用 PDO"
+# 编辑器回传的 charset 是 UTF-8/GBK；'word' 白名单不含连字符，会把 UTF-8
+# 过滤成空串，随后空值检查让所有 UTF-8 文件保存失败。
+grep -Fq "\$_REQUEST['charset'] : '', 'param'" "$ROOT/data/kangle/nodewww/webftp/vhost/control/webftp.ctl.php" \
+  && ! grep -Fq "\$_REQUEST['charset'] : '', 'word'" "$ROOT/data/kangle/nodewww/webftp/vhost/control/webftp.ctl.php" \
+  && ok "webftp 编辑保存保留 UTF-8 编码名" \
+  || bad "webftp 编辑保存仍用 word 过滤 charset（UTF-8 必失败）"
 has data/kangle/nodewww/webftp/framework/api/crontab.api.php "node_cfg" \
   && ok "每日任务遍历节点配置" || bad "每日任务仍依赖缺失 nodes DAO"
 # ── 模板回显转义（数据库/请求数据进属性上下文）──────────────

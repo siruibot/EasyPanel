@@ -124,7 +124,11 @@ class WebftpControl extends Control
 	{
 		$this->require_post();
 		$content = (isset($_REQUEST['content']) && is_string($_REQUEST['content'])) ? $_REQUEST['content'] : '';
-		$charset = filterParam(isset($_REQUEST['charset']) ? $_REQUEST['charset'] : '', 'word');
+		// charset 是 editfrom 回传的编码名（UTF-8 / GBK）：'word' 白名单不含
+		// 连字符，会把 UTF-8 直接过滤成空串，随后在下方空值检查里被当成
+		// 「编辑失败」，所有 UTF-8 文件都无法保存。改用 'param' 保留编码名，
+		// 后续仍会按 UTF-8 / GBK / GB2312 / BIG5 白名单严格校验。
+		$charset = filterParam(isset($_REQUEST['charset']) ? $_REQUEST['charset'] : '', 'param');
 		$filename = filterParam(isset($_REQUEST['filename']) ? $_REQUEST['filename'] : '', 'param');
 		if ($content === '' || $charset === '' || $filename === '') {
 			exit('编辑失败,请联系管理员.');

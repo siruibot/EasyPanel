@@ -7,6 +7,11 @@
 ## [Unreleased]
 
 ### Tests
+- 新增 1 条静态断言：`webftp.ctl.php::editsave()` 读取 `charset` 必须用
+  `'param'` 而非 `'word'`。`'word'` 白名单 `[A-Za-z0-9_]` 不含连字符，会把
+  `editfrom` 回传的 `UTF-8` 过滤成空串，随后空值检查直接报「编辑失败」，
+  所有 UTF-8 文件都无法保存（GBK 文件恰好不受影响，故不易发现）。
+
 - 新增 1 条静态断言：`webwaf.ctl.php::ensureTable()` 对 `Access::listTable()`
   返回的 `SimpleXMLElement` 节点必须按字符串比对，不得再用
   `in_array(..., true)`；严格比较恒为 false，已存在的 `!safeline_waf` 会被
@@ -319,6 +324,14 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- **网页 FTP 在线编辑无法保存 UTF-8 文件，一律提示「编辑失败」**：
+  `vhost/control/webftp.ctl.php::editsave()` 用 `filterParam(..., 'word')` 读取
+  `charset`，而 `'word'` 的白名单是 `[A-Za-z0-9_]`，不含连字符。`editfrom`
+  返回的 `UTF-8` 被过滤成空串，紧接着的 `$charset === ''` 检查就
+  `exit('编辑失败,请联系管理员.')`，编辑器里的保存按钮对绝大多数（UTF-8）
+  文件无效；只有 GBK 文件恰好能通过。现改用 `'param'` 保留编码名，
+  后续仍按 UTF-8 / GBK / GB2312 / BIG5 白名单严格校验。
+
 - **已存在的雷池规则表被误判缺失，Web 安全防护永远开不起来**：
   `vhost/control/webwaf.ctl.php::ensureTable()` 用
   `in_array(self::ACTION, $tables, true)` 判断 `!safeline_waf` 是否存在，但
