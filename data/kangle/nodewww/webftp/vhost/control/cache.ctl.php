@@ -23,16 +23,34 @@ class CacheControl extends Control
 		if ($result) {
 			foreach ($result->children() as $k => $chain) {
 				foreach ($chain->children() as $key => $ch) {
-					if (strstr($key, 'acl_')) {
-						$header[$id]['name'] = substr($key, 4);
-						$header[$id]['val'] = (string) $ch;
-						$header[$id]['id'] = $id;
-					}
+					/* kangle 把缓存条件写在元素属性里（acl_header 的 val、
+					 * acl_url 的 url、acl_file_ext 的 v），原实现统一用
+					 * (string)$ch 取文本，属性节点没有文本，列表里条件值恒为空。 */
+					switch ($key) {
+					case 'acl_header':
+						$header[$id]['name'] = 'header';
+						$header[$id]['val'] = (string) $ch['val'];
+						break;
 
-					if (strstr($key, 'mark_')) {
+					case 'acl_url':
+						$header[$id]['name'] = 'url';
+						$header[$id]['val'] = (string) $ch['url'];
+						break;
+
+					case 'acl_file_ext':
+						$header[$id]['name'] = 'file_ext';
+						$header[$id]['val'] = (string) $ch['v'];
+						break;
+
+					case 'mark_cache_control':
 						$header[$id]['max_age'] = (string) $ch['max_age'];
 						$header[$id]['static'] = (string) $ch['static'];
+						break;
 					}
+				}
+
+				if (isset($header[$id])) {
+					$header[$id]['id'] = $id;
 				}
 
 				++$id;
@@ -42,6 +60,11 @@ class CacheControl extends Control
 
 	public function cacheFrom()
 	{
+		/* 引用参数必须先初始化：没有缓存链时 $header 保持 null，
+		 * 模板 foreach 未赋值变量会产生 PHP 8 告警。 */
+		$file = array();
+		$url = array();
+		$header = array();
 		$this->cacheGetChain($file, $url, $header);
 		if ($file && 0 < count($file)) {
 			$this->_tpl->assign('file', $file);
@@ -51,9 +74,7 @@ class CacheControl extends Control
 			$this->_tpl->assign('url', $url);
 		}
 
-		if ($header && 0 < count($header)) {
-			$this->_tpl->assign('header', $header);
-		}
+		$this->_tpl->assign('header', $header);
 
 		if ($this->access->findChain(BEGIN, CACHE_TABLE)) {
 			$this->_tpl->assign('at', 1);

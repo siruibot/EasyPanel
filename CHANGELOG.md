@@ -7,6 +7,11 @@
 ## [Unreleased]
 
 ### Tests
+- 新增 5 条静态断言：站点行缺失时 `index.ctl.php` 也必须为 `subtempletes`
+  初始化空数组并在 `if` 外 assign（`kfinfo.html` 无条件 `count()`）；
+  `.gitignore` 必须显式放行 `vhost/view/default/cache/`；页面缓存视图必须存在并
+  接线开关/新增/删除；`cacheGetChain()` 必须按 kangle 属性取值（`val/url/v`）且
+  初始化 `header`；`imLoginDomain()` 缺 `domain` 时必须明确拒绝。
 - 新增 1 条静态断言：验证码端点不得调用 PHP 8.5 弃用的 `imagedestroy()`。
 - 新增 1 条静态断言：`ShellAPI::build_vh()` 在 CLI（`framework/shell.php` 由
   cron 拉起）下必须对缺失的 `$_SERVER['SERVER_NAME']` 回退，避免告警与
@@ -197,6 +202,21 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- **站点行缺失时用户首页 500**：`vhost/control/index.ctl.php::main()` 只有在
+  `getVhost()` 返回数组时才给 `subtempletes` 赋值，而 `kfinfo.html` 无条件执行
+  `count($subtempletes)`。站点已被删除但会话仍存活（或数据库行缺失）时，
+  PHP 8 会抛 `TypeError: count(): Argument #1 ... null given`，用户首页直接
+  500。现把 `$subtempletes` 在分支外初始化为空数组，并在渲染前统一 assign。
+- **页面缓存页点击必 500**：`.gitignore` 的 `data/kangle/**/cache/` 本意是忽略
+  运行期缓存目录，却把 `vhost/view/default/cache/` 这个「页面缓存」视图目录一并
+  忽略，模板从未进入版本库，新装/升级后点击导航「页面缓存」必然
+  `SmartyException: Unable to load template 'file:cache/cachefrom.html'`。
+  现显式放行该目录并补回视图；同时修正 `cacheGetChain()`：kangle 把缓存条件
+  写在元素属性里（`acl_header@val`、`acl_url@url`、`acl_file_ext@v`），原实现用
+  `(string)$ch` 取文本，列表条件值恒为空；无规则时 `header` 也未初始化。
+- `admin/control/dnsdomain.ctl.php::imLoginDomain()` 在缺少 `domain` 参数时
+  调用 `registerRole('dns', '')`，`isRole()` 判空失败后抛出未捕获异常，直接
+  500。现先拒绝空域名（与 `impLogin` 一致），不再污染错误日志。
 - **全新安装建库中断**：`admin/control/kangle.sql` 为 `vhost_info` 建
   `vhost_info_name` 索引时引用了不存在的 `user` 列（该表列为
   `vhost/type/name/value/id`）。`entrypoint.sh` 使用 `sqlite3 -bail`

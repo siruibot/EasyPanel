@@ -49,6 +49,13 @@ class DnsdomainControl extends Control
 	{
 		// trim() 参数加 is_scalar 守卫：PHP 8 下 $_* 可能为数组，trim(array) 抛 TypeError，未定义或数组时降级为空串。
 		$domain = ep_request_str('domain');
+
+		/* 缺少 domain 时 registerRole('dns','') 会因 isRole() 判空失败抛异常，
+		 * 直接变成 500；这里先拒绝非法入口。 */
+		if ($domain === '') {
+			exit('参数错误');
+		}
+
 		registerRole('dns', $domain);
 		header('Location:/dns/index.php');
 		exit();

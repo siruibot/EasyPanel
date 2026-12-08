@@ -1,0 +1,131 @@
+{{include file='common/head.html'}}
+
+<div class='pro_msg' style="display: none" id='msg'></div>
+
+<div class="ep-content">
+  <div class="ep-card">
+    <div class="ep-card-header"><h3>页面缓存</h3></div>
+    <div class="ep-card-body">
+      <form class="ep-form" onsubmit="return false;">
+        <div class="form-group">
+          <label>缓存开关</label>
+    <div class="controls"><div>
+            {{if $at==0}}
+            <a href="javascript:cache_switch(1)" title='点击开启功能'>
+              <span class="ep-switch is-off"><span class="track"></span><span>已关闭</span></span>
+            </a>
+            {{else}}
+            <a href="javascript:cache_switch(2)" title='点击禁用功能'>
+              <span class="ep-switch is-on"><span class="track"></span><span>已开启</span></span>
+            </a>
+            {{/if}}</div>
+        </div>
+  </div>
+        <div class="form-group">
+          <label>匹配方式</label>
+    <div class="controls"><select name='mode' id='mode'>
+            <option value="content-type">按 Content-Type</option>
+            <option value="url">按 URL 路径</option>
+            <option value="file_ext">按文件后缀</option>
+          </select></div>
+  </div>
+        <div class="form-group">
+          <label>条件值</label>
+    <div class="controls"><input name='cache_value' id='cache_value' placeholder="如 text/html、/static/ 或 css|js" />
+          <p class="help-text">Content-Type 可填正则片段；URL 按路径前缀匹配；文件后缀多个用 | 分离</p></div>
+  </div>
+        <div class="form-group">
+          <label>缓存时长</label>
+    <div class="controls"><input name='max_age' id='max_age' value='3600' />&nbsp;秒</div>
+  </div>
+        <div class="form-group">
+          <label>缓存静态文件</label>
+    <div class="controls"><select name='static' id='static'>
+            <option value="0">否</option>
+            <option value="1">是</option>
+          </select></div>
+  </div>
+        <div class="form-group">
+          <label></label>
+    <div class="controls"><input type='button' value='提交' onclick='cache_add();' class="btn" /></div>
+  </div>
+      </form>
+
+      <div class="ep-table-responsive"><table class="table ep-mt-4">
+        <thead>
+          <tr>
+            <th>操作</th>
+            <th>匹配方式</th>
+            <th>条件值</th>
+            <th>缓存时长</th>
+            <th>静态</th>
+          </tr>
+        </thead>
+        <tbody>
+          {{foreach from=$header item=row}}
+          <tr>
+            <td><a href="javascript:cache_del('{{$row.id}}')">删除</a></td>
+            <td>{{if $row.name=='header'}}Content-Type{{elseif $row.name=='url'}}URL 路径{{elseif $row.name=='file_ext'}}文件后缀{{else}}{{$row.name|escape}}{{/if}}</td>
+            <td>{{$row.val|escape}}</td>
+            <td>{{$row.max_age|escape}}</td>
+            <td>{{if $row.static==1}}是{{else}}否{{/if}}</td>
+          </tr>
+          {{foreachelse}}
+          <tr><td colspan="5" class="ep-text-muted">暂无缓存规则</td></tr>
+          {{/foreach}}
+        </tbody>
+      </table></div>
+    </div>
+  </div>
+</div>
+{{include file='common/foot.html'}}
+
+<script>
+function cache_switch(status) {
+	window.location.href = '?c=cache&a=cacheCheckOn&status=' + status;
+}
+
+function cache_add() {
+	var mode = $("#mode").val();
+	var value = $.trim($("#cache_value").val());
+
+	if (value === "") {
+		return alert("条件值不能为空");
+	}
+
+	$.ajax({
+		type: 'POST',
+		url: '?c=cache&a=cacheAdd',
+		data: {
+			mode: mode,
+			cache_value: value,
+			max_age: $("#max_age").val(),
+			static: $("#static").val()
+		},
+		success: function(msg) {
+			if (msg !== "成功") {
+				return alert(msg);
+			}
+			window.location.reload();
+		}
+	});
+}
+
+function cache_del(id) {
+	if (confirm("确定要删除?") !== true) {
+		return;
+	}
+
+	$.ajax({
+		type: 'POST',
+		url: '?c=cache&a=cacheDel',
+		data: { id: id },
+		success: function(msg) {
+			if (msg !== "成功") {
+				return alert(msg);
+			}
+			window.location.reload();
+		}
+	});
+}
+</script>

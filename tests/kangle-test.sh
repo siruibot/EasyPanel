@@ -3224,6 +3224,41 @@ grep -Fq 'is_array($subtempletes) ? $subtempletes : array()' "$ROOT/data/kangle/
   && ok "kfinfo 的 subtempletes 在节点调用失败时降级为空数组" \
   || bad "kfinfo 模板 count(null) 在 PHP 8 下会 500"
 
+# 站点行已被删除但会话仍存活时，main() 不会进入赋值分支；模板里的
+# count($subtempletes) 仍会执行，因此必须在分支外先初始化为数组。
+IDX_CTL="$ROOT/data/kangle/nodewww/webftp/vhost/control/index.ctl.php"
+grep -Fq '$subtempletes = array();' "$IDX_CTL" \
+  && grep -Fq "assign('subtempletes', \$subtempletes)" "$IDX_CTL" \
+  && ok "kfinfo 在站点行缺失时也为 subtempletes 兜底空数组" \
+  || bad "站点行缺失时 kfinfo 仍会 count(null) 500"
+
+# ── 页面缓存模块：视图目录曾被 .gitignore 误伤，模板不进版本库导致点击必 500 ──
+grep -Fq '!data/kangle/nodewww/webftp/vhost/view/default/cache/' "$ROOT/.gitignore" \
+  && ok ".gitignore 不再吞掉页面缓存视图目录" \
+  || bad "页面缓存视图目录仍被忽略，安装包缺模板"
+CACHE_TPL="$ROOT/data/kangle/nodewww/webftp/vhost/view/default/cache/cachefrom.html"
+if [[ -f "$CACHE_TPL" ]] \
+  && grep -Fq 'cache_switch(1)' "$CACHE_TPL" \
+  && grep -Fq 'cache_add()' "$CACHE_TPL" \
+  && grep -Fq 'cache_del(' "$CACHE_TPL"; then
+  ok "页面缓存视图存在且接线开关/新增/删除"
+else
+  bad "页面缓存视图缺失或未接线操作"
+fi
+CACHE_CTL="$ROOT/data/kangle/nodewww/webftp/vhost/control/cache.ctl.php"
+grep -Fq "\$ch['val']" "$CACHE_CTL" \
+  && grep -Fq "\$ch['url']" "$CACHE_CTL" \
+  && grep -Fq "\$ch['v']" "$CACHE_CTL" \
+  && grep -Fq '$header = array();' "$CACHE_CTL" \
+  && ok "页面缓存列表从元素属性取值并初始化 header" \
+  || bad "页面缓存列表条件值恒为空或 header 未初始化"
+
+# ── 域名 SSO：缺 domain 时 registerRole('dns','') 会抛异常 500 ──
+grep -A12 'public function imLoginDomain()' "$ROOT/data/kangle/nodewww/webftp/admin/control/dnsdomain.ctl.php" \
+  | grep -Fq "if (\$domain === '')" \
+  && ok "imLoginDomain 缺域名时明确拒绝而非 500" \
+  || bad "imLoginDomain 缺域名仍会抛未捕获异常"
+
 # ── 用户端 PHP 设置：目标站点/版本校验 + 写操作强制 POST ──
 PHPSET="$ROOT/data/kangle/nodewww/webftp/vhost/control/phpset.ctl.php"
 grep -Fq 'assertTargetIsSelf()' "$PHPSET" \

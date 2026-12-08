@@ -113,6 +113,9 @@ data/kangle/sessions/
 # for re-including ignored directories) so a fresh `git clone` always ships a
 # working phpMyAdmin. See fix(phpmyadmin): keep vendor cache packages tracked.
 data/kangle/**/cache/
+# 例外：vhost 的「页面缓存」视图目录本身就叫 cache，被上面的通配规则误伤后
+# 模板不进版本库，用户面板点击「页面缓存」必然 SmartyException 500。
+!data/kangle/nodewww/webftp/vhost/view/default/cache/
 !data/kangle/nodewww/dbadmin/mysql/vendor/phpmyadmin/motranslator/src/Cache/
 !data/kangle/nodewww/dbadmin/mysql/vendor/psr/cache/
 !data/kangle/nodewww/dbadmin/mysql/vendor/symfony/cache/

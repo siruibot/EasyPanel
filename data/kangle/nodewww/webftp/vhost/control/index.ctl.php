@@ -169,6 +169,10 @@ class IndexControl extends Control
 		$user = daocall('vhost', 'getVhost', array($vhost));
 		$vhost_domain = daocall('setting', 'get', array('vhost_domain'));
 		$quota = array();
+		/* 站点行缺失（已被删除但会话仍存活）时下面的 if 不会执行，
+		 * 而 kfinfo.html 直接调用 count($subtempletes)；未赋值在 PHP 8
+		 * 会抛 TypeError 让用户首页 500。先给空数组兜底。 */
+		$subtempletes = array();
 
 		if ($vhost_domain) {
 			$this->_tpl->assign('vhost_domain', $vhost_domain);
@@ -231,7 +235,6 @@ class IndexControl extends Control
 			// 节点调用失败会返回 null；模板里 count($subtempletes) 在 PHP 8 下会抛
 			// TypeError 导致主机信息页 500，这里统一降级为空数组。
 			$subtempletes = is_array($subtempletes) ? $subtempletes : array();
-			$this->_tpl->assign('subtempletes', $subtempletes);
 			$ssl = 0;
 
 			if (strchr($user['port'], 's')) {
@@ -254,6 +257,7 @@ class IndexControl extends Control
 			$this->_tpl->assign('admin', $admin);
 		}
 
+		$this->_tpl->assign('subtempletes', $subtempletes);
 		$this->_tpl->assign('user', $user);
 		return $this->_tpl->fetch('kfinfo.html');
 	}
