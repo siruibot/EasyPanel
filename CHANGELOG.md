@@ -7,6 +7,11 @@
 ## [Unreleased]
 
 ### Tests
+- 新增 1 条静态断言：备份/恢复的 MySQL 连接必须显式设置
+  `PDO::ATTR_ERRMODE => PDO::ERRMODE_SILENT`。逐库 `flush logs` /
+  `SHOW DATABASES` / `CREATE DATABASE` 全按 `query()` 返回 false 判错，PHP 8
+  默认异常模式会让缺权限、库重名等预期失败中断整轮备份/恢复。
+
 - 新增 1 条静态断言：`MysqlDbProduct` / `SqlsrvDbProduct` 的 `connect()` 必须给
   PDO 选项设置 `PDO::ATTR_ERRMODE => PDO::ERRMODE_SILENT`，`query()` 入口再兜底
   `setAttribute(...)`。两类全按 `exec()/query()` 返回 false 判错，SQL 失败不得以
@@ -355,6 +360,14 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- **备份/恢复 MySQL 连接在 PHP 8 下把预期失败放大成异常**：`backup.api.php`
+  与 `restore.api.php` 的 MySQL 连接均未设错误模式（PHP 8 默认
+  `ERRMODE_EXCEPTION`），而后续 `flush logs`、`SHOW DATABASES`、
+  `CREATE DATABASE IF NOT EXISTS` 全按 `query() === false` 判错。缺 RELOAD
+  权限、binlog 关闭、库重名等预期失败会直接抛 `PDOException`，`=== false`
+  分支永远走不到，整轮备份/恢复中断。现两个连接显式设 `ERRMODE_SILENT`，
+  并纠正备份类中「默认 SILENT」的过时注释。
+
 - **数据库产品 SQL 失败会以 PDOException 击穿建站/删站**：`MysqlDbProduct` /
   `SqlsrvDbProduct` 的 `create()/remove()/password()/used()/dumpOutPassword()`
   全部依赖 `exec()/query()` 返回 false 判错，但 `connect()` 未设错误模式，PHP 8

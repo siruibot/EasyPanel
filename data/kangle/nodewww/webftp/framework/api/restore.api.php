@@ -302,7 +302,12 @@ class RestoreAPI extends API
 		// 原实现忽略 db_host 且未捕获连接异常：PHP 8 下 PDO 构造失败直接抛
 		// PDOException，cron 恢复进程致命中断，后面的「done」提示都不会出现。
 		try {
-			$this->pdo = new PDO($dsn, $this->db_user, $this->db_passwd);
+			/* 恢复流程逐库 CREATE DATABASE / flush privileges 均按 query() 返回
+			 * false 判错。PHP 8 的 PDO 默认 ERRMODE_EXCEPTION，建库失败（重名、
+			 * 权限不足）会抛 PDOException 中断整轮恢复，显式静默以走既有分支。 */
+			$this->pdo = new PDO($dsn, $this->db_user, $this->db_passwd, array(
+				PDO::ATTR_ERRMODE => PDO::ERRMODE_SILENT,
+			));
 		}
 		catch (PDOException $e) {
 			$this->showMsg("connect to mysql failed for restoremysql: " . $e->getMessage() . "\n");

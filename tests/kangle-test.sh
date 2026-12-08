@@ -4063,6 +4063,13 @@ grep -Fq 'PDO::ATTR_ERRMODE => PDO::ERRMODE_SILENT' "$WEBROOT/framework/lib/mysq
   && grep -Fq '$this->pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_SILENT)' "$WEBROOT/framework/lib/sqlsrvDbProduct.lib.php" \
   && ok "数据库产品连接静默模式（SQL 失败返回 false 而非抛异常）" \
   || bad "mysql/sqlsrv 数据库产品仍可能因 PDOException 击穿建站"
+# 备份/恢复的 MySQL 连接：逐库 flush logs / SHOW DATABASES / CREATE DATABASE 全按
+# query() 返回 false 判错，PHP 8 默认 ERRMODE_EXCEPTION 会让缺权限/重名等预期失败
+# 抛异常中断整轮备份/恢复。两个连接都必须显式静默。
+grep -Fq 'PDO::ATTR_ERRMODE => PDO::ERRMODE_SILENT' "$WEBROOT/framework/api/backup.api.php" \
+  && grep -Fq 'PDO::ATTR_ERRMODE => PDO::ERRMODE_SILENT' "$WEBROOT/framework/api/restore.api.php" \
+  && ok "备份/恢复 MySQL 连接静默模式（失败走 false 分支）" \
+  || bad "备份/恢复 MySQL 连接仍可能因 PDOException 中断"
 # 备份/恢复/迁移/CDN/节点 API：getAll 只含已配置键，相关配置均运行时写入，全新安装时缺失
 # 会让 PHP 8 在数十处 \$this->setting['k'] 直读上报 "Undefined array key"。构造时 array_merge
 # 补齐 null 默认：键存在即静默，取值仍为 null，isset/比较/算术与旧代码隐式行为完全一致。

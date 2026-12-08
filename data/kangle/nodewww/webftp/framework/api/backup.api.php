@@ -502,7 +502,13 @@ class BackupAPI extends API
 		}
 
 		try {
-			$pdo = new PDO($dsn, $this->db_user, $this->db_passwd);
+			/* 本类所有 mysql 操作按 query()/exec() 返回 false 判错（如 flush logs、
+			 * SHOW DATABASES）。PHP 8 的 PDO 默认 ERRMODE_EXCEPTION，SQL 失败
+			 * （缺 RELOAD 权限、binlog 关闭等）会抛异常中断整轮备份，`=== false`
+			 * 分支永远走不到，故显式静默。 */
+			$pdo = new PDO($dsn, $this->db_user, $this->db_passwd, array(
+				PDO::ATTR_ERRMODE => PDO::ERRMODE_SILENT,
+			));
 		}
 		catch (Throwable $e) {
 			$this->showMsg('mysql :pdo not connect (' . $e->getMessage() . ")\n");
@@ -889,8 +895,8 @@ class BackupAPI extends API
 	 * 新式写法 `SHOW BINARY LOGS` / `PURGE BINARY LOGS` 自 MySQL 5.x 起就与
 	 * master 版同义并存，因此“新式优先 + 旧式回退”对 5.7/8.0/8.4 全覆盖。
 	 *
-	 * 注意：本框架的备份 PDO 未设置 ERRMODE_EXCEPTION（默认 SILENT），
-	 * query() 失败返回 false；try/catch 仅为防御未来全局改动。
+	 * 注意：本框架的备份 PDO 已显式设为 ERRMODE_SILENT，query() 失败返回 false；
+	 * try/catch 仅为防御未来全局改动。
 	 * @param  PDO    $pdo
 	 * @param  string $sql_primary  现代写法（优先）
 	 * @param  string $sql_fallback 旧版写法（回退）
