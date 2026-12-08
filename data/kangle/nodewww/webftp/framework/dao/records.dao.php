@@ -35,18 +35,21 @@ class RecordsDAO extends DAO
 	 */
 	public function recordDel($arr = array())
 	{
-		if ($arr['id']) {
+		/* 调用方可能只带 id 或只带 domain，缺键直接读取在 PHP 8 会告警。 */
+		$arr = is_array($arr) ? $arr : array();
+
+		if (!empty($arr['id'])) {
 			$where = $this->getFieldValue2('id', $arr['id']);
 
-			if ($arr['domain']) {
+			if (!empty($arr['domain'])) {
 				$where .= ' and ' . $this->getFieldValue2('domain', $arr['domain']);
 			}
 		}
 		else {
-			if ($arr['domain']) {
+			if (!empty($arr['domain'])) {
 				$where = $this->getFieldValue2('domain', $arr['domain']);
 
-				if ($arr['name']) {
+				if (!empty($arr['name'])) {
 					$where .= ' and ' . $this->getFieldValue2('name', $arr['name']);
 				}
 			}
@@ -66,8 +69,9 @@ class RecordsDAO extends DAO
 	public function recordUpdate($id, $arr)
 	{
 		$where = $this->getFieldValue2('id', $id);
+		$arr = is_array($arr) ? $arr : array();
 
-		if ($arr['domain']) {
+		if (!empty($arr['domain'])) {
 			$where .= ' and ' . $this->getFieldValue2('domain', $arr['domain']);
 		}
 
@@ -76,14 +80,12 @@ class RecordsDAO extends DAO
 
 	public function recordListByDomain($domain, $any)
 	{
+		/* 原实现先拼 view，再在 !$any 时插一个 '!'，最终得到
+		 * `view!='any'='any'` 这种恒假的链式比较：非 any 视图的解析记录
+		 * 永远查不出来，getDomainZones() 生成的 zone 文件因此缺失分视图记录。
+		 * 这里按 $any 直接拼完整的比较表达式。 */
 		$where = $this->getFieldValue2('domain', $domain);
-		$where .= ' AND ' . $this->MAP_ARR['view'];
-
-		if (!$any) {
-			$where .= '!';
-		}
-
-		$where .= '=\'any\'';
+		$where .= ' AND ' . $this->MAP_ARR['view'] . ($any ? '=\'any\'' : '!=\'any\'');
 		return $this->select(null, $where, 'rows');
 	}
 
@@ -95,8 +97,10 @@ class RecordsDAO extends DAO
 	{
 		$where = null;
 		$type = 'rows';
+		/* 管理端「重建全部 zone」以 array() 调用，缺 domain 键会告警。 */
+		$where_arr = is_array($where_arr) ? $where_arr : array();
 
-		if ($where_arr['domain']) {
+		if (!empty($where_arr['domain'])) {
 			$where = $this->getFieldValue2('domain', $where_arr['domain']);
 			$type = 'rows';
 		}
@@ -111,12 +115,15 @@ class RecordsDAO extends DAO
 	{
 		$where = null;
 		$type = 'row';
+		/* 调用方可能只传 id（recordDel 反查）或只传 domain+name，
+		 * 逐项判空避免 PHP 8 未定义下标告警。 */
+		$where_arr = is_array($where_arr) ? $where_arr : array();
 
-		if ($where_arr['id']) {
+		if (!empty($where_arr['id'])) {
 			$where .= $this->getFieldValue2('id', $where_arr['id']);
 		}
 
-		if ($where_arr['domain']) {
+		if (!empty($where_arr['domain'])) {
 			if ($where) {
 				$where .= ' and ';
 			}
@@ -126,7 +133,7 @@ class RecordsDAO extends DAO
 
 			$where .= $this->getFieldValue2('domain', $where_arr['domain']);
 
-			if ($where_arr['name']) {
+			if (!empty($where_arr['name'])) {
 				$where .= ' and ' . $this->getFieldValue2('name', $where_arr['name']);
 				$type = 'row';
 			}

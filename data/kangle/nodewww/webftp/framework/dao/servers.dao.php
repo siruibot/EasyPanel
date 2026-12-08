@@ -40,7 +40,11 @@ class ServersDAO extends DAO
 		$where = null;
 		$type = 'rows';
 
-		if ($where_arr['server']) {
+		/* 管理页多处以 array() 调用（列出全部 DNS 服务器），
+		 * 直接取 ['server'] 在 PHP 8 会报未定义下标。 */
+		$where_arr = is_array($where_arr) ? $where_arr : array();
+
+		if (!empty($where_arr['server'])) {
 			$where = $this->getFieldValue2('server', $where_arr['server']);
 			$type = 'row';
 		}

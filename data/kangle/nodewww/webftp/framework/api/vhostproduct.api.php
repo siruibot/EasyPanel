@@ -3,9 +3,19 @@ class VhostproductAPI extends API
 {
 	public function add($arr, $migrate = null)
 	{
-		$name = $arr['product_name'];
+		if (!is_array($arr)) {
+			setLastError('参数错误');
+			return false;
+		}
 
-		if ($arr['cdn'] == '1') {
+		$name = isset($arr['product_name']) ? trim(strval($arr['product_name'])) : '';
+
+		if ($name === '') {
+			setLastError('产品名不能为空');
+			return false;
+		}
+
+		if (isset($arr['cdn']) && $arr['cdn'] == '1') {
 			$arr['subdir_flag'] = 1;
 			$arr['templete'] = 'html';
 			$arr['subtemplete'] = null;
@@ -14,8 +24,9 @@ class VhostproductAPI extends API
 		}
 
 		if (daocall('product', 'getProductByName', array($name))) {
+			/* 原实现 print_r 把错误文本直接写进响应体：控制器随后 header('Location')
+			 * 会因输出已开始而失败，重名时页面停在空白/乱码。错误经 last_error 传递。 */
 			setLastError('产品名重复');
-			print_r($GLOBALS['last_error']);
 			return false;
 		}
 

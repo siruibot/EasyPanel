@@ -34,8 +34,9 @@ class DomainsDAO extends DAO
 	{
 		$where = '';
 		$type = 'rows';
+		$arr = is_array($arr) ? $arr : array();
 
-		if ($arr['name']) {
+		if (!empty($arr['name'])) {
 			$where = $this->getFieldValue2('name', $arr['name']);
 			$type = 'row';
 		}

@@ -3562,6 +3562,46 @@ grep -Fq "\$err = 'rs is not resource';" "$WEBROOT/framework/lib/process.lib.php
   && ok "进程启动失败原因写回 err" \
   || bad "进程启动失败原因只写局部变量"
 
+# DAO 空条件调用：管理端以 array() 取「全部」时不得读未定义下标。
+grep -Fq "is_array(\$where_arr) ? \$where_arr : array()" "$WEBROOT/framework/dao/servers.dao.php" \
+  && grep -Fq "!empty(\$where_arr['server'])" "$WEBROOT/framework/dao/servers.dao.php" \
+  && ok "DNS 服务器查询空条件安全" \
+  || bad "serversGet 仍读取缺失 server 下标"
+grep -Fq "is_array(\$arr) ? \$arr : array()" "$WEBROOT/framework/dao/domains.dao.php" \
+  && ok "域名查询空条件安全" \
+  || bad "getDomain 仍读取缺失 name 下标"
+
+# 视图记录查询：原 SQL 拼成 view!='any'='any' 恒假，分视图记录写不进 zone。
+grep -Fq '($any ? ' "$WEBROOT/framework/dao/records.dao.php" \
+  && ok "分视图解析记录按 any 分支查询" \
+  || bad "recordListByDomain 仍拼恒假 SQL"
+if grep -Fq "\$where .= '!';" "$WEBROOT/framework/dao/records.dao.php"; then
+  bad "recordListByDomain 仍残留链式比较拼接"
+else
+  ok "recordListByDomain 不再链式拼接"
+fi
+grep -Fq "is_array(\$where_arr) ? \$where_arr : array()" "$WEBROOT/framework/dao/records.dao.php" \
+  && ok "解析记录查询空条件安全" \
+  || bad "records DAO 仍读取缺失条件键"
+
+# 产品保存：缺 speed_limit 不得告警；重名不得输出到响应体破坏后续跳转。
+grep -Fq "isset(\$arr['speed_limit'])" "$WEBROOT/framework/dao/product.dao.php" \
+  && ok "产品保存缺省带宽安全" \
+  || bad "addProduct 仍直接乘缺失 speed_limit"
+if grep -Fq "print_r(\$GLOBALS['last_error'])" "$WEBROOT/framework/api/vhostproduct.api.php"; then
+  bad "产品重名仍 print_r 污染响应"
+else
+  ok "产品重名不再输出到响应体"
+fi
+grep -Fq "产品名不能为空" "$WEBROOT/framework/api/vhostproduct.api.php" \
+  && ok "产品名缺失有明确错误" \
+  || bad "产品名缺失仍读未定义下标"
+
+# 健康探测：状态未落库时不得继续写事件/发通知，否则每轮重复翻转刷屏。
+grep -Fq "if (daocall('healthnode', 'save', array(\$t['name'], \$save)) === false)" "$WEBROOT/framework/api/healthprobe.api.php" \
+  && ok "健康探测状态写库失败即中止翻转" \
+  || bad "健康探测忽略状态写库结果"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

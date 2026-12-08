@@ -33,6 +33,10 @@
   的恒假嵌套、规则列表与限速列表初始化、站点首页对缺失站点行判空、`module`
   动作会话读取判空、PHP 版本信息读取判空、产品编辑页站点行判空、产品动作对象判空、
   `Process::result()` 失败原因必须写回引用参数。
+- 新增 10 条静态断言：DNS 服务器 / 域名 / 解析记录 DAO 对空条件调用的判空、
+  `recordListByDomain` 不得再拼出 `view!='any'='any'` 链式比较、产品保存缺省
+  `speed_limit` 安全、产品重名不得 `print_r` 污染响应、健康探测状态写库失败
+  即中止翻转。
 
 ### Security
 - 通知通道（Webhook / SMTP）不再关闭 TLS 证书校验：推送正文含告警详情、Webhook
@@ -118,6 +122,24 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- `RecordsDAO::recordListByDomain()` 在 `$any=false` 时把条件拼成
+  `view!='any'='any'`：SQLite 按 `(view!='any')='any'` 求值恒假，非 any 视图的
+  解析记录永远查不出来，`bind.api.php::getDomainZones()` 生成的 zone 文件因此
+  缺失分视图记录。现按 `$any` 直接拼完整比较表达式。
+- `ServersDAO::serverGet()`、`DomainsDAO::getDomain()`、`RecordsDAO::recordList()` /
+  `recordGet()` / `recordDel()` / `recordUpdate()` 在调用方传 `array()` 或只带部分
+  条件键时直接读取 `['server']` / `['name']` / `['domain']` / `['id']`：管理端
+  「DNS 服务器列表」「重建全部 zone」等入口每次请求都产生 PHP 8 未定义下标告警。
+  现统一归一为数组并逐项判空。
+- `ProductDAO::addProduct()` 对缺失的 `speed_limit` 直接相乘，PHP 8 告警且把 null
+  当 0 写库；现先判 `isset`。`VhostproductAPI::add()` 对缺失的 `product_name` /
+  `cdn` 直接取下标，并在产品重名时 `print_r($last_error)` 输出到响应体——控制器
+  随后 `header('Location')` 因输出已开始而失败，重名页面变成空白；现补参数判空并
+  移除 `print_r`，错误统一经 `last_error` 传递。
+- `HealthprobeApi::applyResult()` 忽略 `healthnode::save()` 的返回值：状态写库失败
+  （库锁/磁盘满/表不可写）时仍按「已翻转」写事件并发通知，下一轮读到的还是旧
+  `errcount`，同一翻转每分钟重复一次，事件表与通知渠道被持续刷屏。现状态未落库
+  即中止本轮翻转副作用。
 - 站点防盗链（`vhost/control/protection.ctl.php`）的 `addProtectionTable()` 先判断
   `$table == BEGIN` 再在其中判断 `$table == DENY_PATH_TABLE`，两个常量不相等，嵌套
   条件永远为假：每次打开防盗链页都会重复 `addTable(BEGIN)` 与

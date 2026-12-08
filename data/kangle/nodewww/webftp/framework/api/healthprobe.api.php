@@ -379,7 +379,12 @@ class HealthprobeApi extends API
 			}
 		}
 
-		daocall('healthnode', 'save', array($t['name'], $save));
+		/* 状态必须先成功落库再写事件/发通知：save() 失败（库锁/磁盘满/表不可写）
+		 * 时若仍按“已翻转”处理，下一轮读到的还是旧 errcount，同样的翻转会
+		 * 每分钟重复一次，事件表与通知渠道被持续刷屏。 */
+		if (daocall('healthnode', 'save', array($t['name'], $save)) === false) {
+			return false;
+		}
 
 		if ($flipped) {
 			$ejected = 0;
