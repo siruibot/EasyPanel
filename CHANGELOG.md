@@ -7,6 +7,10 @@
 ## [Unreleased]
 
 ### Tests
+- 新增 3 条静态断言：DAO 的 `update()/insert()/insertData()` 在读取
+  `MAP_TYPE` 前必须先 `isset`（未登记的字符串字段直接取下标会告警），
+  `md5()` 与 `str_replace()` 的入参必须先归一为字符串。
+
 - 新增/改写 1 条静态断言：DA API 读取 `package` 必须走 `ep_request_str()`
   且不得再套 `intval()`（产品名是非数字中文时会被截断成 0），同时保留
   `username` 原始值读取的断言。
@@ -279,6 +283,13 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- **产品/站点保存时的 PHP 8 告警与弃用**：`DAO::update()/insert()/insertData()`
+  对 `MAP_TYPE` 未登记的字符串字段（`product_name`、`module`、`templete` 等）
+  直接取下标，PHP 8 报 `Undefined array key`；可空字段（如 `vhost.passwd`）
+  为 `NULL` 时 `md5(null)`、`str_replace(null, ...)` 触发 PHP 8.1+ 弃用。
+  现写库前先 `isset($this->MAP_TYPE[...])`，并在 `daddslashes()` 与 MD5
+  分支把非标量统一归一为空串；生成的 SQL 与原行为一致。
+
 - **DA API 修改站点套餐永远提示 product not found**：`CMD_API_MODIFY_USER`
   把请求参数 `package` 先 `intval()` 再按产品名查询，而套餐名可以是任意字符串
   （默认产品即为「默认产品」），转成 0 后 `getProductByName(0)` 必然落空。

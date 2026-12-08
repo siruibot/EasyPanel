@@ -228,7 +228,9 @@ class DAO
 				continue;
 			}
 
-			if ($this->MAP_TYPE != null && $this->MAP_TYPE[$field] & FIELD_TYPE_AUTO) {
+			// MAP_TYPE 只登记非字符串字段；未登记的字段按字符串处理，直接取下标
+			// 会在 PHP 8 报 Undefined array key（例如产品名的 product_name）。
+			if ($this->MAP_TYPE != null && isset($this->MAP_TYPE[$field]) && $this->MAP_TYPE[$field] & FIELD_TYPE_AUTO) {
 				continue;
 			}
 
@@ -258,7 +260,7 @@ class DAO
 				continue;
 			}
 
-			if ($this->MAP_TYPE != null && $this->MAP_TYPE[$key] & FIELD_TYPE_AUTO) {
+			if ($this->MAP_TYPE != null && isset($this->MAP_TYPE[$key]) && $this->MAP_TYPE[$key] & FIELD_TYPE_AUTO) {
 				continue;
 			}
 
@@ -294,7 +296,7 @@ class DAO
 				continue;
 			}
 
-			if ($this->MAP_TYPE != null && $this->MAP_TYPE[$key] & FIELD_TYPE_AUTO) {
+			if ($this->MAP_TYPE != null && isset($this->MAP_TYPE[$key]) && $this->MAP_TYPE[$key] & FIELD_TYPE_AUTO) {
 				continue;
 			}
 
@@ -397,6 +399,10 @@ class DAO
 
 	protected function daddslashes($string)
 	{
+		// 可空字段（如 vhost.passwd）在库里是 NULL，直接传给 str_replace()
+		// 在 PHP 8.1+ 触发 "Passing null to parameter" 弃用告警；null 与 ''
+		// 拼出的 SQL 完全一致，这里统一归一为字符串。
+		$string = is_scalar($string) ? strval($string) : '';
 		return str_replace('\'', '\'\'', $string);
 	}
 
@@ -437,7 +443,8 @@ class DAO
 		case FIELD_TYPE_INT:
 			return intval($value);
 		case FIELD_TYPE_MD5:
-			return '\'' . md5($value) . '\'';
+			// md5(null) 在 PHP 8.1+ 是弃用调用；md5('') 与原结果一致。
+			return '\'' . md5(is_scalar($value) ? strval($value) : '') . '\'';
 		case FIELD_TYPE_DATETIME:
 			// 仅放行 now() 产生的数据库表达式；其余一律按字符串转义，
 			// 防止未来把外部输入写进 DATETIME 字段时形成注入点。

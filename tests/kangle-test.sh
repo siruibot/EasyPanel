@@ -412,6 +412,18 @@ else
 fi
 has data/kangle/nodewww/webftp/framework/api/restore.api.php 'escapeshellarg($val)' && ok "恢复命令参数已转义" || bad "恢复命令参数未转义"
 grep -Fq '!isset($dbs[$this->_DBFILE])' data/kangle/nodewww/webftp/framework/dao.php && ok "DAO 连接缓存无未定义索引" || bad "DAO 仍读取未定义缓存键"
+# MAP_TYPE 只登记非字符串字段，update()/insert()/insertData() 直接取下标会在
+# PHP 8 报 Undefined array key（如产品编辑时 product_name/module/templete）
+DAO="$ROOT/data/kangle/nodewww/webftp/framework/dao.php"
+if [[ $(grep -c 'isset($this->MAP_TYPE\[\$field\])\|isset($this->MAP_TYPE\[\$key\])' "$DAO") -ge 3 ]]; then
+  ok "DAO 写库路径对未登记字段先判 isset"
+else
+  bad "DAO 写库路径仍直接读取 MAP_TYPE 下标"
+fi
+grep -Fq "md5(is_scalar(\$value) ? strval(\$value) : '')" "$DAO" \
+  && ok "DAO MD5 字段对 null 归一为字符串" || bad "DAO MD5 仍把 null 传给 md5()"
+grep -Fq "is_scalar(\$string) ? strval(\$string) : ''" "$DAO" \
+  && ok "DAO 转义对 null 归一为字符串" || bad "DAO 转义仍把 null 传给 str_replace()"
 if grep -q 'cmd2\[7\]' data/kangle/nodewww/webftp/framework/api/backup.api.php; then
   bad "备份仍引用未初始化 cmd2"
 else
