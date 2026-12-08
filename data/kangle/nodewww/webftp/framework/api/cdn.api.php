@@ -634,6 +634,8 @@ class CdnAPI extends API
 		}
 
 		$info_all = daocall('vhostinfo', 'getAll', array());
+		// 数据库异常时 getAll 返回 false，foreach(false) 在 PHP 8 产生告警。
+		$info_all = is_array($info_all) ? $info_all : array();
 
 		foreach ($vhs as $vh) {
 			if (!is_array($vh) || !isset($vh['doc_root'], $vh['access']) || !file_exists($vh['doc_root'] . '/' . $vh['access'])) {

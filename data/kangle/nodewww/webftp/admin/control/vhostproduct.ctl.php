@@ -140,7 +140,10 @@ class VhostproductControl extends Control
 		$vhostproduct = daocall('product', 'getProduct', array(intval(ep_request_str('id'))));
 
 		if (!$vhostproduct) {
-			return trigger_error('不能找到该产品');
+			// trigger_error 返回 true，原 return trigger_error(...) 会让调度层当成
+			// 成功并输出空白页；失败分支应回到提示页。
+			$this->_tpl->assign('msg', '不能找到该产品');
+			return $this->_tpl->fetch('msg.html');
 		}
 
 		$this->_tpl->assign('vhost', $vhostproduct);

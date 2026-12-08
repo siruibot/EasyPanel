@@ -2221,7 +2221,8 @@ define('EP_KEY_FILE', $GLOBALS['safe_dir'] . '../ep_license.txt');
 @set_time_limit(0);
 
 if (!defined('SYS_ROOT')) {
-	trigger_error('未定义常量 SYS_ROOT.', E_USER_ERROR);
+	// PHP 8.4 起 trigger_error(..., E_USER_ERROR) 已弃用；直接终止并输出原因。
+	exit('未定义常量 SYS_ROOT.');
 }
 
 /**

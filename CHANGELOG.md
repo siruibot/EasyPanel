@@ -7,6 +7,8 @@
 ## [Unreleased]
 
 ### Tests
+- 新增 1 条静态断言：`control.php` / `runtime.php` / `container.php` 不得再用
+  PHP 8.4 起弃用的 `trigger_error(..., E_USER_ERROR)`。
 - 新增 1 条静态断言：`curl.lib.php` / `healthprobe.api.php` / `notify.api.php` /
   `dnsapi.api.php` 不得再直接调用 PHP 8.5 已弃用的 `curl_close()`（8.0 起即为
   空操作，句柄随作用域自动释放）。
@@ -191,6 +193,14 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- `trigger_error(..., E_USER_ERROR)` 自 PHP 8.4 起弃用。`Control::__control_exit()`
+  改用 `throw new Error($msg)`，`Container::newObject()` 改用 `throw new Error(...)`，
+  `runtime.php` 的 `SYS_ROOT` 缺失分支改用 `exit('未定义常量 SYS_ROOT.')`，
+  保持原有致命终止语义并消除弃用。
+- `CdnAPI::sync_vhost_domain` 相关链路中 `vhostinfo.getAll` 失败返回 `false`
+  时直接 `foreach` 在 PHP 8 产生告警，统一归一为空数组。
+- `VhostproductControl::editProductForm()` 产品不存在时 `return trigger_error()`
+  恒返回 `true`，调度层误判成功并输出空白页，改为回到 `msg.html` 提示页。
 - `curl_close()` 自 PHP 8.5 起被弃用（PHP 8.0 起已是空操作）。移除
   `framework/lib/curl.lib.php`、`framework/api/healthprobe.api.php`、
   `framework/api/notify.api.php`、`framework/api/dnsapi.api.php`、

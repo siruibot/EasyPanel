@@ -125,7 +125,8 @@ class Control
 	 */
 	public function __control_exit($msg)
 	{
-		trigger_error($msg, E_USER_ERROR);
+		// PHP 8.4 起 trigger_error(..., E_USER_ERROR) 已弃用；抛 Error 保持致命终止语义。
+		throw new Error($msg);
 	}
 
 	public function index()

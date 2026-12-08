@@ -3976,6 +3976,14 @@ grep -Fq 'daemon($shell_call, ?array $args = null' "$WEBROOT/framework/api/proce
 grep -Fq 'public function sync_vhost_domain($domain, $mode)' "$WEBROOT/framework/api/cdn.api.php" \
   && ok "CdnAPI::sync_vhost_domain 无可选前置参数（PHP 8 兼容）" \
   || bad "CdnAPI::sync_vhost_domain 仍存在可选参数在必选参数之前"
+# PHP 8.4 起 trigger_error(..., E_USER_ERROR) 已弃用（8.5 仍会先发弃用再致命）。
+if grep -Fq 'throw new Error($msg);' "$WEBROOT/framework/control.php" \
+  && grep -Fq "exit('未定义常量 SYS_ROOT.');" "$WEBROOT/framework/runtime.php" \
+  && grep -Fq "throw new Error(\$className . '新建对象错误');" "$WEBROOT/framework/container.php"; then
+  ok "已消除 trigger_error(E_USER_ERROR) 弃用（PHP 8.4+ 兼容）"
+else
+  bad "仍存在 trigger_error(..., E_USER_ERROR) 调用"
+fi
 # PHP 8.5 弃用 curl_close()（自 8.0 起已是空操作）。直接调用处必须移除；
 # 句柄随作用域自动释放，PHP 7.x 也不例外。
 if grep -Fq 'curl_close($this->obj)' "$WEBROOT/framework/lib/curl.lib.php" \

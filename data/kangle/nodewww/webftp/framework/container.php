@@ -61,8 +61,8 @@ class Container
 		$object = new $className();
 
 		if (!$object) {
-			trigger_error($className . '新建对象错误', E_USER_ERROR);
-			exit();
+			// PHP 8.4 起 trigger_error(..., E_USER_ERROR) 已弃用。
+			throw new Error($className . '新建对象错误');
 		}
 
 		return $object;
