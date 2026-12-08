@@ -355,6 +355,7 @@ class WhmValue extends ArrayObject
 		$this->childs[] = $value;
 	}
 
+	#[\ReturnTypeWillChange]
 	public function offsetGet($name)
 	{
 		// 子节点下标可能不存在（响应结构随 kangle 版本变化），直接取会
@@ -362,6 +363,7 @@ class WhmValue extends ArrayObject
 		return isset($this->childs[$name]) ? $this->childs[$name] : null;
 	}
 
+	#[\ReturnTypeWillChange]
 	public function count()
 	{
 		return count($this->childs);

@@ -24,13 +24,16 @@ loadSetting($tpl);
 $tpl->assign('geo_supported', apicall('geo', 'isSupported', array()));
 $vhost = getRole('vhost');
 
-if ($vhost) {
-	$GLOBALS['user'] = isset($_SESSION['user'][$vhost]) ? $_SESSION['user'][$vhost] : null;
-
-	if ($GLOBALS['user']) {
-		$tpl->assign('user', $GLOBALS['user']);
-	}
-}
+/* common/head.html 侧栏会读取 $user.name / $user.product_name，并以 $vhost 兜底。
+ * 会话缺少 user 行或直接深链打开子页面时，这两个变量此前未定义，模板取 null 属性
+ * 会在 PHP 8 反复告警。$GLOBALS['user'] 仍保持「有行=数组、无行=null」的既有语义，
+ * 只给模板变量补上默认键，避免改变文件管理等依赖 is_array($GLOBALS['user']) 的路径。 */
+$GLOBALS['user'] = ($vhost && isset($_SESSION['user'][$vhost]) && is_array($_SESSION['user'][$vhost]))
+	? $_SESSION['user'][$vhost] : null;
+$tpl_user = is_array($GLOBALS['user']) ? $GLOBALS['user'] : array();
+$tpl_user += array('name' => '', 'product_name' => '', 'cdn' => 0);
+$tpl->assign('vhost', $vhost);
+$tpl->assign('user', $tpl_user);
 
 header('Content-Type: text/html; charset=utf-8');
 $main = dispatch($c, $a);

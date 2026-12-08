@@ -266,7 +266,9 @@ class VhostproductControl extends Control
 
 	public function left()
 	{
-		return dispatch('user', 'left');
+		/* 管理端没有 user 控制器；原 dispatch('user','left') 每次请求都会触发
+		 * 「文件不存在: admin/control/user.ctl.php」告警并直接中断输出。
+		 * 该动作未被任何视图引用，保持空实现（与 product.ctl.php::left 一致）。 */
 	}
 }
 

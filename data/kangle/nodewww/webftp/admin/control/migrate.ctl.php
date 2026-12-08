@@ -13,6 +13,14 @@ class MigrateControl extends Control
 	public function __construct()
 	{
 		parent::__construct();
+		/* index.html 直接读取 $smarty.session.migrate_host / skey / prefix，
+		 * 首次进入时这些键尚不存在，htmlspecialchars(null) 在 PHP 8.1+ 弃用。
+		 * 预置空串，渲染结果与「未填写」一致。 */
+		foreach (array('migrate_host', 'migrate_skey', 'migrate_prefix') as $__migrate_key) {
+			if (!isset($_SESSION[$__migrate_key])) {
+				$_SESSION[$__migrate_key] = '';
+			}
+		}
 		$setting = daocall('setting', 'getAll', array());
 		// getAll 只含已配置键；迁移主机/端口/密钥/前缀/改UID 仅在会话中有时才写入，
 		// 会话未初始化时缺失，后续方法直接取值会触发 PHP 8 "Undefined array key"。

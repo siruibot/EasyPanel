@@ -20,6 +20,9 @@ class SessionControl extends Control
 	 */
 	public function loginForm()
 	{
+		// login.html 读取 $img 决定是否展示验证码；未配置时未赋值会产生告警。
+		$this->_tpl->assign('img', 0);
+
 		if (daocall('setting', 'get', array('admin_login_img')) || !empty($_SESSION['login_force_captcha'])) {
 			$this->_tpl->assign('img', 1);
 		}

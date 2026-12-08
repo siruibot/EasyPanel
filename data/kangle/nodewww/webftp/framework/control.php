@@ -2,8 +2,11 @@
 class Control
 {
 	static public $__instance;
-	static public $__out;
-	static public $_tpl;
+	/* $__out / $_tpl 由构造函数以 `$this->` 形式赋值，声明为 static 会在 PHP 8.2+
+	 * 触发「Accessing static property as non static」通知，并额外创建动态属性
+	 * （PHP 8.2 弃用）。它们本就是每个控制器实例各自的引用，改为实例属性。 */
+	public $__out;
+	public $_tpl;
 
 	/**
 	 * 控制器构造函数
@@ -44,6 +47,12 @@ class Control
 		if (function_exists('csrf_field')) {
 			$this->_tpl->assign('csrf_field', csrf_field());
 		}
+
+		/* common/head.html 与 common/foot.html 首行即读 $layout_type，只有登录/安装
+		 * 模板才会在头部 {{assign}}。其余页面不预置时 Smarty 取到 null，每个页面都会
+		 * 产生「Undefined array key layout_type / Attempt to read property value on null」。
+		 * 默认空串 = 普通后台布局；登录/安装模板自身的 assign 会覆盖。 */
+		$this->_tpl->assign('layout_type', '');
 	}
 
 	/**

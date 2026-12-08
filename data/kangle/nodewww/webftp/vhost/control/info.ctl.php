@@ -17,6 +17,9 @@ class InfoControl extends Control
 	public function addErrorPageForm()
 	{
 		$this->_tpl->assign('action', 'add');
+		// 模板直接输出 $info.name / $info.value（htmlspecialchars 收到 null
+		// 在 PHP 8.1+ 弃用）；新增场景没有既有记录，补空串。
+		$this->_tpl->assign('info', array('name' => '', 'value' => ''));
 		return $this->_tpl->fetch('info/addErrorPage.html');
 	}
 

@@ -7,6 +7,21 @@
 ## [Unreleased]
 
 ### Tests
+- 新增 8 条静态断言：`Control::$__out/$_tpl` 必须为实例属性（不得 `static`）；
+  `Container::getObj()` 不得按引用返回；`EP_KEY_FILE` 必须在 `config.php` 之后
+  定义；`getTitle()` / `getListDir()` 不得再读未初始化键 / 从 `false` 追加；
+  DAO 未登记字段先判 `isset($this->MAP_TYPE[$name])`；`WhmValue` 的
+  `offsetGet()/count()` 必须带 `#[\ReturnTypeWillChange]`；控制器基类必须预置
+  `layout_type`；`vhost/index.php` 必须预置 `vhost` 与 `user` 模板变量。
+- 新增 6 条静态断言：备份/远程备份页必须预置设置默认键；系统设置页磁盘变量
+  必须先于 `settingrule` 提前返回赋值；节点表单必须用 `node_cfg_get()` 并补
+  `file_encoding`、`setup_wizard`；`vhostproduct.left` 不得再派发到不存在的
+  `user` 控制器；主机信息页流量/模块链接与 SSL 页状态必须有兜底；设置/登录/
+  迁移/错误页的模板变量必须预置。
+- 新增诊断方法：临时把 `runtime.php` 的 `error_reporting` 提到 `E_ALL`，用带
+  管理员会话的脚本遍历全部只读页面；修复后除 vendored Smarty 与遗留
+  `product.html`/`sell.html` 外，项目代码侧告警数为 0。
+
 - 新增 1 条反向静态断言：全仓库不得再出现 `#^[?#]#`（分隔符 `#` 未在
   字符类内转义，正则编译失败），并断言 `ep_sso_safe_redirect()` 使用
   `/^[?#]/` 正确放行相对地址。
@@ -224,6 +239,40 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- **控制器基类每次实例化都触发弃用/通知**：`Control` 把 `$__out`、`$_tpl`
+  声明为 `static`，却在构造函数里用 `$this->` 赋值。PHP 8.2+ 会产生
+  「Accessing static property as non static」并额外创建动态属性（弃用），
+  每个控制器、每个请求都触发。现改为实例属性；`Container::getObj()` 同时
+  去掉按引用返回（返回 `false` 字面量在 PHP 8 会报
+  「Only variable references should be returned by reference」）。
+- **runtime.php 两处未初始化读取 + 一处 false 转数组弃用**：`EP_KEY_FILE`
+  在 `config.php`（唯一写入 `$GLOBALS['safe_dir']` 的位置）之前 `define`，
+  每次请求都报 `Undefined global variable $safe_dir`，常量也退化为相对路径；
+  `getTitle()` 在未 `setTitle()` 时直接读 `$__core_env['title']`；
+  `getListDir()` 从 `$list = false` 开始 `$list[] = ...`，PHP 8.1+ 触发
+  「Automatic conversion of false to array」。现分别改为在 `config.php`
+  之后定义、`isset` 判断、数组初始化（空目录仍返回 `false`，契约不变）。
+- **DAO 未登记字段逐次告警**：`getFieldValue()` 直接读取
+  `$this->MAP_TYPE[$name]`，而字符串字段本就不登记；`vhostinfo` 的
+  `vhost/name/value/user` 等键每次取值都报 `Undefined array key`。现先
+  `isset`，未登记字段按字符串转义返回（与原来的 `null & 255 === 0` 分支一致）。
+- **WhmValue 加载即弃用**：覆写 `ArrayAccess::offsetGet()` 与
+  `Countable::count()` 未声明兼容返回类型，PHP 8.1+ 每次加载 `whm.lib.php`
+  都写一条 `Return type ... should either be compatible ... or
+  #[\ReturnTypeWillChange]`。现补 `#[\ReturnTypeWillChange]`（PHP 7.x 下按
+  注释解析，不破坏兼容）。
+- **批量页面模板空值告警**：`common/head.html`、`foot.html` 无条件读取
+  `$layout_type`；vhost 入口未 `assign('vhost')`、用户行缺失时不 `assign('user')`；
+  备份页读 `$setting.backup_hour/backup_save_place/volumn_size/ftp_*`；远程备份页
+  读 `webdav_*/sftp_*/s3_*`；系统设置页在 `settingrule` 缺失的提前返回分支漏赋
+  磁盘变量；节点表单读 `file_encoding`、`$smarty.session.setup_wizard` 并直接
+  取 `$GLOBALS['node_cfg']['localhost']['dev']`；迁移页读未初始化的
+  `migrate_host/skey/prefix`；登录页读未赋值的 `$img`；SSL 页读未赋值的
+  `$ssl_rewrite/$http2/certificate`；主机信息页对 `false` 的流量结果做下标运算。
+  上述均按「原渲染结果不变」补默认值，项目代码侧告警清零。
+- **vhostproduct.left 调用不存在的控制器**：管理端没有 `user` 控制器，原
+  `dispatch('user','left')` 每次请求都会触发「文件不存在:
+  admin/control/user.ctl.php」并终止输出。该动作未被任何视图引用，改为空实现。
 - **SSO 相对跳转全部被拒并产生告警**：`ep_sso_safe_redirect()` 与管理端 /
   站点端 SSO 控制器的 `preg_match('#^[?#]#', $url)` 中，分隔符 `#` 出现在
   字符类内未转义，PCRE 编译失败（`Unknown modifier ']'`）并返回 `false`。

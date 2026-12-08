@@ -19,6 +19,13 @@ class SettingControl extends Control
 
 		$sub = ep_request_str('sub');
 
+		// B1：系统资源卡片依赖的三个磁盘变量必须在任何返回分支之前赋值；
+		// 原实现只在正常分支赋值，settingrule 缺失的提示页会因未定义键告警。
+		list($disk_pct, $disk_used, $disk_total) = $this->diskInfo('/home/ftp');
+		$this->assign('disk_pct', $disk_pct);
+		$this->assign('disk_used', $disk_used);
+		$this->assign('disk_total', $disk_total);
+
 		// 配置文件（settingrule）缺失时优雅提示，避免裸 500 / 空白页
 		if (empty($settingrule)) {
 			$this->assign('msg', '系统设置规则未配置（settingrule 配置文件缺失），请联系管理员或完成安装初始化。');
@@ -38,13 +45,6 @@ class SettingControl extends Control
 		$this->assign('env', $info);
 		$this->assign('val', $setting_cfg);
 		$this->assign('sub', $sub);
-
-		// B1：系统资源卡片依赖的三个磁盘变量此前从未被 assign，
-		// 导致进度条永远空白。这里以站点家目录（文件管理的根锚点）为口径计算。
-		list($disk_pct, $disk_used, $disk_total) = $this->diskInfo('/home/ftp');
-		$this->assign('disk_pct', $disk_pct);
-		$this->assign('disk_used', $disk_used);
-		$this->assign('disk_total', $disk_total);
 
 		return $this->fetch('setting/show.html');
 	}

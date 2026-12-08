@@ -427,6 +427,12 @@ class DAO
 			return '\'' . $this->daddslashes($value) . '\'';
 		}
 
+		// MAP_TYPE 只声明非字符串字段（字符串字段不登记），未登记的字段即字符串。
+		// 直接取下标会在 PHP 8 报 Undefined array key，虽然结果同为字符串分支。
+		if (!isset($this->MAP_TYPE[$name])) {
+			return '\'' . $this->daddslashes($value) . '\'';
+		}
+
 		switch ($this->MAP_TYPE[$name] & 255) {
 		case FIELD_TYPE_INT:
 			return intval($value);

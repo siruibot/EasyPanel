@@ -111,6 +111,22 @@ class BackupControl extends control
 	public function addForm()
 	{
 		$setting = daocall('setting', 'getAll', array());
+
+		// getAll() 只返回已配置键；模板用 $setting.backup_hour == $i 选默认小时，
+		// 未配置时每个循环项都会触发 Undefined array key（null==0 的渲染结果不变）。
+		if (!is_array($setting)) {
+			$setting = array();
+		}
+
+		/* 模板在 foreach 内直接与 $setting.backup_hour / backup_save_place /
+		 * volumn_size 比较，未配置时逐项告警；默认空值渲染结果与原 null 一致。 */
+		$setting += array(
+			'backup_hour' => 0,
+			'backup_save_place' => '',
+			'volumn_size' => '',
+			'ftp_host' => '', 'ftp_port' => '', 'ftp_user' => '', 'ftp_passwd' => '', 'ftp_dir' => ''
+		);
+
 		$ftp_dir = daocall('setting', 'get', array('ftp_dir'));
 		$dir = '/backup/';
 

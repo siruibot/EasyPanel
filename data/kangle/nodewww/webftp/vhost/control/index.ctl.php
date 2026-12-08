@@ -220,6 +220,10 @@ class IndexControl extends Control
 			}
 
 			$flow = apicall('flow', 'getCurrentMonthFlow', array($vhost));
+			// 流量服务不可达时返回 false；kfinfo.html 直接做算术与下标访问，
+			// false 会触发「Trying to access array offset on false」。默认 0 显示。
+			$flow = is_array($flow) ? $flow : array();
+			$flow += array('flow' => 0, 'flow_cache' => 0);
 			$this->_tpl->assign('flow', $flow);
 			$subtempletes = apicall('nodes', 'listSubTemplete', array($user['node'], $user['templete']));
 			// 节点调用失败会返回 null；模板里 count($subtempletes) 在 PHP 8 下会抛
@@ -233,6 +237,8 @@ class IndexControl extends Control
 
 			$this->_tpl->assign('ssl', $ssl);
 			$module = $user['module'];
+			// kfinfo.html 无条件读取该键；站点未绑定模块时补空串避免告警。
+			$this->_tpl->assign('module_link', '');
 
 			if ($module) {
 				$module_link = modcall($module, $module . '_link', $user);
@@ -248,6 +254,12 @@ class IndexControl extends Control
 		}
 
 		$this->_tpl->assign('subtempletes', $subtempletes);
+		// kfinfo.html 无条件读取 $quota.*；配额查询失败/为 0 时上面不会赋值，
+		// 未定义会导致模板逐项告警且配额卡片空白，这里统一兜底为空值。
+		$quota = is_array($quota) ? $quota : array();
+		$quota += array('web_limit' => 0, 'web_used' => 0, 'db_limit' => 0, 'db_used' => 0);
+		$this->_tpl->assign('quota', $quota);
+		$this->_tpl->assign('msg', '');
 		$this->_tpl->assign('user', $user);
 		return $this->_tpl->fetch('kfinfo.html');
 	}

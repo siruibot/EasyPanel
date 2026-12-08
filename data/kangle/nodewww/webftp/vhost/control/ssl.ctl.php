@@ -26,6 +26,11 @@ class SslControl extends Control
 		}
 		change_to_user($user['uid'], $user['gid']);
 
+		// ssl.html 的证书/私钥 textarea 无条件输出；站点尚未设置时上面不会赋值，
+		// 未定义会触发空属性告警（并让 textarea 显示 null）。
+		$this->_tpl->assign('certificate', '');
+		$this->_tpl->assign('certificate_key', '');
+
 		if ($user['certificate']) {
 			$file = $user['doc_root'] . '/' . $user['certificate'];
 
@@ -62,6 +67,10 @@ class SslControl extends Control
 
 		$ssl = apicall('vhost', 'check_ssl', array($vhost));
 		$this->_tpl->assign('ssl', $ssl);
+		// ssl.html 在条件里直接比较 $ssl_rewrite / $http2；未开启 SSL 时
+		// 两者不会被赋值，补 0 与原「未开启」分支一致。
+		$this->_tpl->assign('ssl_rewrite', 0);
+		$this->_tpl->assign('http2', 0);
 		if($ssl){
 			$this->_tpl->assign('http2', $user['http2']);
 		}

@@ -536,7 +536,9 @@ function ctlcall($module, $method, $args = array())
 
 function getListDir($dir)
 {
-	$list = false;
+	// 用数组初始化：原 `$list = false` 后 `$list[] =` 在 PHP 8.1+ 触发
+	// 「Automatic conversion of false to array is deprecated」。
+	$list = array();
 	$op = opendir($dir);
 
 	if (!$op) {
@@ -559,7 +561,8 @@ function getListDir($dir)
 	}
 
 	closedir($op);
-	return $list;
+	// 保持原契约：空目录仍返回 false，由调用方按「无内容」处理。
+	return $list ? $list : false;
 }
 
 function modlist()
@@ -743,7 +746,7 @@ function getTitle()
 {
 	global $__core_env;
 
-	if ($__core_env['title'] == '') {
+	if (!isset($__core_env['title']) || $__core_env['title'] == '') {
 		$title = '';
 		if (file_exists('../config.php')) {
 			$title = daocall('setting', 'get', array('title'));
@@ -2217,7 +2220,6 @@ define('PHP_DEFAULT_VERSION', 'php74');
 define('IIS_DEFAULT_VERSION', 'v2.0.50727');
 define('ASDF_10_BVCX', 'ZHNhZmRqb2ozbzBqZmQwb2p1WzA0LTIzOT0yMy09aWUtZmpvc2lkZ');
 define('S_IFDIR', 16384);
-define('EP_KEY_FILE', $GLOBALS['safe_dir'] . '../ep_license.txt');
 @set_time_limit(0);
 
 if (!defined('SYS_ROOT')) {
@@ -2342,6 +2344,9 @@ if (PHP_SAPI !== 'cli' && !headers_sent()) {
 	}
 }
 @include_once SYS_ROOT . '/../config.php';
+/* EP_KEY_FILE 依赖 config.php 写入的 safe_dir。原定义在 include 之前，每次请求
+ * 都会报「Undefined global variable $safe_dir」，常量也会退化成相对路径。 */
+define('EP_KEY_FILE', (isset($GLOBALS['safe_dir']) ? $GLOBALS['safe_dir'] : '') . '../ep_license.txt');
 $__core_env['DEBUG'] = false;
 load_lng('zh');
 __load_core('core:control');

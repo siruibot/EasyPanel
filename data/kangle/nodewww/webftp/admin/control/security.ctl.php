@@ -66,6 +66,10 @@ class SecurityControl extends Control
 		$this->_tpl->assign('ssl', $ssl);
 		$this->_tpl->assign('crt', $crt);
 		$this->_tpl->assign('key', $key);
+		// 模板末尾的已签发证书列表与提示区无条件读取 $list / $msg，
+		// 未赋值会在 PHP 8 产生空属性/数组下标告警。
+		$this->_tpl->assign('list', array());
+		$this->_tpl->assign('msg', '');
 
 		return $this->_tpl->fetch('security/ssl.html');
 	}

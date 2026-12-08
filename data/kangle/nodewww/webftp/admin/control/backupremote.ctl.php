@@ -32,6 +32,23 @@ class BackupremoteControl extends Control
 	public function addForm($msg = '')
 	{
 		$setting = daocall('setting', 'getAll', array());
+
+		/* getAll() 只返回已配置键，remote.html 的输入框会直接读取这些键；
+		 * 未配置时补空串（与原 null 的输入框渲染一致），避免逐项 Undefined array key。 */
+		if (!is_array($setting)) {
+			$setting = array();
+		}
+
+		$setting += array(
+			'ftp_host' => '', 'ftp_port' => '', 'ftp_user' => '', 'ftp_passwd' => '', 'ftp_dir' => '',
+			'sftp_host' => '', 'sftp_port' => '', 'sftp_user' => '', 'sftp_passwd' => '',
+			'sftp_key' => '', 'sftp_dir' => '', 'sftp_timeout' => '',
+			'webdav_url' => '', 'webdav_user' => '', 'webdav_passwd' => '', 'webdav_dir' => '',
+			'webdav_timeout' => '', 'webdav_insecure' => 0,
+			's3_endpoint' => '', 's3_region' => '', 's3_bucket' => '', 's3_access_key' => '',
+			's3_secret_key' => '', 's3_dir' => '', 's3_timeout' => ''
+		);
+
 		$type = isset($setting['backup_remote_type']) ? strtolower(trim($setting['backup_remote_type'])) : 'ftp';
 
 		if (!in_array($type, array('ftp', 'sftp', 'webdav', 's3'))) {

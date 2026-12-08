@@ -20,7 +20,9 @@ class Container
 		return self::$container;
 	}
 
-	private function& getObj($className)
+	/* 不以引用返回：调用方只读取对象，返回 false 字面量时按引用返回会在
+	 * PHP 8 产生「Only variable references should be returned by reference」通知。 */
+	private function getObj($className)
 	{
 		if (isset($this->objectPool[$className])) {
 			return $this->objectPool[$className];

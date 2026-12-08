@@ -64,6 +64,8 @@ class ProductControl extends Control
 		}
 		else {
 			$product_id = ep_request_str('product_id');
+			// sell.html 读取 $edit 判断当前是否编辑态；新增时未赋值会告警。
+			$this->assign('edit', 0);
 		}
 
 		$products = daocall('product', 'getProducts');

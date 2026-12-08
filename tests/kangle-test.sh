@@ -4113,6 +4113,98 @@ else
   ok "已移除 curl_close() 直接调用（PHP 8.5 兼容）"
 fi
 
+# 控制器基类把 $__out / $_tpl 声明为 static，却始终以 $this-> 赋值：
+# PHP 8.2+ 每次实例化都会报「Accessing static property as non static」并创建动态属性。
+grep -Fq 'public $_tpl;' "$WEBROOT/framework/control.php" \
+  && ! grep -Fq 'static public $_tpl;' "$WEBROOT/framework/control.php" \
+  && ok "Control::\$_tpl/\$__out 改为实例属性（PHP 8.2+ 无动态属性弃用）" \
+  || bad "Control 仍以 static 声明实例属性"
+# Container::getObj() 按引用返回 false 字面量，PHP 8 会报
+# 「Only variable references should be returned by reference」。
+grep -Fq 'private function getObj($className)' "$WEBROOT/framework/container.php" \
+  && ! grep -Fq 'private function& getObj' "$WEBROOT/framework/container.php" \
+  && ok "Container::getObj 不再按引用返回（消除 PHP 8 通知）" \
+  || bad "Container::getObj 仍按引用返回字面量"
+# EP_KEY_FILE 依赖 config.php 设置的 safe_dir；定义在 include 之前会每次请求
+# 报 Undefined global variable $safe_dir，且常量退化为相对路径。
+_ep_key_line=$(grep -n "define('EP_KEY_FILE'" "$WEBROOT/framework/runtime.php" | head -1 | cut -d: -f1)
+_ep_cfg_line=$(grep -n "@include_once SYS_ROOT . '/../config.php';" "$WEBROOT/framework/runtime.php" | head -1 | cut -d: -f1)
+if [ -n "$_ep_key_line" ] && [ -n "$_ep_cfg_line" ] && [ "$_ep_key_line" -gt "$_ep_cfg_line" ]; then
+  ok "EP_KEY_FILE 在 config.php 之后定义（不再读未初始化 safe_dir）"
+else
+  bad "EP_KEY_FILE 仍早于 config.php 定义"
+fi
+# getTitle() 在未 setTitle() 时读 $__core_env['title']；getListDir() 从 false 追加元素
+# 在 PHP 8.1+ 均为告警/弃用。
+grep -Fq "!isset(\$__core_env['title'])" "$WEBROOT/framework/runtime.php" \
+  && grep -Fq '$list = array();' "$WEBROOT/framework/runtime.php" \
+  && ok "getTitle/getListDir 消除未定义键与 false 转数组弃用" \
+  || bad "getTitle/getListDir 仍存在 PHP 8 告警/弃用"
+# DAO 未登记字段按字符串处理；直接读 MAP_TYPE 下标会报 Undefined array key。
+grep -Fq 'if (!isset($this->MAP_TYPE[$name]))' "$WEBROOT/framework/dao.php" \
+  && ok "DAO 未登记字段免于 Undefined array key 告警" \
+  || bad "DAO 仍直接读取 MAP_TYPE 未登记下标"
+# WhmValue 覆写 ArrayAccess/Countable 无兼容返回类型，PHP 8.1+ 每次加载即弃用。
+[ "$(grep -c '#\[\\ReturnTypeWillChange\]' "$WEBROOT/framework/lib/whm.lib.php")" -ge 2 ] \
+  && ok "WhmValue 内部接口方法声明兼容返回类型" \
+  || bad "WhmValue 仍缺少 ReturnTypeWillChange"
+# head/foot 无条件读 $layout_type；非登录页未赋值会逐页告警。
+grep -Fq "assign('layout_type', '')" "$WEBROOT/framework/control.php" \
+  && ok "控制器基类预置 layout_type 默认值" \
+  || bad "layout_type 仍未预置"
+# vhost 入口未 assign $vhost，且用户行缺失时不 assign $user，侧栏模板取 null 属性告警。
+grep -Fq "\$tpl->assign('vhost', \$vhost);" "$WEBROOT/vhost/index.php" \
+  && grep -Fq "'cdn' => 0" "$WEBROOT/vhost/index.php" \
+  && ok "vhost 入口预置 vhost/user 模板变量" \
+  || bad "vhost 入口仍缺少 vhost/user 模板变量"
+# 模板无条件读取 $setting.backup_hour / backup_save_place / volumn_size 与 ftp_*。
+grep -Fq "'backup_save_place' => ''" "$WEBROOT/admin/control/backup.ctl.php" \
+  && grep -Fq "'volumn_size' => ''" "$WEBROOT/admin/control/backup.ctl.php" \
+  && grep -Fq "'ftp_host' => ''" "$WEBROOT/admin/control/backup.ctl.php" \
+  && ok "备份页预置设置默认键（消除模板告警）" \
+  || bad "备份页仍缺少设置默认键"
+# 远程备份页 webdav/sftp/s3 输入框直接读取设置键。
+grep -Fq "'webdav_insecure' => 0" "$WEBROOT/admin/control/backupremote.ctl.php" \
+  && ok "远程备份页预置 webdav/sftp/s3 默认键" \
+  || bad "远程备份页仍缺少设置默认键"
+# 系统设置磁盘卡片必须在 settingrule 缺失的提前返回分支之前赋值。
+_disk_line=$(grep -n "diskInfo('/home/ftp')" "$WEBROOT/admin/control/setting.ctl.php" | head -1 | cut -d: -f1)
+_rule_line=$(grep -n 'if (empty($settingrule))' "$WEBROOT/admin/control/setting.ctl.php" | head -1 | cut -d: -f1)
+if [ -n "$_disk_line" ] && [ -n "$_rule_line" ] && [ "$_disk_line" -lt "$_rule_line" ]; then
+  ok "系统设置页磁盘变量先于 settingrule 分支赋值"
+else
+  bad "系统设置页磁盘变量仍在提前返回之后"
+fi
+# 节点表单读取 $setting.file_encoding 与 $GLOBALS['node_cfg']，缺失时需有默认值。
+grep -Fq "node_cfg_get('dev', 'localhost', '')" "$WEBROOT/admin/control/nodes.ctl.php" \
+  && grep -Fq "\$setting['file_encoding'] = '';" "$WEBROOT/admin/control/nodes.ctl.php" \
+  && grep -Fq "\$_SESSION['setup_wizard'] = 0;" "$WEBROOT/admin/control/nodes.ctl.php" \
+  && ok "节点表单缺配置/缺会话键时不再告警" \
+  || bad "节点表单仍直接读取缺失配置"
+# 管理端无 user 控制器；vhostproduct.left 派发到它会触发「文件不存在」并中断。
+if grep -Fq "dispatch('user', 'left')" "$WEBROOT/admin/control/vhostproduct.ctl.php"; then
+  bad "vhostproduct.left 仍派发到不存在的 user 控制器"
+else
+  ok "vhostproduct.left 不再派发到不存在的控制器"
+fi
+# 主机信息页流量/模块/SSL 状态在服务不可达时返回 false/null，模板直接下标/比较会告警。
+grep -Fq "\$flow += array('flow' => 0, 'flow_cache' => 0);" "$WEBROOT/vhost/control/index.ctl.php" \
+  && grep -Fq "assign('module_link', '')" "$WEBROOT/vhost/control/index.ctl.php" \
+  && ok "主机信息页流量/模块链接兜底" \
+  || bad "主机信息页仍可能对 false/null 做下标访问"
+grep -Fq "assign('ssl_rewrite', 0)" "$WEBROOT/vhost/control/ssl.ctl.php" \
+  && grep -Fq "assign('certificate', '')" "$WEBROOT/vhost/control/ssl.ctl.php" \
+  && ok "SSL 页预置证书与跳转状态默认值" \
+  || bad "SSL 页仍缺少证书/跳转状态默认值"
+# 其余页面：设置页已签发列表、登录验证码、迁移会话键、新增错误页。
+grep -Fq "assign('list', array())" "$WEBROOT/admin/control/security.ctl.php" \
+  && grep -Fq "assign('img', 0)" "$WEBROOT/admin/control/session.ctl.php" \
+  && grep -Fq "assign('img', 0)" "$WEBROOT/vhost/control/session.ctl.php" \
+  && grep -Fq "migrate_host" "$WEBROOT/admin/control/migrate.ctl.php" \
+  && grep -Fq "'name' => '', 'value' => ''" "$WEBROOT/vhost/control/info.ctl.php" \
+  && ok "设置/登录/迁移/错误页模板变量已兜底" \
+  || bad "仍有页面模板变量未兜底"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

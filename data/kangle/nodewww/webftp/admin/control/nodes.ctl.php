@@ -183,8 +183,28 @@ class NodesControl extends Control
 		$phpversions = modcall('php', 'php_get_version');
 
 		$setting = daocall('setting', 'getAll');
+
+		if (!is_array($setting)) {
+			$setting = array();
+		}
+
 		if(!isset($setting['phpcli_version'])){
 			$setting['phpcli_version'] = modcall('php', 'php_get_cli_version');
+		}
+
+		/* addnode.html 直接输出 $node.* 与 $setting.title（htmlspecialchars 收到 null
+		 * 在 PHP 8.1+ 会弃用）。默认空串，渲染结果与原 null 等价。 */
+		$node += array(
+			'name' => $name, 'db_host' => '', 'db_port' => '', 'db_user' => '',
+			'db_passwd' => '', 'port' => '', 'dev' => ''
+		);
+
+		if (!isset($setting['title'])) {
+			$setting['title'] = '';
+		}
+
+		if (!isset($setting['file_encoding'])) {
+			$setting['file_encoding'] = '';
 		}
 
 		// CLI 只取主容器内置的 php7.4；额外容器版本无容器内 CLI
@@ -212,7 +232,13 @@ class NodesControl extends Control
 	public function initForm()
 	{
 		$this->_tpl->assign('name', ep_strip_html_chars(ep_request_str('name')));
-		$dev = $GLOBALS['node_cfg']['localhost']['dev'];
+		// node.cfg.php 尚未生成时 $GLOBALS['node_cfg'] 未定义，直接取下标会告警。
+		// init.html 通过 $smarty.session.setup_wizard 判断安装向导态；会话无该键时
+		// 模板直接下标访问会告警。补 0 与原「未设置」分支一致。
+		if (!isset($_SESSION['setup_wizard'])) {
+			$_SESSION['setup_wizard'] = 0;
+		}
+		$dev = node_cfg_get('dev', 'localhost', '');
 		$this->_tpl->assign('dev', $dev);
 		$this->_tpl->display('nodes/init.html');
 	}
