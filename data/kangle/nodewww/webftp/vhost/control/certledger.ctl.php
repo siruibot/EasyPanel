@@ -117,7 +117,7 @@ class CertledgerControl extends Control
 	{
 		$this->require_post();
 		$vhost = getRole('vhost');
-		$pem = isset($_REQUEST['certificate']) ? strval($_REQUEST['certificate']) : '';
+		$pem = ep_request_str('certificate', '', null, false);
 		$domain = filterParam(isset($_REQUEST['domain']) ? $_REQUEST['domain'] : '', 'param');
 		$note = filterParam(isset($_REQUEST['note']) ? $_REQUEST['note'] : '', 'param');
 

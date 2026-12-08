@@ -251,7 +251,7 @@ class AccessControl extends Control
 	public function addip()
 	{
 		$this->require_post();
-		$ip = isset($_REQUEST['ip']) ? trim(strval($_REQUEST['ip'])) : '';
+		$ip = ep_request_str('ip');
 
 		// ACL 目标是 kangle 的源地址表，必须只接受合法 IP / CIDR；
 		// 否则任意文本会原样进入访问控制配置，既可能破坏解析也可能误封。

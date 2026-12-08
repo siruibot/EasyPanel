@@ -59,17 +59,17 @@ class RealipControl extends Control
 		}
 
 		$vhost = getRole('vhost');
-		$status = isset($_REQUEST['status']) ? strval($_REQUEST['status']) : '';
+		$status = ep_request_str('status', '', null, false);
 
 		if ($status !== '0' && $status !== '1') {
 			exit('参数错误');
 		}
 
 		$enabled = $status === '1';
-		$header = isset($_REQUEST['header']) ? strval($_REQUEST['header']) : '';
+		$header = ep_request_str('header', '', null, false);
 
 		if ($header === '__custom__') {
-			$header = isset($_REQUEST['custom_header']) ? strval($_REQUEST['custom_header']) : '';
+			$header = ep_request_str('custom_header', '', null, false);
 		}
 
 		$result = apicall('realip', 'save', array($enabled, $header));

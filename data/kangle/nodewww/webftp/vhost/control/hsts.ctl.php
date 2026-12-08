@@ -157,7 +157,7 @@ class HstsControl extends Control
 	 */
 	private function requestStatus()
 	{
-		$status = isset($_REQUEST['status']) ? trim(strval($_REQUEST['status'])) : '';
+		$status = ep_request_str('status');
 
 		if ($status !== '0' && $status !== '1') {
 			return false;
@@ -172,7 +172,7 @@ class HstsControl extends Control
 	private function requestOpts()
 	{
 		$opts = array(
-			'max_age' => isset($_REQUEST['max_age']) ? trim(strval($_REQUEST['max_age'])) : '',
+			'max_age' => ep_request_str('max_age'),
 			'include_subdomains' => !empty($_REQUEST['include_subdomains']) ? 1 : 0,
 			'preload' => !empty($_REQUEST['preload']) ? 1 : 0,
 		);

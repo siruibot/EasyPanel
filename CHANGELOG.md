@@ -7,6 +7,11 @@
 ## [Unreleased]
 
 ### Tests
+- 新增 2 条静态断言：面板控制器取标量字符串参数统一走 `ep_request_str()`
+  （覆盖 `cdn` / `hsts` / `access` / `realip` / `certledger` 五处），并反向
+  断言控制器中任何 `strval` / `trim` 直读 `$_*` 的代码行（含上一行）必须带
+  `is_scalar` / `is_string` / `!is_array` 守卫，防止数组入参（`status[]=1`）
+  触发 PHP 8.5 告警或 `trim(array)` 致命 TypeError。
 - 新增 5 条静态断言：产品重建 `sell()` 读取站点行判空、赠送域名删除读取
   `recordid` 判空、DNS DUN 解析对 `getAll` 可选键缺失补齐默认空串、
   登录验证码配置（管理端/用户端）缺键用 `!empty` 守卫、Shell 节点 API
@@ -152,6 +157,15 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- 数组型请求参数（如 `status[]=1`）进入 `trim(strval($_REQUEST[...]))` /
+  `strval($_REQUEST[...])`：PHP 8.5 下 `strval(array)` 告警并退化成
+  `"Array"`，直接 `trim(array)` 抛 `TypeError` 致 500。`api/control/cdn.ctl.php`
+  （`nodename` / `vhost` 共 6 处）、`vhost/control/hsts.ctl.php`（`status` /
+  `max_age`）、`admin/control/access.ctl.php`（`ip`）、
+  `vhost/control/realip.ctl.php`（`status` / `header` / `custom_header`）、
+  `vhost/control/certledger.ctl.php`（`certificate` PEM）统一改用
+  `ep_request_str()`（内置 `isset` + `is_scalar` 守卫）；PEM 与原本不裁剪的
+  字段传 `$trim = false`，行为保持不变。
 - `framework/lib/product.lib.php::sell()` 重建分支在 `$suser['edit']==1` 时
   用 `getVhost()` 取旧站点行，查询失败返回 `false`，后续 `db_quota` /
   `db_type` / `db_name` 下标在 PHP 8 连续告警。现加 `is_array` 守卫，行

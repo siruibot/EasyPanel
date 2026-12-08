@@ -6,7 +6,7 @@ class CdnControl extends Control
 
 	public function get_vhost_info()
 	{
-		$nodename = isset($_REQUEST['nodename']) ? trim(strval($_REQUEST['nodename'])) : '';
+		$nodename = ep_request_str('nodename');
 
 		if ($nodename === '' || !preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/', $nodename)) {
 			whm_return(400, array('error' => 'invalid nodename'));
@@ -70,7 +70,7 @@ class CdnControl extends Control
 	 */
 	public function getflow2()
 	{
-		$nodename = isset($_REQUEST['nodename']) ? trim(strval($_REQUEST['nodename'])) : '';
+		$nodename = ep_request_str('nodename');
 		$prefix = $this->cdn_prefix . $nodename . '_';
 		$result = apicall('cdn', 'getflow', array($prefix, 0));
 		$vhs = daocall('vhost', 'listCdnVhost', array($prefix, null));
@@ -116,8 +116,8 @@ class CdnControl extends Control
 
 	public function del_cdn()
 	{
-		$vhost = isset($_REQUEST['vhost']) ? trim(strval($_REQUEST['vhost'])) : '';
-		$nodename = isset($_REQUEST['nodename']) ? trim(strval($_REQUEST['nodename'])) : '';
+		$vhost = ep_request_str('vhost');
+		$nodename = ep_request_str('nodename');
 
 		if ($vhost === '' || !preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/', $vhost)) {
 			whm_return(400, array('error' => 'invalid vhost'));
@@ -144,7 +144,7 @@ class CdnControl extends Control
 	 */
 	public function del_all_cdn()
 	{
-		$nodename = isset($_REQUEST['nodename']) ? trim(strval($_REQUEST['nodename'])) : '';
+		$nodename = ep_request_str('nodename');
 
 		if ($nodename === '' || !preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/', $nodename)) {
 			whm_return(400, array('error' => 'invalid nodename'));
@@ -180,7 +180,7 @@ class CdnControl extends Control
 
 	public function sync()
 	{
-		$nodename = isset($_REQUEST['nodename']) ? trim(strval($_REQUEST['nodename'])) : '';
+		$nodename = ep_request_str('nodename');
 
 		if ($nodename === '' || !preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/', $nodename)) {
 			whm_return(400, array('error' => 'invalid nodename'));

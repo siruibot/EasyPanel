@@ -3833,6 +3833,34 @@ grep -Fq "is_array(\$vhs) ? \$vhs : array()" "$WEBROOT/framework/api/shell.api.p
   && grep -Fq "isset(\$setting['local_cdn_name'])" "$WEBROOT/framework/api/shell.api.php" \
   && ok "Shell 节点 API 失败分支判空" \
   || bad "shell.api 仍有未判空的 false/缺键消费"
+# 数组型请求参数（如 status[]=1）进入 trim(strval())/strval()：PHP 8.5 下
+# strval(array) 告警且退化成 "Array"，直接 trim(array) 抛 TypeError 500。
+# 控制器取标量字符串统一走 ep_request_str()（内置 isset + is_scalar 守卫）。
+grep -Fq "ep_request_str('nodename')" "$WEBROOT/api/control/cdn.ctl.php" \
+  && grep -Fq "ep_request_str('vhost')" "$WEBROOT/api/control/cdn.ctl.php" \
+  && grep -Fq "ep_request_str('status')" "$WEBROOT/vhost/control/hsts.ctl.php" \
+  && grep -Fq "ep_request_str('max_age')" "$WEBROOT/vhost/control/hsts.ctl.php" \
+  && grep -Fq "ep_request_str('ip')" "$WEBROOT/admin/control/access.ctl.php" \
+  && grep -Fq "ep_request_str('status', '', null, false)" "$WEBROOT/vhost/control/realip.ctl.php" \
+  && grep -Fq "ep_request_str('certificate', '', null, false)" "$WEBROOT/vhost/control/certledger.ctl.php" \
+  && ok "请求标量参数走 ep_request_str 守卫" \
+  || bad "仍有控制器裸读 strval/trim(\$_REQUEST) 取标量"
+# 反向断言：面板控制器中任何 strval/trim 直读超全局的代码行，该行或上一行必须出现
+# is_scalar/is_string/!is_array 守卫（或已改用 ep_request_str），否则视为回归。
+_unguarded_req=$(awk '
+  /(strval|trim|rtrim|ltrim)[[:space:]]*\([[:space:]]*(strval[[:space:]]*\([[:space:]]*)?\$_(GET|POST|REQUEST|COOKIE)/ {
+    if ($0 !~ /is_scalar|is_string|!is_array|ep_request_str/ && prevline !~ /is_scalar|is_string|!is_array/) {
+      print FILENAME ":" FNR ": " $0
+    }
+  }
+  { prevline = $0 }
+' "$WEBROOT"/api/control/*.php "$WEBROOT"/admin/control/*.php "$WEBROOT"/vhost/control/*.php 2>/dev/null)
+if [ -n "$_unguarded_req" ]; then
+  bad "仍有未守卫的 strval/trim(\$_*) 直读（数组入参可致 PHP 8.5 告警/500）"
+  printf '%s\n' "$_unguarded_req" | sed 's/^/    /' >&2
+else
+  ok "面板控制器无未守卫的 strval/trim(\$_*) 直读"
+fi
 
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
