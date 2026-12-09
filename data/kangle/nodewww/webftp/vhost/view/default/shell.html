@@ -27,12 +27,12 @@ function whm_result(code)
 {
 	$('#status').empty();
 	if (code==201) {
-		$('#status').append('<span class="ep-status is-info"></span><span class="badge badge-info">运行中...</span>');
+		$('#status').append('<span class="ep-status ep-status-info"></span><span class="badge badge-info">运行中...</span>');
 		setTimeout(whm_query,2000);
 	} else if(code==200) {
 		$('#status').append('<span class="ep-status is-success"></span><span class="badge badge-success">完成</span>');
 	} else {
-		$('#status').append('<span class="ep-status is-error"></span><span class="badge badge-danger">执行错误:'+code+'</span>');
+		$('#status').append('<span class="ep-status ep-status-danger"></span><span class="badge badge-danger">执行错误:'+code+'</span>');
 	}
 }
 $(document).ready(function(){

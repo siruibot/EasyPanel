@@ -157,8 +157,16 @@ else
 fi
 has admin/view/default/common/reauth.js 'var(--color-bg-elevated,#fff)' \
   && ok "二次确认弹层适配深色主题" || bad "二次确认弹层仍硬编码白底"
-has admin/view/default/slave/pagelist.html 'max-height:86vh' \
+grep -A6 '^\.piao_slave' "$WEB/style/ep-theme.css" | grep -q 'max-height: 86vh' \
   && ok "辅节点新增弹层可滚动" || bad "辅节点新增弹层仍固定高度裁切"
+grep -q '^\.piao_ul' "$WEB/style/ep-theme.css" \
+  && ok "旧版对话框列表样式已收敛到主题" || bad "旧版对话框列表仍无样式"
+not_has admin/view/default/vhostproduct/listVhost.html '\.show_msg' \
+  && ok "网站列表移除旧消息浮层" || bad "网站列表仍有旧消息浮层"
+not_has admin/view/default/virtualhost/virtualhost.html '\.piao_msg' \
+  && ok "虚拟主机页移除旧消息浮层" || bad "虚拟主机页仍有旧消息浮层"
+not_has admin/view/default/scripts/vhost.js 'font color="#fff"' \
+  && ok "批量操作错误提示使用语义色" || bad "批量操作错误提示在浅色主题下不可见"
 
 # 表格 / 移动端 / 第三方弹层
 grep -q '^\.ep-table-responsive > table\.table {' "$WEB/style/ep-theme.css" \
@@ -264,6 +272,14 @@ not_has admin/view/default/kpanel.html "location.href='?c=index&amp;a=main'" \
   && ok "管理端 kpanel 跳转地址正确" || bad "管理端 kpanel 跳转含 &amp;"
 not_has vhost/view/default/kpanel.html "location.href='?c=index&amp;a=main'" \
   && ok "用户端 kpanel 跳转地址正确" || bad "用户端 kpanel 跳转含 &amp;"
+
+# 旧版脚本动态渲染的弹层表单/结果块必须落到主题样式，不能是浏览器默认样式
+grep -q '^\.piao_div_1' "$WEB/style/ep-theme.css" \
+  && ok "服务器弹层表单已纳入主题样式" || bad "服务器弹层表单无样式"
+has vhost/view/default/js/connection.js 'class="ep-table"' \
+  && ok "连接信息表格使用统一表格样式" || bad "连接信息表格仍是旧 table 样式"
+has vhost/view/default/shell.html 'ep-status-info' \
+  && ok "命令执行状态点使用主题修饰类" || bad "命令执行状态点类名无效"
 
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"

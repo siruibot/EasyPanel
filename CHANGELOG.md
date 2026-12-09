@@ -22,6 +22,10 @@
   惰性 `ALTER TABLE` 自愈，避免未执行 `upgrade.sql` 的环境因缺列整页 500。
 
 ### Tests
+- 新增 7 条 UI 断言：旧版动态弹层表单/结果块主题化、辅节点弹层可滚动、
+  连接信息表统一类名、命令状态点修饰类、网站列表与虚拟主机页移除旧消息
+  浮层、批量操作错误提示语义色（ui-test 132 条全绿）。
+
 - 新增 2 条 UI 断言：登录失败页完整布局、登录表单自动填充
   （ui-test 125 条全绿）。
 
@@ -523,6 +527,16 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- **旧版动态界面收口（第五轮 UI）**：服务器设置 artDialog 动态表单
+  （`.piao_div_1/.piao_div_2/.piao_submit`）与备份测试结果块
+  （`.xboxcontent`）纳入主题；辅节点「新增辅助服务器」弹层去掉模板内重复
+  样式，改由主题统一提供居中、可滚动卡片；用户端连接信息表由已下线的
+  `table table-bordered` 改为 `.ep-table-responsive` + `.ep-table`；命令执行
+  页状态点改用主题 `ep-status-info` / `ep-status-danger`；网站列表与虚拟主机
+  页删除从未显示的深蓝/墨绿消息浮层，artDialog 批量操作错误提示由白色文字
+  改为语义危险色，浅色主题下不再不可见；旧版工具对话框列表 `.piao_ul`
+  改由主题提供样式。
+
 - **登录/改密页面与移动端收口（第四轮 UI）**：登录失败页
   `login_error.html` / `loginerror.html` 此前只有单张卡片却套在两列栅格
   中，页面半屏空白；补齐品牌区并统一表单布局。登录、改密、安装向导补充

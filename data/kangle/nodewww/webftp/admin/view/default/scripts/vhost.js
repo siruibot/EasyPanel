@@ -38,14 +38,13 @@ function change_checked_status(status) {
 							success : function(ret) {
 								var msg;
 								if (ret['code'] != 200) {
-									msg = '<font color="#fff">';
+									msg = '<span class="ep-text-danger">';
 									msg += ret['msg'] ? ret['msg']
 											: status_name + name + ' 失败';
-									msg += "</font>";
+									msg += "</span>";
 								} else {											
 									msg = status_name + name + ' 成功';
 								}
-								document.getElementById('show_msg').style.height = count * 20;
 								$("#aui_content").append(msg + '<br>');
 								count++;
 							}
@@ -184,9 +183,9 @@ function sync_checked() {
 			success : function(ret) {
 				var msg;
 				if (ret['code'] != 200) {
-					msg = '<font color="#fff">';
+					msg = '<span class="ep-text-danger">';
 					msg += ret['msg'] ? ret['msg'] : '重建' + name + '失败';
-					msg += "</font>";
+					msg += "</span>";
 				} else {
 					msg = '重建' + name + '成功';
 				}
