@@ -17,7 +17,7 @@
         </form>
       </div>
       <p style="font-size:12px;color:var(--color-font-secondary);margin-bottom:12px;">
-        任务以 root 身份在 kangle 容器内执行，写入单一系统文件 <code>/etc/cron.d/ep_admincron</code>；容器重建后由启动钩子自动恢复。勾选“防重叠”的任务用 flock -n 保证同一任务不并发。
+        任务以 root 身份在{{$ep_brand_core|escape|default:'下一代智能引擎核心'}}容器内执行，写入单一系统文件 <code>/etc/cron.d/ep_admincron</code>；容器重建后由启动钩子自动恢复。勾选“防重叠”的任务用 flock -n 保证同一任务不并发。
       </p>
       <div class="ep-table-responsive">
         <table class="table">

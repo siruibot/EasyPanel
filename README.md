@@ -1,12 +1,12 @@
 # NextPanel Heavy · 下一代智能面板
 
-基于 NextPanel（下一代智能面板）的网站管理面板 Docker 化部署方案。项目将下一代智能引擎核心（原 Kangle Web 服务器）、NextPanel 管理后台、MySQL 数据库以及多个 PHP-FPM 版本封装为 Docker Compose 编排，并提供统一的宿主控制面、下一代智能CDN 主从同步、下一代智能DNS 双栈管理与轻量化的 Atelier 后台界面。
+基于 NextPanel（下一代智能面板）的网站管理面板部署方案。项目将下一代智能引擎核心（原 Kangle Web 服务器）、NextPanel 管理后台、MySQL 数据库以及多个 PHP-FPM 版本封装为下一代智能虚拟化容器（Docker Compose）编排，并提供统一的宿主控制面、下一代智能CDN 主从同步、下一代智能DNS 双栈管理与轻量化的 Atelier 后台界面。PHP、MySQL、phpMyAdmin 作为通用基础设施，不做品牌化。
 
-当前面板版本以 `data/kangle/nodewww/webftp/framework/runtime.php` 中的 `NEXPANEL_VERSION` 为准（当前 `3.1.0`）。界面内置英文 / 简体中文语言包，默认英文，可通过 `?lang=zh` 切换。
+当前面板版本以 `data/kangle/nodewww/webftp/framework/runtime.php` 中的 `NEXPANEL_VERSION` 为准（当前 `3.2.0`）。界面内置英文 / 简体中文语言包，默认英文，可通过 `?lang=zh` 切换。
 
 ## 主要特性
 
-- 容器化部署：下一代智能引擎核心、NextPanel、MySQL、phpMyAdmin 全部通过 Docker Compose 管理。
+- 下一代智能虚拟化容器部署：下一代智能引擎核心、NextPanel、MySQL、phpMyAdmin 全部通过 Docker Compose 管理。
 - 多 PHP 版本：默认内置 PHP 7.4，可通过 `add_php.sh` 快速接入 PHP 8.x 独立容器。
 - 自动安装 Docker：在支持的 Linux 发行版上，安装脚本会自动检测并安装 Docker Engine 与 Compose 插件。
 - SSL 支持：集成 acme.sh，可在容器内申请与自动续期 Let's Encrypt 证书。

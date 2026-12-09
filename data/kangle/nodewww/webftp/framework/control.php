@@ -66,6 +66,7 @@ class Control
 			$this->_tpl->assign('ep_brand_cdn', ep_brand_cdn());
 			$this->_tpl->assign('ep_brand_dns', ep_brand_dns());
 			$this->_tpl->assign('ep_brand_core', ep_brand_core());
+			$this->_tpl->assign('ep_brand_docker', ep_brand_docker());
 			$this->_tpl->assign('ep_lang_url_en', ep_lang_switch_url('en'));
 			$this->_tpl->assign('ep_lang_url_zh', ep_lang_switch_url('zh'));
 			$this->_tpl->assign('ep_page_title', ep_page_title(ep_request_str('c', 'index')));
@@ -127,6 +128,7 @@ class Control
 		$this->_tpl->assign('ep_brand_cdn', ep_brand_cdn());
 		$this->_tpl->assign('ep_brand_dns', ep_brand_dns());
 		$this->_tpl->assign('ep_brand_core', ep_brand_core());
+		$this->_tpl->assign('ep_brand_docker', ep_brand_docker());
 
 		// AD-4：统一向所有视图注入 CSRF token，视图侧输出
 		// <meta name="csrf-token"> 后，common/csrf.js 即可全局接管，

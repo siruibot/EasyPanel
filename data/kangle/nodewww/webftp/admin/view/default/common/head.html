@@ -233,7 +233,7 @@ document.addEventListener('DOMContentLoaded', function(){
       <div class="nav-section-title">{{$lang.nav_ops|default:'Operations'}}</div>
       <ul>
         <li><a href="?c=admincron&amp;a=index" class="{{if $smarty.get.c=='admincron'}}active{{/if}}"><i data-lucide="clock"></i>{{$lang.nav_cron|default:'Scheduled Tasks'}}</a></li>
-        <li><a href="?c=docker&amp;a=pageList" class="{{if $smarty.get.c=='docker'}}active{{/if}}"><i data-lucide="box"></i>{{$lang.nav_docker|default:'Containers'}}</a></li>
+        <li><a href="?c=docker&amp;a=pageList" class="{{if $smarty.get.c=='docker'}}active{{/if}}"><i data-lucide="box"></i>{{$lang.nav_docker|default:'Virtualized Containers'}}</a></li>
         <li><a href="?c=health&amp;a=index" class="{{if $smarty.get.c=='health'}}active{{/if}}"><i data-lucide="activity"></i>{{$lang.nav_health|default:'Health Checks'}}</a></li>
         <li><a href="?c=host&amp;a=index" class="{{if $smarty.get.c=='host'}}active{{/if}}"><i data-lucide="shield-alert"></i>{{$lang.nav_host_security|default:'Host Security'}}</a></li>
         <li><a href="?c=filemanager&amp;a=index" class="{{if $smarty.get.c=='filemanager'}}active{{/if}}"><i data-lucide="folder"></i>{{$lang.nav_filemanager|default:'File Manager'}}</a></li>

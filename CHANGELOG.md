@@ -4,6 +4,21 @@
 [语义化版本](https://semver.org/lang/zh-CN/)。发布由 `vX.Y.Z` 标签触发，
 并校验 `runtime.php` 中的 `NEXPANEL_VERSION` 与标签一致。
 
+## [3.2.0] - 2026-12-09
+
+### Changed
+- Docker 容器层正式命名为 **下一代智能虚拟化容器**（Next-Gen Virtualized Containers）。
+- 新增 `EP_BRAND_DOCKER` / `EP_BRAND_DOCKER_ZH` 常量与 `ep_brand_docker()`，
+  侧栏容器入口、容器管理页标题、页面标题与语言包同步更新。
+- 容器管理页与计划任务、通知配置中的 `kangle 容器` 提示改为「引擎核心容器」。
+- 明确 PHP、MySQL、phpMyAdmin 属于通用基础设施，**不做品牌化**。
+- 版本升至 3.2.0，README 与架构文档同步；Docker 命令、Compose 文件、
+  镜像名与环境变量保持不变。
+
+### Tests
+- `tests/ui-test.sh` 271 项全绿；其余测试与审计同基线。
+  新增虚拟化容器品牌常量、页面标题、中文导航及「PHP / MySQL / phpMyAdmin 未误品牌化」断言。
+
 ## [3.1.0] - 2026-12-09
 
 ### Changed

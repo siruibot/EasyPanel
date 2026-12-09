@@ -625,8 +625,8 @@ grep -Fq '{{$ep_brand' "$WEB/admin/view/default/common/head.html" \
   && ok "后台品牌使用动态变量" || bad "后台品牌未使用动态变量"
 grep -Fq '{{$ep_brand' "$WEB/vhost/view/default/common/head.html" \
   && ok "用户中心品牌使用动态变量" || bad "用户中心品牌未使用动态变量"
-grep -Fq "define('NEXPANEL_VERSION', '3.1.0')" "$WEB/framework/runtime.php" \
-  && ok "版本常量为 NEXPANEL_VERSION 3.1.0" || bad "版本常量未更新"
+grep -Fq "define('NEXPANEL_VERSION', '3.2.0')" "$WEB/framework/runtime.php" \
+  && ok "版本常量为 NEXPANEL_VERSION 3.2.0" || bad "版本常量未更新"
 grep -Fq "{{assign var='title' value=\$lang.login_admin_title}}" "$WEB/admin/view/default/login.html" \
   && ok "后台登录标题走语言包" || bad "后台登录标题未走语言包"
 if grep -rq 'EasyPanel' "$WEB/admin/view" "$WEB/vhost/view" 2>/dev/null; then
@@ -651,6 +651,20 @@ if grep -rq 'Kangle · CDN\|kangle虚拟主机' "$WEB/admin/view" "$WEB/vhost/vi
   bad "模板仍残留旧 Kangle / CDN 品牌串"
 else
   ok "模板无旧 Kangle / CDN 品牌残留"
+fi
+
+# 虚拟化容器品牌（Docker 显示层更名）；PHP / MySQL / phpMyAdmin 不品牌化
+grep -Fq "define('EP_BRAND_DOCKER_ZH', '下一代智能虚拟化容器')" "$WEB/framework/runtime.php" \
+  && grep -Fq "function ep_brand_docker" "$WEB/framework/runtime.php" \
+  && ok "虚拟化容器品牌常量与读取函数齐全" || bad "虚拟化容器品牌缺失"
+grep -Fq '{{$ep_brand_docker' "$WEB/admin/view/default/docker/list.html" \
+  && ok "容器管理页展示虚拟化容器品牌" || bad "容器管理页未使用品牌变量"
+grep -Fq "'nav_docker' => '下一代智能虚拟化容器'" "$WEB/framework/lng/zh.lng.php" \
+  && ok "中文导航容器入口已品牌化" || bad "中文导航容器入口未品牌化"
+if grep -rq --exclude-dir=templates_c --exclude-dir=smarty '下一代智能.*PHP\|下一代智能.*MySQL\|下一代智能.*phpMyAdmin' "$WEB" --include="*.php" --include="*.html" 2>/dev/null; then
+  bad "PHP / MySQL / phpMyAdmin 被误品牌化"
+else
+  ok "PHP / MySQL / phpMyAdmin 保持通用命名"
 fi
 
 printf '\n----------------------------------------------\n'

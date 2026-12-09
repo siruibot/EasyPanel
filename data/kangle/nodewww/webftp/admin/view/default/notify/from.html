@@ -38,7 +38,7 @@
             <label>回调地址:</label>
             <div class="controls">
               <input type="text" name="hook_url" value="{{$channel.cfg.url|default:''|escape}}" placeholder="http://host.docker.internal:8099/notify" style="min-width:360px;">
-              <span class="help-text">仅支持 http/https。面板跑在 kangle 容器内：要打<b>宿主</b>服务请用 <code>host.docker.internal</code>（compose 已配 extra_hosts），写 127.0.0.1 只会连到容器自己。</span>
+              <span class="help-text">仅支持 http/https。面板跑在{{$ep_brand_core|escape|default:'下一代智能引擎核心'}}容器内：要打<b>宿主</b>服务请用 <code>host.docker.internal</code>（compose 已配 extra_hosts），写 127.0.0.1 只会连到容器自己。</span>
             </div>
           </div>
           <div class="form-group">

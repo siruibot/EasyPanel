@@ -1,12 +1,12 @@
 {{include file='common/head.html'}}
 <div class="ep-content">
   <div class="ep-card">
-    <div class="ep-card-header"><h3>容器管理</h3></div>
+    <div class="ep-card-header"><h3>{{$ep_brand_docker|escape|default:'下一代智能虚拟化容器'}}</h3></div>
     <div class="ep-card-body">
       <div id="msg" class="ep-alert ep-alert-danger" style="display:none;"></div>
       <div class="ep-flex ep-gap-2 ep-mb-4" style="align-items:center;">
         <button id="refreshBtn" class="btn btn-sm">刷新</button>
-        <span style="font-size:12px;color:var(--color-font-secondary);">仅展示业务容器；基础设施容器（kangle / mysql / php-fpm 等）已自动隐藏，避免误操作。</span>
+        <span style="font-size:12px;color:var(--color-font-secondary);">仅展示业务容器；基础设施容器（{{$ep_brand_core|escape|default:'下一代智能引擎核心'}} / mysql / php-fpm 等）已自动隐藏，避免误操作。</span>
       </div>
       <div class="ep-table-responsive">
         <table class="table" id="ctable">
