@@ -59,14 +59,21 @@ class Control
 		 * assign 会让这些页面拿不到语言包与品牌变量。构造函数对全局单例 tpl 赋值，
 		 * 对后续所有渲染路径（含 fetch()）均生效。 */
 		if (function_exists('get_lang')) {
+			$locale_meta = ep_locale_meta();
 			$this->_tpl->assign('lang', get_lang());
 			$this->_tpl->assign('ep_locale', ep_locale());
+			$this->_tpl->assign('ep_locale_html', $locale_meta['html']);
+			$this->_tpl->assign('ep_locale_dir', $locale_meta['dir']);
+			$this->_tpl->assign('ep_locale_short', $locale_meta['short']);
+			$this->_tpl->assign('ep_locale_label', $locale_meta['native']);
+			$this->_tpl->assign('ep_locale_zh', ep_locale_is_zh());
 			$this->_tpl->assign('ep_brand', ep_brand());
 			$this->_tpl->assign('ep_brand_full', ep_brand_full());
 			$this->_tpl->assign('ep_brand_cdn', ep_brand_cdn());
 			$this->_tpl->assign('ep_brand_dns', ep_brand_dns());
 			$this->_tpl->assign('ep_brand_core', ep_brand_core());
 			$this->_tpl->assign('ep_brand_docker', ep_brand_docker());
+			$this->_tpl->assign('ep_lang_options', ep_lang_options());
 			$this->_tpl->assign('ep_lang_url_en', ep_lang_switch_url('en'));
 			$this->_tpl->assign('ep_lang_url_zh', ep_lang_switch_url('zh'));
 			$this->_tpl->assign('ep_page_title', ep_page_title(ep_request_str('c', 'index')));
@@ -121,14 +128,21 @@ class Control
 		}
 
 		change_to_super();
+		$locale_meta = ep_locale_meta();
 		$this->_tpl->assign('lang', $lang);
 		$this->_tpl->assign('ep_locale', $locale);
+		$this->_tpl->assign('ep_locale_html', $locale_meta['html']);
+		$this->_tpl->assign('ep_locale_dir', $locale_meta['dir']);
+		$this->_tpl->assign('ep_locale_short', $locale_meta['short']);
+		$this->_tpl->assign('ep_locale_label', $locale_meta['native']);
+		$this->_tpl->assign('ep_locale_zh', ep_locale_is_zh());
 		$this->_tpl->assign('ep_brand', ep_brand());
 		$this->_tpl->assign('ep_brand_full', ep_brand_full());
 		$this->_tpl->assign('ep_brand_cdn', ep_brand_cdn());
 		$this->_tpl->assign('ep_brand_dns', ep_brand_dns());
 		$this->_tpl->assign('ep_brand_core', ep_brand_core());
 		$this->_tpl->assign('ep_brand_docker', ep_brand_docker());
+		$this->_tpl->assign('ep_lang_options', ep_lang_options());
 
 		// AD-4：统一向所有视图注入 CSRF token，视图侧输出
 		// <meta name="csrf-token"> 后，common/csrf.js 即可全局接管，

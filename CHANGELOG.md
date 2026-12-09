@@ -4,6 +4,15 @@
 [语义化版本](https://semver.org/lang/zh-CN/)。发布由 `vX.Y.Z` 标签触发，
 并校验 `runtime.php` 中的 `NEXPANEL_VERSION` 与标签一致。
 
+## [Unreleased]
+
+### Added
+- 新增「NextPanel Signature 2026」视觉层：深空墨蓝侧栏、香槟金细节、玻璃顶栏、
+  分层卡片与更清晰的标题层级，并覆盖深色模式、窄屏与减少动态效果偏好。
+- 语言包扩展至十种：简体中文、繁體中文、日本語、한국어、Español、Français、
+  Deutsch、Português、Русский、English；新增语言注册表与标签归一化，
+  未翻译词条自动回退英文，后台顶栏与登录页提供多语言下拉切换。
+
 ## [3.3.0] - 2026-12-09
 
 ### Changed

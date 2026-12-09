@@ -70,6 +70,9 @@ else
   bad "仍存在重复主题副本"
 fi
 has style/ep-theme.css 'Atelier' && ok "Atelier 主题存在" || bad "缺少 Atelier 主题"
+grep -q 'NextPanel Signature 2026' "$WEB/style/ep-theme.css" \
+  && grep -q '^\.ep-lang-panel {' "$WEB/style/ep-theme.css" \
+  && ok "Signature 视觉层与多语言样式已落地" || bad "缺少新版视觉层"
 
 # 5) 登录页与图表
 for f in admin/view/default/login.html vhost/view/default/login.html; do
@@ -612,15 +615,30 @@ else
 fi
 
 # 品牌与国际化
-[[ -f "$WEB/framework/lng/en.lng.php" && -f "$WEB/framework/lng/zh.lng.php" ]] \
-  && ok "英文 / 中文语言包存在" || bad "缺少语言包文件"
+lng_missing=0
+for code in en zh zh-TW ja ko es fr de pt ru; do
+  [[ -f "$WEB/framework/lng/$code.lng.php" ]] || lng_missing=1
+done
+[[ "$lng_missing" -eq 0 ]] \
+  && ok "十种语言包齐全（en / zh / zh-TW / ja / ko / es / fr / de / pt / ru）" \
+  || bad "缺少语言包文件"
+grep -Fq "function ep_locale_registry" "$WEB/framework/runtime.php" \
+  && grep -Fq "function ep_locale_normalize" "$WEB/framework/runtime.php" \
+  && grep -Fq "function ep_lang_options" "$WEB/framework/runtime.php" \
+  && ok "语言注册表与标签归一化已建立" || bad "缺少语言注册表"
 grep -Fq "return \$locale = 'en';" "$WEB/framework/runtime.php" \
   && ok "默认语言为英文" || bad "默认语言不是英文"
 grep -Fq "setcookie('ep_lang'" "$WEB/framework/runtime.php" \
   && ok "语言切换写入 ep_lang cookie" || bad "语言切换未写 cookie"
-grep -Fq 'lang=en' "$WEB/admin/view/default/common/head.html" \
-  && grep -Fq 'lang=zh' "$WEB/admin/view/default/common/head.html" \
-  && ok "后台外壳提供 EN / 中文切换" || bad "后台外壳缺少语言切换"
+for f in admin/view/default/common/head.html vhost/view/default/common/head.html; do
+  grep -Fq 'ep_lang_options' "$WEB/$f" \
+    && grep -Fq 'ep-lang-menu' "$WEB/$f" \
+    && ok "$f 提供多语言下拉切换" || bad "$f 缺少多语言切换"
+done
+for f in admin/view/default/login.html vhost/view/default/login.html; do
+  grep -Fq 'ep-lang-menu--floating' "$WEB/$f" \
+    && ok "$f 登录页提供语言切换" || bad "$f 登录页缺少语言切换"
+done
 grep -Fq '{{$ep_brand' "$WEB/admin/view/default/common/head.html" \
   && ok "后台品牌使用动态变量" || bad "后台品牌未使用动态变量"
 grep -Fq '{{$ep_brand' "$WEB/vhost/view/default/common/head.html" \

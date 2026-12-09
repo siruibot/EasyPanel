@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<html lang="{{if $ep_locale=='zh'}}zh-CN{{else}}en{{/if}}">
+<html lang="{{$ep_locale_html|escape|default:'en'}}">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="refresh" content="0;url=?c=index&amp;a=main">
 <title>{{$title|escape|default:'NextPanel Admin'}}</title>
 </head>
 <body>
-<p>{{if $ep_locale=='zh'}}正在跳转至管理后台...{{else}}Redirecting to the admin console...{{/if}}</p>
+<p>{{if $ep_locale_zh}}正在跳转至管理后台...{{else}}Redirecting to the admin console...{{/if}}</p>
 <script>window.location.href='?c=index&a=main';</script>
 </body>
 </html>

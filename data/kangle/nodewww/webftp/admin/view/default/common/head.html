@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="{{if $ep_locale=='zh'}}zh-CN{{else}}en{{/if}}">
+<html lang="{{$ep_locale_html|escape|default:'en'}}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -142,6 +142,18 @@ document.addEventListener('DOMContentLoaded', function(){
     });
   }
 
+  // 语言下拉：点击面板外部或按 Esc 时收起，避免遮住后续内容
+  document.addEventListener('click', function(e){
+    document.querySelectorAll('details.ep-lang-menu[open]').forEach(function(d){
+      if (!d.contains(e.target)) d.removeAttribute('open');
+    });
+  });
+  document.addEventListener('keydown', function(e){
+    if (e.key === 'Escape') {
+      document.querySelectorAll('details.ep-lang-menu[open]').forEach(function(d){ d.removeAttribute('open'); });
+    }
+  });
+
   // Custom switch toggle
   document.querySelectorAll('.ep-switch').forEach(function(sw){
     var checkbox = sw.querySelector('input[type="checkbox"]');
@@ -265,10 +277,22 @@ document.addEventListener('DOMContentLoaded', function(){
         <span class="current">{{$breadcrumb|escape|default:$lang.header_current|default:'Current Page'}}</span>
       </div>
       <div class="ep-header-actions">
-        <div class="ep-lang-switch" role="group" aria-label="{{$lang.lang_switch|escape|default:'Language'}}">
-          <a href="{{$ep_lang_url_en|escape|default:'?lang=en'}}" class="btn btn-sm {{if $ep_locale!='zh'}}btn-primary{{else}}btn-secondary{{/if}}" title="{{$lang.lang_en|escape|default:'English'}}">EN</a>
-          <a href="{{$ep_lang_url_zh|escape|default:'?lang=zh'}}" class="btn btn-sm {{if $ep_locale=='zh'}}btn-primary{{else}}btn-secondary{{/if}}" title="{{$lang.lang_zh|escape|default:'中文'}}">中文</a>
-        </div>
+        <details class="ep-lang-menu">
+          <summary class="ep-lang-trigger" aria-label="{{$lang.lang_switch|escape|default:'Language'}}" title="{{$lang.lang_switch|escape|default:'Language'}}">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.6 2.7 2.6 15.3 0 18"/><path d="M12 3c-2.6 2.7-2.6 15.3 0 18"/></svg>
+            <span class="ep-lang-short">{{$ep_locale_short|escape|default:'EN'}}</span>
+            <svg class="ep-lang-chev" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </summary>
+          <div class="ep-lang-panel">
+            <div class="ep-lang-panel-title">{{$lang.lang_switch|default:'Language'}}</div>
+            {{foreach from=$ep_lang_options item=lo}}
+            <a href="{{$lo.url|escape}}" class="ep-lang-item {{if $lo.active}}is-active{{/if}}" hreflang="{{$lo.html|escape}}">
+              <span class="ep-lang-native">{{$lo.native|escape}}</span>
+              <span class="ep-lang-code">{{$lo.code|escape}}</span>
+            </a>
+            {{/foreach}}
+          </div>
+        </details>
         <button type="button" id="epThemeToggle" class="btn btn-sm btn-secondary" title="{{$lang.header_theme_title|escape|default:'Toggle theme (auto / light / dark)'}}" aria-label="{{$lang.header_theme|escape|default:'Toggle theme'}}">
           <i data-lucide="sun"></i>
           <span class="theme-label">{{$lang.theme_light|default:'Light'}}</span>
@@ -283,7 +307,7 @@ document.addEventListener('DOMContentLoaded', function(){
       <header class="ep-page-header">
         <div class="ep-page-header-text">
           <span class="ep-eyebrow">{{$ep_brand|escape|default:'NextPanel'}}</span>
-          <h1>{{if $ep_locale=='zh' && $breadcrumb}}{{$breadcrumb|escape}}{{else}}{{$ep_page_title|escape}}{{/if}}</h1>
+          <h1>{{if $ep_locale_zh && $breadcrumb}}{{$breadcrumb|escape}}{{else}}{{$ep_page_title|escape}}{{/if}}</h1>
           {{if $page_subtitle}}<p>{{$page_subtitle|escape}}</p>{{/if}}
         </div>
         {{if $page_actions}}<div class="ep-page-header-actions">{{$page_actions}}</div>{{/if}}

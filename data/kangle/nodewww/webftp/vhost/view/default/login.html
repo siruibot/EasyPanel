@@ -31,20 +31,36 @@
 
     <div class="login-hero-art" aria-hidden="true">
       <svg viewBox="0 0 900 1000" preserveAspectRatio="xMidYMid slice" fill="none">
-        <circle cx="690" cy="300" r="270" stroke="#d08a63" stroke-opacity=".20" stroke-width="1.2"/>
-        <circle cx="690" cy="300" r="196" stroke="#e3b98f" stroke-opacity=".14" stroke-width="1"/>
-        <circle cx="690" cy="300" r="122" stroke="#d08a63" stroke-opacity=".10" stroke-width="1"/>
-        <path d="M-80 830C160 660 360 800 540 640S820 500 980 570" stroke="#e3b98f" stroke-opacity=".18" stroke-width="1.4"/>
-        <path d="M-80 890C180 740 380 860 560 720S840 600 980 660" stroke="#d08a63" stroke-opacity=".12" stroke-width="1"/>
-        <path d="M120 120c90 40 130 130 96 220" stroke="#f0d6b8" stroke-opacity=".12" stroke-width="1.2" stroke-dasharray="2 7"/>
-        <circle cx="216" cy="340" r="3.5" fill="#e3b98f" fill-opacity=".35"/>
-        <circle cx="798" cy="620" r="2.5" fill="#d08a63" fill-opacity=".35"/>
-        <circle cx="520" cy="210" r="2" fill="#f0d6b8" fill-opacity=".3"/>
+        <circle cx="690" cy="300" r="270" stroke="#d9b877" stroke-opacity=".20" stroke-width="1.2"/>
+        <circle cx="690" cy="300" r="196" stroke="#efe0bd" stroke-opacity=".14" stroke-width="1"/>
+        <circle cx="690" cy="300" r="122" stroke="#d9b877" stroke-opacity=".10" stroke-width="1"/>
+        <path d="M-80 830C160 660 360 800 540 640S820 500 980 570" stroke="#efe0bd" stroke-opacity=".18" stroke-width="1.4"/>
+        <path d="M-80 890C180 740 380 860 560 720S840 600 980 660" stroke="#d9b877" stroke-opacity=".12" stroke-width="1"/>
+        <path d="M120 120c90 40 130 130 96 220" stroke="#8d86e6" stroke-opacity=".12" stroke-width="1.2" stroke-dasharray="2 7"/>
+        <circle cx="216" cy="340" r="3.5" fill="#efe0bd" fill-opacity=".35"/>
+        <circle cx="798" cy="620" r="2.5" fill="#d9b877" fill-opacity=".35"/>
+        <circle cx="520" cy="210" r="2" fill="#8d86e6" fill-opacity=".3"/>
       </svg>
     </div>
   </section>
 
   <div class="login-form-wrap">
+    <details class="ep-lang-menu ep-lang-menu--floating">
+      <summary class="ep-lang-trigger" aria-label="{{$lang.lang_switch|escape|default:'Language'}}">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.6 2.7 2.6 15.3 0 18"/><path d="M12 3c-2.6 2.7-2.6 15.3 0 18"/></svg>
+        <span class="ep-lang-short">{{$ep_locale_short|escape|default:'EN'}}</span>
+        <svg class="ep-lang-chev" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+      </summary>
+      <div class="ep-lang-panel">
+        <div class="ep-lang-panel-title">{{$lang.lang_switch|default:'Language'}}</div>
+        {{foreach from=$ep_lang_options item=lo}}
+        <a href="{{$lo.url|escape}}" class="ep-lang-item {{if $lo.active}}is-active{{/if}}" hreflang="{{$lo.html|escape}}">
+          <span class="ep-lang-native">{{$lo.native|escape}}</span>
+          <span class="ep-lang-code">{{$lo.code|escape}}</span>
+        </a>
+        {{/foreach}}
+      </div>
+    </details>
     <div class="login-card">
       <span class="eyebrow">{{$lang.login_site_console|default:'Site Console'}}</span>
       <h1>{{$lang.login_site_heading|default:'User Sign In'}}</h1>

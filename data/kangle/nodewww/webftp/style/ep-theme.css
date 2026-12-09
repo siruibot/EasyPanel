@@ -3784,3 +3784,578 @@ tr.ep-expired td {
   letter-spacing: 0.02em;
   line-height: 1.4;
 }
+
+/* =========================================================
+   29. NextPanel Signature 2026 — 深空墨蓝 × 香槟金
+   设计目标：更强的明暗层次、克制的金色点缀、玻璃与实体表面叠合。
+   仅覆写视觉层，不改动任何交互脚本与模板结构。
+   ========================================================= */
+
+:root {
+  --np-indigo: oklch(50% 0.17 285);
+  --np-indigo-deep: oklch(41% 0.18 283);
+  --np-indigo-soft: oklch(94% 0.035 285);
+  --np-gold: oklch(76% 0.11 82);
+  --np-gold-deep: oklch(66% 0.12 78);
+  --np-gold-soft: oklch(94% 0.04 86);
+  --np-ink: oklch(20% 0.02 275);
+  --np-hairline: color-mix(in oklab, var(--np-gold) 52%, transparent);
+
+  --color-bg: oklch(97.2% 0.006 90);
+  --color-bg-elevated: oklch(100% 0 0);
+  --color-bg-muted: oklch(94.6% 0.008 90);
+  --color-border: oklch(89.5% 0.012 90);
+  --color-border-hover: oklch(76% 0.025 285);
+  --color-font-primary: oklch(21% 0.02 275);
+  --color-font-secondary: oklch(42% 0.018 275);
+
+  --color-brand: var(--np-indigo);
+  --color-brand-hover: var(--np-indigo-deep);
+  --color-brand-subtle: var(--np-indigo-soft);
+  --color-brand-text: #fff;
+
+  --radius-sm: 9px;
+  --radius-md: 13px;
+  --radius-lg: 20px;
+  --shadow-sm: 0 1px 2px oklch(22% 0.03 275 / 6%), 0 1px 0 oklch(22% 0.03 275 / 3%);
+  --shadow-md: 0 18px 44px -30px oklch(22% 0.05 275 / 30%), 0 2px 8px -4px oklch(22% 0.03 275 / 8%);
+  --shadow-lg: 0 40px 80px -42px oklch(18% 0.06 275 / 38%), 0 10px 28px -20px oklch(22% 0.04 275 / 18%);
+
+  --font-family-base: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text",
+    "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  --font-display: var(--font-family-base);
+
+  --sidebar-width: 264px;
+  --header-height: 68px;
+  --content-max-width: 1480px;
+
+  /* 侧栏常驻深色：浅色主题下形成清晰的「框架 / 内容」双层结构 */
+  --sidebar-bg: linear-gradient(180deg, #171c31 0%, #0d1120 100%);
+  --sidebar-border: rgba(255, 255, 255, 0.08);
+  --sidebar-text: #b9bfd4;
+  --sidebar-text-strong: #f6f4ec;
+  --sidebar-muted: #7c849c;
+  --sidebar-hover: rgba(255, 255, 255, 0.06);
+  --sidebar-active-bg: linear-gradient(120deg, rgba(122, 111, 240, 0.3), rgba(217, 184, 119, 0.14));
+  --sidebar-active-text: #fbf8ee;
+}
+
+[data-theme="dark"] {
+  --color-bg: oklch(13.5% 0.012 275);
+  --color-bg-elevated: oklch(18.5% 0.015 275);
+  --color-bg-muted: oklch(23.5% 0.016 275);
+  --color-border: oklch(29% 0.018 275);
+  --color-border-hover: oklch(42% 0.03 275);
+  --color-font-primary: oklch(95% 0.008 90);
+  --color-font-secondary: oklch(76% 0.012 275);
+  --color-brand: oklch(72% 0.14 285);
+  --color-brand-hover: oklch(78% 0.12 285);
+  --color-brand-subtle: oklch(31% 0.06 285);
+  --shadow-sm: 0 1px 2px oklch(0% 0 0 / 34%);
+  --shadow-md: 0 20px 48px -32px oklch(0% 0 0 / 70%), 0 2px 10px -6px oklch(0% 0 0 / 30%);
+  --shadow-lg: 0 44px 88px -46px oklch(0% 0 0 / 78%), 0 12px 30px -22px oklch(0% 0 0 / 40%);
+  --sidebar-bg: linear-gradient(180deg, #121728 0%, #080b14 100%);
+  --sidebar-border: rgba(255, 255, 255, 0.07);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --color-bg: oklch(13.5% 0.012 275);
+    --color-bg-elevated: oklch(18.5% 0.015 275);
+    --color-bg-muted: oklch(23.5% 0.016 275);
+    --color-border: oklch(29% 0.018 275);
+    --color-border-hover: oklch(42% 0.03 275);
+    --color-font-primary: oklch(95% 0.008 90);
+    --color-font-secondary: oklch(76% 0.012 275);
+    --color-brand: oklch(72% 0.14 285);
+    --color-brand-hover: oklch(78% 0.12 285);
+    --color-brand-subtle: oklch(31% 0.06 285);
+    --sidebar-bg: linear-gradient(180deg, #121728 0%, #080b14 100%);
+    --sidebar-border: rgba(255, 255, 255, 0.07);
+  }
+}
+
+/* ---- 29.1 画布：晨雾纸面 + 双色光晕 ---- */
+body {
+  background-color: var(--color-bg);
+  background-image:
+    radial-gradient(1200px 700px at 88% -12%, color-mix(in oklab, var(--np-indigo) 8%, transparent), transparent 62%),
+    radial-gradient(900px 560px at -10% 112%, color-mix(in oklab, var(--np-gold) 10%, transparent), transparent 60%);
+  background-attachment: fixed;
+}
+[data-theme="dark"] body {
+  background-image:
+    radial-gradient(1200px 700px at 88% -12%, color-mix(in oklab, var(--np-indigo) 16%, transparent), transparent 62%),
+    radial-gradient(900px 560px at -10% 112%, color-mix(in oklab, var(--np-gold) 8%, transparent), transparent 60%);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) body {
+    background-image:
+      radial-gradient(1200px 700px at 88% -12%, color-mix(in oklab, var(--np-indigo) 16%, transparent), transparent 62%),
+      radial-gradient(900px 560px at -10% 112%, color-mix(in oklab, var(--np-gold) 8%, transparent), transparent 60%);
+  }
+}
+
+/* ---- 29.2 排版：更大的标题层级与更稳的字距 ---- */
+h1, h2, h3, h4,
+.ep-sidebar-logo h1,
+.login-card h1,
+.login-hero-copy h1 {
+  font-family: var(--font-display);
+  letter-spacing: -0.028em;
+}
+.ep-page-header h1 {
+  font-size: clamp(1.75rem, 1.2rem + 1.1vw, 2.25rem);
+  font-weight: 650;
+  line-height: 1.12;
+}
+.ep-eyebrow {
+  position: relative;
+  padding-left: 22px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  color: var(--color-brand);
+}
+.ep-eyebrow::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 13px;
+  height: 2px;
+  border-radius: 2px;
+  transform: translateY(-50%);
+  background: linear-gradient(90deg, var(--np-gold), color-mix(in oklab, var(--np-gold) 20%, transparent));
+}
+.ep-muted,
+.ep-text-muted {
+  color: var(--color-font-muted);
+}
+
+/* ---- 29.3 侧栏：深空底 + 香槟金选中线 ---- */
+.ep-sidebar {
+  background: var(--sidebar-bg);
+  border-right: 1px solid var(--sidebar-border);
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.04), 30px 0 70px -60px rgba(0, 0, 0, 0.9);
+}
+.ep-sidebar::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(420px 240px at 84% -4%, rgba(122, 111, 240, 0.24), transparent 70%),
+    radial-gradient(340px 220px at -18% 104%, rgba(217, 184, 119, 0.14), transparent 70%);
+}
+.ep-sidebar > * {
+  position: relative;
+  z-index: 1;
+}
+.ep-sidebar-logo {
+  padding: 24px 22px 20px;
+  border-bottom: 1px solid var(--sidebar-border);
+}
+.ep-brand-mark {
+  background: linear-gradient(145deg, #7a6ff0, #453a99);
+  color: #fff8e8;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 10px 22px -12px rgba(90, 78, 220, 0.8);
+}
+.ep-sidebar-logo h1 {
+  color: var(--sidebar-text-strong);
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+.ep-sidebar-logo p {
+  color: var(--sidebar-muted);
+  letter-spacing: 0.12em;
+}
+.nav-section-title {
+  color: var(--sidebar-muted);
+  font-size: 10px;
+  letter-spacing: 0.22em;
+  padding: 20px 24px 8px;
+}
+.ep-sidebar-nav {
+  padding: 6px 0 14px;
+}
+.ep-sidebar-nav li a {
+  position: relative;
+  margin: 2px 12px;
+  padding: 9px 14px;
+  border-left: 0;
+  border-radius: 10px;
+  color: var(--sidebar-text);
+  font-size: 13px;
+  letter-spacing: 0.01em;
+}
+.ep-sidebar-nav li a:hover {
+  background: var(--sidebar-hover);
+  color: var(--sidebar-text-strong);
+}
+.ep-sidebar-nav li a.active {
+  background: var(--sidebar-active-bg);
+  color: var(--sidebar-active-text);
+  font-weight: 600;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+.ep-sidebar-nav li a.active::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 8px;
+  bottom: 8px;
+  width: 3px;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #f0d8a6, #c29a52);
+  box-shadow: 0 0 12px rgba(217, 184, 119, 0.55);
+}
+.ep-sidebar-nav li a i[data-lucide],
+.ep-sidebar-nav li a svg {
+  color: currentColor;
+  opacity: 0.9;
+}
+.ep-sidebar-footer {
+  border-top: 1px solid var(--sidebar-border);
+  background: rgba(0, 0, 0, 0.18);
+}
+.ep-avatar {
+  background: linear-gradient(145deg, #7a6ff0, #453a99);
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.1), 0 0 0 3px rgba(217, 184, 119, 0.4);
+}
+.ep-sidebar-user .user-name { color: var(--sidebar-text-strong); }
+.ep-sidebar-user .user-role { color: var(--sidebar-muted); }
+
+/* ---- 29.4 顶栏：玻璃纸带 + 金色收边 ---- */
+.ep-header {
+  position: relative;
+  background: color-mix(in oklab, var(--color-bg-elevated) 72%, transparent);
+  -webkit-backdrop-filter: saturate(180%) blur(24px);
+  backdrop-filter: saturate(180%) blur(24px);
+  border-bottom: 1px solid color-mix(in oklab, var(--color-border) 78%, transparent);
+  box-shadow: 0 1px 0 color-mix(in oklab, var(--np-gold) 22%, transparent);
+}
+.ep-breadcrumb .current {
+  font-weight: 600;
+  letter-spacing: -0.012em;
+}
+.ep-header-actions .btn-secondary {
+  background: color-mix(in oklab, var(--color-bg-elevated) 58%, transparent);
+}
+
+/* ---- 29.5 卡片：实体表面 + 顶部金色发丝线 ---- */
+.ep-card,
+.ep-stat-card {
+  position: relative;
+  border-radius: 22px;
+  border: 1px solid color-mix(in oklab, var(--color-border) 86%, transparent);
+  background:
+    linear-gradient(180deg, color-mix(in oklab, var(--color-bg-elevated) 100%, transparent), color-mix(in oklab, var(--color-bg-elevated) 92%, var(--color-bg-muted)));
+  box-shadow: var(--shadow-sm);
+}
+.ep-card::before,
+.ep-stat-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 1px;
+  border-radius: 22px 22px 0 0;
+  background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--np-gold) 45%, transparent), transparent);
+  opacity: 0.8;
+  pointer-events: none;
+}
+.ep-stat-card {
+  overflow: hidden;
+  transition: transform 0.35s cubic-bezier(0.2, 0.7, 0.3, 1),
+    box-shadow 0.35s cubic-bezier(0.2, 0.7, 0.3, 1),
+    border-color 0.35s ease;
+}
+.ep-stat-card:hover {
+  transform: translateY(-3px);
+  border-color: color-mix(in oklab, var(--color-brand) 26%, var(--color-border));
+  box-shadow: var(--shadow-md);
+}
+.ep-card:hover {
+  border-color: color-mix(in oklab, var(--color-brand) 18%, var(--color-border));
+}
+.ep-card-header {
+  padding: 18px 26px;
+  border-bottom: 1px solid color-mix(in oklab, var(--color-border) 82%, transparent);
+}
+.ep-card-body { padding: 26px; }
+.stat-icon-box {
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  background: linear-gradient(150deg, color-mix(in oklab, var(--np-indigo) 16%, #fff), color-mix(in oklab, var(--np-gold) 22%, #fff));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 8px 18px -14px var(--np-indigo);
+}
+[data-theme="dark"] .stat-icon-box {
+  background: linear-gradient(150deg, color-mix(in oklab, var(--np-indigo) 42%, transparent), color-mix(in oklab, var(--np-gold) 22%, transparent));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 8px 20px -14px #000;
+}
+.stat-icon-box svg,
+.stat-icon-box i[data-lucide] {
+  color: var(--color-brand);
+}
+.ep-stat-info .stat-value {
+  font-size: 1.65rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.ep-stat-info .stat-label {
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-size: 10.5px;
+}
+
+/* ---- 29.6 按钮 / 表单：靛蓝填充，金色焦点 ---- */
+.btn {
+  border-radius: 12px;
+  background: linear-gradient(135deg, oklch(56% 0.17 285), oklch(45% 0.18 283));
+  border-color: oklch(44% 0.18 283);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 10px 24px -16px var(--np-indigo);
+}
+.btn:hover {
+  background: linear-gradient(135deg, oklch(60% 0.17 285), oklch(48% 0.19 283));
+  border-color: oklch(48% 0.19 283);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 14px 28px -16px var(--np-indigo);
+}
+.btn-secondary {
+  background: color-mix(in oklab, var(--color-bg-elevated) 68%, transparent);
+  border-color: color-mix(in oklab, var(--color-border-hover) 82%, transparent);
+  color: var(--color-font-secondary);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+.btn-secondary:hover {
+  background: var(--color-bg-muted);
+  color: var(--color-font-primary);
+}
+:is(input[type="text"], input:not([type]), input[type="password"],
+  input[type="email"], input[type="number"], input[type="tel"], input[type="url"],
+  input[type="search"], input[type="date"], input[type="datetime-local"],
+  select, textarea):focus {
+  border-color: var(--color-brand);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--np-indigo) 16%, transparent),
+    0 0 0 6px color-mix(in oklab, var(--np-gold) 12%, transparent);
+  outline: none;
+}
+.form-section-title {
+  border-bottom-color: color-mix(in oklab, var(--np-gold) 40%, var(--color-border));
+}
+
+/* ---- 29.7 表格与快捷入口 ---- */
+table.table > thead > tr > th,
+.ep-table > thead > tr > th,
+.ep-table-responsive > table.table > thead > tr > th {
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+table.table > tbody > tr:hover > td,
+.ep-table > tbody > tr:hover > td {
+  background: color-mix(in oklab, var(--np-indigo) 4%, transparent);
+}
+.quick-action-btn {
+  border-radius: 14px;
+  transition: transform 0.28s cubic-bezier(0.2, 0.7, 0.3, 1),
+    box-shadow 0.28s ease, border-color 0.28s ease;
+}
+.quick-action-btn:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in oklab, var(--color-brand) 30%, var(--color-border));
+  box-shadow: var(--shadow-md);
+}
+
+/* ---- 29.8 登录页：极光墨夜 + 香槟金细节 ---- */
+.login-hero {
+  background:
+    radial-gradient(900px 620px at 80% 4%, rgba(122, 111, 240, 0.4), transparent 62%),
+    radial-gradient(760px 520px at 4% 104%, rgba(217, 184, 119, 0.16), transparent 66%),
+    linear-gradient(160deg, #1a1f36 0%, #0a0d18 100%);
+}
+.login-hero-copy .eyebrow {
+  color: #d9b877;
+  letter-spacing: 0.26em;
+}
+.login-hero-copy h1 {
+  font-size: clamp(2.1rem, 3.6vw, 3.25rem);
+  color: #f8f5ec;
+}
+.login-hero-copy p {
+  color: rgba(226, 229, 240, 0.72);
+}
+.login-brand strong {
+  color: #f8f5ec;
+}
+.login-brand span {
+  color: #d9b877;
+}
+.login-hero-meta {
+  color: rgba(203, 207, 224, 0.6);
+}
+.login-form-wrap {
+  position: relative;
+  background:
+    radial-gradient(760px 520px at 100% 0%, color-mix(in oklab, var(--np-gold) 12%, transparent), transparent 62%),
+    radial-gradient(700px 500px at 0% 100%, color-mix(in oklab, var(--np-indigo) 8%, transparent), transparent 62%),
+    var(--color-bg);
+}
+.login-card {
+  border-radius: 26px;
+  border: 1px solid color-mix(in oklab, var(--color-border) 68%, transparent);
+  box-shadow: var(--shadow-lg);
+  overflow: visible;
+}
+.login-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 2px;
+  border-radius: 26px 26px 0 0;
+  background: linear-gradient(90deg, transparent, var(--np-gold), var(--np-indigo), transparent);
+}
+.login-card .btn-login {
+  background: linear-gradient(135deg, #6f66e6, #453a99);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 14px 30px -16px #4b3fa0;
+}
+.login-card .btn-login:hover {
+  background: linear-gradient(135deg, #7c73ee, #4d41a8);
+}
+
+/* ---- 29.9 语言选择器 ---- */
+.ep-lang-menu {
+  position: relative;
+}
+.ep-lang-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  list-style: none;
+  cursor: pointer;
+  padding: 7px 11px;
+  border: 1px solid color-mix(in oklab, var(--color-border) 82%, transparent);
+  border-radius: 10px;
+  background: color-mix(in oklab, var(--color-bg-elevated) 64%, transparent);
+  color: var(--color-font-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  user-select: none;
+  transition: border-color 0.2s ease, color 0.2s ease, background 0.2s ease;
+}
+.ep-lang-trigger::-webkit-details-marker { display: none; }
+.ep-lang-trigger:hover {
+  color: var(--color-font-primary);
+  border-color: var(--color-border-hover);
+}
+.ep-lang-chev {
+  opacity: 0.55;
+  transition: transform 0.2s ease;
+}
+.ep-lang-menu[open] .ep-lang-chev {
+  transform: rotate(180deg);
+}
+.ep-lang-panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 10px);
+  z-index: 400;
+  width: 214px;
+  max-height: 70vh;
+  overflow: auto;
+  padding: 8px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in oklab, var(--color-border) 72%, transparent);
+  background: color-mix(in oklab, var(--color-bg-elevated) 94%, transparent);
+  -webkit-backdrop-filter: saturate(160%) blur(18px);
+  backdrop-filter: saturate(160%) blur(18px);
+  box-shadow: 0 30px 70px -34px rgba(10, 12, 24, 0.55);
+}
+.ep-lang-panel-title {
+  padding: 6px 9px 8px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--color-font-muted);
+}
+.ep-lang-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  color: var(--color-font-secondary);
+  text-decoration: none;
+  font-size: 13px;
+}
+.ep-lang-item:hover {
+  background: var(--color-bg-muted);
+  color: var(--color-font-primary);
+  text-decoration: none;
+}
+.ep-lang-item.is-active {
+  background: color-mix(in oklab, var(--color-brand) 13%, transparent);
+  color: var(--color-brand);
+  font-weight: 600;
+}
+.ep-lang-code {
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: var(--color-font-muted);
+}
+.ep-lang-item.is-active .ep-lang-code {
+  color: var(--color-brand);
+}
+.ep-lang-menu--floating {
+  position: absolute;
+  top: 24px;
+  right: 28px;
+  z-index: 30;
+}
+.ep-lang-menu--floating .ep-lang-trigger {
+  background: color-mix(in oklab, var(--color-bg-elevated) 76%, transparent);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  box-shadow: var(--shadow-sm);
+}
+
+/* ---- 29.10 动效：克制的入场与按压反馈 ---- */
+@keyframes npFadeUp {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.ep-page-header,
+.ep-stats-row,
+.ep-dash-grid {
+  animation: npFadeUp 0.55s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+.ep-dash-grid { animation-delay: 0.08s; }
+@media (prefers-reduced-motion: reduce) {
+  .ep-page-header,
+  .ep-stats-row,
+  .ep-dash-grid,
+  .ep-stat-card,
+  .quick-action-btn {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+}
+
+/* ---- 29.11 窄屏收口 ---- */
+@media (max-width: 1024px) {
+  .ep-lang-menu--floating {
+    top: 16px;
+    right: 16px;
+  }
+}
+@media (max-width: 768px) {
+  .ep-page-header h1 { font-size: 1.55rem; }
+  .ep-card,
+  .ep-stat-card { border-radius: 18px; }
+  .ep-lang-panel { width: 198px; }
+}

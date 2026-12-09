@@ -7,12 +7,85 @@ require_once __DIR__ . '/lib/pathguard.php';
 require_once __DIR__ . '/lib/urlguard.php';
 
 /**
+ * 语言注册表：代码 => 元数据。
+ *
+ * en / zh 为历史代码，保持向后兼容（cookie、链接、模板判断）；
+ * zh-TW 及其它语言为国际化扩展项。任何新增语言只需在此登记，
+ * 再放一个同名 .lng.php 语言包即可被自动加载。
+ *
+ * @return array
+ */
+function ep_locale_registry()
+{
+	static $registry = null;
+
+	if ($registry !== null) {
+		return $registry;
+	}
+
+	$registry = array(
+		'en'    => array('native' => 'English',    'label' => 'English',    'short' => 'EN', 'html' => 'en',    'dir' => 'ltr'),
+		'zh'    => array('native' => '简体中文',   'label' => '简体中文',   'short' => '简', 'html' => 'zh-CN', 'dir' => 'ltr'),
+		'zh-TW' => array('native' => '繁體中文',   'label' => '繁體中文',   'short' => '繁', 'html' => 'zh-TW', 'dir' => 'ltr'),
+		'ja'    => array('native' => '日本語',     'label' => '日本語',     'short' => 'JA', 'html' => 'ja',    'dir' => 'ltr'),
+		'ko'    => array('native' => '한국어',     'label' => '한국어',     'short' => 'KO', 'html' => 'ko',    'dir' => 'ltr'),
+		'es'    => array('native' => 'Español',    'label' => 'Español',    'short' => 'ES', 'html' => 'es',    'dir' => 'ltr'),
+		'fr'    => array('native' => 'Français',   'label' => 'Français',   'short' => 'FR', 'html' => 'fr',    'dir' => 'ltr'),
+		'de'    => array('native' => 'Deutsch',    'label' => 'Deutsch',    'short' => 'DE', 'html' => 'de',    'dir' => 'ltr'),
+		'pt'    => array('native' => 'Português',  'label' => 'Português',  'short' => 'PT', 'html' => 'pt',    'dir' => 'ltr'),
+		'ru'    => array('native' => 'Русский',    'label' => 'Русский',    'short' => 'RU', 'html' => 'ru',    'dir' => 'ltr'),
+	);
+
+	return $registry;
+}
+
+/**
+ * 把任意语言标签归一到注册表代码。
+ *
+ * 兼容 zh-CN / zh_CN / zh-Hant-TW / en-US / pt-BR 等写法；
+ * 无法识别时返回空串，由调用方决定是否继续回退。
+ *
+ * @param mixed $tag
+ * @return string
+ */
+function ep_locale_normalize($tag)
+{
+	if (!is_scalar($tag)) {
+		return '';
+	}
+
+	$tag = strtolower(trim(strval($tag)));
+	$tag = str_replace('_', '-', $tag);
+
+	if ($tag === '') {
+		return '';
+	}
+
+	if (strpos($tag, 'zh') === 0) {
+		/* 繁体优先：hant / tw / hk / mo 均视为繁体中文。 */
+		if (preg_match('/(hant|tw|hk|mo)/', $tag)) {
+			return 'zh-TW';
+		}
+
+		return 'zh';
+	}
+
+	foreach (array('en', 'ja', 'ko', 'es', 'fr', 'de', 'pt', 'ru') as $code) {
+		if (strpos($tag, $code) === 0) {
+			return $code;
+		}
+	}
+
+	return '';
+}
+
+/**
  * 当前界面语言。
  *
- * 优先级：?lang=zh|en → cookie ep_lang → Accept-Language → 默认 en。
+ * 优先级：?lang= → cookie ep_lang → Accept-Language → 默认 en。
  * 通过查询串显式切换时写回 cookie，后续请求无需重复带参数。
  *
- * @return string en|zh
+ * @return string 语言注册表中的代码
  */
 function ep_locale()
 {
@@ -22,20 +95,12 @@ function ep_locale()
 		return $locale;
 	}
 
-	$allowed = array('en', 'zh');
+	$registry = ep_locale_registry();
 
-	if (isset($_GET['lang']) && is_scalar($_GET['lang'])) {
-		$want = strtolower(trim(strval($_GET['lang'])));
+	if (isset($_GET['lang'])) {
+		$want = ep_locale_normalize($_GET['lang']);
 
-		/* 兼容 zh-CN / zh_CN / en-US 等写法，只取语言主标记。 */
-		if (strpos($want, 'zh') === 0) {
-			$want = 'zh';
-		}
-		else if (strpos($want, 'en') === 0) {
-			$want = 'en';
-		}
-
-		if (in_array($want, $allowed, true)) {
+		if ($want !== '' && isset($registry[$want])) {
 			$locale = $want;
 
 			if (!headers_sent()) {
@@ -52,35 +117,58 @@ function ep_locale()
 		}
 	}
 
-	if (isset($_COOKIE['ep_lang']) && is_scalar($_COOKIE['ep_lang'])) {
-		$want = strtolower(trim(strval($_COOKIE['ep_lang'])));
+	if (isset($_COOKIE['ep_lang'])) {
+		$want = ep_locale_normalize($_COOKIE['ep_lang']);
 
-		if (strpos($want, 'zh') === 0) {
-			return $locale = 'zh';
-		}
-
-		if (strpos($want, 'en') === 0) {
-			return $locale = 'en';
+		if ($want !== '' && isset($registry[$want])) {
+			return $locale = $want;
 		}
 	}
 
-	/* Accept-Language 只按出现位置判断主语言：zh 出现在 en 之前即视为中文。 */
-	$accept = isset($_SERVER['HTTP_ACCEPT_LANGUAGE']) ? strtolower(strval($_SERVER['HTTP_ACCEPT_LANGUAGE'])) : '';
+	/* Accept-Language 按出现顺序取第一个受支持的语言（忽略 q 权重近似值）。 */
+	$accept = isset($_SERVER['HTTP_ACCEPT_LANGUAGE']) ? strval($_SERVER['HTTP_ACCEPT_LANGUAGE']) : '';
 
 	if ($accept !== '') {
-		$zh = strpos($accept, 'zh');
-		$en = strpos($accept, 'en');
+		foreach (explode(',', $accept) as $part) {
+			$part = trim($part);
+			$semi = strpos($part, ';');
 
-		if ($zh !== false && ($en === false || $zh < $en)) {
-			return $locale = 'zh';
-		}
+			if ($semi !== false) {
+				$part = substr($part, 0, $semi);
+			}
 
-		if ($en !== false) {
-			return $locale = 'en';
+			$want = ep_locale_normalize($part);
+
+			if ($want !== '' && isset($registry[$want])) {
+				return $locale = $want;
+			}
 		}
 	}
 
 	return $locale = 'en';
+}
+
+/**
+ * 当前语言是否属于中文（简体 / 繁体）。
+ *
+ * @return bool
+ */
+function ep_locale_is_zh()
+{
+	return strpos(ep_locale(), 'zh') === 0;
+}
+
+/**
+ * 当前语言的元数据。
+ *
+ * @return array
+ */
+function ep_locale_meta()
+{
+	$registry = ep_locale_registry();
+	$locale = ep_locale();
+
+	return isset($registry[$locale]) ? $registry[$locale] : $registry['en'];
 }
 
 /**
@@ -92,9 +180,8 @@ function ep_locale()
  */
 function ep_t($key, $default = '')
 {
-	$locale = ep_locale();
-	$pack = isset($GLOBALS['lang'][$locale]) && is_array($GLOBALS['lang'][$locale])
-		? $GLOBALS['lang'][$locale] : array();
+	/* get_lang() 已把英文基底与当前语言包合并，新增语言缺词条时自动回退英文。 */
+	$pack = get_lang();
 
 	if (isset($pack[$key]) && $pack[$key] !== '') {
 		return $pack[$key];
@@ -110,7 +197,7 @@ function ep_t($key, $default = '')
  */
 function ep_brand()
 {
-	return ep_locale() === 'zh' ? EP_BRAND_NAME_ZH : EP_BRAND_NAME;
+	return ep_locale_is_zh() ? EP_BRAND_NAME_ZH : EP_BRAND_NAME;
 }
 
 /**
@@ -120,7 +207,7 @@ function ep_brand()
  */
 function ep_brand_full()
 {
-	return ep_locale() === 'zh' ? EP_BRAND_NAME_ZH : EP_BRAND_FULL;
+	return ep_locale_is_zh() ? EP_BRAND_NAME_ZH : EP_BRAND_FULL;
 }
 
 /**
@@ -130,7 +217,7 @@ function ep_brand_full()
  */
 function ep_brand_cdn()
 {
-	return ep_locale() === 'zh' ? EP_BRAND_CDN_ZH : EP_BRAND_CDN;
+	return ep_locale_is_zh() ? EP_BRAND_CDN_ZH : EP_BRAND_CDN;
 }
 
 /**
@@ -140,7 +227,7 @@ function ep_brand_cdn()
  */
 function ep_brand_dns()
 {
-	return ep_locale() === 'zh' ? EP_BRAND_DNS_ZH : EP_BRAND_DNS;
+	return ep_locale_is_zh() ? EP_BRAND_DNS_ZH : EP_BRAND_DNS;
 }
 
 /**
@@ -150,7 +237,7 @@ function ep_brand_dns()
  */
 function ep_brand_core()
 {
-	return ep_locale() === 'zh' ? EP_BRAND_CORE_ZH : EP_BRAND_CORE;
+	return ep_locale_is_zh() ? EP_BRAND_CORE_ZH : EP_BRAND_CORE;
 }
 
 /**
@@ -160,39 +247,74 @@ function ep_brand_core()
  */
 function ep_brand_docker()
 {
-	return ep_locale() === 'zh' ? EP_BRAND_DOCKER_ZH : EP_BRAND_DOCKER;
+	return ep_locale_is_zh() ? EP_BRAND_DOCKER_ZH : EP_BRAND_DOCKER;
 }
 
 /**
  * 生成保留当前路径、仅替换 lang 参数的切换链接。
  *
- * @param string $locale en|zh
+ * @param string $locale 语言注册表代码
  * @return string
  */
 function ep_lang_switch_url($locale)
 {
+	$want = ep_locale_normalize($locale);
+
+	if ($want === '') {
+		$want = 'en';
+	}
+
 	$uri = isset($_SERVER['REQUEST_URI']) ? strval($_SERVER['REQUEST_URI']) : '/';
 	$uri = preg_replace('/([?&])lang=[^&]*&?/', '$1', $uri);
 	$uri = rtrim($uri, '?&');
 	$sep = (strpos($uri, '?') === false) ? '?' : '&';
 
-	return $uri . $sep . 'lang=' . ($locale === 'zh' ? 'zh' : 'en');
+	return $uri . $sep . 'lang=' . $want;
+}
+
+/**
+ * 供模板渲染的语言选项列表。
+ *
+ * @return array
+ */
+function ep_lang_options()
+{
+	$current = ep_locale();
+	$options = array();
+
+	foreach (ep_locale_registry() as $code => $meta) {
+		$options[] = array(
+			'code' => $code,
+			'native' => $meta['native'],
+			'label' => $meta['label'],
+			'short' => $meta['short'],
+			'html' => $meta['html'],
+			'dir' => $meta['dir'],
+			'url' => ep_lang_switch_url($code),
+			'active' => $code === $current,
+		);
+	}
+
+	return $options;
 }
 
 /**
  * 语言包读取入口（兼容旧调用）。
+ *
+ * 以英文包为基底合并当前语言包：新增语言只需翻译关心的词条，
+ * 未翻译的部分自动回退英文，避免界面出现裸键名。
  *
  * @return array
  */
 function get_lang()
 {
 	$locale = ep_locale();
+	$base = isset($GLOBALS['lang']['en']) && is_array($GLOBALS['lang']['en'])
+		? $GLOBALS['lang']['en'] : array();
+	$pack = isset($GLOBALS['lang'][$locale]) && is_array($GLOBALS['lang'][$locale])
+		? $GLOBALS['lang'][$locale] : array();
 
-	if (isset($GLOBALS['lang'][$locale]) && is_array($GLOBALS['lang'][$locale])) {
-		return $GLOBALS['lang'][$locale];
-	}
-
-	return array();
+	return array_merge($base, $pack);
 }
 
 function get_number_version()
@@ -282,8 +404,15 @@ function ep_db_version()
 
 function loadSetting($tpl)
 {
+	$locale_meta = ep_locale_meta();
+
 	$tpl->assign('NEXPANEL_VERSION', NEXPANEL_VERSION);
 	$tpl->assign('ep_locale', ep_locale());
+	$tpl->assign('ep_locale_html', $locale_meta['html']);
+	$tpl->assign('ep_locale_dir', $locale_meta['dir']);
+	$tpl->assign('ep_locale_short', $locale_meta['short']);
+	$tpl->assign('ep_locale_label', $locale_meta['native']);
+	$tpl->assign('ep_locale_zh', ep_locale_is_zh());
 	$tpl->assign('ep_brand', ep_brand());
 	$tpl->assign('ep_brand_full', ep_brand_full());
 	$tpl->assign('ep_brand_cdn', ep_brand_cdn());
@@ -291,6 +420,7 @@ function loadSetting($tpl)
 	$tpl->assign('ep_brand_core', ep_brand_core());
 	$tpl->assign('ep_brand_docker', ep_brand_docker());
 	$tpl->assign('lang', get_lang());
+	$tpl->assign('ep_lang_options', ep_lang_options());
 	$tpl->assign('ep_lang_url_en', ep_lang_switch_url('en'));
 	$tpl->assign('ep_lang_url_zh', ep_lang_switch_url('zh'));
 	$partner_file = dirname(dirname(__FILE__)) . '/partner.txt';
@@ -623,7 +753,7 @@ function ep_page_title($c, $a = '')
 		return $title;
 	}
 
-	return ep_t('page_unknown', ep_locale() === 'zh' ? '控制面板' : 'Control Panel');
+	return ep_t('page_unknown', ep_locale_is_zh() ? '控制面板' : 'Control Panel');
 }
 
 /**
@@ -2953,8 +3083,16 @@ if (PHP_SAPI !== 'cli' && !headers_sent()) {
  * 都会报「Undefined global variable $safe_dir」，常量也会退化成相对路径。 */
 define('EP_KEY_FILE', (isset($GLOBALS['safe_dir']) ? $GLOBALS['safe_dir'] : '') . '../ep_license.txt');
 $__core_env['DEBUG'] = false;
+/* 只加载英文基底与当前语言：get_lang() 负责把当前语言合并到英文之上。
+ * 新增语言只需在 ep_locale_registry() 登记并放同名 .lng.php，无需改这里。 */
 load_lng('en');
-load_lng('zh');
+$__ep_lng_current = ep_locale();
+
+if ($__ep_lng_current !== 'en') {
+	load_lng($__ep_lng_current);
+}
+
+unset($__ep_lng_current);
 __load_core('core:control');
 __load_core('core:model');
 __load_core('core:dao');

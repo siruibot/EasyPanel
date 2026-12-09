@@ -30,6 +30,22 @@
   </section>
 
   <div class="login-form-wrap">
+    <details class="ep-lang-menu ep-lang-menu--floating">
+      <summary class="ep-lang-trigger" aria-label="{{$lang.lang_switch|escape|default:'Language'}}">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.6 2.7 2.6 15.3 0 18"/><path d="M12 3c-2.6 2.7-2.6 15.3 0 18"/></svg>
+        <span class="ep-lang-short">{{$ep_locale_short|escape|default:'EN'}}</span>
+        <svg class="ep-lang-chev" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+      </summary>
+      <div class="ep-lang-panel">
+        <div class="ep-lang-panel-title">{{$lang.lang_switch|default:'Language'}}</div>
+        {{foreach from=$ep_lang_options item=lo}}
+        <a href="{{$lo.url|escape}}" class="ep-lang-item {{if $lo.active}}is-active{{/if}}" hreflang="{{$lo.html|escape}}">
+          <span class="ep-lang-native">{{$lo.native|escape}}</span>
+          <span class="ep-lang-code">{{$lo.code|escape}}</span>
+        </a>
+        {{/foreach}}
+      </div>
+    </details>
     <div class="login-card">
       <span class="eyebrow">{{$lang.login_error_site_console|default:'Sign in failed'}}</span>
       <h1>{{$lang.login_error_site_heading|default:'Sign-in Failed'}}</h1>
