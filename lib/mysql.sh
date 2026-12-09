@@ -116,10 +116,12 @@ SQL
   reset_image="$($DC ${COMPOSE_ARGS[@]+"${COMPOSE_ARGS[@]}"} config --images 2>/dev/null | grep -m1 'mysql' || true)"
   [[ -n "$reset_image" ]] || reset_image="mysql:8.0"
 
+  # 与 compose 一致：mysql:8.0 默认加载 native 插件，不传 --mysql-native-password=ON
+  # （该选项 8.4 才引入，8.0 上传入会 unknown option 导致重置实例启动失败）。
   docker run --rm -d --name mysql_reset_tmp \
     -v "$PROJECT_DIR/data/mysql:/var/lib/mysql" \
     -v "$reset_sql:/reset.sql:ro" \
-    "$reset_image" mysqld --mysql-native-password=ON --init-file=/reset.sql >/dev/null 2>&1 || true
+    "$reset_image" mysqld --init-file=/reset.sql >/dev/null 2>&1 || true
 
   # 镜像缺失 / 数据目录被占用时 docker run 会立即失败；不提前退出会白等 80 秒，
   # 期间数据库一直停机。这里先探测临时容器是否真的创建成功，失败立刻恢复常驻容器。
@@ -150,7 +152,7 @@ SQL
     return 1
   fi
 
-  # 按 compose 定义重启常驻 mysql8（已带 --mysql-native-password=ON）
+  # 按 compose 定义重启常驻 mysql8（mysql:8.0 默认加载 native 插件，无需 --mysql-native-password）
   # 启动失败时不能继续等 120 秒再报「口令仍无法连接」：那是误导，
   # 实际是容器没起来，排查方向完全不同。
   if ! mysql_resume_resident; then
