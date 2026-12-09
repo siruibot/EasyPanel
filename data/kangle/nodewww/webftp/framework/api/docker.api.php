@@ -37,10 +37,14 @@ class DockerApi extends API
 
 	/**
 	 * 执行 docker CLI，返回 ['code'=>int, 'output'=>string]
+	 *
+	 * Docker 守护进程假死时 docker CLI 会无限期阻塞，进而占死一个 FPM worker；
+	 * 这里加 OS 级超时兜底（Linux 有 coreutils timeout 时生效），
+	 * 可用 EP_DOCKER_TIMEOUT 覆盖秒数。
 	 */
-	private function run($args)
+	private function run($args, $seconds = 300)
 	{
-		$cmd = $this->docker_bin . ' ' . $args . ' 2>&1';
+		$cmd = ep_cmd_timeout($this->docker_bin . ' ' . $args . ' 2>&1', $seconds, 'EP_DOCKER_TIMEOUT');
 		exec($cmd, $out, $code);
 		return array('code' => (int)$code, 'output' => implode("\n", $out));
 	}

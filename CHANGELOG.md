@@ -22,6 +22,9 @@
   惰性 `ALTER TABLE` 自愈，避免未执行 `upgrade.sql` 的环境因缺列整页 500。
 
 ### Tests
+- 新增 3 条性能/可靠性断言：站点域名批量查询消除 N+1、`access.xml` 只读
+  一次、外部命令统一 OS 超时（kangle-test 1190 条全绿）。
+
 - 新增 10 条 API v2 / HTTP 认证 / 超时断言：参数级 HMAC、v1 默认拒绝与兼容
   开关、三处调用方携带 v2、站点名/用户名白名单、认证文件原子替换、密码最小
   长度、smd5 格式一致、备份与 ACME 外部命令超时（kangle-test 1187 条全绿）。
@@ -466,6 +469,12 @@
   地址，语义上等价于浏览器访问，不承载凭据。
 
 ### Changed
+- **批量取域名 + 统一超时兜底**：多节点「解析检查」与 ACME 证书页改用
+  `vhostinfo.getDomainMap()` 一次查询取回全部站点域名，消除逐站点查询的
+  N+1；CC 防护的 `access.xml` 提到链路循环外只读一次；外部命令超时抽为
+  `ep_cmd_timeout()`，统一覆盖 Docker、宿主机、站点文件管理与备份，
+  Docker 守护进程或 7z/nsenter 挂起时不再长期占用 FPM worker
+  （`EP_DOCKER_TIMEOUT` / `EP_HOST_TIMEOUT` / `EP_FILE_TIMEOUT` 可覆盖）。
 - **Apple HIG 精修层（UI）**：统一系统字体与 38px 控件高度，辅助文字提升到
   4.5:1、控件边界提升到 3:1；表格/统计值启用等宽数字，表头保持次级层级；
   触控设备按钮/输入框 44pt、导航项 48pt；按压即时反馈（scale 0.97）并只过渡

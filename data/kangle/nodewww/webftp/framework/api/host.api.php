@@ -24,7 +24,7 @@ class HostApi extends API
 	 * 以 --pid=host 进入宿主 init 的命名空间执行。kangle 容器本身保持常规权限，
 	 * 从而不影响容器内原有功能。
 	 */
-	private function hostExec($shellCmd)
+	private function hostExec($shellCmd, $seconds = 300)
 	{
 		if (!$this->ensureHelper()) {
 			return array('code' => 1, 'output' => '宿主操作依赖的辅助镜像 ' . $this->helper_image . ' 不可用，且无法自动拉取（请检查宿主网络或手动执行 docker pull ' . $this->helper_image . '）。');
@@ -33,13 +33,13 @@ class HostApi extends API
 		$cmd = $this->docker_bin . ' run --rm --privileged --pid=host --network=host '
 			. escapeshellarg($this->helper_image)
 			. ' nsenter -t 1 -m -u -i -n -p -- sh -c ' . $inner . ' 2>&1';
-		exec($cmd, $out, $code);
+		exec(ep_cmd_timeout($cmd, $seconds, 'EP_HOST_TIMEOUT'), $out, $code);
 		return array('code' => (int)$code, 'output' => implode("\n", $out));
 	}
 
-	private function runDocker($args)
+	private function runDocker($args, $seconds = 300)
 	{
-		$cmd = $this->docker_bin . ' ' . $args . ' 2>&1';
+		$cmd = ep_cmd_timeout($this->docker_bin . ' ' . $args . ' 2>&1', $seconds, 'EP_HOST_TIMEOUT');
 		exec($cmd, $out, $code);
 		return array('code' => (int)$code, 'output' => implode("\n", $out));
 	}
@@ -50,11 +50,12 @@ class HostApi extends API
 	private function ensureHelper()
 	{
 		$img = escapeshellarg($this->helper_image);
-		$r = $this->runDocker('image inspect ' . $img . ' >/dev/null 2>&1');
+		$r = $this->runDocker('image inspect ' . $img . ' >/dev/null 2>&1', 60);
 		if ($r['code'] === 0) {
 			return true;
 		}
-		$p = $this->runDocker('pull ' . $img . ' 2>&1');
+		// 拉取镜像受网络影响可能较慢，给足 15 分钟；仍失败则返回 false。
+		$p = $this->runDocker('pull ' . $img . ' 2>&1', 900);
 		return $p['code'] === 0;
 	}
 

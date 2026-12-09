@@ -4147,7 +4147,8 @@ grep -Fq "is_array(\$ret) && !empty(\$ret[0]) && isset(\$ret[0]['value'])" "$WEB
 grep -Fq '$sql = array();' "$WEBROOT/vhost/control/antisql.ctl.php" \
   && ok "防注入列表已初始化" \
   || bad "antisql 无规则时 sql 未初始化"
-grep -Fq "\$doc_root === '' ? false : @file_get_contents" "$WEBROOT/vhost/control/anticc.ctl.php" \
+grep -Fq "if (\$doc_root !== '') {" "$WEBROOT/vhost/control/anticc.ctl.php" \
+  && grep -Fq "\$raw = @file_get_contents(\$doc_root . '/access.xml');" "$WEBROOT/vhost/control/anticc.ctl.php" \
   && ok "CC 防护 doc_root 判空" \
   || bad "anticc 仍用空 doc_root 拼根路径"
 grep -Fq "\$filename_attr = isset(\$ch['filename'])" "$WEBROOT/vhost/control/antiupload.ctl.php" \
@@ -4975,6 +4976,29 @@ else
   ok "旧文件管理器图片已清理"
 fi
 [[ ! -e "$WEBROOT/style/busy.gif" ]] && ok "无引用 busy.gif 已清理" || bad "busy.gif 仍存在"
+
+# ── 性能：批量取域名（消除 N+1）与 access.xml 只读一次 ──
+has data/kangle/nodewww/webftp/framework/dao/vhostinfo.dao.php 'function getDomainMap(array $vhosts)' \
+  && has data/kangle/nodewww/webftp/admin/control/manynode.ctl.php "daocall('vhostinfo', 'getDomainMap'" \
+  && has data/kangle/nodewww/webftp/admin/control/acmessl.ctl.php "daocall('vhostinfo', 'getDomainMap'" \
+  && ! has data/kangle/nodewww/webftp/admin/control/manynode.ctl.php "daocall('vhostinfo', 'getDomain'" \
+  && ! has data/kangle/nodewww/webftp/admin/control/acmessl.ctl.php "daocall('vhostinfo', 'getDomain'" \
+  && ok "站点域名批量查询，消除逐站点 N+1" \
+  || bad "仍有逐站点域名查询"
+
+has data/kangle/nodewww/webftp/vhost/control/anticc.ctl.php '$access_xml' \
+  && [[ "$(grep -Fc "file_get_contents(\$doc_root . '/access.xml')" "$WEBROOT/vhost/control/anticc.ctl.php")" -eq 1 ]] \
+  && ok "access.xml 只读一次，不再随链路重复读盘" \
+  || bad "access.xml 仍在循环内重复读取"
+
+# ── 外部命令统一 OS 超时兜底 ──
+has data/kangle/nodewww/webftp/framework/runtime.php 'function ep_cmd_timeout' \
+  && has data/kangle/nodewww/webftp/framework/api/docker.api.php 'ep_cmd_timeout(' \
+  && has data/kangle/nodewww/webftp/framework/api/host.api.php 'ep_cmd_timeout(' \
+  && has data/kangle/nodewww/webftp/framework/api/filemanager.api.php 'ep_cmd_timeout(' \
+  && has data/kangle/nodewww/webftp/framework/api/backup.api.php 'return ep_cmd_timeout(' \
+  && ok "外部命令统一 OS 超时兜底（docker/host/文件管理/备份）" \
+  || bad "仍有 exec 无超时兜底"
 
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"

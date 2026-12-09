@@ -1375,7 +1375,7 @@ class FilemanagerApi extends API
 
 		$lines = array();
 		$code = 0;
-		@exec($cmd, $lines, $code);
+		@exec(ep_cmd_timeout($cmd, 1800, 'EP_FILE_TIMEOUT'), $lines, $code);
 
 		if ($code !== 0 || !is_file($out)) {
 			return $this->fail('打包失败：' . implode(' ', array_slice($lines, -3)));
@@ -1402,7 +1402,7 @@ class FilemanagerApi extends API
 		$cmd = escapeshellarg(self::BIN_7Z) . ' l -slt ' . escapeshellarg($zip) . ' 2>&1';
 		$lines = array();
 		$code = 0;
-		@exec($cmd, $lines, $code);
+		@exec(ep_cmd_timeout($cmd, 600, 'EP_FILE_TIMEOUT'), $lines, $code);
 
 		if ($code !== 0) {
 			return false;
@@ -1536,7 +1536,7 @@ class FilemanagerApi extends API
 		$cmd = escapeshellarg(self::BIN_7Z) . ' x -y -o' . escapeshellarg($tmp) . ' ' . escapeshellarg($src) . ' 2>&1';
 		$lines = array();
 		$code = 0;
-		@exec($cmd, $lines, $code);
+		@exec(ep_cmd_timeout($cmd, 1800, 'EP_FILE_TIMEOUT'), $lines, $code);
 
 		if ($code !== 0 || !is_dir($tmp)) {
 			$this->cleanupDir($tmp);

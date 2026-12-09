@@ -870,6 +870,9 @@ class ManynodeControl extends control
 		$mismatched = 0;
 		$failed = 0;
 
+		/* 先筛出需要检查的站点，再一次性批量取域名，避免逐站点查询的 N+1。 */
+		$candidates = array();
+
 		if (is_array($vhosts)) {
 			foreach ($vhosts as $vhost) {
 				if (!is_array($vhost) || empty($vhost['name']) || empty($vhost['cdn'])
@@ -877,72 +880,81 @@ class ManynodeControl extends control
 					continue;
 				}
 
-				$domains = daocall('vhostinfo', 'getDomain', array($vhost['name']));
+				$candidates[strval($vhost['name'])] = true;
+			}
+		}
 
-				if (!is_array($domains)) {
+		$domain_map = count($candidates) > 0
+			? daocall('vhostinfo', 'getDomainMap', array(array_keys($candidates)))
+			: array();
+		$domain_map = is_array($domain_map) ? $domain_map : array();
+
+		foreach ($candidates as $vhost_name => $unused) {
+			if (!isset($domain_map[$vhost_name]) || !is_array($domain_map[$vhost_name])) {
+				continue;
+			}
+
+			$domains = $domain_map[$vhost_name];
+
+			foreach ($domains as $domain) {
+				if (!is_array($domain) || !isset($domain['name'])) {
 					continue;
 				}
 
-				foreach ($domains as $domain) {
-					if (!is_array($domain) || !isset($domain['name'])) {
-						continue;
+				$name = strval($domain['name']);
+
+				if (!preg_match('/^[A-Za-z0-9*_.\-]{1,253}$/', $name)) {
+					continue;
+				}
+
+				/* 泛解析域名（*.example.com）无法直接做 A 记录查询：
+				 * gethostbynamel('*.example.com') 恒为 false，原实现会把
+				 * 每个泛域名都计成「解析失败」，误导管理员。直接跳过。 */
+				if (strpos($name, '*') !== false) {
+					continue;
+				}
+
+				$checked++;
+				/* 同时查 A/AAAA：IPv6-only 的 CDN 站点原实现恒判「解析失败」。 */
+				$resolved = $this->resolveHostIps($name);
+
+				if (count($resolved) === 0) {
+					$status = 'fail';
+					$failed++;
+					$resolved_text = '解析失败';
+				}
+				else {
+					$hit = array();
+
+					foreach ($resolved as $ip) {
+						$bin = @inet_pton($ip);
+
+						if (isset($ip_keys[$bin === false ? $ip : $bin])) {
+							$hit[] = $ip;
+						}
 					}
 
-					$name = strval($domain['name']);
-
-					if (!preg_match('/^[A-Za-z0-9*_.\-]{1,253}$/', $name)) {
-						continue;
-					}
-
-					/* 泛解析域名（*.example.com）无法直接做 A 记录查询：
-					 * gethostbynamel('*.example.com') 恒为 false，原实现会把
-					 * 每个泛域名都计成「解析失败」，误导管理员。直接跳过。 */
-					if (strpos($name, '*') !== false) {
-						continue;
-					}
-
-					$checked++;
-					/* 同时查 A/AAAA：IPv6-only 的 CDN 站点原实现恒判「解析失败」。 */
-					$resolved = $this->resolveHostIps($name);
-
-					if (count($resolved) === 0) {
-						$status = 'fail';
-						$failed++;
-						$resolved_text = '解析失败';
+					if (count($hit) > 0) {
+						$status = 'ok';
+						$matched++;
+						$resolved_text = implode(', ', $hit);
 					}
 					else {
-						$hit = array();
-
-						foreach ($resolved as $ip) {
-							$bin = @inet_pton($ip);
-
-							if (isset($ip_keys[$bin === false ? $ip : $bin])) {
-								$hit[] = $ip;
-							}
-						}
-
-						if (count($hit) > 0) {
-							$status = 'ok';
-							$matched++;
-							$resolved_text = implode(', ', $hit);
-						}
-						else {
-							$status = 'bad';
-							$mismatched++;
-							$resolved_text = implode(', ', $resolved);
-						}
+						$status = 'bad';
+						$mismatched++;
+						$resolved_text = implode(', ', $resolved);
 					}
+				}
 
-					$report[] = array(
-						'vhost' => strval($vhost['name']),
-						'domain' => $name,
-						'status' => $status,
-						'resolved' => $resolved_text,
-					);
+				$report[] = array(
+					'vhost' => strval($vhost_name),
+					'domain' => $name,
+					'status' => $status,
+					'resolved' => $resolved_text,
+				);
 
-					if ($checked >= 200) {
-						break 2;
-					}
+				if ($checked >= 200) {
+					break 2;
 				}
 			}
 		}

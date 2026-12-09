@@ -210,6 +210,52 @@ class VhostinfoDAO extends DAO
 		return $this->getData2(array('name', 'value'), $where);
 	}
 
+	/**
+	 * 批量取多个站点的域名（type=0），一次 SQL 查询，避免逐站点查询的 N+1。
+	 *
+	 * @param array $vhosts 站点名列表
+	 * @return array [vhost => array(0 => array('vhost'=>..,'name'=>..,'value'=>..), ...)]
+	 */
+	public function getDomainMap(array $vhosts)
+	{
+		$map = array();
+		$quoted = array();
+
+		foreach ($vhosts as $vhost) {
+			$vhost = is_scalar($vhost) ? strval($vhost) : '';
+
+			if ($vhost === '') {
+				continue;
+			}
+
+			$quoted[$vhost] = '\'' . $this->daddslashes($vhost) . '\'';
+		}
+
+		if (count($quoted) === 0) {
+			return $map;
+		}
+
+		/* 单条 SQL 的变量数有限，按 500 个站点分片，兼顾大集群。 */
+		foreach (array_chunk(array_values($quoted), 500) as $chunk) {
+			$where = '`vhost` IN (' . implode(',', $chunk) . ') AND ' . $this->getFieldValue2('type', 0);
+			$rows = $this->select(array('vhost', 'name', 'value'), $where, 'rows');
+
+			if (!is_array($rows)) {
+				continue;
+			}
+
+			foreach ($rows as $row) {
+				if (!is_array($row) || !isset($row['vhost'])) {
+					continue;
+				}
+
+				$map[strval($row['vhost'])][] = $row;
+			}
+		}
+
+		return $map;
+	}
+
 	public function delDomain($vhost, $domain)
 	{
 		$where = $this->getFieldValue2('vhost', $vhost) . ' AND ' . $this->getFieldValue2('type', 0);

@@ -214,12 +214,29 @@ class AcmesslControl extends control
 		if (empty($vhosts) || !is_array($vhosts)) {
 			return array();
 		}
+
+		/* 一次取回全部站点的域名，避免「每个站点一次查询」的 N+1。 */
+		$names = array();
+		foreach ($vhosts as $v) {
+			if (is_array($v) && isset($v['name'])) {
+				$names[] = strval($v['name']);
+			}
+		}
+
+		$domain_map = count($names) > 0
+			? daocall('vhostinfo', 'getDomainMap', array($names))
+			: array();
+		$domain_map = is_array($domain_map) ? $domain_map : array();
+
 		foreach ($vhosts as $k => $v) {
-			$domains = daocall('vhostinfo', 'getDomain', array($v['name']));
 			$domainNames = array();
-			if (is_array($domains)) {
-				foreach ($domains as $d) {
-					$domainNames[] = $d['name'];
+			$name = (is_array($v) && isset($v['name'])) ? strval($v['name']) : '';
+
+			if ($name !== '' && isset($domain_map[$name]) && is_array($domain_map[$name])) {
+				foreach ($domain_map[$name] as $d) {
+					if (is_array($d) && isset($d['name'])) {
+						$domainNames[] = $d['name'];
+					}
 				}
 			}
 			$vhosts[$k]['domains'] = $domainNames;

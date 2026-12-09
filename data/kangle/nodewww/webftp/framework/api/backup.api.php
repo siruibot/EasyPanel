@@ -1455,23 +1455,7 @@ class BackupAPI extends API
 	 */
 	private function withTimeout($cmd, $seconds = 7200)
 	{
-		if ($this->os == 'win') {
-			return $cmd;
-		}
-
-		$env = getenv('EP_BACKUP_TIMEOUT');
-
-		if ($env !== false && intval($env) > 0) {
-			$seconds = intval($env);
-		}
-
-		foreach (array('/usr/bin/timeout', '/bin/timeout') as $bin) {
-			if (is_executable($bin)) {
-				return escapeshellarg($bin) . ' ' . intval($seconds) . ' ' . $cmd;
-			}
-		}
-
-		return $cmd;
+		return ep_cmd_timeout($cmd, $seconds, 'EP_BACKUP_TIMEOUT');
 	}
 
 	private function get7zcmdArray($file)

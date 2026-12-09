@@ -329,6 +329,47 @@ function is_win()
 }
 
 /**
+ * 给外部命令加 OS 级超时（coreutils timeout），避免守护进程假死或网络
+ * 异常时 exec() 永久阻塞一个 FPM worker。
+ *
+ * 仅在 Linux 且能找到 timeout 时生效；Windows/macOS 或未安装 timeout
+ * 时原样返回命令，不改变既有行为。$env 指定可覆盖秒数的环境变量名。
+ *
+ * @param string $cmd     已转义好的完整命令
+ * @param int    $seconds 默认超时秒数
+ * @param string $env     可选，环境变量名
+ * @return string
+ */
+function ep_cmd_timeout($cmd, $seconds, $env = '')
+{
+	if (is_win()) {
+		return $cmd;
+	}
+
+	$seconds = intval($seconds);
+
+	if ($env !== '') {
+		$v = getenv($env);
+
+		if ($v !== false && intval($v) > 0) {
+			$seconds = intval($v);
+		}
+	}
+
+	if ($seconds <= 0) {
+		return $cmd;
+	}
+
+	foreach (array('/usr/bin/timeout', '/bin/timeout') as $bin) {
+		if (is_executable($bin)) {
+			return escapeshellarg($bin) . ' ' . $seconds . ' ' . $cmd;
+		}
+	}
+
+	return $cmd;
+}
+
+/**
  * 面板 CLI PHP 路径：优先内置 php74，缺失时回退到 php。
  *
  * 兼容性：旧实现把 /usr/bin/php74 写死在 cron 与 shell 命令里，升级到

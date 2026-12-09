@@ -29,14 +29,20 @@ class AnticcControl extends Control
 
 		$result = $this->access->listChain(TABLENAME);
 
+		/* access.xml 与链路结构无关：提到循环外只读一次，避免每条 chain
+		 * 都重复读盘（大站点 access.xml 可能较大）。 */
+		$access_xml = '';
+		if ($doc_root !== '') {
+			$raw = @file_get_contents($doc_root . '/access.xml');
+			$access_xml = $raw === false ? '' : $raw;
+		}
+
 		$white_urls = [];
 		if ($result) {
 			foreach ($result->children() as $chain) {
 				foreach ($chain->children() as $name=>$ch) {
 					if($name == 'mark_anti_cc'){
-						$raw = $doc_root === '' ? false : @file_get_contents($doc_root . '/access.xml');
-						$raw = $raw === false ? '' : $raw;
-						preg_match("/<html id=\'anticc_(.*?)\'>/", $raw, $match);
+						preg_match("/<html id=\'anticc_(.*?)\'>/", $access_xml, $match);
 						// access.xml 缺失/不可读时 $match[1] 未定义，原实现会告警并
 						// 把 null 当成模式写回，保存后 CC 模式变成空。
 						$mode = isset($match[1]) ? $match[1] : '';
