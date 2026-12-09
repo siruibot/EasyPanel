@@ -380,6 +380,19 @@ has style/public.js 'aria-invalid' \
   && ok "原生校验同步 aria-invalid 并标红" || bad "原生校验无读屏提示"
 grep -q '^:is(input, select, textarea)\.is-invalid:focus {' "$WEB/style/ep-theme.css" \
   && ok "失效字段聚焦有语义提示" || bad "失效字段缺少聚焦提示"
+grep -q '28.2 平板改用抽屉' "$WEB/style/ep-theme.css" \
+  && grep -q 'window.innerWidth > 1024' "$WEB/admin/view/default/common/head.html" \
+  && ok "平板宽度改用抽屉导航" || bad "平板仍被固定侧栏挤压"
+grep -q '100dvh' "$WEB/style/ep-theme.css" \
+  && ok "动态视口高度适配移动端地址栏" || bad "移动端视口未使用 dvh"
+grep -q 'scrollbar-gutter: stable' "$WEB/style/ep-theme.css" \
+  && ok "滚动条占位避免弹层开关跳动" || bad "弹层开关会引发布局跳动"
+grep -q 'label.ep-switch,' "$WEB/style/ep-theme.css" \
+  && grep -q 'user-select: none' "$WEB/style/ep-theme.css" \
+  && ok "触控控件具备原生按压手感" || bad "触控控件仍有高亮/选中干扰"
+grep -q 'apple-mobile-web-app-capable' "$WEB/admin/view/default/common/head.html" \
+  && grep -q 'apple-mobile-web-app-capable' "$WEB/vhost/view/default/common/head.html" \
+  && ok "可添加到主屏幕并以独立窗口运行" || bad "缺少主屏幕应用声明"
 grep -q '\.ep-header-actions .theme-label' "$WEB/style/ep-theme.css" \
   && grep -q '\.ep-header-actions > a\.btn-secondary' "$WEB/style/ep-theme.css" \
   && ok "窄屏保留主题切换、收起重复入口" || bad "窄屏主题切换被一并隐藏"

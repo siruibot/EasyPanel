@@ -6,6 +6,10 @@
 {{* iOS 会把 IP / 端口等数字串自动识别成电话号码，禁用后避免误触拨号 *}}
 <meta name="format-detection" content="telephone=no">
 <meta name="color-scheme" content="light dark">
+{{* 添加到主屏幕后以独立窗口运行，接近原生应用 *}}
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#f6f7f9" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#14161a" media="(prefers-color-scheme: dark)">
 {{* CSRF token：由 Control::fetch() 统一 assign，csrf.js 读取后全局注入所有 POST（AD-4） *}}
@@ -88,9 +92,9 @@ document.addEventListener('DOMContentLoaded', function(){
   document.addEventListener('keydown', function(e){
     if(e.key === 'Escape') closeSidebar();
   });
-  // 旋转到宽屏后抽屉已无意义，顺手关闭并解除背景锁定
+  // 旋转到宽屏后抽屉已无意义，顺手关闭并解除背景锁定（与 CSS 的 1024 断点一致）
   window.addEventListener('resize', function(){
-    if(window.innerWidth > 768) closeSidebar();
+    if(window.innerWidth > 1024) closeSidebar();
   });
 
   // Theme toggle

@@ -3513,3 +3513,107 @@ body.ep-modal-open {
     backdrop-filter: none;
   }
 }
+
+/* ═══════════════════════════════════════════════════════════════════
+   28. 原生手感与自适应
+   -------------------------------------------------------------------
+   - 平板（≤1024px）改用抽屉导航，内容区占满宽度
+   - 动态视口、动量滚动、滚动条占位，避免地址栏与弹层导致跳动
+   - 触控：消除双击缩放 / 高亮闪烁，补充按压反馈
+   - 触控设备表单 16px，避免 iOS 聚焦自动放大
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* ---- 28.1 滚动与布局稳定性 ---- */
+html {
+  -webkit-text-size-adjust: 100%;
+  scrollbar-gutter: stable;
+  scroll-behavior: smooth;
+}
+@supports (height: 100dvh) {
+  .ep-layout,
+  .ep-main,
+  .login-page {
+    min-height: 100dvh;
+  }
+  .ep-sidebar {
+    height: 100dvh;
+  }
+  @media (max-width: 640px) {
+    .modal-content {
+      max-height: 88dvh;
+    }
+  }
+}
+.ep-sidebar-nav,
+.modal-body,
+.ep-table-responsive {
+  -webkit-overflow-scrolling: touch;
+}
+
+/* ---- 28.2 平板改用抽屉，内容占满 ---- */
+@media (max-width: 1024px) {
+  .ep-sidebar {
+    transform: translateX(-100%);
+  }
+  .ep-sidebar.is-open {
+    transform: translateX(0);
+    box-shadow: var(--shadow-lg);
+  }
+  .ep-main {
+    margin-left: 0;
+  }
+  .menu-toggle,
+  .sidebar-close {
+    display: inline-flex;
+  }
+  body.ep-sidebar-open {
+    overflow: hidden;
+  }
+}
+
+/* ---- 28.3 触控手感：即时按压、无高亮闪烁、控件不被选中 ---- */
+label.ep-switch,
+.quick-action-btn,
+.ep-big-card,
+.ep-checkbox-label,
+.ep-radio-label,
+.checkbox-inline,
+.radio-inline {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+:is(.btn, .menu-toggle, .sidebar-close, .ep-sidebar-nav li a,
+  .ep-pagination a, .ep-pagination span, label.ep-switch,
+  .quick-action-btn, .ep-big-card) {
+  -webkit-user-select: none;
+  user-select: none;
+}
+@media (hover: none) {
+  .ep-sidebar-nav li a:active,
+  .quick-action-btn:active,
+  .ep-big-card:active {
+    background: var(--color-brand-subtle);
+    transform: scale(0.99);
+  }
+  .ep-table-responsive tbody tr:active {
+    background: color-mix(in oklab, var(--color-brand) 8%, transparent);
+  }
+}
+@media (pointer: coarse) {
+  :is(input[type="text"], input:not([type]), input[type="password"],
+    input[type="email"], input[type="number"], input[type="tel"],
+    input[type="url"], input[type="search"], input[type="date"],
+    input[type="datetime-local"], select, textarea) {
+    font-size: 16px;
+  }
+}
+
+/* ---- 28.4 安全区：登录页与表单底部避开 Home 指示条 ---- */
+@supports (padding: env(safe-area-inset-bottom)) {
+  .login-page {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .login-form-wrap {
+    padding-bottom: calc(clamp(28px, 5vw, 64px) + env(safe-area-inset-bottom));
+  }
+}
