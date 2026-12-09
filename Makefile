@@ -8,7 +8,7 @@ SHELL := /bin/bash
 ARGS  ?=
 
 .DEFAULT_GOAL := help
-.PHONY: help install upgrade uninstall add-php backup lint shellcheck php-lint php8-audit sql-audit exec-audit compose-config os-test dns-test kangle-test platform-test ui-test security-test security security-apply bbr bbr-revert cdn status reconcile smoke smoke-up doctor test auto-update auto-update-check auto-update-status auto-update-schedule site-sync site-sync-check site-sync-status
+.PHONY: help install upgrade uninstall add-php backup lint shellcheck php-lint php-test php8-audit sql-audit exec-audit compose-config os-test dns-test kangle-test platform-test ui-test security-test security security-apply bbr bbr-revert cdn status reconcile smoke smoke-up doctor test auto-update auto-update-check auto-update-status auto-update-schedule site-sync site-sync-check site-sync-status
 
 help: ## 显示可用目标
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) \

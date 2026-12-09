@@ -1503,6 +1503,8 @@ grep -Fq '/opt|/var|/tmp' "$ROOT/site-sync.sh" \
   && ok "站点同步拒绝顶层系统目录" || bad "站点同步未拦截 /opt /var /tmp 等顶层目录"
 grep -Fq '.state/' "$ROOT/.gitignore" \
   && ok "非 root 状态目录已忽略" || bad ".state 可能被误提交"
+grep -Fq '.install_mode' "$ROOT/.gitignore" \
+  && ok "安装模式标记已忽略" || bad ".install_mode 可能被误提交"
 
 grep -Fq 'pre-restore-$TS）' "$ROOT/upgrade.sh" \
   && ok "恢复时提示 stash 名称" || bad "恢复时未提示 stash 去向"

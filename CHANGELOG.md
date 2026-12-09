@@ -38,6 +38,9 @@
 - `.gitignore` 补齐运行期敏感数据：`data/homeftp/`（站点文件）、
   `data/acme/`（ACME 账户与证书私钥）及引擎自签 / 服务端私钥，
   避免 `git add -A` 误提交用户数据或私钥。
+- `.gitignore` 忽略 `install.sh` 写入的 `.install_mode`：该运行期标记一旦被
+  误提交，后续重装切换模式会让受控文件变脏，自动更新将永久判定「有未提交改动」。
+- `Makefile` 的 `.PHONY` 补上遗漏的 `php-test`，避免同名文件存在时该目标被跳过。
 
 ## [3.3.0] - 2026-12-09
 
