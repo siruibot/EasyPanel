@@ -425,6 +425,8 @@ if bash -n "$ROOT/site-sync.sh" 2>/dev/null; then ok "site-sync.sh 语法通过"
 has np.sh 'site-sync|sitesync)' && ok "np.sh 提供 site-sync 子命令" || bad "np.sh 缺 site-sync 子命令"
 has np-auto-update.sh 'site-sync.sh --quiet' && ok "auto-update 串联官网发布" || bad "auto-update 未串联官网发布"
 has np-auto-update.sh 'STATUS_FILE.tmp' && ok "自动更新状态文件原子写入" || bad "自动更新状态文件非原子写入"
+has np-auto-update.sh 'data/kangle/etc/config.xml' \
+  && ok "自动更新忽略运行期 config.xml 改动" || bad "运行期 config.xml 会让自动更新永久跳过"
 has site-sync.sh 'STATUS_FILE.tmp' && ok "站点发布状态文件原子写入" || bad "站点发布状态文件非原子写入"
 if [[ "$(grep -c 'sync_site' "$ROOT/np-auto-update.sh")" -ge 3 ]]; then
   ok "自动更新已最新时仍重试官网发布"

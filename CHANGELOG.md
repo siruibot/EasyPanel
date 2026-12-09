@@ -32,6 +32,12 @@
 - 引擎核心 WebAdmin 语言文件存在重复属性导致 XML 非良构：
   `lang_zh/tw/en.xml` 删除重复的 `LANG_NO_FILTER`；
   `lang_en.xml` 的第二处 `app_share2` 更正为缺失的 `app_share3`。
+- 自动更新修复：`np-auto-update.sh` 不再把运行期被容器改写的
+  `data/kangle/etc/config.xml` / `geo-ipdata.txt` 视为「未提交改动」，
+  避免安装后自动更新被永久跳过；其余本地修改仍会阻止升级。
+- `.gitignore` 补齐运行期敏感数据：`data/homeftp/`（站点文件）、
+  `data/acme/`（ACME 账户与证书私钥）及引擎自签 / 服务端私钥，
+  避免 `git add -A` 误提交用户数据或私钥。
 
 ## [3.3.0] - 2026-12-09
 

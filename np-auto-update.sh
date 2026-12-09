@@ -299,18 +299,38 @@ show_status() {
   fi
 }
 
+# 运行期会被容器改写的受版本控制文件：它们变脏属于正常现象（启动即注入管理员口令），
+# 不应让自动更新永久跳过；其余未提交改动仍一律跳过，避免覆盖管理员手工修改。
+runtime_managed_file() {
+  case "$1" in
+    data/kangle/etc/config.xml|data/kangle/etc/geo-ipdata.txt) return 0 ;;
+  esac
+  return 1
+}
+
+blocking_dirty_files() {
+  local p
+  git diff --name-only HEAD -- 2>/dev/null | while IFS= read -r p; do
+    runtime_managed_file "$p" || printf '%s\n' "$p"
+  done
+}
+
 # ───────────────────────── 升级检查 ─────────────────────────
 # 返回值：0=有更新 10=已最新 11=分叉 12=状态不可用 13=跳过（脏工作区/失败抑制）
 check_remote() {
-  local branch remote local_head
+  local branch remote local_head dirty
   [[ -d .git ]] || { warn "当前目录不是 git 仓库，无法自动同步。"; return 12; }
   branch="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo HEAD)"
   [[ "$branch" != "HEAD" ]] || { warn "处于 detached HEAD，跳过自动更新。"; return 12; }
   git remote get-url origin >/dev/null 2>&1 || { warn "未配置 origin，跳过自动更新。"; return 12; }
 
-  if [[ -n "$(git status --porcelain --untracked-files=no 2>/dev/null)" ]]; then
-    warn "工作区存在未提交改动，跳过自动更新（请手动 commit/stash 或运行 upgrade.sh）。"
+  dirty="$(blocking_dirty_files)"
+  if [[ -n "$dirty" ]]; then
+    warn "工作区存在未提交改动，跳过自动更新（请手动 commit/stash 或运行 upgrade.sh）：$(printf '%s' "$dirty" | tr '\n' ' ')"
     return 13
+  fi
+  if [[ -n "$(git diff --name-only HEAD 2>/dev/null)" ]]; then
+    log "检测到运行期配置改动（config.xml / geo-ipdata.txt），升级时由 upgrade.sh 自动 stash 并在完成后恢复。"
   fi
 
   export GIT_TERMINAL_PROMPT=0
