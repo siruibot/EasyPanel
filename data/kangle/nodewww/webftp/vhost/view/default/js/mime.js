@@ -25,10 +25,6 @@ function mime_add()
 		   }
 	});	
 }
-function close_msg()
-{
-	document.getElementById('msg').style.display='none';
-}
 function del_mime(val)
 {
 	if (confirm("确认删除?")!=true) {

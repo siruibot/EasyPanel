@@ -42,7 +42,7 @@
   `product_list.js` 模板，并同步移除对应的 target 白名单 / 转义断言。
 - 删除前端确认无引用的死函数：`vhost.js::ajaxSync` / `delVhost`、
   `server.js::server_init2`、`func.js::get_event`、`mime.js::update_mime_from` /
-  `update_mime`、`webftp/utils.js::addmysqldumpin` / `copyfile` / `cutfile` /
+  `update_mime` / `close_msg`、`webftp/utils.js::addmysqldumpin` / `copyfile` / `cutfile` /
   `selectAll` / `parseall` / `keypress` / `keyup` / `xxkf_JSFX_FloatTopDiv`。
 - 移除 14 处模板中冗余的 `type="text/javascript"` 属性（HTML5 默认脚本类型）。
 
