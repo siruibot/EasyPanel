@@ -327,7 +327,10 @@ class CronAPI extends API
 		}
 
 		$cronfile = $cron_dir . $name;
-		$fp = @fopen($cronfile, 'wt');
+		/* 先写同目录临时文件再 rename：直接 'wt' 截断后若短写，/etc/cron.d
+		 * 会留下半截文件，cron 仍可能按残缺行执行或漏执行。 */
+		$tmpfile = $cronfile . '.tmp.' . getmypid();
+		$fp = @fopen($tmpfile, 'wb');
 
 		if ($fp === false) {
 			setLastError('无法写入系统计划任务 ' . $cronfile);
@@ -343,11 +346,13 @@ class CronAPI extends API
 		$written = @fwrite($fp, $msg);
 		$closed = @fclose($fp);
 
-		if ($written !== strlen($msg) || !$closed) {
+		if ($written !== strlen($msg) || !$closed || !@rename($tmpfile, $cronfile)) {
+			@unlink($tmpfile);
 			setLastError('系统计划任务写入不完整 ' . $cronfile);
 			return false;
 		}
 
+		@chmod($cronfile, 0644);
 		return true;
 	}
 

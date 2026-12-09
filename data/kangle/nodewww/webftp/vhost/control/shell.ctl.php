@@ -57,7 +57,7 @@ class ShellControl extends Control
 	public function mysqldumpout()
 	{
 		$this->require_post();
-		$attr['passwd'] = filterParam(ep_request_str('passwd', '', null, false));
+		$attr['passwd'] = $this->shellSafePassword(ep_request_str('passwd', '', null, false));
 
 		if ($attr['passwd'] == '') {
 			return false;
@@ -76,9 +76,18 @@ class ShellControl extends Control
 		$this->require_post();
 		$arr['rehost'] = filterParam(ep_request_str('rehost'));
 		$arr['reuser'] = filterParam(ep_request_str('reuser'));
-		$arr['repasswd'] = filterParam(ep_request_str('repasswd', '', null, false));
+		$arr['repasswd'] = $this->shellSafePassword(ep_request_str('repasswd', '', null, false));
 		$arr['redate'] = filterParam(ep_request_str('redate'));
-		$arr['passwd'] = filterParam(ep_request_str('passwd', '', null, false));
+		$arr['passwd'] = $this->shellSafePassword(ep_request_str('passwd', '', null, false));
+
+		/* 这些字段会被 WHM 的 ${url:...} 直接替换进 shell 命令。filterParam
+		 * 默认只去控制字符，`;`、`$()`、反引号等仍可注入；主机/账号/库名
+		 * 改用白名单，口令由 shellSafePassword 拒绝 shell 元字符。 */
+		if (!preg_match('/^[A-Za-z0-9._:\-\[\]]+$/', $arr['rehost'])
+			|| !preg_match('/^[A-Za-z0-9_.\-]+$/', $arr['reuser'])
+			|| !preg_match('/^[A-Za-z0-9_$.\-]+$/', $arr['redate'])) {
+			return false;
+		}
 		if ($arr['rehost'] == '' || $arr['reuser'] == '' || $arr['repasswd'] == '' || $arr['redate'] == '' || $arr['passwd'] == '') {
 			return false;
 		}
@@ -94,7 +103,7 @@ class ShellControl extends Control
 	public function mysqldumpin()
 	{
 		$this->require_post();
-		$attr['passwd'] = filterParam(isset($_REQUEST['passwd']) ? $_REQUEST['passwd'] : '');
+		$attr['passwd'] = $this->shellSafePassword(isset($_REQUEST['passwd']) ? $_REQUEST['passwd'] : '');
 		// file 用于定位服务器上的备份包，按路径类型收敛（拒绝 '..'），
 		// 避免站点用户借用 .. 读取/导入站点目录之外的压缩包。
 		$attr['file'] = filterParam(isset($_REQUEST['file']) ? $_REQUEST['file'] : '', 'path');
@@ -127,7 +136,13 @@ class ShellControl extends Control
 		$password = ep_request_str('password', '', null, false);
 
 		if ($password !== '') {
-			$attr['password'] = '-p' . filterParam($password);
+			$password = $this->shellSafePassword($password);
+
+			if ($password === '') {
+				return false;
+			}
+
+			$attr['password'] = '-p' . $password;
 		}
 
 		$attr['file'] = '/backup/' . getRole('vhost') . '_' . date('Ymd_His', time()) . '.web.7z';
@@ -150,7 +165,13 @@ class ShellControl extends Control
 		$password = ep_request_str('password', '', null, false);
 
 		if ($password !== '') {
-			$attr['password'] = '-p' . filterParam($password);
+			$password = $this->shellSafePassword($password);
+
+			if ($password === '') {
+				return false;
+			}
+
+			$attr['password'] = '-p' . $password;
 		}
 
 		if (ep_request_str('coverfile') === '1') {
@@ -201,6 +222,29 @@ class ShellControl extends Control
 
 		echo json_encode($ret);
 		exit();
+	}
+
+	/**
+	 * 口令类字段会进入节点 WHM 的 shell 命令模板（${url:passwd} 是字符串
+	 * 直接替换，不经 escapeshellarg）。这里在保留正常符号的前提下拒绝
+	 * 空白与 shell 元字符，避免站点用户借口令注入额外命令。
+	 *
+	 * @param mixed $value
+	 * @return string
+	 */
+	private function shellSafePassword($value)
+	{
+		$value = filterParam($value, 'param');
+
+		if ($value === '') {
+			return '';
+		}
+
+		if (preg_match('/[\s;|&$`\\\\"\'<>*?(){}\[\]!]/', $value)) {
+			return '';
+		}
+
+		return $value;
 	}
 
 	/**

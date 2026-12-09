@@ -61,12 +61,49 @@ class BindAPI extends API
 		return false;
 	}
 	/**
-	 * @deprecated
-	 * Enter description here ...
-	 * @param unknown_type $filename
+	 * 校验 named 配置语法。
+	 *
+	 * dnssync / DNS 控制器会先写临时文件，校验通过后才 rename 覆盖 ip.conf。
+	 * 原实现恒返回 true，畸形内容可直接替换线上配置导致 named 重载失败。
+	 *
+	 * @param string $filename
+	 * @return bool
 	 */
 	public function checkConf($filename)
 	{
+		if (!is_string($filename) || $filename === '' || !is_file($filename)) {
+			$this->setErrorMsg('named 配置文件不存在');
+			return false;
+		}
+
+		$bin = $this->bind_dir . 'sbin/named-checkconf';
+
+		if (is_file($bin)) {
+			$cmd = $bin . ' ' . escapeshellarg($filename);
+			exec($cmd, $out, $status);
+
+			if ($status !== 0) {
+				$this->setErrorMsg('named-checkconf 校验失败: ' . implode(' ', $out));
+				return false;
+			}
+
+			return true;
+		}
+
+		/* 未安装 bind 时退化为基础完整性检查：空文件或花括号不配对的配置
+		 * 不应覆盖现有 ip.conf。 */
+		$content = @file_get_contents($filename);
+
+		if ($content === false || trim($content) === '') {
+			$this->setErrorMsg('named 配置内容为空');
+			return false;
+		}
+
+		if (substr_count($content, '{') !== substr_count($content, '}')) {
+			$this->setErrorMsg('named 配置花括号不匹配');
+			return false;
+		}
+
 		return true;
 	}
 	public function checkZone($domain, $filename)

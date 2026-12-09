@@ -400,6 +400,7 @@ class IndexControl extends Control
 
 	public function ftp()
 	{
+		$this->require_post();
 		$vhost = getRole('vhost');
 		$ftp_subdir = ep_request_str('ftp_subdir', '', null, false);
 

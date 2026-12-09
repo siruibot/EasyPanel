@@ -420,7 +420,7 @@ function getfileicon($file)
 	return $file_type;
 }
 
-function ls($dir, $cwd, $file_access = null, $encoding = null)
+function ls($dir, $cwd, $file_access = null, $encoding = null, $limit = 0)
 {
 	$rd = @opendir($dir);
 
@@ -430,11 +430,20 @@ function ls($dir, $cwd, $file_access = null, $encoding = null)
 
 	$dirs = array();
 	$files = array();
+	$count = 0;
 
 	while (($file = readdir($rd)) !== false) {
 		if ($file == '.' || $file == '..') {
 			continue;
 		}
+
+		/* 调用方只需要前 N 条时提前停止：大目录（数十万文件）先全量 stat +
+		 * 逐个探测可写性会把 FPM worker 拖到超时/OOM，事后截断没有意义。 */
+		if ($limit > 0 && $count >= $limit) {
+			break;
+		}
+
+		++$count;
 
 		$info = @stat($dir . '/' . $file);
 
@@ -467,32 +476,14 @@ function ls($dir, $cwd, $file_access = null, $encoding = null)
 
 		$file_info = array('codename' => rawurlencode($filename), 'filename' => $filename, 'info' => $info, 'dir' => $info[2] & S_IFDIR, 'type' => $type, 'propty' => $propty);
 
+		/* is_writable 只做权限检查，不会像 fopen('a+') 那样为每个目录创建
+		 * 探测文件、为每个文件建立写句柄（大目录下等于双倍系统调用）。 */
+		$file_info['writable'] = @is_writable($dir . '/' . $file) ? 1 : 0;
+
 		if ($info[2] & S_IFDIR) {
-			$test_file = $dir . '/' . $file . '/easypanel_test_for_write';
-			$fp = @fopen($test_file, 'a+');
-
-			if ($fp) {
-				$file_info['writable'] = 1;
-				fclose($fp);
-			}
-			else {
-				$file_info['writable'] = 0;
-			}
-
-			@unlink($test_file);
 			$dirs[] = $file_info;
 		}
 		else {
-			$fp = @fopen($dir . '/' . $file, 'a+');
-
-			if ($fp) {
-				$file_info['writable'] = 1;
-				fclose($fp);
-			}
-			else {
-				$file_info['writable'] = 0;
-			}
-
 			$files[] = $file_info;
 		}
 	}

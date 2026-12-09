@@ -648,7 +648,9 @@ class DnsapiApi extends API
 		if (!$this->ensureTables()) {
 			return false;
 		}
-		$token = hash('sha256', 'epacme|' . intval($credId) . '|' . $domain . '|' . microtime(true) . '|' . mt_rand());
+		/* 一次性 hook 凭据必须不可预测：原实现唯一随机源是 mt_rand()，时间戳
+		 * 也可猜，攻击者可抢在合法流程前复用它完成 ACME 校验。 */
+		$token = bin2hex(random_bytes(32));
 		$pdo = $this->pdo();
 		$pdo->prepare('DELETE FROM acme_hook_token WHERE exp<?')->execute(array(time() - 86400));
 		$st = $pdo->prepare('INSERT INTO acme_hook_token (token,cred,domain,exp) VALUES (?,?,?,?)');

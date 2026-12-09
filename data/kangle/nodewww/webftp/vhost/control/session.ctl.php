@@ -43,7 +43,13 @@ class SessionControl extends Control
 				exit('invalid url');
 			}
 
-			$sign = md5($name . $r . $GLOBALS['skey']);
+			$sign_key = daocall('setting', 'get', array('skey'));
+
+			if (!is_scalar($sign_key) || strval($sign_key) === '') {
+				exit('skey error');
+			}
+
+			$sign = md5($name . $r . strval($sign_key));
 
 			if (strchr($url, '?')) {
 				$url .= '&';

@@ -480,14 +480,24 @@ class NodesAPI extends API
 	 */
 	private function writeCfgFile($filename, $content)
 	{
-		$fp = @fopen($filename, 'wb');
+		/* 节点配置文件由 config.php 每请求 include：先写临时文件再 rename，
+		 * 避免短写/中断把旧配置截断成无法解析的 PHP。 */
+		$tmp = $filename . '.tmp.' . getmypid();
+		$fp = @fopen($tmp, 'wb');
 
 		if (!$fp) {
 			return false;
 		}
 
 		$ok = (@fwrite($fp, $content) === strlen($content));
-		return @fclose($fp) && $ok;
+		$closed = @fclose($fp);
+
+		if (!$ok || !$closed || !@rename($tmp, $filename)) {
+			@unlink($tmp);
+			return false;
+		}
+
+		return true;
 	}
 
 	/**

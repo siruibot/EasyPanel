@@ -2395,7 +2395,16 @@ $__ep_session_dir = SYS_ROOT . '/../../tmp';
 if (!is_dir($__ep_session_dir)) {
 	@mkdir($__ep_session_dir, 01777, true);
 }
-@chmod($__ep_session_dir, 01777);
+/* 面板以 root 运行时把会话目录收紧到 0700：01777 允许同机站点用户预置
+ * sess_<id> 文件，use_strict_mode 会把“已存在”的文件当成合法会话，进而
+ * 伪造管理员会话。非 root 部署保持 1777 以兼容多用户 php-fpm，sticky 位
+ * 至少阻止其他用户删除/替换已有会话文件。 */
+if (function_exists('posix_geteuid') && posix_geteuid() === 0) {
+	@chmod($__ep_session_dir, 0700);
+}
+else {
+	@chmod($__ep_session_dir, 01777);
+}
 session_save_path($__ep_session_dir . '/');
 /* T05-M1：会话 Cookie 安全属性。secure 跟随 is_https()（已识别代理的
  * X-Forwarded-Proto / X-Client-Scheme）HTTPS 终止于反向代理时也能正确标记；

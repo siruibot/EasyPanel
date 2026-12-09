@@ -22,6 +22,10 @@
   惰性 `ALTER TABLE` 自愈，避免未执行 `upgrade.sql` 的环境因缺列整页 500。
 
 ### Tests
+- 新增 10 条安全/可靠性/性能不变量：会话目录权限、SSO 密钥来源、ACME
+  token 熵、FTP 写操作 POST、shell 参数校验、原子写入、目录列举截断、
+  named 配置校验、无用文件清理与资源路径（kangle-test 1172 条全绿）。
+
 - 新增 7 条 UI 断言：旧版动态弹层表单/结果块主题化、辅节点弹层可滚动、
   连接信息表统一类名、命令状态点修饰类、网站列表与虚拟主机页移除旧消息
   浮层、批量操作错误提示语义色（ui-test 132 条全绿）。
@@ -527,6 +531,16 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- **安全 / 稳定性 / 性能全量收口（第六轮）**：面板以 root 运行时把会话目录
+  收紧为 0700，阻断同机用户预置 session 文件伪造管理员；用户端 SSO 改用
+  `setting.skey` 签名（原引用从未赋值的 `$GLOBALS['skey']`）；ACME hook
+  token 改用 CSPRNG；FTP 设置强制 POST；节点 shell 的口令/远程主机/账号/
+  库名拒绝 shell 元字符。节点与面板配置、计划任务、文件管理保存统一改为
+  临时文件 + rename 原子替换，避免短写截断旧文件；目录列举支持按上限提前
+  截断，并用 `is_writable` 替代逐项 `fopen` 探测；named 配置覆盖前执行
+  `named-checkconf`；清理 6 个无引用控制器/空脚本/旧 JS，并修正多节点
+  脚本路径的双斜杠。
+
 - **旧版动态界面收口（第五轮 UI）**：服务器设置 artDialog 动态表单
   （`.piao_div_1/.piao_div_2/.piao_submit`）与备份测试结果块
   （`.xboxcontent`）纳入主题；辅节点「新增辅助服务器」弹层去掉模板内重复

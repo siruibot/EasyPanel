@@ -4870,6 +4870,52 @@ grep -Fq 'class="modal-overlay" id="changePassword"' "$WEBROOT/vhost/view/defaul
   && ok "HTTP 认证改密弹层使用统一对话框组件" \
   || bad "HTTP 认证改密弹层未接入主题"
 
+# ── 安全 / 可靠性 / 性能不变量（全量深度优化）──────────────
+has data/kangle/nodewww/webftp/framework/runtime.php 'posix_geteuid() === 0' \
+  && has data/kangle/nodewww/webftp/framework/runtime.php 'chmod($__ep_session_dir, 0700)' \
+  && ok "root 运行时收紧会话目录权限" \
+  || bad "会话目录仍对所有本地用户可写"
+has data/kangle/nodewww/webftp/vhost/control/session.ctl.php "array('skey')" \
+  && ! grep -Fq "\$GLOBALS['skey']" "$WEBROOT/vhost/control/session.ctl.php" \
+  && ok "用户端 SSO 使用设置中的共享密钥" \
+  || bad "用户端 SSO 仍引用未初始化的全局密钥"
+has data/kangle/nodewww/webftp/framework/api/dnsapi.api.php 'bin2hex(random_bytes(32))' \
+  && ok "ACME hook token 使用 CSPRNG" \
+  || bad "ACME hook token 仍可预测"
+grep -A3 'public function ftp()' "$WEBROOT/vhost/control/index.ctl.php" | grep -q 'require_post()' \
+  && ok "FTP 设置写操作强制 POST" \
+  || bad "FTP 设置仍可被 GET 触发"
+has data/kangle/nodewww/webftp/vhost/control/shell.ctl.php 'shellSafePassword' \
+  && ok "节点 shell 参数拒绝元字符" \
+  || bad "节点 shell 参数仍可注入"
+has data/kangle/nodewww/webftp/framework/api/utils.api.php 'rename($tmp, $file)' \
+  && has data/kangle/nodewww/webftp/framework/api/nodes.api.php 'rename($tmp, $filename)' \
+  && has data/kangle/nodewww/webftp/framework/api/cron.api.php 'rename($tmpfile, $cronfile)' \
+  && has data/kangle/nodewww/webftp/framework/api/filemanager.api.php 'rename($tmp, $target)' \
+  && ok "关键配置 / 计划任务 / 文件保存原子替换" \
+  || bad "仍有直接截断写入的关键文件"
+has data/kangle/nodewww/webftp/framework/lib/webftp.lib.php '$limit = 0' \
+  && has data/kangle/nodewww/webftp/framework/lib/webftp.lib.php 'is_writable($dir' \
+  && ok "目录列举可提前截断且使用轻量权限检查" \
+  || bad "大目录仍全量 stat/fopen"
+has data/kangle/nodewww/webftp/framework/api/bind.api.php 'named-checkconf' \
+  && ok "named 配置写入前做语法校验" \
+  || bad "named 配置校验仍为空实现"
+dead_left=0
+for f in admin/control/system.ctl.php admin/view/default/common.html \
+         admin/view/default/scripts/common.js admin/view/default/scripts/jquery.js \
+         vhost/control/webftpsso.ctl.php vhost/view/default/js/cache.js; do
+  if [[ -e "$WEBROOT/$f" ]]; then
+    bad "无用文件未清理: $f"
+    dead_left=1
+  fi
+done
+[[ "$dead_left" -eq 0 ]] && ok "无用控制器 / 空脚本 / 无引用 JS 已清理"
+has data/kangle/nodewww/webftp/admin/view/default/manynode/pagelist.html '{{$STATIC}}scripts/manynode.js' \
+  && ! has data/kangle/nodewww/webftp/admin/view/default/manynode/pagelist.html '{{$STATIC}}/scripts/manynode.js' \
+  && ok "多节点脚本路径无双斜杠" \
+  || bad "多节点脚本路径仍为双斜杠"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

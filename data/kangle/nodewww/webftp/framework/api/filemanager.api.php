@@ -493,8 +493,9 @@ class FilemanagerApi extends API
 			return $this->fail('不是一个目录');
 		}
 
-		// 复用用户侧 ls()：它自带类型判定、图标、写权限探测与编码转换
-		$items = ls($path, $path);
+		// 复用用户侧 ls()：它自带类型判定、图标、写权限探测与编码转换。
+		// 传入 MAX_LIST + 1 让 ls() 提前停止，避免大目录全量列举后才截断。
+		$items = ls($path, $path, null, null, self::MAX_LIST + 1);
 
 		if (!is_array($items)) {
 			return $this->fail('目录无法读取（权限不足或已被移除）');
@@ -615,10 +616,15 @@ class FilemanagerApi extends API
 			return $this->fail('同名目录已存在');
 		}
 
-		$ret = @file_put_contents($target, $content);
+		/* 直接 file_put_contents 会先截断旧文件；磁盘满/配额超限时虽然返回
+		 * 实际字节数，但旧内容已经丢失。先写同目录临时文件，校验长度后
+		 * 原子替换，失败时保留原文件。 */
+		$tmp = $target . '.ep-tmp.' . getmypid();
+		$ret = @file_put_contents($tmp, $content, LOCK_EX);
 		$expect = strlen(strval($content));
 
 		if ($ret === false) {
+			@unlink($tmp);
 			return $this->fail('写入失败：' . $this->lastError());
 		}
 
@@ -626,8 +632,39 @@ class FilemanagerApi extends API
 		// 原实现只判 false，截断的文件仍报「已保存」，面板编辑器随后读到残缺内容。
 		// 现校验写入长度，不完整即视为失败并回报实际字节数。
 		if ($ret !== $expect) {
+			@unlink($tmp);
 			$this->auditFile('writeFile', $target, 'error', array('bytes' => $ret, 'expected' => $expect));
 			return $this->fail('写入不完整（' . intval($ret) . '/' . $expect . ' 字节），请检查磁盘空间');
+		}
+
+		$old_mode = 0644;
+
+		if (file_exists($target)) {
+			$perms = @fileperms($target);
+
+			if ($perms !== false) {
+				$old_mode = $perms & 0777;
+			}
+
+			/* 面板常以 root 运行，rename 会把文件属主变成 root，导致站点
+			 * 进程随后无法读写。尽量沿用原文件的属主/属组。 */
+			$uid = @fileowner($target);
+			$gid = @filegroup($target);
+
+			if ($uid !== false) {
+				@chown($tmp, $uid);
+			}
+
+			if ($gid !== false) {
+				@chgrp($tmp, $gid);
+			}
+		}
+
+		@chmod($tmp, $old_mode);
+
+		if (!@rename($tmp, $target)) {
+			@unlink($tmp);
+			return $this->fail('保存失败：无法替换目标文件');
 		}
 
 		$this->auditFile('writeFile', $target, 'success', array('bytes' => $expect));

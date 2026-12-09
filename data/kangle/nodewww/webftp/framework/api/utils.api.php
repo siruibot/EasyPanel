@@ -376,7 +376,11 @@ class UtilsAPI extends API
 
 		@mkdir($dir);
 		$file = $dir . $cfg_name . '.cfg.php';
-		$fp = fopen($file, 'wt');
+		/* 关键配置不能边写边生效：直接 fopen('wt') 会先截断旧文件，进程在
+		 * 写入中途退出/磁盘写满时，下一次 include 得到半截 PHP，整站 500。
+		 * 先写同目录临时文件，完整写完后 rename 原子替换。 */
+		$tmp = $file . '.tmp.' . getmypid();
+		$fp = fopen($tmp, 'wb');
 
 		if (!$fp) {
 			// trigger_error 返回 true，原实现 `return trigger_error(...)` 在打开失败
@@ -403,11 +407,19 @@ class UtilsAPI extends API
 		}
 
 		if (!@fclose($fp) || !$ok) {
+			@unlink($tmp);
 			$GLOBALS['last_error'] = '写入 ' . $file . ' 不完整';
 			return false;
 		}
 
-		@chmod($file, 384);
+		@chmod($tmp, 384);
+
+		if (!@rename($tmp, $file)) {
+			@unlink($tmp);
+			$GLOBALS['last_error'] = '替换 ' . $file . ' 失败';
+			return false;
+		}
+
 		return true;
 	}
 
