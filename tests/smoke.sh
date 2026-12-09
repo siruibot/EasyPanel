@@ -103,7 +103,7 @@ integration_check() {
   info "HTTP 探活"
   # 不使用 -f：面板登录页可能返回 302/401，只要 HTTP 栈有响应即视为存活
   if curl -sS -m 5 -o /dev/null http://127.0.0.1:3311/; then ok "3311 kangle 管理端口"; else bad "3311"; fi
-  if curl -sS -m 5 -o /dev/null http://127.0.0.1:3312/; then ok "3312 easypanel 后台"; else bad "3312"; fi
+  if curl -sS -m 5 -o /dev/null http://127.0.0.1:3312/; then ok "3312 NextPanel 后台"; else bad "3312"; fi
 
   info "SQLite 主库"
   if docker exec nextpanel sh -c 'test -s /vhs/kangle/etc/vhs.db'; then ok "vhs.db 存在且非空"; else bad "vhs.db 缺失/为空"; fi

@@ -187,7 +187,7 @@ panel_persist_credentials() {
   local good bad rc=0
 
   if ! docker exec "$container" test -f /vhs/kangle/etc/config.xml 2>/dev/null; then
-    warn "未找到 kangle config.xml，跳过口令持久化（容器可能未正常启动）"
+    warn "未找到引擎核心 config.xml，跳过口令持久化（容器可能未正常启动）"
     return 1
   fi
 
@@ -220,9 +220,9 @@ panel_persist_credentials() {
     done' 2>/dev/null || true)"
   if [[ -n "$kpid" ]] && docker exec "$container" kill -HUP "$kpid" 2>/dev/null; then
     sleep 2
-    ok "kangle 已软重载，磁盘强口令已生效"
+    ok "引擎核心已软重载，磁盘强口令已生效"
   else
-    warn "kangle SIGHUP 失败（可忽略，容器下次重启会自动生效）"
+    warn "引擎核心 SIGHUP 失败（可忽略，容器下次重启会自动生效）"
   fi
 
   # Basic Auth 无法表达含冒号的口令；仅在简洁字符集下做强弱口令探测

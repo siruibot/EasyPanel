@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# uninstall.sh — EasyPanel Heavy 干净卸载脚本
+# uninstall.sh — NextPanel Heavy 干净卸载脚本
 #
 # 行为：
 #   - 停止并移除所有相关容器（kangle / mysql / 各 phpX.X-fpm）
@@ -227,7 +227,7 @@ if [[ -n "$DC" && "$DOCKER_DOWN" -eq 0 ]]; then
 
   # ───────────────────────── 3) 删除镜像 ─────────────────────────
   if [[ "$KEEP_IMAGES" -eq 0 ]]; then
-    log "删除由本项目本地构建的镜像（kangle / mysql / phpXX）..."
+    log "删除由本项目本地构建的镜像（nextpanel / mysql / phpXX）..."
     # --rmi local 仅删除 compose 本地构建的镜像，不影响外部拉取的 mysql:8 / php:* 基础镜像
     $DC "${COMPOSE_ARGS[@]}" down --rmi local >/dev/null 2>&1 || true
     if [[ "$MAIN_COMPOSE" != "docker-compose.yml" ]]; then
@@ -430,7 +430,7 @@ if [[ "$DELETE_DATA" -ne 1 ]]; then
     echo "       $(pwd)/data/mysql/"
     echo
   fi
-  echo "    3) kangle / EasyPanel 配置与扩展："
+  echo "    3) 引擎核心 / NextPanel 配置与扩展："
   echo "       $(pwd)/data/kangle/"
   echo "       （含站点配置、SSL 证书、ext 扩展模板等）"
   echo

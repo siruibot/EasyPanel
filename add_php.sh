@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 #
-# add_php.sh — 为 easypanel 动态接入一个额外的 PHP 版本
+# add_php.sh — 为 NextPanel 动态接入一个额外的 PHP 版本
 #
 # 原理：
 #   启动一个独立的 phpX.X-fpm 容器（与 kangle 同网络 nextpanel_net、共享 /vhs/kangle 配置和 /home/ftp 站点目录），
 #   并在 kangle 的 ext/ 下生成 tpl_phpXX/config.xml，注册一个指向该容器的 FastCGI server；
-#   easypanel 后台“默认PHP版本”下拉即可选择该版本。
+#   NextPanel 后台“默认PHP版本”下拉即可选择该版本。
 #
 # 用法：
 #   ./add_php.sh 8.2        # 接入 PHP 8.2
@@ -236,17 +236,17 @@ KANGLE_PID="$(docker exec nextpanel sh -c '
     [ "$(cat "$f" 2>/dev/null)" = kangle ] && { p=${f#/proc/}; echo "${p%/comm}"; break; }
   done' 2>/dev/null || true)"
 if [[ -n "$KANGLE_PID" ]] && docker exec nextpanel kill -HUP "$KANGLE_PID" 2>/dev/null; then
-  echo "    已发送 HUP 重载 kangle（pid=$KANGLE_PID）"
+  echo "    已发送 HUP 重载引擎核心（pid=$KANGLE_PID）"
 else
-  echo "    HUP 失败，尝试重启 kangle 容器..."
+  echo "    HUP 失败，尝试重启引擎核心容器..."
   # 重启也失败时不能继续打印「已接入」：新 ext 配置从未被 kangle 加载，
   # 后台下拉里能看到 phpXX，切过去却仍是旧版本 / 502。
   if ! docker restart nextpanel >/dev/null; then
-    echo "错误: 重启 kangle 容器失败，PHP ${VERSION} 配置未生效（请手动重启后重试）" >&2
+    echo "错误: 重启引擎核心容器失败，PHP ${VERSION} 配置未生效（请手动重启后重试）" >&2
     exit 1
   fi
 fi
 
-echo "完成: PHP ${VERSION} 已接入。easypanel 后台「默认PHP版本」下拉现已可选 ${PHP_KEY}。"
+echo "完成: PHP ${VERSION} 已接入。NextPanel 后台「默认PHP版本」下拉现已可选 ${PHP_KEY}。"
 echo "      在站点或节点设置中将 PHP 版本切换为 $PHP_KEY 即可生效。"
 echo "      面板「PHP扩展开关」落点: ./data/kangle/etc/php-fpm-ini/${PHP_KEY}/ -> 容器 ${FPM_INI_CONTAINER_PATH} (ro)"

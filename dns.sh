@@ -40,14 +40,22 @@ source "$PROJECT_DIR/lib/common.sh" 2>/dev/null || {
 source "$PROJECT_DIR/lib/dns.sh"
 
 RESOLV="/etc/resolv.conf"
-GUARD_BIN="/usr/local/sbin/kangle-dns-guard.sh"
-GUARD_LOG="/var/log/kangle-dns-guard.log"
-GUARD_SERVICE="/etc/systemd/system/kangle-dns-guard.service"
-GUARD_TIMER="/etc/systemd/system/kangle-dns-guard.timer"
-GUARD_CRON="/etc/cron.d/kangle-dns-guard"
-RESOLVED_CONF="/etc/systemd/resolved.conf.d/99-kangle-dns.conf"
-IFUPDOWN_CONF="/etc/network/interfaces.d/99-kangle-dns"
-CLOUDINIT_CONF="/etc/cloud/cloud.cfg.d/99-kangle-dns.cfg"
+GUARD_BIN="/usr/local/sbin/nextpanel-dns-guard.sh"
+GUARD_LOG="/var/log/nextpanel-dns-guard.log"
+GUARD_SERVICE="/etc/systemd/system/nextpanel-dns-guard.service"
+GUARD_TIMER="/etc/systemd/system/nextpanel-dns-guard.timer"
+GUARD_CRON="/etc/cron.d/nextpanel-dns-guard"
+RESOLVED_CONF="/etc/systemd/resolved.conf.d/99-nextpanel-dns.conf"
+IFUPDOWN_CONF="/etc/network/interfaces.d/99-nextpanel-dns"
+CLOUDINIT_CONF="/etc/cloud/cloud.cfg.d/99-nextpanel-dns.cfg"
+# 3.2.x 及更早版本的旧命名：升级后保留清理，避免旧守护与新守护重复触发。
+LEGACY_GUARD_BIN="/usr/local/sbin/kangle-dns-guard.sh"
+LEGACY_GUARD_SERVICE="/etc/systemd/system/kangle-dns-guard.service"
+LEGACY_GUARD_TIMER="/etc/systemd/system/kangle-dns-guard.timer"
+LEGACY_GUARD_CRON="/etc/cron.d/kangle-dns-guard"
+LEGACY_RESOLVED_CONF="/etc/systemd/resolved.conf.d/99-kangle-dns.conf"
+LEGACY_IFUPDOWN_CONF="/etc/network/interfaces.d/99-kangle-dns"
+LEGACY_CLOUDINIT_CONF="/etc/cloud/cloud.cfg.d/99-kangle-dns.cfg"
 STATE_FILE="$STATE_DIR/dns.state"
 HTTP_PROBE_DOMAIN="mirrors.aliyun.com"
 
@@ -133,11 +141,39 @@ chattr_supported() {
 # 仅凭脚本文件存在就报「已安装」会让巡检误以为 DNS 漂移一定被还原。
 guard_active() {
   [[ -f "$GUARD_BIN" ]] || return 1
-  if need_cmd systemctl && systemctl is-active --quiet kangle-dns-guard.timer 2>/dev/null; then
+  if need_cmd systemctl && systemctl is-active --quiet nextpanel-dns-guard.timer 2>/dev/null; then
     return 0
   fi
   [[ -f "$GUARD_CRON" ]] || return 1
   need_cmd crond || need_cmd cron
+}
+
+# 清理 3.2.x 旧命名的守护调度：升级后旧 timer/cron 若继续运行，
+# 会与新守护重复改写 resolv.conf。
+cleanup_legacy_guard() {
+  local _lf _changed=0
+  if need_cmd systemctl; then
+    systemctl disable --now kangle-dns-guard.timer >/dev/null 2>&1 || true
+  fi
+  for _lf in "$LEGACY_GUARD_SERVICE" "$LEGACY_GUARD_TIMER" "$LEGACY_GUARD_CRON" \
+             "$LEGACY_GUARD_BIN"; do
+    [[ -e "$_lf" ]] || continue
+    rm -f "$_lf" 2>/dev/null && _changed=1 || true
+  done
+  if [[ "$_changed" -eq 1 ]] && need_cmd systemctl; then
+    systemctl daemon-reload >/dev/null 2>&1 || true
+  fi
+}
+
+# 清理 3.2.x 旧命名的托管配置：仅在新配置写好后调用。
+# 旧 resolved/ifupdown/cloud-init 文件若保留，会与 99-nextpanel-dns.*
+# 并存造成重复 nameserver。
+cleanup_legacy_dns_conf() {
+  local _lf
+  for _lf in "$LEGACY_RESOLVED_CONF" "$LEGACY_IFUPDOWN_CONF" "$LEGACY_CLOUDINIT_CONF"; do
+    [[ -e "$_lf" ]] || continue
+    rm -f "$_lf" 2>/dev/null || true
+  done
 }
 
 do_list() {
@@ -253,7 +289,7 @@ do_status() {
   else
     echo "  守护: 未安装"
   fi
-  if need_cmd systemctl && systemctl is-active --quiet kangle-dns-guard.timer 2>/dev/null; then
+  if need_cmd systemctl && systemctl is-active --quiet nextpanel-dns-guard.timer 2>/dev/null; then
     echo "    定时器: systemd 运行中"
   elif [[ -f "$GUARD_CRON" ]]; then
     echo "    定时器: cron"
@@ -391,9 +427,11 @@ do_restore() {
     return 1
   fi
   if need_cmd systemctl; then
-    systemctl disable --now kangle-dns-guard.timer >/dev/null 2>&1 || true
+    systemctl disable --now nextpanel-dns-guard.timer >/dev/null 2>&1 || true
   fi
   rm -f "$GUARD_SERVICE" "$GUARD_TIMER" "$GUARD_CRON" "$GUARD_BIN" 2>/dev/null || true
+  cleanup_legacy_guard
+  cleanup_legacy_dns_conf
   need_cmd systemctl && systemctl daemon-reload >/dev/null 2>&1 || true
   # 回读守护文件删除结果：只读 /etc 或权限异常时 rm 会失败，残留的 cron / timer
   # 仍会按旧配置 enforce，把刚还原的 resolv.conf 又改回托管值，而用户已看到「还原完成」。
@@ -432,8 +470,8 @@ do_restore() {
   # 回读 timer 是否仍在运行：disable --now 失败或 daemon-reload 未生效时，内存中的
   # timer 仍会每 5 分钟执行一次 enforce，把刚还原的 resolv.conf 改回托管值，而用户
   # 已看到「还原完成」。上面的文件存在性检查覆盖不到「单元已卸载但服务仍在跑」。
-  if need_cmd systemctl && systemctl is-active --quiet kangle-dns-guard.timer 2>/dev/null; then
-    warn "DNS 守护 timer 仍在运行（disable 未生效），请手动执行: systemctl disable --now kangle-dns-guard.timer"
+  if need_cmd systemctl && systemctl is-active --quiet nextpanel-dns-guard.timer 2>/dev/null; then
+    warn "DNS 守护 timer 仍在运行（disable 未生效），请手动执行: systemctl disable --now nextpanel-dns-guard.timer"
     return 1
   fi
   ok "还原完成"
@@ -444,17 +482,18 @@ do_restore() {
 # 安装 / 更新 systemd timer 或 cron；返回 0 表示至少一种调度方式已就绪。
 guard_timer_install() {
   local mode="$1"
+  cleanup_legacy_guard
   if need_cmd systemctl && [[ -d /etc/systemd/system ]]; then
     cat > "$GUARD_SERVICE" <<EOF
 [Unit]
-Description=kangle DNS guard ($mode)
+Description=NextPanel DNS guard ($mode)
 [Service]
 Type=oneshot
 ExecStart=$GUARD_BIN
 EOF
     cat > "$GUARD_TIMER" <<EOF
 [Unit]
-Description=kangle DNS guard timer
+Description=NextPanel DNS guard timer
 [Timer]
 OnBootSec=30s
 OnUnitActiveSec=5min
@@ -462,7 +501,7 @@ OnUnitActiveSec=5min
 WantedBy=timers.target
 EOF
     systemctl daemon-reload >/dev/null 2>&1 || true
-    if systemctl enable --now kangle-dns-guard.timer >/dev/null 2>&1; then
+    if systemctl enable --now nextpanel-dns-guard.timer >/dev/null 2>&1; then
       # 从 cron 迁移到 systemd 后清理旧 cron，避免同一守卫被执行两次。
       # 回读删除结果：/etc/cron.d 只读或文件带 +i 时 rm 会静默失败，残留的 cron
       # 会与 timer 同时触发（重复还原 / 重复日志），必须明确告警而非当作已清理。
@@ -478,7 +517,7 @@ EOF
     warn "systemd timer 启用失败，回退 cron"
     # 回退前清掉可能已 enable 的 timer 单元：否则 systemd 恢复后 timer 与 cron
     # 会同时触发守护，同一次漂移被重复还原 / 产生重复日志。
-    systemctl disable kangle-dns-guard.timer >/dev/null 2>&1 || true
+    systemctl disable nextpanel-dns-guard.timer >/dev/null 2>&1 || true
     rm -f "$GUARD_SERVICE" "$GUARD_TIMER" 2>/dev/null || true
     systemctl daemon-reload >/dev/null 2>&1 || true
   fi
@@ -754,6 +793,9 @@ fi
 if [[ "$DNS_MGR_NETPLAN" -eq 1 ]]; then
   info "netplan 环境不改写 YAML（多文件合并易冲突），依靠 resolved/NM + 静态 resolv 锁定"
 fi
+
+# 新命名的托管配置已写好，清理 3.2.x 旧文件，避免同一配置被重复读取。
+cleanup_legacy_dns_conf
 
 # ───────────────────────── 静态 resolv.conf ─────────────────────────
 log "Step 3/7 写入静态 $RESOLV ..."

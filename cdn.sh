@@ -40,7 +40,7 @@ usage() {
   version            面板版本与 CDN 节点标识
 
 环境变量:
-  NEXPANEL_CONTAINER   容器名（默认 kangle）
+  NEXPANEL_CONTAINER   容器名（默认 nextpanel）
   KANGLE_PHP_BIN     容器内 PHP 可执行文件（默认自动探测 /usr/bin/php74）
 EOF
 }
@@ -53,7 +53,7 @@ case "${1:-}" in
 esac
 
 need_cmd docker || die "未找到 docker 命令"
-docker inspect "$CONTAINER" >/dev/null 2>&1 || die "容器 $CONTAINER 不存在，请先启动 EasyPanel"
+docker inspect "$CONTAINER" >/dev/null 2>&1 || die "容器 $CONTAINER 不存在，请先启动 NextPanel"
 
 state="$(docker inspect --format '{{.State.Running}}' "$CONTAINER" 2>/dev/null || echo false)"
 [[ "$state" == "true" ]] || die "容器 $CONTAINER 未运行"

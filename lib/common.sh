@@ -554,7 +554,7 @@ is_private_ipv4() {
 }
 
 # ───────────────────────── 安装模式（full / cdn）─────────────────────────
-#   full：全量 —— kangle + easypanel + MySQL + 网站环境（默认，与 v2 行为一致）
+#   full：全量 —— 引擎核心 + NextPanel + MySQL + 网站环境（默认，与 v2 行为一致）
 #   cdn ：仅 CDN —— 保留面板与 CDN 全部能力，不安装 MySQL / php-fpm / phpMyAdmin
 #
 # 判定顺序：项目根 .install_mode 文件 → .env 中的 KANGLE_MODE → 回落 full。

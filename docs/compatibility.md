@@ -63,7 +63,7 @@ NextPanel 面向 Linux 宿主机部署。系统适配层位于 `lib/os.sh`，
 
 ## 已知限制
 
-- **架构**：kangle 镜像当前仅验证 `x86_64`；`aarch64` 可能无法启动。
+- **架构**：nextpanel 镜像当前仅验证 `x86_64`；`aarch64` 可能无法启动。
 - **Alpine 宿主**：Docker 可用，但项目容器基于 glibc，属实验性支持。
 - **Docker-in-Docker**：不支持在容器内再安装本面板。
 - **Windows / macOS 宿主**：不支持，仅支持 Linux。

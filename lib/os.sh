@@ -417,7 +417,7 @@ os_preflight() {
   HOST_ARCH="$(uname -m)"
   case "$HOST_ARCH" in
     x86_64 | amd64) ;;
-    aarch64 | arm64) warn "当前架构 ${HOST_ARCH}：kangle 镜像当前仅验证 x86_64，可能无法启动" ;;
+    aarch64 | arm64) warn "当前架构 ${HOST_ARCH}：nextpanel 镜像当前仅验证 x86_64，可能无法启动" ;;
     *) warn "当前架构 ${HOST_ARCH} 未经验证，如启动失败请换用 x86_64" ;;
   esac
 

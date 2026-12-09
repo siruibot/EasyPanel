@@ -4,7 +4,7 @@
 #   1) 重建运行时目录（data/kangle 的 tar 已排除 var/tmp）
 #   2) 启动依赖服务：memcached + crond
 #   3) 可选注入 kangle admin 密码（覆盖默认 'kangle'）
-#   4) 注册 easypanel sync_flow 定时任务（用主容器内置 /usr/bin/php74 执行，自带 mysql 驱动）
+#   4) 注册 NextPanel sync_flow 定时任务（用主容器内置 /usr/bin/php74 执行，自带 mysql 驱动）
 #   5) 拉起 kangle，并在进程退出时让容器失败重启
 set -e
 set -o pipefail
@@ -23,7 +23,7 @@ if [ -z "$PHP_BIN" ]; then
 fi
 
 # 运行时目录（tar 包已排除，需重建）
-# 注意：easypanel 框架在 framework/runtime.php 中运行时强制
+# 注意：NextPanel 框架在 framework/runtime.php 中运行时强制
 #   session_save_path(SYS_ROOT . '/../../tmp/')
 # 即 /vhs/kangle/nodewww/tmp，该目录必须存在否则会话无法落盘、
 # 后台登录后会被踢回登录页。一并预建 /vhs/kangle/sessions 作为通用兜底。
@@ -70,10 +70,10 @@ for _bin in mysqldump mysql mysqlbinlog wget; do
     fi
 done
 
-# 确保 vhs.db 使用 easypanel 完整表结构。
+# 确保 vhs.db 使用 NextPanel 完整表结构。
 # kangle 内置的 vhs_sqlite 在发现空库时会创建极简的 vhost/vhost_info 表，
-# 缺少 certificate/sync_seq 等 easypanel 必需字段，导致后台 SSL、同步等功能异常。
-# 因此在启动 kangle 前，若检测到 vhost 表缺少 certificate 字段，则备份后重新初始化。
+# 缺少 certificate/sync_seq 等 NextPanel 必需字段，导致后台 SSL、同步等功能异常。
+# 因此在启动引擎核心前，若检测到 vhost 表缺少 certificate 字段，则备份后重新初始化。
 VHS_DB="/vhs/kangle/etc/vhs.db"
 VHS_SQL="/vhs/kangle/nodewww/webftp/admin/control/kangle.sql"
 if [ -f /usr/bin/sqlite3 ] && [ -f "$VHS_SQL" ]; then
@@ -322,7 +322,7 @@ if [ -n "$KANGLE_ADMIN_PASSWORD" ]; then
     fi
 fi
 
-# 同步更新 easypanel 节点配置文件中的 MySQL root 密码
+# 同步更新 NextPanel 节点配置文件中的 MySQL root 密码
 if [ -n "$MYSQL_ROOT_PASSWORD" ] && [ -f /vhs/kangle/etc/node.cfg.php ]; then
     if inject_secret db /vhs/kangle/etc/node.cfg.php "$MYSQL_ROOT_PASSWORD"; then
         log "db password injected"
@@ -352,7 +352,7 @@ for _perm_f in /vhs/kangle/etc/config.xml /vhs/kangle/etc/node.cfg.php \
     [ "$_perm_m" = "600" ] || warn "无法收紧 $_perm_f 权限（当前 $_perm_m），站点进程可能读取其中的口令/私钥"
 done
 
-# 注册 easypanel sync_flow 定时任务（内嵌 php，自带 mysql 驱动，可连 mysql 容器）
+# 注册 NextPanel sync_flow 定时任务（内嵌 php，自带 mysql 驱动，可连 mysql 容器）
 if [ -n "$PHP_BIN" ] && [ -f /vhs/kangle/nodewww/webftp/framework/shell.php ]; then
     if cat > /etc/cron.d/ep_sync_flow <<EOF
 */5 * * * * root $PHP_BIN /vhs/kangle/nodewww/webftp/framework/shell.php sync_flow
@@ -403,12 +403,12 @@ else
     echo "[entrypoint] WARN: skip cronresync (php bin or cronresync.php not found)"
 fi
 
-# ── 健壮的 MySQL 就绪等待（修复问题[1]：避免 kangle/easypanel 初始化时 MySQL 尚未真正可用，
-#    出现 "dependency mysql failed to start" / easypanel 连库竞态）──
+# ── 健壮的 MySQL 就绪等待（修复问题[1]：避免 引擎核心 / NextPanel 初始化时 MySQL 尚未真正可用，
+#    出现 "dependency mysql failed to start" / NextPanel 连库竞态）──
 # 说明：docker-compose 的 depends_on: condition: service_healthy 仅保证 mysqladmin ping 通过，
-#    但 mysql 在“healthy”后仍需极短时间为 root 应用权限/刷新授权表，此时 easypanel 立即连库可能瞬时失败。
+#    但 mysql 在“healthy”后仍需极短时间为 root 应用权限/刷新授权表，此时 NextPanel 立即连库可能瞬时失败。
 #    这里用 kangle 内置 php74（带 mysqli）真正连一次库并跑 SELECT 1，连不上就重试最多 N 次（默认 120s），
-#    全部失败也只是告警后继续启动（不阻断容器），由 easypanel 后续自愈重试。
+#    全部失败也只是告警后继续启动（不阻断容器），由 NextPanel 后续自愈重试。
 wait_for_mysql()
 {
 	local max_attempts=60          # 60 * 2s ≈ 120s
@@ -447,7 +447,7 @@ wait_for_mysql()
 		fi
 		sleep 2
 	done
-	echo "[entrypoint] WARN: 等待 MySQL 超时，仍尝试启动 kangle（easypanel 会自行重试连库）"
+	echo "[entrypoint] WARN: 等待 MySQL 超时，仍尝试启动引擎核心（NextPanel 会自行重试连库）"
 	return 0
 }
 wait_for_mysql
@@ -466,7 +466,7 @@ kill_comm()
 }
 
 # ── 启动 pure-ftpd（修复 webftp 文件管理白屏问题）──
-# webftp 底层通过容器内部 localhost:21 访问 pure-ftpd；easypanel 的 FTP 认证
+# webftp 底层通过容器内部 localhost:21 访问 pure-ftpd；NextPanel 的 FTP 认证
 # 由 pure-authd 调用 /vhs/kangle/bin/pureftp_auth（从 sqlite vhs.db 按 vhost name
 # 校验 md5 密码、返回 doc_root 作为家目录）完成。FTP 服务缺失则 webftp 白屏。
 # 镜像内已通过 Dockerfile 预置 /vhs/pure-ftpd/sbin/{pure-ftpd,pure-authd}。
@@ -611,7 +611,7 @@ validate_kangle_config()
 }
 
 if ! validate_kangle_config; then
-    warn "config.xml 校验失败，拒绝启动 kangle（请检查 /vhs/kangle/etc/config.xml 或从备份恢复）"
+    warn "config.xml 校验失败，拒绝启动引擎核心（请检查 /vhs/kangle/etc/config.xml 或从备份恢复）"
     exit 1
 fi
 

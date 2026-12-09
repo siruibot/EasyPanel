@@ -379,13 +379,13 @@ if [[ "$DO_HEALTH" -eq 1 ]]; then
   # set -e 下必须用 `|| rc=$?` 捕获：直接 `wait_healthy; rc=$?` 在非 0 时会
   # 立即退出脚本，跳过下面的「无 healthcheck 回退端口探测」与不健康时的 rollback。
   HC_RC=0
-  wait_healthy kangle 60 || HC_RC=$?
+  wait_healthy nextpanel 60 || HC_RC=$?
   if [[ "$HC_RC" -eq 0 ]]; then
-    ok "kangle 健康检查通过"
+    ok "引擎核心健康检查通过"
   elif [[ "$HC_RC" -eq 2 ]]; then
-    log "未检测到 kangle healthcheck，回退端口探测"
+    log "未检测到引擎核心 healthcheck，回退端口探测"
   else
-    warn "kangle 未在预期时间内变为 healthy"
+    warn "引擎核心未在预期时间内变为 healthy"
     HEALTH_OK=0
   fi
   for p in 3311 3312 80; do
@@ -488,6 +488,6 @@ echo "  编排文件: $MAIN_COMPOSE"
 echo "  数据: ./data 全程未改动（bind 挂载），.env 密码保持不变"
 echo
 echo "  面板访问："
-echo "    kangle 管理:   http://<服务器IP>:3311/"
+echo "    引擎核心管理:   http://<服务器IP>:3311/"
 echo "    easypanel 后台: http://<服务器IP>:3312/admin/"
 echo "=================================================================="

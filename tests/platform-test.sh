@@ -91,7 +91,7 @@ has upgrade.sh 'git_fetch_timeout origin' && ok "upgrade 限制 fetch 时长" ||
 has install.sh '--backup-keep' && ok "install.sh 支持 --backup-keep" || bad "install.sh 缺备份保留参数"
 has upgrade.sh 'prune_backups "backups"' && ok "upgrade.sh 接入备份保留" || bad "upgrade.sh 未清理旧备份"
 # set -e 下用 `|| rc=$?` 捕获健康检查失败，否则会跳过回退探测与 rollback
-grep -Fq 'wait_healthy kangle 60 || HC_RC=$?' "$ROOT/upgrade.sh" && ok "upgrade 健康检查失败不中断回滚" || bad "upgrade 健康检查失败会因 set -e 提前退出"
+grep -Fq 'wait_healthy nextpanel 60 || HC_RC=$?' "$ROOT/upgrade.sh" && ok "upgrade 健康检查失败不中断回滚" || bad "upgrade 健康检查失败会因 set -e 提前退出"
 has kangle/entrypoint.sh 'if openssl req -x509' && ok "默认证书失败不阻断启动" || bad "默认证书生成未做失败兜底"
 has kangle/entrypoint.sh 'pure-ftpd start failed' && ok "FTP 启动失败不阻断 kangle" || bad "FTP 启动失败会中断容器"
 has kangle/entrypoint.sh 'sync_flow cron write failed' && ok "sync_flow cron 写失败仅告警" || bad "sync_flow cron 写失败会中断启动"
@@ -193,8 +193,8 @@ grep -Fq 'up -d "${FPM_KEYS[@]}"' "$ROOT/add_php.sh" \
 has add_php.sh '启动后 9000 端口不可达' \
   && ok "add_php 回读 fpm 9000 就绪后再报「已接入」" \
   || bad "up -d 成功即报已接入，容器崩溃重启时用户切版本只会得到 502"
-has add_php.sh '重启 kangle 容器失败，PHP' \
-  && ok "add_php 重启 kangle 失败时不再报「已接入」" \
+has add_php.sh '重启引擎核心容器失败，PHP' \
+  && ok "add_php 重启引擎核心失败时不再报「已接入」" \
   || bad "kangle 重启失败仍打印已接入，新 ext 配置实际未加载"
 has mirror.sh '无需推导 centos 路径' \
   && ok "mirror --check 区分 deb 系源推导" || bad "deb 系会显示 centos 推导假故障"
@@ -362,7 +362,7 @@ if command -v python3 >/dev/null 2>&1; then
 import json, sys
 d = json.load(open(sys.argv[1]))
 assert set(["components", "mode", "critical", "host"]).issubset(d)
-for k in ["kangle", "panel", "cdn", "dns", "auto_update", "mysql"]:
+for k in ["nextpanel", "panel", "cdn", "dns", "auto_update", "mysql"]:
     assert k in d["components"], k
 dns = d["components"]["dns"]
 assert dns.get("resolv"), "dns.resolv missing"
@@ -544,15 +544,15 @@ grep -Fq '无法写入 Docker 重启标记' "$ROOT/lib/common.sh" \
   && ok "重启标记写失败会告警" \
   || bad "标记写入失败静默，daemon.json 改动永不生效"
 grep -Fq 'acme.sh 续期任务注册失败' "$ROOT/lib/acme.sh" \
-  && grep -Fq 'acme_register_cron kangle || true' "$ROOT/install.sh" \
+  && grep -Fq 'acme_register_cron nextpanel || true' "$ROOT/install.sh" \
   && ok "acme 续期任务回读 crontab，失败告警" \
   || bad "crontab 写入失败仍报「续期任务已就绪」"
 grep -Fq '常驻 MySQL 容器未能恢复运行' "$ROOT/lib/mysql.sh" \
   && ok "MySQL 恢复常驻容器按真实状态上报" \
   || bad "恢复失败仍宣称已恢复常驻容器"
-grep -Fq '文本降级不能只检查 kangle' "$ROOT/np.sh" \
+grep -Fq '文本降级不能只检查引擎核心' "$ROOT/np.sh" \
   && ok "缺 Python 时文本降级退出码含 MySQL 故障" \
-  || bad "文本降级只看 kangle，MySQL 宕机仍返回 0"
+  || bad "文本降级只看引擎核心，MySQL 宕机仍返回 0"
 grep -Fq 'openssl rand -hex 16' "$ROOT/lib/panel.sh" \
   && ok "genpass 在 /dev/urandom 不可用时不会死循环" \
   || bad "urandom 不可读时生成口令可能无限循环"

@@ -563,7 +563,7 @@ else
     KANGLE_PASS="${KANGLE_PASS:-$(genpass)}"
   fi
   if [[ -z "$EASYPANEL_PASS" ]]; then
-    read -r -p "NextPanel 管理员密码 [留空等同 kangle]: " EASYPANEL_PASS || true
+    read -r -p "NextPanel 管理员密码 [留空等同引擎核心]: " EASYPANEL_PASS || true
     EASYPANEL_PASS="${EASYPANEL_PASS:-$KANGLE_PASS}"
   fi
   if [[ "$EASYPANEL_PASS" != "$KANGLE_PASS" ]]; then
@@ -579,7 +579,7 @@ else
   if [[ -z "$PHP_VERSIONS" ]]; then
     echo
     log "PHP 版本选择"
-    echo "  - PHP 7.4 将默认安装在主容器（kangle）中。"
+    echo "  - PHP 7.4 将默认安装在主容器（nextpanel）中。"
     echo "  - 其他版本（如 8.2 / 8.5）会以独立 FPM 容器运行，与 add_php.sh 效果相同。"
     echo "  - 版本号可参考 https://www.php.net/supported-versions 或 https://www.php.net/releases"
     read -r -p "请输入需要额外安装的 PHP 版本（多个用逗号分隔，如 8.2,8.5；留空则不安装）: " PHP_VERSIONS || true
@@ -852,11 +852,11 @@ if [[ "$INSTALL_MODE" != "cdn" ]]; then
     [[ "$rc" -eq 2 ]] || warn "MySQL 容器未在预期时间内健康（将继续）"
   fi
 fi
-if wait_healthy kangle 120; then
+if wait_healthy nextpanel 120; then
   ok "nextpanel 容器健康"
 else
   rc=$?
-  [[ "$rc" -eq 2 ]] || warn "kangle 容器未在预期时间内健康（将继续）"
+  [[ "$rc" -eq 2 ]] || warn "nextpanel 容器未在预期时间内健康（将继续）"
 fi
 for p in 3311 3312 80; do
   if wait_port "$p"; then ok "端口 $p 已就绪"; else warn "端口 $p 未在预期时间内响应（将继续）"; fi
@@ -877,7 +877,7 @@ fi
 log "初始化 / 登录 NextPanel 以完成首次安装..."
 LOCK_EXISTS=$(docker exec nextpanel test -f /vhs/kangle/nodewww/webftp/framework/install.lock 2>/dev/null && echo 存在 || echo 不存在)
 
-if panel_login_check "$KANGLE_PASS" 3312 kangle; then
+if panel_login_check "$KANGLE_PASS" 3312 nextpanel; then
   ok "NextPanel 登录成功（最终 HTTP=$PANEL_LOGIN_HTTP，已取得后台会话与 CSRF token，install.lock=$LOCK_EXISTS）"
 else
   warn "NextPanel 登录未成功：最终 HTTP=$PANEL_LOGIN_HTTP，install.lock=$LOCK_EXISTS。可登录后台继续完成初始化向导。"
@@ -889,7 +889,7 @@ fi
 # 口令持久化失败不能静默：安装摘要会打印本次密码，若磁盘 config.xml 仍是旧口令，
 # 重启后密码回退，用户会以为打印的密码就是当前口令。返回非 0 时明确告警。
 PANEL_CRED_OK=1
-if panel_persist_credentials "$KANGLE_PASS" "$MYSQL_PASS" kangle; then
+if panel_persist_credentials "$KANGLE_PASS" "$MYSQL_PASS" nextpanel; then
   :
 else
   PANEL_CRED_OK=0
@@ -900,13 +900,13 @@ fi
 # 固定版本 + sha256 校验，绝不 `curl | sh`。实现与版本常量见 lib/acme.sh。
 log "安装 / 校验 acme.sh（用于 SSL 证书申请 / 续期）..."
 ACME_OK=0
-if acme_install kangle; then
+if acme_install nextpanel; then
   ACME_OK=1
 fi
 # 续期任务注册失败不能静默：acme_install 成功但 crontab 写不进去时，
 # 证书会在 90 天后静默过期；这里明确告警，不阻断安装收尾。
-acme_register_cron kangle || true
-acme_report_version kangle
+acme_register_cron nextpanel || true
+acme_report_version nextpanel
 
 # ───────────────────────── 安装额外 PHP 版本 ─────────────────────────
 # 注意：CentOS 7 / RHEL 7 自带 bash 4.2，在 `set -u` 下对**空数组**做 "${arr[@]}"
@@ -1012,7 +1012,7 @@ if [[ "$INSTALL_MODE" != "cdn" ]] && [[ -f "$PROJECT_DIR/data/kangle/nodewww/dba
 fi
 echo
 echo "  访问地址："
-echo "    kangle 管理:  http://<服务器IP>:3311/   (admin / 上述密码)"
+echo "    引擎核心管理:  http://<服务器IP>:3311/   (admin / 上述密码)"
 echo "    NextPanel 后台: http://<服务器IP>:3312/admin/  (admin / 上述密码，用户中心为 :3312/vhost/)"
 if [[ "$PHPMYADMIN_OK" -eq 1 ]]; then
   echo "    phpMyAdmin:    http://<服务器IP>:3313/   (BasicAuth: 同 MySQL root)"

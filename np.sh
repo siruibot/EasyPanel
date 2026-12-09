@@ -17,7 +17,7 @@
 #   ./np.sh site-sync [参数]    转调 site-sync.sh（发布官网 / 差异检查 / 查看结果）
 #   ./np.sh version             项目 / 面板 / 模式版本
 #
-# 退出码：status 在 kangle 未运行或面板端口不可达时返回 1，其余 0。
+# 退出码：status 在引擎核心未运行或面板端口不可达时返回 1，其余 0。
 #
 # shellcheck shell=bash
 set -uo pipefail
@@ -135,8 +135,8 @@ status_cmd() {
     printf 'mode\t%s\n' "$MODE"
     printf 'compose\t%s\n' "$COMPOSE_FILE"
     printf 'hostname\t%s\n' "$(hostname 2>/dev/null || echo unknown)"
-    printf 'kangle_state\t%s\n' "$ks"
-    printf 'kangle_health\t%s\n' "$kh"
+    printf 'nextpanel_state\t%s\n' "$ks"
+    printf 'nextpanel_health\t%s\n' "$kh"
     printf 'mysql_state\t%s\n' "$ms"
     printf 'mysql_health\t%s\n' "$mh"
     printf 'http_80\t%s\n' "$p80"
@@ -194,7 +194,7 @@ status_cmd() {
     local f_rc=0
     [[ "$ks" == "running" ]] || f_rc=1
     # 与 --json 的 critical 口径对齐：全量模式下 MySQL 停止 / running 但 unhealthy
-    # 同样是故障，文本降级不能只检查 kangle 就返回 0。
+    # 同样是故障，文本降级不能只检查引擎核心就返回 0。
     if [[ "$ks" == "running" && "$MODE" == "full" ]]; then
       if [[ "$ms" != "running" && "$ms" != "absent" ]]; then
         f_rc=1
@@ -203,7 +203,7 @@ status_cmd() {
       fi
     fi
     echo "模式: $MODE  编排: $COMPOSE_FILE"
-    echo "kangle: $ks/$kh  panel: $p3312  3311: $p3311"
+    echo "引擎核心: $ks/$kh  panel: $p3312  3311: $p3311"
     echo "详情: ./np.sh status --json（需要 python3）"
     rm -rf "$tmp"
     return "$f_rc"
@@ -261,13 +261,13 @@ disk_total = num(meta.get("disk_total_kb")) * 1024
 
 critical = []
 # Docker 守护进程未运行时容器/端口状态全部不可判定，直接点明根因，
-# 避免同时堆出「kangle 未运行 / 端口不可达」误导排查方向。
-docker_down = meta.get("kangle_state") == "docker-down"
+# 避免同时堆出「引擎核心未运行 / 端口不可达」误导排查方向。
+docker_down = meta.get("nextpanel_state") == "docker-down"
 if docker_down:
     critical.append("Docker 守护进程未运行（无法判定容器与端口状态）")
 else:
-    if meta.get("kangle_state") != "running":
-        critical.append("kangle 未运行")
+    if meta.get("nextpanel_state") != "running":
+        critical.append("引擎核心未运行")
     if meta.get("http_3312") == "000":
         critical.append("面板端口 3312 不可达")
 # 全量模式下 MySQL 停止 / 反复重启同样属于故障（面板与 phpMyAdmin 都依赖它）。
@@ -292,7 +292,7 @@ out = {
     },
     "critical": critical,
     "components": {
-        "kangle": {"state": meta.get("kangle_state"), "health": meta.get("kangle_health"), "http_3311": meta.get("http_3311")},
+        "nextpanel": {"state": meta.get("nextpanel_state"), "health": meta.get("nextpanel_health"), "http_3311": meta.get("http_3311")},
         "panel": {"http_3312": meta.get("http_3312"), "platform": platform},
         "mysql": {"state": meta.get("mysql_state"), "health": meta.get("mysql_health")},
         "cdn": cdn,
@@ -322,7 +322,7 @@ def human_bytes(n):
 
 print("NextPanel 平台状态  %s" % out["generated_at"])
 print("  模式: %s   编排: %s   主机: %s" % (out["mode"], out["compose"], out["host"]["hostname"]))
-print("  Kangle: %s/%s   3311 -> %s" % (meta.get("kangle_state"), meta.get("kangle_health"), meta.get("http_3311")))
+print("  引擎核心: %s/%s   3311 -> %s" % (meta.get("nextpanel_state"), meta.get("nextpanel_health"), meta.get("http_3311")))
 ver = platform.get("version", "") if isinstance(platform, dict) else ""
 print("  面板  : 3312 -> %s   版本: %s" % (meta.get("http_3312"), ver or "-"))
 print("  MySQL : %s/%s" % (meta.get("mysql_state"), meta.get("mysql_health")))

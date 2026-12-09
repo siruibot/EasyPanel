@@ -197,7 +197,7 @@ dns_render_resolved() {
 # 生成守护脚本：完整比对 nameserver 集合 + rotate 选项，避免只校验首选
 # $1=servers $2=alert|enforce $3=日志路径 $4=search 域（可选，enforce 还原时必须保留）
 dns_render_guard() {
-  local servers="$1" mode="${2:-alert}" log="${3:-/var/log/kangle-dns-guard.log}" search="${4:-}" s d safe_search="" n=0
+  local servers="$1" mode="${2:-alert}" log="${3:-/var/log/nextpanel-dns-guard.log}" search="${4:-}" s d safe_search="" n=0
   # search 会写进生成的脚本，只接受安全字符并限制数量，避免注入。
   for d in $search; do
     [[ "$d" =~ ^[A-Za-z0-9._-]+$ ]] || continue
@@ -208,7 +208,7 @@ dns_render_guard() {
   safe_search="${safe_search# }"
   cat <<EOF
 #!/usr/bin/env bash
-# kangle-dns-guard — 由 dns.sh 生成（$(date '+%Y-%m-%d %H:%M:%S')）
+# nextpanel-dns-guard — 由 dns.sh 生成（$(date '+%Y-%m-%d %H:%M:%S')）
 # 模式: $mode（alert=只告警；enforce=检测并原子还原）
 WANT=($servers)
 MODE="$mode"
@@ -225,14 +225,14 @@ fi
 echo "[\$(date '+%F %T')] DNS 已变更: \${cur:-空}（期望: \$want）" >> "\$LOG" 2>/dev/null
 if [ "\$MODE" = "enforce" ]; then
   command -v chattr >/dev/null 2>&1 && chattr -i /etc/resolv.conf 2>/dev/null
-  tmp="\$(mktemp /etc/resolv.conf.kangle.XXXXXX 2>/dev/null)" || {
+  tmp="\$(mktemp /etc/resolv.conf.nextpanel.XXXXXX 2>/dev/null)" || {
     # /etc 只读或空间不足时无法创建临时文件：必须留痕，否则守护日志只有
     # 「DNS 已变更」却没有任何还原失败的记录，运维无法判断自愈是否生效。
     echo "[\$(date '+%F %T')] 还原失败：/etc 不可写，无法创建临时文件" >> "\$LOG" 2>/dev/null
     exit 0
   }
   {
-    echo '# 由 kangle-dns-guard 还原'
+    echo '# 由 nextpanel-dns-guard 还原'
     for s in "\${WANT[@]}"; do echo "nameserver \$s"; done
     [ -n "\$SEARCH" ] && echo "search \$SEARCH"
     echo 'options timeout:2 attempts:2 rotate'

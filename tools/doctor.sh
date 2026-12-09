@@ -106,10 +106,10 @@ fi
 # ───────────────────────── 容器健康 ─────────────────────────
 sec "容器状态"
 if [[ -n "$DC" ]] && command -v docker >/dev/null 2>&1 && [[ "$DAEMON_OK" -eq 1 ]]; then
-  CONTAINERS="kangle mysql8"
-  [[ "$MODE" == "cdn" ]] && CONTAINERS="kangle"
+  CONTAINERS="nextpanel mysql8"
+  [[ "$MODE" == "cdn" ]] && CONTAINERS="nextpanel"
   # add_php.sh 生成的额外 PHP 容器（phpfpm-phpXX）不体检时，
-  # 会出现「kangle/mysql 全绿，但部分站点 PHP 502」的漏报。
+  # 会出现「引擎核心/MySQL 全绿，但部分站点 PHP 502」的漏报。
   EXTRA_PHP="$(docker ps -a --format '{{.Names}}' 2>/dev/null \
     | grep -E '^phpfpm-php[0-9]+$' || true)"
   [[ -n "$EXTRA_PHP" ]] && CONTAINERS="$CONTAINERS $EXTRA_PHP"
@@ -134,7 +134,7 @@ fi
 # ───────────────────────── 面板运行时 ─────────────────────────
 sec "面板运行时"
 if [[ "$DAEMON_OK" -eq 1 ]] && docker inspect nextpanel >/dev/null 2>&1 \
-   && [[ "$(docker inspect --format '{{.State.Running}}' kangle 2>/dev/null)" == "true" ]]; then
+   && [[ "$(docker inspect --format '{{.State.Running}}' nextpanel 2>/dev/null)" == "true" ]]; then
   # 镜像内置 PHP 可能是 /usr/bin/php74 或 /usr/bin/php（历史镜像 / 自定义构建），
   # 与 entrypoint、healthcheck 的探测口径保持一致，避免误报。
   if docker exec nextpanel sh -c 'test -x /usr/bin/php74 || test -x /usr/bin/php' >/dev/null 2>&1; then
@@ -169,7 +169,7 @@ if [[ "$DAEMON_OK" -eq 1 ]] && docker inspect nextpanel >/dev/null 2>&1 \
     bad "会话或日志目录不可写"
   fi
 else
-  warn "跳过：kangle 容器未运行"
+  warn "跳过：nextpanel 容器未运行"
 fi
 
 # ───────────────────────── 端口探活 ─────────────────────────

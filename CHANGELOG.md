@@ -16,10 +16,19 @@
   通用基础设施名称保持不变。
 - **协议字段**：基础设施容器标签 `com.kangle.role=infra` 改为
   `com.nextpanel.role=infra`；面板、计划任务与容器管理统一按新标签识别。
+  `np.sh status --json` 的 `components.kangle` 改为 `components.nextpanel`，
+  内部键 `kangle_state` / `kangle_health` 改为 `nextpanel_state` / `nextpanel_health`
+  （监控需同步调整字段名）。
+- **DNS 部署文件**：DNS 守护由 `kangle-dns-guard` 更名为 `nextpanel-dns-guard`
+  （可执行文件、日志、systemd 单元、cron），托管配置由 `99-kangle-dns.*`
+  更名为 `99-nextpanel-dns.*`；升级时自动停用并清理旧命名文件，避免重复触发。
 - **安装参数**：`--kangle-pass` 更名为 `--nextpanel-pass`，
   `--easypanel-pass` 更名为 `--panel-pass`，旧参数保留为兼容别名。
-- 保留引擎内部路径与进程名（`/vhs/kangle`、`data/kangle`、`kangle` 二进制）不变，
-  避免破坏站点数据与引擎运行时；文档中统一以「下一代智能引擎核心」表述。
+- 修复重命名遗漏：`install.sh` 的首次登录校验与 `tools/doctor.sh` 的容器检查
+  改用 `nextpanel` 容器，避免指向已不存在的 `kangle` 容器。
+- 保留引擎内部路径与进程名（`/vhs/kangle`、`data/kangle`、`kangle` 二进制）
+  与 MySQL 库/用户 `easypanel` 不变，避免破坏站点数据与引擎运行时；
+  文档中统一以「下一代智能引擎核心」表述。
 - 版本升至 3.3.0，README、架构文档、官网文案与 CHANGELOG 全量同步。
 
 ### Tests

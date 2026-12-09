@@ -1,5 +1,5 @@
 # kangle/Dockerfile
-# 主容器：kangle + easypanel（easypanel 后台 webftp/dbadmin 走系统 PHP 7.4 CGI，
+# 主容器：引擎核心 + NextPanel（NextPanel 后台 webftp/dbadmin 走系统 PHP 7.4 CGI，
 #     站点 PHP 可经内嵌 tpl_php 或 compose 内的独立 php7.4 容器处理）。
 #
 # 基础镜像：CentOS 7。
@@ -8,13 +8,13 @@
 #   - CentOS 7 已 EOL，官方源下线，改走 vault.centos.org 归档源。
 #
 # 设计：镜像只提供“运行时环境”（CentOS7 + kangle 依赖库 + cron + memcached +
-#      PHP 7.4 运行时），kangle/easypanel 程序文件由 compose 以 bind 方式挂到
+#      PHP 7.4 运行时），引擎核心 / NextPanel 程序文件由 compose 以 bind 方式挂到
 #      /vhs/kangle（来自本仓库 data/kangle/）。
 #
 # 依赖库说明（ldd 校验结论，均不依赖任何外部镜像，全部以“文件 vendoring”方式打入）：
 #   - libmcrypt 2.5.8（标准 LGPL 库）：kangle 内嵌 tpl_php56 的 NEEDED 库，基础仓库
 #     不含，已 vendoring 到本仓库 kangle/vendor/（libmcrypt.so.4 -> libmcrypt.so.4.4.8）。
-#   - PHP 7.4 运行时（Remi PHP 7.4.33）：easypanel 后台 webftp/dbadmin 通过
+#   - PHP 7.4 运行时（Remi PHP 7.4.33）：NextPanel 后台 webftp/dbadmin 通过
 #     /usr/bin/php74-cgi 执行，其全部依赖库（libgd / ImageMagick / libmemcached /
 #     oniguruma / libpq / libsodium / libxslt / libzip / freetype / libjpeg / libpng /
 #     X11 等）已自发行版抽取并 vendoring 到 kangle/vendor/php74.tar.gz，在构建期解包
@@ -190,8 +190,8 @@ RUN chmod 0755 /entrypoint.sh /healthcheck.sh
 # 避免容器内 cap_set_proc 失败导致 extauth 启动崩溃）。
 # 二进制从上游 kangle 镜像层提取并 vendoring 到本仓库 kangle/vendor/pure-ftpd/sbin/，
 # 与“webftp 文件管理”底层 FTP 服务强相关：webftp 通过容器内部 localhost:21 访问
-# pure-ftpd（extauth 后端对接 easypanel vhost 认证），FTP 服务缺失会导致 webftp 白屏。
-# entrypoint.sh 在启动 kangle 前负责拉起 pure-authd + pure-ftpd。
+# pure-ftpd（extauth 后端对接 NextPanel vhost 认证），FTP 服务缺失会导致 webftp 白屏。
+# entrypoint.sh 在启动引擎核心前负责拉起 pure-authd + pure-ftpd。
 COPY vendor/pure-ftpd/sbin/pure-ftpd /vhs/pure-ftpd/sbin/pure-ftpd
 COPY vendor/pure-ftpd/sbin/pure-authd /vhs/pure-ftpd/sbin/pure-authd
 RUN chmod 755 /vhs/pure-ftpd/sbin/pure-ftpd /vhs/pure-ftpd/sbin/pure-authd

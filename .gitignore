@@ -8,7 +8,7 @@
 !.env.example
 *.local.env
 
-# kangle/easypanel 节点配置本体（含真实凭据）。
+# 引擎核心 / NextPanel 节点配置本体（含真实凭据）。
 # 只提交模板 node.cfg.php.example；运行期文件由 install.sh 从模板生成并 chmod 600。
 # SEC-13 要求 `git ls-files | grep node.cfg.php` 无命中。
 data/kangle/etc/node.cfg.php
@@ -20,7 +20,7 @@ data/kangle/etc/dns_cred.key
 # 本地备份产物（make backup / upgrade.sh）
 # =========================================================================
 backups/
-# 非 root 运行 site-sync / ep.sh 时的状态目录兜底（/var/lib 不可写时落到项目内）
+# 非 root 运行 site-sync / np.sh 时的状态目录兜底（/var/lib 不可写时落到项目内）
 .state/
 
 # =========================================================================
