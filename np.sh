@@ -213,13 +213,21 @@ status_cmd() {
   fi
 
   "$py" - "$tmp" "$json" <<'PY'
-from __future__ import print_function
-import json, os, sys
+# -*- coding: utf-8 -*-
+from __future__ import print_function, unicode_literals
+import io, json, os, sys
+
+# Python 2（CentOS 7 等）的 stdout 默认编码可能是 ASCII，打印中文 JSON 会直接
+# 抛 UnicodeEncodeError。这里统一成 UTF-8 文本流，文件读取也显式按 UTF-8。
+if sys.version_info[0] < 3:
+    import codecs
+    sys.stdout = codecs.getwriter("utf-8")(sys.stdout)
+    sys.stderr = codecs.getwriter("utf-8")(sys.stderr)
 
 tmp, want_json = sys.argv[1], sys.argv[2] == "1"
 
 meta = {}
-with open(os.path.join(tmp, "meta.kv")) as f:
+with io.open(os.path.join(tmp, "meta.kv"), encoding="utf-8") as f:
     for line in f:
         k, _, v = line.rstrip("\n").partition("\t")
         meta[k] = v
@@ -227,7 +235,7 @@ with open(os.path.join(tmp, "meta.kv")) as f:
 def load(name):
     path = os.path.join(tmp, name)
     try:
-        with open(path) as f:
+        with io.open(path, encoding="utf-8") as f:
             data = json.load(f)
         if isinstance(data, dict) and "error" not in data:
             data.setdefault("ok", True)
@@ -235,7 +243,7 @@ def load(name):
     except Exception:
         err = ""
         try:
-            with open(path + ".err") as f:
+            with io.open(path + ".err", encoding="utf-8", errors="replace") as f:
                 err = f.read().strip()
         except Exception:
             pass
@@ -246,7 +254,7 @@ cdn = load("cdn.json")
 dns = load("dns.json")
 auto = ""
 try:
-    with open(os.path.join(tmp, "auto-update.txt")) as f:
+    with io.open(os.path.join(tmp, "auto-update.txt"), encoding="utf-8", errors="replace") as f:
         auto = f.read().strip()
 except Exception:
     pass
