@@ -328,11 +328,11 @@ grep -q 'prefers-reduced-transparency: reduce' "$WEB/style/ep-theme.css" \
 
 # ── 全站统一大标题：路由标题兜底 + 共享外壳落地 ──
 grep -q 'function ep_page_title' "$WEB/framework/runtime.php" \
-  && grep -q "'webwaf' => 'Web 防火墙'" "$WEB/framework/runtime.php" \
+  && grep -q "'page_webwaf'" "$WEB/framework/lng/en.lng.php" \
   && ok "路由标题兜底覆盖全部控制器" || bad "缺少路由标题兜底"
 grep -q 'ep-page-head-wrap' "$WEB/admin/view/default/common/head.html" \
   && grep -q 'ep-page-head-wrap' "$WEB/vhost/view/default/common/head.html" \
-  && grep -q 'ep_page_title($__ep_c)' "$WEB/admin/view/default/common/head.html" \
+  && grep -q '{{$ep_page_title|escape}}' "$WEB/admin/view/default/common/head.html" \
   && ok "管理端与用户端外壳统一输出大标题" || bad "外壳未统一大标题"
 grep -q '^\.ep-page-head-wrap {' "$WEB/style/ep-theme.css" \
   && grep -q 'padding: 24px 28px 28px' "$WEB/style/ep-theme.css" \
@@ -609,6 +609,30 @@ if grep -Fq '<style>' "$WEB/vhost/view/default/certledger/list.html"; then
   bad "证书台账页仍有内联样式块"
 else
   ok "证书台账页已无内联样式块"
+fi
+
+# 品牌与国际化
+[[ -f "$WEB/framework/lng/en.lng.php" && -f "$WEB/framework/lng/zh.lng.php" ]] \
+  && ok "英文 / 中文语言包存在" || bad "缺少语言包文件"
+grep -Fq "return \$locale = 'en';" "$WEB/framework/runtime.php" \
+  && ok "默认语言为英文" || bad "默认语言不是英文"
+grep -Fq "setcookie('ep_lang'" "$WEB/framework/runtime.php" \
+  && ok "语言切换写入 ep_lang cookie" || bad "语言切换未写 cookie"
+grep -Fq 'lang=en' "$WEB/admin/view/default/common/head.html" \
+  && grep -Fq 'lang=zh' "$WEB/admin/view/default/common/head.html" \
+  && ok "后台外壳提供 EN / 中文切换" || bad "后台外壳缺少语言切换"
+grep -Fq '{{$ep_brand' "$WEB/admin/view/default/common/head.html" \
+  && ok "后台品牌使用动态变量" || bad "后台品牌未使用动态变量"
+grep -Fq '{{$ep_brand' "$WEB/vhost/view/default/common/head.html" \
+  && ok "用户中心品牌使用动态变量" || bad "用户中心品牌未使用动态变量"
+grep -Fq "define('NEXPANEL_VERSION', '3.0.0')" "$WEB/framework/runtime.php" \
+  && ok "版本常量为 NEXPANEL_VERSION 3.0.0" || bad "版本常量未更新"
+grep -Fq "{{assign var='title' value=\$lang.login_admin_title}}" "$WEB/admin/view/default/login.html" \
+  && ok "后台登录标题走语言包" || bad "后台登录标题未走语言包"
+if grep -rq 'EasyPanel' "$WEB/admin/view" "$WEB/vhost/view" 2>/dev/null; then
+  bad "模板仍残留 EasyPanel 品牌串"
+else
+  ok "模板无 EasyPanel 品牌残留"
 fi
 
 printf '\n----------------------------------------------\n'

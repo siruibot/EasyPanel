@@ -510,11 +510,11 @@ class HealthprobeApi extends API
 			$desc = $this->describeTarget($t);
 
 			if ($status === 0) {
-				$title = 'EasyPanel 健康探测：节点摘除 ' . $name;
+				$title = ep_brand() . ' 健康探测：节点摘除 ' . $name;
 				$text = '探测目标 ' . $name . '（' . $desc . '）连续失败，判定 down。原因：' . $reason . ($ejected > 0 ? '；已执行摘除联动(ejected=' . $ejected . ')' : '；未执行摘除联动。');
 			}
 			else {
-				$title = 'EasyPanel 健康探测：节点恢复 ' . $name;
+				$title = ep_brand() . ' 健康探测：节点恢复 ' . $name;
 				$text = '探测目标 ' . $name . '（' . $desc . '）恢复，判定 up。' . ($ejected === 2 ? '已尝试重新同步回补。' : '');
 			}
 
@@ -589,7 +589,7 @@ class HealthprobeApi extends API
 			curl_setopt($ch, CURLOPT_TIMEOUT, $timeout);
 			curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
 			curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 0);
-			curl_setopt($ch, CURLOPT_USERAGENT, 'EasyPanel-HealthProbe/1.0');
+			curl_setopt($ch, CURLOPT_USERAGENT, 'NextPanel-HealthProbe/1.0');
 			$body = curl_exec($ch);
 
 			if ($body === false) {
@@ -605,7 +605,7 @@ class HealthprobeApi extends API
 					'timeout' => $timeout,
 					'follow_location' => 1,
 					'max_redirects' => 3,
-					'user_agent' => 'EasyPanel-HealthProbe/1.0',
+					'user_agent' => 'NextPanel-HealthProbe/1.0',
 					'ignore_errors' => true,
 				),
 				'ssl' => array(

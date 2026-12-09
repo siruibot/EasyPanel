@@ -118,7 +118,7 @@ class RemotestorageAPI extends API
 			return array('result' => false, 'code' => 'E_LOCAL', 'msg' => '无法创建本地探针临时文件');
 		}
 
-		$probe_body = 'EasyPanel remote backup probe ' . date('c') . "\n";
+		$probe_body = 'NextPanel remote backup probe ' . date('c') . "\n";
 
 		// 临时目录写满/无权限时原实现仍上传空文件并报告探针成功；
 		// 必须验证完整写入，否则“连通且可写”的结论不成立。

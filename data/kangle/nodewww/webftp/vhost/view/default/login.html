@@ -1,5 +1,5 @@
 {{assign var='layout_type' value='login'}}
-{{assign var='title' value='EasyPanel 用户中心'}}
+{{assign var='title' value=$lang.login_site_title}}
 {{include file='common/head.html'}}
 
 <div class="login-page">
@@ -12,21 +12,21 @@
         </svg>
       </span>
       <div>
-        <strong>EasyPanel</strong>
-        <span>Site Console</span>
+        <strong>{{$ep_brand|escape|default:'NextPanel'}}</strong>
+        <span>{{$lang.login_site_brand_sub|default:'Site Console'}}</span>
       </div>
     </div>
 
     <div class="login-hero-copy">
-      <div class="eyebrow">Your small studio</div>
-      <h1>网站的事，<br>在这里慢慢打理。</h1>
-      <p>文件、数据库、域名与证书都在一处。登录后，先看一眼今天的访问与备份。</p>
+      <div class="eyebrow">{{$lang.login_site_eyebrow|default:'Your small studio'}}</div>
+      <h1>{{$lang.login_site_hero_title|default:'Take care of your website,<br>one step at a time.'}}</h1>
+      <p>{{$lang.login_site_hero_text|default:'Files, databases, domains and certificates in one place.'}}</p>
     </div>
 
     <div class="login-hero-meta">
-      <span>Website</span>
-      <span>FTP</span>
-      <span>Database</span>
+      <span>{{$lang.login_site_meta_1|default:'Website'}}</span>
+      <span>{{$lang.login_site_meta_2|default:'FTP'}}</span>
+      <span>{{$lang.login_site_meta_3|default:'Database'}}</span>
     </div>
 
     <div class="login-hero-art" aria-hidden="true">
@@ -46,32 +46,32 @@
 
   <div class="login-form-wrap">
     <div class="login-card">
-      <span class="eyebrow">Site Console</span>
-      <h1>用户登录</h1>
-      <p>请输入您的账号和密码以继续</p>
+      <span class="eyebrow">{{$lang.login_site_console|default:'Site Console'}}</span>
+      <h1>{{$lang.login_site_heading|default:'User Sign In'}}</h1>
+      <p>{{$lang.login_site_sub|default:'Enter your account and password to continue.'}}</p>
       <form action="index.php?c=session&amp;a=login" method="post" name="form1" class="ep-form">
         {{* 与 admin 端一致：隐藏域服务端直出（vhost 侧守卫本轮未启用，接线保持两端统一，为后续纳入 enforce 做准备） *}}
         {{$csrf_field}}
         <div class="form-group">
-          <label for="username">用户名</label>
-          <div class="controls"><input id="username" type="text" name="username" placeholder="请输入用户名" autocomplete="username" autofocus /></div>
+          <label for="username">{{$lang.login_username|default:'Username'}}</label>
+          <div class="controls"><input id="username" type="text" name="username" placeholder="{{$lang.login_username_ph|escape|default:'Enter username'}}" autocomplete="username" autofocus /></div>
         </div>
         <div class="form-group">
-          <label for="passwd">密码</label>
-          <div class="controls"><input id="passwd" type="password" name="passwd" placeholder="请输入密码" autocomplete="current-password" /></div>
+          <label for="passwd">{{$lang.login_password|default:'Password'}}</label>
+          <div class="controls"><input id="passwd" type="password" name="passwd" placeholder="{{$lang.login_password_ph|escape|default:'Enter password'}}" autocomplete="current-password" /></div>
         </div>
         {{if $img}}
         <div class="form-group">
-          <label for="imgnumber">验证码</label>
+          <label for="imgnumber">{{$lang.login_captcha|default:'Captcha'}}</label>
           <div class="controls">
-            <input id="imgnumber" type="text" name="imgnumber" placeholder="验证码" autocomplete="off" />
-            <img class="ep-captcha-img" src="?c=session&amp;a=initImg&amp;action=init" onclick="this.src='?c=session&amp;a=initImg&amp;action=init&amp;r='+Math.random()" alt="验证码" />
+            <input id="imgnumber" type="text" name="imgnumber" placeholder="{{$lang.login_captcha_ph|escape|default:'Captcha'}}" autocomplete="off" />
+            <img class="ep-captcha-img" src="?c=session&amp;a=initImg&amp;action=init" onclick="this.src='?c=session&amp;a=initImg&amp;action=init&amp;r='+Math.random()" alt="{{$lang.login_captcha|escape|default:'Captcha'}}" />
           </div>
         </div>
         {{/if}}
-        <button type="submit" class="btn btn-login"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="m10 17 5-5-5-5"/><path d="M15 12H3"/></svg> 登 录</button>
+        <button type="submit" class="btn btn-login"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="m10 17 5-5-5-5"/><path d="M15 12H3"/></svg> {{$lang.login_submit|default:'Sign In'}}</button>
       </form>
-      <div class="login-foot">EasyPanel · 网站用户中心</div>
+      <div class="login-foot">{{$lang.login_foot_site|default:'NextPanel · Website user center'}}</div>
     </div>
   </div>
 </div>

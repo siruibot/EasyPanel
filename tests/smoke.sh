@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# tests/smoke.sh — EasyPanel 冒烟测试
+# tests/smoke.sh — NextPanel 冒烟测试
 #
 #   ./tests/smoke.sh --static   静态校验（无 Docker 也可跑；CI 默认）
 #   ./tests/smoke.sh --up       真实起容器：构建 → 健康等待 → HTTP 探活 → SQLite 校验
@@ -119,7 +119,7 @@ integration_check() {
 }
 
 echo "=============================================="
-echo " EasyPanel smoke test ($MODE)"
+echo " NextPanel smoke test ($MODE)"
 echo "=============================================="
 
 case "$MODE" in

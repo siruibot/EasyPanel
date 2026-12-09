@@ -138,7 +138,7 @@ function platform_status()
 	$log_mtime = is_file($log) ? intval(@filemtime($log)) : 0;
 
 	return array(
-		'version' => defined('EASYPANEL_VERSION') ? EASYPANEL_VERSION : '',
+		'version' => defined('NEXPANEL_VERSION') ? NEXPANEL_VERSION : '',
 		'php' => PHP_VERSION,
 		'mode' => (getenv('CDN_ONLY') === '1' || (isset($setting['KANGLE_MODE']) && $setting['KANGLE_MODE'] === 'cdn')) ? 'cdn' : 'full',
 		'local_cdn_name' => isset($setting['local_cdn_name']) ? $setting['local_cdn_name'] : '',
@@ -230,7 +230,7 @@ case 'health':
 	exit(!empty($h['ok']) ? 0 : 1);
 
 case 'version':
-	platform_emit(array('version' => defined('EASYPANEL_VERSION') ? EASYPANEL_VERSION : '', 'php' => PHP_VERSION), $json);
+	platform_emit(array('version' => defined('NEXPANEL_VERSION') ? NEXPANEL_VERSION : '', 'php' => PHP_VERSION), $json);
 	exit(0);
 
 default:

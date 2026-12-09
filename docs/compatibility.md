@@ -1,6 +1,6 @@
 # 系统兼容矩阵
 
-EasyPanel 面向 Linux 宿主机部署。系统适配层位于 `lib/os.sh`，
+NextPanel 面向 Linux 宿主机部署。系统适配层位于 `lib/os.sh`，
 通过 `ID` / `ID_LIKE` 归类 + 包管理器探测兜底；可用
 `tests/os-detect.sh` 在任意机器上离线验证识别结果。
 

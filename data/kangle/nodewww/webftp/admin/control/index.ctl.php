@@ -19,7 +19,7 @@ class IndexControl extends Control
 
 	public function foot()
 	{
-		$this->assign('EASYPANEL_VERSION', EASYPANEL_VERSION);
+		$this->assign('NEXPANEL_VERSION', NEXPANEL_VERSION);
 		return $this->display('common/foot.html');
 	}
 
@@ -130,7 +130,7 @@ class IndexControl extends Control
 		$this->assign('info', $info);
 		$this->assign('kangle_version', $kangle_version);
 		$this->assign('kangle_type', $kangle_type);
-		$this->assign('EASYPANEL_VERSION', EASYPANEL_VERSION);
+		$this->assign('NEXPANEL_VERSION', NEXPANEL_VERSION);
 		$request_host = ep_request_hostname();
 		$kangle_console_url = 'http://' . ($request_host === '' ? 'localhost' : $request_host) . ':3311/';
 		$this->assign('kangle_console_url', $kangle_console_url);

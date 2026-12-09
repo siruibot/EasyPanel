@@ -2,7 +2,32 @@
 
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 与
 [语义化版本](https://semver.org/lang/zh-CN/)。发布由 `vX.Y.Z` 标签触发，
-并校验 `runtime.php` 中的 `EASYPANEL_VERSION` 与标签一致。
+并校验 `runtime.php` 中的 `NEXPANEL_VERSION` 与标签一致。
+
+## [3.0.0] - 2026-12-09
+
+### Changed
+- 全站品牌正式更名：英文短名 **NextPanel**，中文 **下一代智能面板**，
+  英文全称 **Next-Generation Intelligent Panel**；版本常量由
+  `EASYPANEL_VERSION` 更名为 `NEXPANEL_VERSION` 并升级至 `3.0.0`。
+  仓库目录、GitHub 地址、Docker 服务名、部署路径与协议字段保持不变。
+- 新增国际化框架：`framework/lng/en.lng.php` / `zh.lng.php` 双语语言包，
+  `ep_locale()` 按 `?lang=` → `ep_lang` cookie → `Accept-Language` → 英文 的
+  优先级解析，`ep_t()` 统一取词；后台与用户中心外壳、登录/失败页、首页
+  全部接入语言包，默认英文，`?lang=zh` 切换为简体中文并写回 cookie。
+- 页面标题 `ep_page_title()` 改为按语言包取词，新增 `page_*` 全量控制器标题；
+  `getTitle()`、品牌署名、通知/健康探测/证书/备份等系统消息统一使用品牌常量。
+- 数据库版本键由 `EASYPANEL_VERSION` 迁移为 `NEXPANEL_VERSION`，新增
+  `ep_db_version()` 兼容读取旧键并自动迁移，避免老站点被误判为全新安装。
+- 后台 / 用户中心顶栏新增 EN / 中文 语言切换；主题、导航、登录表单等
+  用户可见文案全部双语化。
+
+### Tests
+- `tests/ui-test.sh` 263 项全绿；`tests/kangle-test.sh` 1189 项全绿；
+  `make test` 29 项全绿；`make php-test` 56 项全绿；
+  `tools/sql-audit.sh`、`tools/exec-audit.sh`、`tools/php8-audit.sh --strict`
+  高危项均为 0。新增语言包存在性、默认英文、语言切换、品牌动态变量、
+  版本常量与模板无旧品牌残留等断言。
 
 ## [Unreleased]
 

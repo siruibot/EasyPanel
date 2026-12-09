@@ -177,7 +177,7 @@ class WhmControl extends Control
 
 	public function info()
 	{
-		$info['easypanel_version'] = EASYPANEL_VERSION;
+		$info['easypanel_version'] = NEXPANEL_VERSION;
 		proxy_call('core.whm', $info);
 	}
 

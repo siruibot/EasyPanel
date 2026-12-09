@@ -1,12 +1,12 @@
-# EasyPanel Heavy
+# NextPanel Heavy · 下一代智能面板
 
-基于 EasyPanel Heavy 的网站管理面板 Docker 化部署方案。项目将 Kangle Web 服务器、EasyPanel 管理后台、MySQL 数据库以及多个 PHP-FPM 版本封装为 Docker Compose 编排，并提供统一的宿主控制面、CDN 主从同步、DNS 双栈管理与轻量化的 Atelier 后台界面。
+基于 NextPanel（下一代智能面板）的网站管理面板 Docker 化部署方案。项目将 Kangle Web 服务器、NextPanel 管理后台、MySQL 数据库以及多个 PHP-FPM 版本封装为 Docker Compose 编排，并提供统一的宿主控制面、CDN 主从同步、DNS 双栈管理与轻量化的 Atelier 后台界面。
 
-当前面板版本以 `data/kangle/nodewww/webftp/framework/runtime.php` 中的 `EASYPANEL_VERSION` 为准（当前 `2.6.30`）。
+当前面板版本以 `data/kangle/nodewww/webftp/framework/runtime.php` 中的 `NEXPANEL_VERSION` 为准（当前 `3.0.0`）。界面内置英文 / 简体中文语言包，默认英文，可通过 `?lang=zh` 切换。
 
 ## 主要特性
 
-- 容器化部署：Kangle、EasyPanel、MySQL、phpMyAdmin 全部通过 Docker Compose 管理。
+- 容器化部署：Kangle、NextPanel、MySQL、phpMyAdmin 全部通过 Docker Compose 管理。
 - 多 PHP 版本：默认内置 PHP 7.4，可通过 `add_php.sh` 快速接入 PHP 8.x 独立容器。
 - 自动安装 Docker：在支持的 Linux 发行版上，安装脚本会自动检测并安装 Docker Engine 与 Compose 插件。
 - SSL 支持：集成 acme.sh，可在容器内申请与自动续期 Let's Encrypt 证书。
@@ -148,7 +148,7 @@ cd /opt/kangle-build
 | 服务 | 地址 | 默认账号 |
 |---|---|---|
 | kangle 管理后台 | `http://<服务器IP>:3311/` | admin / 安装时设置的密码 |
-| EasyPanel 管理后台 | `http://<服务器IP>:3312/admin/` | admin / 同上 |
+| NextPanel 管理后台 | `http://<服务器IP>:3312/admin/` | admin / 同上 |
 | phpMyAdmin | `http://<服务器IP>:3313/` | MySQL root / 安装时设置的密码 |
 
 4. 看一眼整体状态，再按需收敛调度或体检：
@@ -484,7 +484,7 @@ make site-sync                 # Makefile 封装
 │   ├── compatibility.md    # 国际 / 国产发行版兼容矩阵
 │   └── migration-plan.md   # CentOS 7 / PHP 8 / 编排去重演进方案
 ├── data/                   # 持久化数据（bind 挂载）
-│   ├── kangle/             # Kangle / EasyPanel 配置与站点数据
+│   ├── kangle/             # Kangle / NextPanel 配置与站点数据
 │   │   └── nodewww/webftp/ # 面板代码：admin / vhost / crontab / style / framework
 │   ├── mysql/              # MySQL 数据文件
 │   ├── acme/               # acme.sh 数据
@@ -535,7 +535,7 @@ make site-sync-check      # 只检查官网与目标目录差异
 - 本地无 Docker 时可先跑 `make test`；真实容器链路用 `make smoke-up` 或手动触发
   `integration` 工作流。
 - `integration` 工作流每周一自动起真实容器做端到端冒烟，也可手动触发。
-- 发布：打 `vX.Y.Z` 标签，工作流会校验 `EASYPANEL_VERSION` 与标签一致后创建 Release。
+- 发布：打 `vX.Y.Z` 标签，工作流会校验 `NEXPANEL_VERSION` 与标签一致后创建 Release。
 
 ## 可选：Docker Socket 代理
 
@@ -562,7 +562,7 @@ docker compose -f docker-compose.yml -f docker-compose.socket-proxy.yml up -d
 - 创建 `docker-compose.override.yml` 并注册服务。
 - 重启 Docker Compose 使配置生效。
 
-之后可在 EasyPanel 后台“服务器设置”中为站点选择 PHP 8.2。
+之后可在 NextPanel 后台“服务器设置”中为站点选择 PHP 8.2。
 
 ## 升级
 
@@ -652,7 +652,7 @@ rm -rf data/kangle/nodewww/webftp/framework/templates_c/*
 
 ### SSL 证书
 
-推荐直接使用 EasyPanel 后台的「SSL 证书」页面：填写域名并选择校验方式（HTTP-01 文件校验或 DNS API），面板会调用容器内 acme.sh 完成签发，并自动部署到虚拟主机、登记到证书台账，无需手动搬运证书文件。
+推荐直接使用 NextPanel 后台的「SSL 证书」页面：填写域名并选择校验方式（HTTP-01 文件校验或 DNS API），面板会调用容器内 acme.sh 完成签发，并自动部署到虚拟主机、登记到证书台账，无需手动搬运证书文件。
 
 如需命令行手动申请，必须在容器内使用站点真实的 webroot（Kangle 不是 nginx，不存在 `--nginx` 插件模式）：
 
@@ -672,7 +672,7 @@ docker exec -it kangle bash
 
 ## 许可证
 
-本项目基于 Kangle 与 EasyPanel 进行二次开发，相关二进制与原始代码的许可证归各自版权方所有。新增脚本与配置遵循 MIT 许可证开源。
+本项目基于 Kangle 与 NextPanel 进行二次开发，相关二进制与原始代码的许可证归各自版权方所有。新增脚本与配置遵循 MIT 许可证开源。
 
 ## 致谢
 
@@ -680,4 +680,4 @@ docker exec -it kangle bash
 
 ## 声明
 
-本项目并非 Kangle / EasyPanel 官方产品，仅供学习、讨论与互相交流使用；如涉及侵权，请联系后下架。
+本项目并非 Kangle 官方产品，仅供学习、讨论与互相交流使用；如涉及侵权，请联系后下架。

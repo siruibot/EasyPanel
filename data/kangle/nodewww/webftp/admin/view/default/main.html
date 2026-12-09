@@ -1,5 +1,13 @@
 {{include file='common/head.html'}}
 <script>
+	var mainMemUsed = '{{$lang.main_mem_used|default:"Used"|escape:"javascript"}}';
+	var mainMemCached = '{{$lang.main_mem_cached|default:"Cached"|escape:"javascript"}}';
+	var mainMemTotal = '{{$lang.main_mem_total|default:"Total"|escape:"javascript"}}';
+	var mainStatusOk = '{{$lang.main_status_ok|default:"OK"|escape:"javascript"}}';
+	var mainStatusError = '{{$lang.main_status_error|default:"Error"|escape:"javascript"}}';
+	var mainStatusUnknown = '{{$lang.main_status_unknown|default:"Unknown"|escape:"javascript"}}';
+	var mainStatusChecking = '{{$lang.main_status_checking|default:"Checking"|escape:"javascript"}}';
+	var mainQueryFailed = '{{$lang.main_query_failed|default:"Query failed"|escape:"javascript"}}';
 	function getSysInfo() {
 		$.getJSON('?c=index&a=getSysInfo', outInfo);
 	}
@@ -9,7 +17,7 @@
 		var memCached = parseInt(info['memCached']) || 0;
 
 		if (memTotal > 0) {
-			$('#mem').text('已用 ' + memReal + 'M / 缓存 ' + memCached + 'M / 共 ' + memTotal + 'M');
+			$('#mem').text(mainMemUsed + ' ' + memReal + 'M / ' + mainMemCached + ' ' + memCached + 'M / ' + mainMemTotal + ' ' + memTotal + 'M');
 		}
 		$('#avg').text(info['loadAvg'] || '-');
 		$('#time').text(info['uptime'] || '-');
@@ -43,11 +51,11 @@
 					return;
 				}
 				$('#dns-status').html(msg['code'] == 200
-					? '<span class="badge badge-success">正常</span>'
-					: '<span class="badge badge-danger">异常</span>');
+					? '<span class="badge badge-success">' + mainStatusOk + '</span>'
+					: '<span class="badge badge-danger">' + mainStatusError + '</span>');
 			},
 			error: function() {
-				$('#dns-status').html('<span class="badge badge-warning">未知</span>');
+				$('#dns-status').html('<span class="badge badge-warning">' + mainStatusUnknown + '</span>');
 			}
 		});
 	});
@@ -55,46 +63,46 @@
 <div class="ep-content">
   <header class="ep-page-header">
     <div class="ep-page-header-text">
-      <span class="ep-eyebrow">Overview</span>
-      <h1>服务器概览</h1>
-      <p>关键资源、服务状态与常用入口集中在这里。</p>
+      <span class="ep-eyebrow">{{$lang.main_eyebrow|default:'Overview'}}</span>
+      <h1>{{$lang.main_title|default:'Server Overview'}}</h1>
+      <p>{{$lang.main_subtitle|default:'Key resources, service status and common entry points in one place.'}}</p>
     </div>
     <div class="ep-page-header-actions">
-      <span class="badge badge-primary">EasyPanel {{$EASYPANEL_VERSION}}</span>
+      <span class="badge badge-primary">{{$ep_brand|escape|default:'NextPanel'}} {{$NEXPANEL_VERSION}}</span>
     </div>
   </header>
   <div class="ep-stats-row">
     <div class="ep-stat-card">
       <div class="stat-icon-box"><i data-lucide="globe"></i></div>
       <div class="ep-stat-info">
-        <div class="stat-label">站点总数</div>
+        <div class="stat-label">{{$lang.main_stat_sites|default:'Websites'}}</div>
         <div class="stat-value">{{$vhost_count}}</div>
-        <div class="ep-muted" style="font-size:12px">已托管虚拟主机</div>
+        <div class="ep-muted" style="font-size:12px">{{$lang.main_stat_sites_hint|default:'Hosted virtual hosts'}}</div>
       </div>
     </div>
     <div class="ep-stat-card">
       <div class="stat-icon-box"><i data-lucide="layers"></i></div>
       <div class="ep-stat-info">
-        <div class="stat-label">CDN 辅节点</div>
-        <div class="stat-value">{{$cdn_nodes}}{{if $cdn_failed>0}} <span class="text-danger" style="font-size:13px">/ {{$cdn_failed}} 异常</span>{{/if}}</div>
-        <div class="ep-muted" style="font-size:12px">{{if $cdn_nodes>0}}自动同步已接管{{else}}当前为单机模式{{/if}}</div>
+        <div class="stat-label">{{$lang.main_stat_cdn|default:'CDN Nodes'}}</div>
+        <div class="stat-value">{{$cdn_nodes}}{{if $cdn_failed>0}} <span class="text-danger" style="font-size:13px">/ {{$cdn_failed}} {{$lang.main_cdn_failed|default:'failed'}}</span>{{/if}}</div>
+        <div class="ep-muted" style="font-size:12px">{{if $cdn_nodes>0}}{{$lang.main_stat_cdn_synced|default:'Auto-sync enabled'}}{{else}}{{$lang.main_stat_cdn_single|default:'Single-node mode'}}{{/if}}</div>
       </div>
     </div>
     <div class="ep-stat-card">
       <div class="stat-icon-box"><i data-lucide="database"></i></div>
       <div class="ep-stat-info">
-        <div class="stat-label">系统数据库</div>
+        <div class="stat-label">{{$lang.main_stat_db|default:'System Database'}}</div>
         <div class="stat-value">
-          {{if "ok"==$dbisok}}<span class="badge badge-success">正常</span>{{else}}<span class="badge badge-danger">异常</span>{{/if}}
+          {{if "ok"==$dbisok}}<span class="badge badge-success">{{$lang.main_status_ok|default:'OK'}}</span>{{else}}<span class="badge badge-danger">{{$lang.main_status_error|default:'Error'}}</span>{{/if}}
         </div>
-        <div class="ep-muted" style="font-size:12px">{{if "ok"!=$dbisok}}{{$dbisok}}{{else}}完整性校验通过{{/if}}</div>
+        <div class="ep-muted" style="font-size:12px">{{if "ok"!=$dbisok}}{{$dbisok}}{{else}}{{$lang.main_stat_db_ok|default:'Integrity check passed'}}{{/if}}</div>
       </div>
     </div>
     <div class="ep-stat-card">
       <div class="stat-icon-box"><i data-lucide="box"></i></div>
       <div class="ep-stat-info">
-        <div class="stat-label">EasyPanel 版本</div>
-        <div class="stat-value">{{$EASYPANEL_VERSION}}</div>
+        <div class="stat-label">{{$ep_brand|escape|default:'NextPanel'}} {{$lang.main_stat_version|default:'Version'}}</div>
+        <div class="stat-value">{{$NEXPANEL_VERSION}}</div>
         <div class="ep-muted" style="font-size:12px">Kangle {{$kangle_version}}</div>
       </div>
     </div>
@@ -103,26 +111,26 @@
   <div class="ep-dash-grid">
     <div class="ep-card">
       <div class="ep-card-header">
-        <h3><i data-lucide="monitor"></i> 系统资源</h3>
-        <a href='{{$kangle_console_url}}' target="_blank" class="btn btn-sm btn-secondary"><i data-lucide="external-link"></i> Kangle 后台</a>
+        <h3><i data-lucide="monitor"></i> {{$lang.main_system_resources|default:'System Resources'}}</h3>
+        <a href='{{$kangle_console_url}}' target="_blank" class="btn btn-sm btn-secondary"><i data-lucide="external-link"></i> {{$lang.main_kangle_console|default:'Kangle Console'}}</a>
       </div>
       <div class="ep-card-body">
         <div class="ep-table-responsive">
         <table class="table ep-table-plain">
           <tbody>
-            <tr><td class="ep-muted">服务器 IP</td><td>{{gethostbyname($smarty.server.SERVER_NAME)}}</td></tr>
-            <tr><td class="ep-muted">Kangle 版本</td><td>{{$kangle_type}} {{$kangle_version}}</td></tr>
-            <tr><td class="ep-muted">内存</td><td id="mem"><span class="skeleton" style="display:inline-block;width:200px;height:14px;"></span></td></tr>
-            <tr><td class="ep-muted">内存使用率</td><td>
+            <tr><td class="ep-muted">{{$lang.main_server_ip|default:'Server IP'}}</td><td>{{gethostbyname($smarty.server.SERVER_NAME)}}</td></tr>
+            <tr><td class="ep-muted">{{$lang.main_kangle_version|default:'Kangle Version'}}</td><td>{{$kangle_type}} {{$kangle_version}}</td></tr>
+            <tr><td class="ep-muted">{{$lang.main_memory|default:'Memory'}}</td><td id="mem"><span class="skeleton" style="display:inline-block;width:200px;height:14px;"></span></td></tr>
+            <tr><td class="ep-muted">{{$lang.main_memory_usage|default:'Memory Usage'}}</td><td>
               <div class="progress-bar" id="mem-progress"><div class="progress-fill {{if $memPct>80}}is-danger{{elseif $memPct>60}}is-warning{{else}}is-success{{/if}}" style="width:{{$memPct}}%"></div></div>
               <span id="mem-progress-val" class="ep-muted" style="font-size:12px">{{$memPct}}%</span>
             </td></tr>
-            <tr><td class="ep-muted">磁盘使用率</td><td>
+            <tr><td class="ep-muted">{{$lang.main_disk_usage|default:'Disk Usage'}}</td><td>
               <div class="progress-bar" id="disk-progress"><div class="progress-fill {{if $diskPct>80}}is-danger{{elseif $diskPct>60}}is-warning{{else}}is-success{{/if}}" style="width:{{$diskPct}}%"></div></div>
               <span id="disk-progress-val" class="ep-muted" style="font-size:12px">{{$diskPct}}%</span>
             </td></tr>
-            <tr><td class="ep-muted">系统负载</td><td id="avg">-</td></tr>
-            <tr><td class="ep-muted">已启动</td><td id="time">-</td></tr>
+            <tr><td class="ep-muted">{{$lang.main_load|default:'System Load'}}</td><td id="avg">-</td></tr>
+            <tr><td class="ep-muted">{{$lang.main_uptime|default:'Uptime'}}</td><td id="time">-</td></tr>
           </tbody>
         </table>
         </div>
@@ -131,34 +139,34 @@
 
     <div class="ep-card">
       <div class="ep-card-header">
-        <h3><i data-lucide="activity"></i> 运行状态</h3>
+        <h3><i data-lucide="activity"></i> {{$lang.main_running|default:'Runtime Status'}}</h3>
       </div>
       <div class="ep-card-body">
         <ul class="ep-status-list">
-          <li><span>Web / MySQL 服务</span><span id="node-status"><span class="badge badge-warning">检测中</span></span></li>
-          <li><span>DNS 解析服务</span><span id="dns-status"><span class="badge badge-warning">检测中</span></span></li>
-          <li><span>管理员账号</span><span class="ep-muted">{{$role.admin}}</span></li>
+          <li><span>{{$lang.main_web_mysql|default:'Web / MySQL Service'}}</span><span id="node-status"><span class="badge badge-warning">{{$lang.main_status_checking|default:'Checking'}}</span></span></li>
+          <li><span>{{$lang.main_dns|default:'DNS Service'}}</span><span id="dns-status"><span class="badge badge-warning">{{$lang.main_status_checking|default:'Checking'}}</span></span></li>
+          <li><span>{{$lang.main_admin|default:'Administrator'}}</span><span class="ep-muted">{{$role.admin}}</span></li>
         </ul>
 
-        <div class="ep-section-title">快捷操作</div>
+        <div class="ep-section-title">{{$lang.main_quick_actions|default:'Quick Actions'}}</div>
         <div class="quick-action-grid">
           <a href="?c=product&amp;a=sellForm&amp;product=vhost" class="quick-action-btn">
-            <span class="qa-icon"><i data-lucide="plus-circle"></i></span><span class="qa-label">新增网站</span>
+            <span class="qa-icon"><i data-lucide="plus-circle"></i></span><span class="qa-label">{{$lang.main_new_site|default:'Add Website'}}</span>
           </a>
           <a href="?c=acmessl&amp;a=index" class="quick-action-btn">
-            <span class="qa-icon"><i data-lucide="shield-check"></i></span><span class="qa-label">SSL 证书</span>
+            <span class="qa-icon"><i data-lucide="shield-check"></i></span><span class="qa-label">{{$lang.main_ssl_cert|default:'SSL Certificates'}}</span>
           </a>
           <a href="?c=backup&amp;a=addForm" class="quick-action-btn">
-            <span class="qa-icon"><i data-lucide="archive"></i></span><span class="qa-label">备份恢复</span>
+            <span class="qa-icon"><i data-lucide="archive"></i></span><span class="qa-label">{{$lang.main_backup|default:'Backup & Restore'}}</span>
           </a>
           <a href="?c=manynode&amp;a=pageList" class="quick-action-btn">
-            <span class="qa-icon"><i data-lucide="layers"></i></span><span class="qa-label">CDN 节点</span>
+            <span class="qa-icon"><i data-lucide="layers"></i></span><span class="qa-label">{{$lang.main_cdn_nodes|default:'CDN Nodes'}}</span>
           </a>
           <a href="?c=admincron&amp;a=index" class="quick-action-btn">
-            <span class="qa-icon"><i data-lucide="clock"></i></span><span class="qa-label">计划任务</span>
+            <span class="qa-icon"><i data-lucide="clock"></i></span><span class="qa-label">{{$lang.main_cron|default:'Scheduled Tasks'}}</span>
           </a>
           <a href="?c=filemanager&amp;a=index" class="quick-action-btn">
-            <span class="qa-icon"><i data-lucide="folder"></i></span><span class="qa-label">文件管理</span>
+            <span class="qa-icon"><i data-lucide="folder"></i></span><span class="qa-label">{{$lang.main_filemanager|default:'File Manager'}}</span>
           </a>
         </div>
       </div>
@@ -167,7 +175,7 @@
 </div>
 <script>
 	function checkNode(node) {
-		$('#node-status').html('<span class="badge badge-warning">检测中</span>');
+		$('#node-status').html('<span class="badge badge-warning">' + mainStatusChecking + '</span>');
 		$.ajax({
 			url: '?c=nodes&a=ajaxCheckNode&node=' + encodeURIComponent(node),
 			type: 'GET',
@@ -179,14 +187,14 @@
 					whm = $result.attr('whm') || 0;
 					db = $result.attr('db') || 0;
 				} catch (e) {}
-				var msg = 'web:' + (whm == 1 ? '<span class="badge badge-success">正常</span>' : '<span class="badge badge-danger">异常</span>');
+				var msg = 'web:' + (whm == 1 ? '<span class="badge badge-success">' + mainStatusOk + '</span>' : '<span class="badge badge-danger">' + mainStatusError + '</span>');
 				if (db != 2) {
-					msg += ' mysql:' + (db == 1 ? '<span class="badge badge-success">正常</span>' : '<span class="badge badge-danger">异常</span>');
+					msg += ' mysql:' + (db == 1 ? '<span class="badge badge-success">' + mainStatusOk + '</span>' : '<span class="badge badge-danger">' + mainStatusError + '</span>');
 				}
 				$('#node-status').html(msg);
 			},
 			error: function() {
-				$('#node-status').html('<span class="badge badge-danger">查询失败</span>');
+				$('#node-status').html('<span class="badge badge-danger">' + mainQueryFailed + '</span>');
 			}
 		});
 	}

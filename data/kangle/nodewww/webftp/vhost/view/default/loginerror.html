@@ -1,5 +1,5 @@
 {{assign var='layout_type' value='login'}}
-{{assign var='title' value='EasyPanel 用户中心'}}
+{{assign var='title' value=$lang.login_error_site_title}}
 {{include file='common/head.html'}}
 
 <div class="login-page">
@@ -12,31 +12,31 @@
         </svg>
       </span>
       <div>
-        <strong>EasyPanel</strong>
-        <span>用户中心</span>
+        <strong>{{$ep_brand|escape|default:'NextPanel'}}</strong>
+        <span>{{$lang.login_error_site_brand_sub|default:'User Center'}}</span>
       </div>
     </div>
 
     <div class="login-hero-copy">
-      <div class="eyebrow">User Console</div>
-      <h1>登录未成功，<br>请重新验证。</h1>
-      <p>账号或密码不正确，也可能是登录会话已过期。</p>
+      <div class="eyebrow">{{$lang.login_error_site_eyebrow|default:'User Console'}}</div>
+      <h1>{{$lang.login_error_site_hero_title|default:'Sign-in failed,<br>please verify again.'}}</h1>
+      <p>{{$lang.login_error_site_hero_text|default:'The account or password is incorrect.'}}</p>
     </div>
 
     <div class="login-hero-meta">
-      <span>Hosting Panel</span>
-      <span>Secure</span>
+      <span>{{$lang.login_error_site_meta_1|default:'Hosting Panel'}}</span>
+      <span>{{$lang.login_error_site_meta_2|default:'Secure'}}</span>
     </div>
   </section>
 
   <div class="login-form-wrap">
     <div class="login-card">
-      <span class="eyebrow">Sign in failed</span>
-      <h1>登录失败</h1>
+      <span class="eyebrow">{{$lang.login_error_site_console|default:'Sign in failed'}}</span>
+      <h1>{{$lang.login_error_site_heading|default:'Sign-in Failed'}}</h1>
       <div class="ep-alert ep-alert-danger" style="margin-bottom:16px;">
-        {{$errormsg|escape|default:'用户名或密码错误'}}
+        {{$errormsg|escape|default:$lang.login_error_site_msg|default:'Incorrect username or password.'}}
       </div>
-      <a href="?c=session&amp;a=loginForm" class="btn ep-w-full"><i data-lucide="log-in"></i> 重新登录</a>
+      <a href="?c=session&amp;a=loginForm" class="btn ep-w-full"><i data-lucide="log-in"></i> {{$lang.login_error_retry|default:'Sign In Again'}}</a>
     </div>
   </div>
 </div>

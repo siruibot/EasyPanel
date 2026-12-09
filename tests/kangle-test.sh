@@ -626,7 +626,7 @@ if [[ ! -x "$ROOT/data/kangle/etc/config.xml" ]]; then
 else
   bad "config.xml 仍带可执行位"
 fi
-# ── 安全预设（参考 EasyPanel 上游 2026 预设 / itzmx 安全防护帖）──
+# ── 安全预设（参考 NextPanel 上游 2026 预设 / itzmx 安全防护帖）──
 has data/kangle/etc/config.xml "X-Content-Type-Options" \
   && ok "kangle 全局输出 nosniff" || bad "kangle 未输出 nosniff"
 # 泛域名无法直接做 A 查询，解析检查必须跳过，否则全部误报「解析失败」
@@ -1165,7 +1165,6 @@ grep -Fq 'function ep_request_hostname' "$RUNTIME_PHP" \
 if command -v php >/dev/null 2>&1; then
   out=$(php -r '
     define("SYS_ROOT", $argv[1] . "/framework");
-    define("EASYPANEL_VERSION", "1.0.0");
     $_SERVER["SERVER_NAME"] = "localhost";
     require $argv[1] . "/framework/runtime.php";
     $ok = ep_host_ips_match("::1", "[::1]:443")
@@ -2246,7 +2245,7 @@ grep -Fq 'all_in_one.xml incomplete' "$ROOT/data/kangle/nodewww/webftp/admin/con
   && ok "all_in_one.xml 校验完整写入" \
   || bad "all_in_one.xml 短写仍被当作成功"
 
-grep -Fq '=== strlen(EASYPANEL_VERSION)' "$ROOT/data/kangle/nodewww/webftp/framework/api/install.api.php" \
+grep -Fq '=== strlen(NEXPANEL_VERSION)' "$ROOT/data/kangle/nodewww/webftp/framework/api/install.api.php" \
   && ok "install.lock 版本号校验完整写入" \
   || bad "writeVersion 短写仍返回 true，版本丢失会反复重放安装 SQL"
 
@@ -2625,7 +2624,7 @@ grep -Fq '升级失败：执行数据库升级脚本出错' "$ROOT/data/kangle/n
   || bad "upgrade_sql 失败仍提示升级完成"
 
 # 登录时的版本升级分支：upgrade_sql 失败必须中止，不能继续写
-# EASYPANEL_VERSION 把未升级的库标记成最新版（此后永不重试）。
+# NEXPANEL_VERSION 把未升级的库标记成最新版（此后永不重试）。
 SESSIONCTL="$ROOT/data/kangle/nodewww/webftp/admin/control/session.ctl.php"
 [[ $(grep -Fc 'if (!$this->upgrade_sql($default_db))' "$SESSIONCTL") -ge 2 ]] \
   && ! grep -Fq '$this->upgrade_sql($default_db);' "$SESSIONCTL" \
@@ -4375,7 +4374,7 @@ grep -Fq "public \$err_msg = '';" "$WEBROOT/framework/api/webapp.api.php" \
 # Control::fetch() 每次渲染都会命中，必须 isset 守卫后再取。
 grep -Fq "(array) (isset(\$env[\$key]) ? \$env[\$key] : array())" "$WEBROOT/framework/api/tplenv.api.php" \
   && grep -Fq "isset(\$GLOBALS['lang'][\$locale]) && is_array(\$GLOBALS['lang'][\$locale])" "$WEBROOT/framework/control.php" \
-  && grep -Fq "isset(\$GLOBALS['lang']['zh_CN'][\$name])" "$WEBROOT/admin/control/setting.ctl.php" \
+  && grep -Fq "isset(\$GLOBALS['lang'][\$locale][\$name])" "$WEBROOT/admin/control/setting.ctl.php" \
   && ok "可选语言包/模板环境配置缺省守卫" \
   || bad "仍直接读取可能缺失的 lang/tplenv 全局变量"
 # 全新安装 node.cfg.php 尚未生成（首次登录才写）：$GLOBALS['node_cfg'] 未定义，

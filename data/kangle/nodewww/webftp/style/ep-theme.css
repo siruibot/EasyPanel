@@ -1,5 +1,5 @@
 /* =========================================================
-   EasyPanel Unified Theme (OKLCH / 紫色系 / 现代简约)
+   NextPanel Unified Theme (OKLCH / 紫色系 / 现代简约)
    设计原则：以人为本、清晰整齐、移动端友好
    ========================================================= */
 
@@ -348,6 +348,17 @@ pre code {
   display: flex;
   align-items: center;
   gap: calc(var(--spacing) * 2);
+}
+/* 语言切换：EN / 中文 两个紧凑按钮，避免占用顶栏过多宽度 */
+.ep-lang-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.ep-lang-switch .btn {
+  min-width: 42px;
+  padding-left: 10px;
+  padding-right: 10px;
 }
 
 /* ---------- 6. Cards ---------- */

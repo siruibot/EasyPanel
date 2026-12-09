@@ -155,7 +155,7 @@ class SessionControl extends Control
 			return $this->loginForm();
 		}
 
-		$easypanel = daocall('setting', 'get', array('EASYPANEL_VERSION'));
+		$easypanel = ep_db_version();
 
 		if (!$easypanel) {
 			return $this->loginForm();
@@ -163,7 +163,7 @@ class SessionControl extends Control
 
 		$installVersion = apicall('install', 'getInstallVersion');
 
-		if ($easypanel != EASYPANEL_VERSION) {
+		if ($easypanel != NEXPANEL_VERSION) {
 			$default_db = db_connect(null);
 
 			if (!$default_db) {
@@ -175,7 +175,7 @@ class SessionControl extends Control
 					exit('未能写入版本信息');
 				}
 
-				daocall('setting', 'add', array('EASYPANEL_VERSION', EASYPANEL_VERSION));
+				daocall('setting', 'add', array('NEXPANEL_VERSION', NEXPANEL_VERSION));
 			}
 			else {
 				/* upgrade_sql() 返回 false 表示 upgrade.sql 里有非「重复列/表已存在」
@@ -301,7 +301,7 @@ class SessionControl extends Control
 			}
 		}
 
-		$easypanel = daocall('setting', 'get', array('EASYPANEL_VERSION'));
+		$easypanel = ep_db_version();
 
 		// 全新安装时 node.cfg.php 尚未生成，$GLOBALS['node_cfg'] 未定义；
 		// 直接 is_array($GLOBALS['node_cfg']['localhost']) 会先报 "Undefined global
@@ -351,10 +351,10 @@ class SessionControl extends Control
 			}
 		}
 		else {
-			if ($easypanel != EASYPANEL_VERSION) {
+			if ($easypanel != NEXPANEL_VERSION) {
 				if (!$this->upgrade_sql($default_db)) {
 					/* 原实现失败时跳过 writeVersion，却在下方无条件写入
-					 * EASYPANEL_VERSION，等于把未升级的库标记成最新版；
+					 * NEXPANEL_VERSION，等于把未升级的库标记成最新版；
 					 * 之后登录走 else 分支，升级永远不会重试。 */
 					exit('升级失败：数据库升级脚本执行失败，版本未更新，请检查数据库权限');
 				}
@@ -366,8 +366,8 @@ class SessionControl extends Control
 		}
 
 		daocall('setting', 'add', array('kangle_type', $kangle_type));
-		if (!$easypanel || $easypanel != EASYPANEL_VERSION) {
-			daocall('setting', 'add', array('EASYPANEL_VERSION', EASYPANEL_VERSION));
+		if (!$easypanel || $easypanel != NEXPANEL_VERSION) {
+			daocall('setting', 'add', array('NEXPANEL_VERSION', NEXPANEL_VERSION));
 		}
 
 		/* T05-H4：登录成功即轮换会话 ID（registerRole 内统一执行），消除 Session Fixation。 */

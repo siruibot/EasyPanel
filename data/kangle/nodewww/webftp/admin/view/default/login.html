@@ -1,5 +1,5 @@
 {{assign var='layout_type' value='login'}}
-{{assign var='title' value='EasyPanel 管理后台'}}
+{{assign var='title' value=$lang.login_admin_title}}
 {{include file='common/head.html'}}
 
 <div class="login-page">
@@ -12,21 +12,21 @@
         </svg>
       </span>
       <div>
-        <strong>EasyPanel</strong>
-        <span>Kangle · CDN · DNS</span>
+        <strong>{{$ep_brand|escape|default:'NextPanel'}}</strong>
+        <span>{{$lang.login_brand_sub|default:'Kangle · CDN · DNS'}}</span>
       </div>
     </div>
 
     <div class="login-hero-copy">
-      <div class="eyebrow">A quiet workbench</div>
-      <h1>把服务器，<br>安放在一张安静的工作台上。</h1>
-      <p>Kangle、网站、CDN 与 DNS 收敛到同一处。少一点机械的跳转，多一点可读的秩序。</p>
+      <div class="eyebrow">{{$lang.login_admin_eyebrow|default:'A quiet workbench'}}</div>
+      <h1>{{$lang.login_admin_hero_title|default:'Place your server<br>on a quiet workbench.'}}</h1>
+      <p>{{$lang.login_admin_hero_text|default:'Kangle, websites, CDN and DNS in one place.'}}</p>
     </div>
 
     <div class="login-hero-meta">
-      <span>Heavy Panel</span>
-      <span>PHP 7.4 Ready</span>
-      <span>Self Hosted</span>
+      <span>{{$lang.login_admin_meta_1|default:'Heavy Panel'}}</span>
+      <span>{{$lang.login_admin_meta_2|default:'PHP 7.4 Ready'}}</span>
+      <span>{{$lang.login_admin_meta_3|default:'Self Hosted'}}</span>
     </div>
 
     <div class="login-hero-art" aria-hidden="true">
@@ -46,39 +46,39 @@
 
   <div class="login-form-wrap">
     <div class="login-card">
-      <span class="eyebrow">Admin Console</span>
-      <h1>管理员登录</h1>
-      <p>请输入您的账号和密码以继续</p>
+      <span class="eyebrow">{{$lang.login_admin_console|default:'Admin Console'}}</span>
+      <h1>{{$lang.login_admin_heading|default:'Administrator Sign In'}}</h1>
+      <p>{{$lang.login_admin_sub|default:'Enter your account and password to continue.'}}</p>
       <form action="index.php?c=session&amp;a=login" method="post" name="form1" class="ep-form">
         {{* 服务端直出隐藏域：csrf.js 的 JS 注入在脚本被拦截/报错时失效，
             而 session/login 处于 enforce 档——表单必须自带 token *}}
         {{$csrf_field}}
         <div class="form-group">
-          <label for="username">用户名</label>
+          <label for="username">{{$lang.login_username|default:'Username'}}</label>
           <div class="controls">
-            <input id="username" type="text" name="username" placeholder="请输入用户名" autocomplete="username" autofocus />
+            <input id="username" type="text" name="username" placeholder="{{$lang.login_username_ph|escape|default:'Enter username'}}" autocomplete="username" autofocus />
           </div>
         </div>
         <div class="form-group">
-          <label for="passwd">密码</label>
+          <label for="passwd">{{$lang.login_password|default:'Password'}}</label>
           <div class="controls">
-            <input id="passwd" type="password" name="passwd" placeholder="请输入密码" autocomplete="current-password" />
+            <input id="passwd" type="password" name="passwd" placeholder="{{$lang.login_password_ph|escape|default:'Enter password'}}" autocomplete="current-password" />
           </div>
         </div>
         {{if $img}}
         <div class="form-group">
-          <label for="imgnumber">验证码</label>
+          <label for="imgnumber">{{$lang.login_captcha|default:'Captcha'}}</label>
           <div class="controls">
             <div class="ep-flex ep-gap-2">
-              <input id="imgnumber" type="text" name="imgnumber" placeholder="验证码" autocomplete="off" style="flex:1;" />
-              <img class="ep-captcha-img" src="?c=session&amp;a=initImg&amp;action=init" onclick="this.src='?c=session&amp;a=initImg&amp;action=init&amp;r='+Math.random()" alt="验证码" />
+              <input id="imgnumber" type="text" name="imgnumber" placeholder="{{$lang.login_captcha_ph|escape|default:'Captcha'}}" autocomplete="off" style="flex:1;" />
+              <img class="ep-captcha-img" src="?c=session&amp;a=initImg&amp;action=init" onclick="this.src='?c=session&amp;a=initImg&amp;action=init&amp;r='+Math.random()" alt="{{$lang.login_captcha|escape|default:'Captcha'}}" />
             </div>
           </div>
         </div>
         {{/if}}
-        <button type="submit" class="btn btn-login"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="m10 17 5-5-5-5"/><path d="M15 12H3"/></svg> 登 录</button>
+        <button type="submit" class="btn btn-login"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="m10 17 5-5-5-5"/><path d="M15 12H3"/></svg> {{$lang.login_submit|default:'Sign In'}}</button>
       </form>
-      <div class="login-foot">EasyPanel · 自托管主机控制台</div>
+      <div class="login-foot">{{$lang.login_foot_admin|default:'NextPanel · Self-hosted host console'}}</div>
     </div>
   </div>
 </div>

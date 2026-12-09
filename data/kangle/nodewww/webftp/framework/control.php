@@ -53,6 +53,20 @@ class Control
 		 * 产生「Undefined array key layout_type / Attempt to read property value on null」。
 		 * 默认空串 = 普通后台布局；登录/安装模板自身的 assign 会覆盖。 */
 		$this->_tpl->assign('layout_type', '');
+
+		/* 语言与品牌上下文在此统一注入：项目里不少控制器直接调用
+		 * $this->_tpl->display()/fetch()（绕过 Control::fetch()），只在 fetch() 里
+		 * assign 会让这些页面拿不到语言包与品牌变量。构造函数对全局单例 tpl 赋值，
+		 * 对后续所有渲染路径（含 fetch()）均生效。 */
+		if (function_exists('get_lang')) {
+			$this->_tpl->assign('lang', get_lang());
+			$this->_tpl->assign('ep_locale', ep_locale());
+			$this->_tpl->assign('ep_brand', ep_brand());
+			$this->_tpl->assign('ep_brand_full', ep_brand_full());
+			$this->_tpl->assign('ep_lang_url_en', ep_lang_switch_url('en'));
+			$this->_tpl->assign('ep_lang_url_zh', ep_lang_switch_url('zh'));
+			$this->_tpl->assign('ep_page_title', ep_page_title(ep_request_str('c', 'index')));
+		}
 	}
 
 	/**
@@ -93,18 +107,20 @@ class Control
 
 	public function fetch($template)
 	{
-		$locale = 'zh_CN';
+		$locale = ep_locale();
 		$lang = get_lang();
 
-		// $GLOBALS['lang'] 依赖可选的语言包（本仓库未随包发布），缺失时直接
-		// 取下标会先报 "Undefined global variable" 再报 "array offset on null"，
-		// 每次页面渲染都会触发。先 isset 守卫，行为与 is_array(null)=false 一致。
+		// 语言包缺失时直接取下标会先报未定义变量/数组下标告警；先做类型守卫。
+		// 这里保留与 $GLOBALS['lang'] 的合并，便于外部扩展包按语言追加词条。
 		if (isset($GLOBALS['lang'][$locale]) && is_array($GLOBALS['lang'][$locale])) {
 			$lang = array_merge($lang, $GLOBALS['lang'][$locale]);
 		}
 
 		change_to_super();
 		$this->_tpl->assign('lang', $lang);
+		$this->_tpl->assign('ep_locale', $locale);
+		$this->_tpl->assign('ep_brand', ep_brand());
+		$this->_tpl->assign('ep_brand_full', ep_brand_full());
 
 		// AD-4：统一向所有视图注入 CSRF token，视图侧输出
 		// <meta name="csrf-token"> 后，common/csrf.js 即可全局接管，

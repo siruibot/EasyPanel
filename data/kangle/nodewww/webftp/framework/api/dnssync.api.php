@@ -15,7 +15,7 @@ class DnssyncAPI extends API
 		}
 
 		$post_arr['number'] = $dns_sync_number;
-		$post_arr['ep_version'] = EASYPANEL_VERSION;
+		$post_arr['ep_version'] = NEXPANEL_VERSION;
 		$opts = array(
 			'http' => array(
 				'method' => 'POST',

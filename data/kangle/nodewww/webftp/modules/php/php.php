@@ -24,7 +24,7 @@ function php_precreate($params)
 			$ini_file = '/vhs/kangle/phpini/php-'.$params['name'].'.ini';
 
 			if (file_exists($ini_file) && !@unlink($ini_file) && @file_put_contents($ini_file, '') === false) {
-				error_log('EasyPanel: 无法清理旧 PHP 站点配置 ' . $ini_file);
+				error_log('NextPanel: 无法清理旧 PHP 站点配置 ' . $ini_file);
 			}
 		}
 

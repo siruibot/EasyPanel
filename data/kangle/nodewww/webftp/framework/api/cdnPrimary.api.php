@@ -1208,7 +1208,7 @@ class CdnPrimaryAPI extends API
 			$php = PHP_BINARY;
 		}
 
-		$content = "# 由 EasyPanel CdnPrimaryAPI::install_cron() 生成（请勿手改）\n"
+		$content = "# 由 NextPanel CdnPrimaryAPI::install_cron() 生成（请勿手改）\n"
 			. "# 每 " . self::AUTO_SYNC_INTERVAL . " 分钟把主节点站点 / 证书 / 缓存策略推送到辅节点\n"
 			. "SHELL=/bin/sh\n"
 			. "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin\n"

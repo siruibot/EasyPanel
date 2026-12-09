@@ -63,7 +63,7 @@ class NotifyApi extends API
 		}
 
 		if ($title === '') {
-			$title = 'EasyPanel 通知';
+			$title = ep_brand() . ' 通知';
 		}
 
 		if ($text === '') {
@@ -121,8 +121,8 @@ class NotifyApi extends API
 			return $this->failResult($id, '', '', '渠道不存在（id=' . $id . '）');
 		}
 
-		$title = 'EasyPanel 通知渠道测试';
-		$text = "这是一条来自 EasyPanel 管理后台的测试消息。\n"
+		$title = ep_brand() . ' 通知渠道测试';
+		$text = "这是一条来自 " . ep_brand_full() . " 管理后台的测试消息。\n"
 			. '渠道：' . $channel['name'] . '（' . $channel['type'] . "）\n"
 			. '时间：' . date('Y-m-d H:i:s') . "\n"
 			. '节点：' . $this->localName();
@@ -658,7 +658,7 @@ class NotifyApi extends API
 	 */
 	private function buildMime($cfg, $title, $body, $is_html)
 	{
-		$from_name = $cfg['from_name'] !== '' ? $cfg['from_name'] : 'EasyPanel';
+		$from_name = $cfg['from_name'] !== '' ? $cfg['from_name'] : ep_brand();
 		$lines = array();
 		$lines[] = 'Date: ' . @date('r');
 		$lines[] = 'From: ' . $this->mimeAddress($from_name, $cfg['from']);
@@ -666,7 +666,7 @@ class NotifyApi extends API
 		$lines[] = 'Subject: ' . $this->mimeHeaderEncode($title);
 		$lines[] = 'Message-ID: <' . $this->messageId() . '>';
 		$lines[] = 'MIME-Version: 1.0';
-		$lines[] = 'X-Mailer: EasyPanel/' . (defined('EASYPANEL_VERSION') ? EASYPANEL_VERSION : 'x');
+		$lines[] = 'X-Mailer: NextPanel/' . (defined('NEXPANEL_VERSION') ? NEXPANEL_VERSION : 'x');
 		$lines[] = 'Content-Type: text/' . ($is_html ? 'html' : 'plain') . '; charset="' . $cfg['charset'] . '"';
 		$lines[] = 'Content-Transfer-Encoding: quoted-printable';
 		$lines[] = '';
@@ -772,7 +772,7 @@ class NotifyApi extends API
 		$name = gethostname();
 
 		if (!$name || !preg_match('/^[A-Za-z0-9.\-]+$/', $name)) {
-			$name = 'easypanel.local';
+			$name = 'nextpanel.local';
 		}
 
 		return $name;
@@ -1119,7 +1119,7 @@ class NotifyApi extends API
 	{
 		$url = $cfg['url'];
 		$method = $cfg['method'];
-		$headers = array('User-Agent: EasyPanel-Notify/' . (defined('EASYPANEL_VERSION') ? EASYPANEL_VERSION : 'x'));
+		$headers = array('User-Agent: NextPanel-Notify/' . (defined('NEXPANEL_VERSION') ? NEXPANEL_VERSION : 'x'));
 
 		foreach ($cfg['headers'] as $k => $v) {
 			$headers[] = $k . ': ' . $v;
@@ -1199,7 +1199,7 @@ class NotifyApi extends API
 			return json_encode(array(
 				'title'   => $title,
 				'content' => $text,
-				'source'  => 'EasyPanel',
+				'source'  => ep_brand(),
 				'time'    => date('Y-m-d H:i:s'),
 			), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 		}
@@ -1212,7 +1212,7 @@ class NotifyApi extends API
 				));
 			}
 
-			return http_build_query(array('title' => $title, 'content' => $text, 'source' => 'EasyPanel'));
+			return http_build_query(array('title' => $title, 'content' => $text, 'source' => ep_brand()));
 		}
 
 		// text
@@ -1583,7 +1583,7 @@ class NotifyApi extends API
 		$p = nl2br($this->normalizeText($text));
 
 		return '<div style="font-family:Menlo,Consolas,monospace;font-size:13px;line-height:1.7">' . $p
-			. '<hr><span style="color:#888">EasyPanel 通知渠道 · notify_channel</span></div>';
+			. '<hr><span style="color:#888">' . ep_brand_full() . ' 通知渠道 · notify_channel</span></div>';
 	}
 
 	private function localName()

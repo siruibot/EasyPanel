@@ -6,7 +6,7 @@
  *   1. 审计表 `ep_audit_log` 落在面板业务库 SQLite（/vhs/kangle/etc/vhs.db），
  *      该库文件已随容器 bind mount 持久化，不引入任何新的存储依赖。
  *   2. 表结构用运行时 `CREATE TABLE IF NOT EXISTS` 建立，**不改动 kangle.sql、
- *      不改动 EASYPANEL_VERSION、不新增 upgrade_sql 分支** —— 目的是不触碰
+ *      不改动 NEXPANEL_VERSION、不新增 upgrade_sql 分支** —— 目的是不触碰
  *      安装/升级链路，把回归面压到最小。建表失败只影响审计，不影响业务。
  *   3. 所有方法都必须「失败可容忍」：审计是旁路设施，绝不能反向阻断业务。
  */

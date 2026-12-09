@@ -21,8 +21,8 @@ jobs:
         run: |
           tag="${GITHUB_REF_NAME#v}"
           file="data/kangle/nodewww/webftp/framework/runtime.php"
-          if ! grep -q "EASYPANEL_VERSION', '${tag}'" "$file"; then
-            echo "::error::tag ${GITHUB_REF_NAME} 与 EASYPANEL_VERSION 不一致（期望 ${tag}）"
+          if ! grep -q "NEXPANEL_VERSION', '${tag}'" "$file"; then
+            echo "::error::tag ${GITHUB_REF_NAME} 与 NEXPANEL_VERSION 不一致（期望 ${tag}）"
             exit 1
           fi
           echo "版本一致: $tag"

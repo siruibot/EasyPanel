@@ -39,7 +39,7 @@ class FileAccess
 		}
 		catch (Exception $e) {
 			$this->pdo = null;
-			error_log('EasyPanel: 无法打开文件权限库 ' . $db . ': ' . $e->getMessage());
+			error_log('NextPanel: 无法打开文件权限库 ' . $db . ': ' . $e->getMessage());
 			return NULL;
 		}
 

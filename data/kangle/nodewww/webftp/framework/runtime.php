@@ -6,9 +6,158 @@ require_once __DIR__ . '/lib/pathguard.php';
 // 供 PHP 单元测试直接覆盖（见 tests/php/url_test.php）。
 require_once __DIR__ . '/lib/urlguard.php';
 
+/**
+ * 当前界面语言。
+ *
+ * 优先级：?lang=zh|en → cookie ep_lang → Accept-Language → 默认 en。
+ * 通过查询串显式切换时写回 cookie，后续请求无需重复带参数。
+ *
+ * @return string en|zh
+ */
+function ep_locale()
+{
+	static $locale = null;
+
+	if ($locale !== null) {
+		return $locale;
+	}
+
+	$allowed = array('en', 'zh');
+
+	if (isset($_GET['lang']) && is_scalar($_GET['lang'])) {
+		$want = strtolower(trim(strval($_GET['lang'])));
+
+		/* 兼容 zh-CN / zh_CN / en-US 等写法，只取语言主标记。 */
+		if (strpos($want, 'zh') === 0) {
+			$want = 'zh';
+		}
+		else if (strpos($want, 'en') === 0) {
+			$want = 'en';
+		}
+
+		if (in_array($want, $allowed, true)) {
+			$locale = $want;
+
+			if (!headers_sent()) {
+				setcookie('ep_lang', $want, array(
+					'expires' => time() + 31536000,
+					'path' => '/',
+					'httponly' => true,
+					'samesite' => 'Lax',
+					'secure' => function_exists('is_https') && is_https(),
+				));
+			}
+
+			return $locale;
+		}
+	}
+
+	if (isset($_COOKIE['ep_lang']) && is_scalar($_COOKIE['ep_lang'])) {
+		$want = strtolower(trim(strval($_COOKIE['ep_lang'])));
+
+		if (strpos($want, 'zh') === 0) {
+			return $locale = 'zh';
+		}
+
+		if (strpos($want, 'en') === 0) {
+			return $locale = 'en';
+		}
+	}
+
+	/* Accept-Language 只按出现位置判断主语言：zh 出现在 en 之前即视为中文。 */
+	$accept = isset($_SERVER['HTTP_ACCEPT_LANGUAGE']) ? strtolower(strval($_SERVER['HTTP_ACCEPT_LANGUAGE'])) : '';
+
+	if ($accept !== '') {
+		$zh = strpos($accept, 'zh');
+		$en = strpos($accept, 'en');
+
+		if ($zh !== false && ($en === false || $zh < $en)) {
+			return $locale = 'zh';
+		}
+
+		if ($en !== false) {
+			return $locale = 'en';
+		}
+	}
+
+	return $locale = 'en';
+}
+
+/**
+ * 读取当前语言包文案。
+ *
+ * @param string $key     语言键
+ * @param string $default 缺失时的兜底文案；传空则兜底为键名
+ * @return string
+ */
+function ep_t($key, $default = '')
+{
+	$locale = ep_locale();
+	$pack = isset($GLOBALS['lang'][$locale]) && is_array($GLOBALS['lang'][$locale])
+		? $GLOBALS['lang'][$locale] : array();
+
+	if (isset($pack[$key]) && $pack[$key] !== '') {
+		return $pack[$key];
+	}
+
+	return $default !== '' ? $default : $key;
+}
+
+/**
+ * 按当前语言返回品牌短名。
+ *
+ * @return string
+ */
+function ep_brand()
+{
+	return ep_locale() === 'zh' ? EP_BRAND_NAME_ZH : EP_BRAND_NAME;
+}
+
+/**
+ * 按当前语言返回品牌全称。
+ *
+ * @return string
+ */
+function ep_brand_full()
+{
+	return ep_locale() === 'zh' ? EP_BRAND_NAME_ZH : EP_BRAND_FULL;
+}
+
+/**
+ * 生成保留当前路径、仅替换 lang 参数的切换链接。
+ *
+ * @param string $locale en|zh
+ * @return string
+ */
+function ep_lang_switch_url($locale)
+{
+	$uri = isset($_SERVER['REQUEST_URI']) ? strval($_SERVER['REQUEST_URI']) : '/';
+	$uri = preg_replace('/([?&])lang=[^&]*&?/', '$1', $uri);
+	$uri = rtrim($uri, '?&');
+	$sep = (strpos($uri, '?') === false) ? '?' : '&';
+
+	return $uri . $sep . 'lang=' . ($locale === 'zh' ? 'zh' : 'en');
+}
+
+/**
+ * 语言包读取入口（兼容旧调用）。
+ *
+ * @return array
+ */
+function get_lang()
+{
+	$locale = ep_locale();
+
+	if (isset($GLOBALS['lang'][$locale]) && is_array($GLOBALS['lang'][$locale])) {
+		return $GLOBALS['lang'][$locale];
+	}
+
+	return array();
+}
+
 function get_number_version()
 {
-	$versions = explode('.', EASYPANEL_VERSION);
+	$versions = explode('.', NEXPANEL_VERSION);
 	return intval($versions[0] * 10000 + $versions[1] * 100 + $versions[2]);
 }
 
@@ -61,9 +210,45 @@ function is_mobile_request()
 	return false;
 }
 
+/**
+ * 读取数据库中记录的面板版本号。
+ *
+ * 3.0 更名后主键由 EASYPANEL_VERSION 迁移为 NEXPANEL_VERSION。老站点首次读取
+ * 时把旧键值复制到新键，避免因键名变化被误判为「全新安装」而重跑建表流程。
+ *
+ * @return string|null
+ */
+function ep_db_version()
+{
+	static $version = null;
+
+	if ($version !== null) {
+		return $version;
+	}
+
+	$version = daocall('setting', 'get', array('NEXPANEL_VERSION'));
+
+	if (!$version) {
+		$legacy = daocall('setting', 'get', array('EASYPANEL_VERSION'));
+
+		if ($legacy) {
+			daocall('setting', 'add', array('NEXPANEL_VERSION', $legacy));
+			$version = $legacy;
+		}
+	}
+
+	return $version;
+}
+
 function loadSetting($tpl)
 {
-	$tpl->assign('EASYPANEL_VERSION', EASYPANEL_VERSION);
+	$tpl->assign('NEXPANEL_VERSION', NEXPANEL_VERSION);
+	$tpl->assign('ep_locale', ep_locale());
+	$tpl->assign('ep_brand', ep_brand());
+	$tpl->assign('ep_brand_full', ep_brand_full());
+	$tpl->assign('lang', get_lang());
+	$tpl->assign('ep_lang_url_en', ep_lang_switch_url('en'));
+	$tpl->assign('ep_lang_url_zh', ep_lang_switch_url('zh'));
 	$partner_file = dirname(dirname(__FILE__)) . '/partner.txt';
 
 	if (file_exists($partner_file)) {
@@ -370,7 +555,7 @@ function ep_cmd_timeout($cmd, $seconds, $env = '')
 }
 
 /**
- * 页面标题：根据路由控制器返回中文标题，供全站统一的大标题层级使用。
+ * 页面标题：根据路由控制器返回当前语言的标题，供全站统一的大标题层级使用。
  *
  * 仅作为模板的兜底文案；控制器显式 assign('breadcrumb', ...) 时优先使用
  * 更具体的文案（如「编辑通知渠道」）。未知控制器回退为「控制面板」。
@@ -381,86 +566,20 @@ function ep_cmd_timeout($cmd, $seconds, $env = '')
  */
 function ep_page_title($c, $a = '')
 {
-	static $titles = array(
-		'access' => '访问控制',
-		'acmessl' => 'SSL 证书',
-		'admincron' => '计划任务',
-		'anticc' => 'CC 防护',
-		'antisql' => 'SQL 防护',
-		'antiupload' => '上传防护',
-		'backup' => '备份恢复',
-		'backupremote' => '远程备份',
-		'banip' => 'IP 封禁',
-		'bind' => 'DNS 解析',
-		'cache' => '缓存设置',
-		'cacheclean' => '缓存清理',
-		'capability' => '功能开关',
-		'cdn' => 'CDN 设置',
-		'certdeploy' => '证书分发',
-		'certledger' => '证书台账',
-		'connection' => '连接信息',
-		'cron' => '计划任务',
-		'dns' => 'DNS 解析',
-		'dnsdomain' => '域名解析',
-		'docker' => '容器管理',
-		'domain' => '域名管理',
-		'filemanager' => '文件管理',
-		'filter' => '内容过滤',
-		'flow' => '流量统计',
-		'func' => '功能设置',
-		'geoip' => '地区封禁',
-		'health' => '健康探测',
-		'host' => '主机安全',
-		'hostcdn' => '节点 CDN',
-		'hsts' => 'HSTS 设置',
-		'http3' => 'HTTP/3',
-		'httpauth' => '目录保护',
-		'index' => '服务器概览',
-		'indexfile' => '默认首页',
-		'info' => '站点信息',
-		'install' => '安装向导',
-		'manynode' => '多节点设置',
-		'migrate' => '数据迁移',
-		'mime' => 'MIME 类型',
-		'nodes' => '服务器设置',
-		'notify' => '通知渠道',
-		'phpset' => 'PHP 设置',
-		'product' => '新增网站',
-		'protection' => '防护设置',
-		'realip' => '真实 IP',
-		'record' => '操作记录',
-		'response' => '响应设置',
-		'restore' => '备份恢复',
-		'rewrite' => '伪静态',
-		'rewrites' => '伪静态',
-		'security' => '安全设置',
-		'servers' => '服务器列表',
-		'session' => '账号信息',
-		'setting' => '系统设置',
-		'shell' => '命令行',
-		'slave' => '辅节点',
-		'speed' => '速度优化',
-		'ssi' => 'SSI 设置',
-		'ssl' => 'SSL 设置',
-		'sso' => '单点登录',
-		'tplenv' => '模板环境',
-		'vhost' => '网站管理',
-		'vhostproduct' => '产品列表',
-		'views' => '视图',
-		'webalizer' => '访问统计',
-		'webapp' => '应用市场',
-		'webftp' => '文件管理',
-		'webwaf' => 'Web 防火墙',
-		'whitelist' => '白名单',
-	);
-
 	$c = strtolower(trim(is_scalar($c) ? strval($c) : ''));
 
 	if ($c === '') {
-		return '服务器概览';
+		$c = 'index';
 	}
 
-	return isset($titles[$c]) ? $titles[$c] : '控制面板';
+	$key = 'page_' . $c;
+	$title = ep_t($key, '');
+
+	if ($title !== '' && $title !== $key) {
+		return $title;
+	}
+
+	return ep_t('page_unknown', ep_locale() === 'zh' ? '控制面板' : 'Control Panel');
 }
 
 /**
@@ -919,11 +1038,11 @@ function getTitle()
 			$title = daocall('setting', 'get', array('title'));
 		}
 
-		$__core_env['title'] = $title ? $title : 'easypanel 虚拟主机控制面板';
+		$__core_env['title'] = $title ? $title : ep_brand_full() . ' - ' . ep_t('title_default', 'Virtual Host Control Panel');
 	}
 
 	// 原实现把标题重复拼了两次（"标题 - Powered by 标题"），这里修正为固定署名。
-	return $__core_env['title'] . ' - Powered by EasyPanel';
+	return $__core_env['title'] . ' - ' . ep_brand_full();
 }
 
 function getRandPasswd($len = 8)
@@ -2628,7 +2747,12 @@ register_shutdown_function(function () {
 	}
 });
 
-define('EASYPANEL_VERSION', '2.6.30');
+define('NEXPANEL_VERSION', '3.0.0');
+/* 品牌标识：英文短名 / 中文短名 / 英文全称。模板与 PHP 文案统一引用，
+ * 避免版本更名后再次散落硬编码。 */
+define('EP_BRAND_NAME', 'NextPanel');
+define('EP_BRAND_NAME_ZH', '下一代智能面板');
+define('EP_BRAND_FULL', 'Next-Generation Intelligent Panel');
 define('PHP_DEFAULT_VERSION', 'php74');
 define('IIS_DEFAULT_VERSION', 'v2.0.50727');
 define('ASDF_10_BVCX', 'ZHNhZmRqb2ozbzBqZmQwb2p1WzA0LTIzOT0yMy09aWUtZmpvc2lkZ');
@@ -2775,6 +2899,7 @@ if (PHP_SAPI !== 'cli' && !headers_sent()) {
  * 都会报「Undefined global variable $safe_dir」，常量也会退化成相对路径。 */
 define('EP_KEY_FILE', (isset($GLOBALS['safe_dir']) ? $GLOBALS['safe_dir'] : '') . '../ep_license.txt');
 $__core_env['DEBUG'] = false;
+load_lng('en');
 load_lng('zh');
 __load_core('core:control');
 __load_core('core:model');

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="{{if $ep_locale=='zh'}}zh-CN{{else}}en{{/if}}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -14,7 +14,7 @@
 <meta name="theme-color" content="#14161a" media="(prefers-color-scheme: dark)">
 {{* CSRF token：由 Control::fetch() 统一 assign，csrf.js 读取后全局注入所有 POST（AD-4） *}}
 <meta name="csrf-token" content="{{$csrf_token|default:''}}">
-<title>{{$title|escape|default:'EasyPanel 管理后台'}}</title>
+<title>{{$title|escape|default:'NextPanel Admin'}}</title>
 {{if $ep_theme_url}}<link rel="stylesheet" href="{{$ep_theme_url}}">{{/if}}
 <script>
 (function(){
@@ -99,8 +99,9 @@ document.addEventListener('DOMContentLoaded', function(){
 
   // Theme toggle
   var themes = ['auto', 'light', 'dark'];
-  var themeLabels = {'auto':'自动', 'light':'明亮', 'dark':'暗黑'};
+  var themeLabels = {'auto':'{{$lang.theme_auto|default:"Auto"|escape:"javascript"}}', 'light':'{{$lang.theme_light|default:"Light"|escape:"javascript"}}', 'dark':'{{$lang.theme_dark|default:"Dark"|escape:"javascript"}}'};
   var themeIcons = {'auto':'monitor', 'light':'sun', 'dark':'moon'};
+  var themeTitle = '{{$lang.header_theme|default:"Toggle theme"|escape:"javascript"}}';
   function getCurrentTheme(){
     var saved = localStorage.getItem('ep-theme') || 'auto';
     if (saved !== 'auto') return saved;
@@ -123,10 +124,10 @@ document.addEventListener('DOMContentLoaded', function(){
       icon.setAttribute('data-lucide', themeIcons[theme] || 'sun');
     }
     if (btn) {
-      btn.setAttribute('title', '切换主题（当前：' + themeLabels[theme] + '）');
+      btn.setAttribute('title', themeTitle + ' (' + themeLabels[theme] + ')');
     }
     if (label) {
-      label.textContent = themeLabels[theme] || '明亮';
+      label.textContent = themeLabels[theme] || themeLabels['light'];
     }
     if (typeof lucide !== 'undefined') lucide.createIcons();
   }
@@ -179,7 +180,7 @@ document.addEventListener('DOMContentLoaded', function(){
   <div class="ep-main" style="margin-left:0;">
     <header class="ep-header">
       <div class="ep-breadcrumb">
-        <span class="current">{{$breadcrumb|escape|default:'安装向导'}}</span>
+        <span class="current">{{$breadcrumb|escape|default:$lang.header_install|default:'Installation Wizard'}}</span>
       </div>
     </header>
 {{else}}
@@ -194,63 +195,63 @@ document.addEventListener('DOMContentLoaded', function(){
         </svg>
       </span>
       <div class="ep-sidebar-logo-text">
-        <h1>EasyPanel</h1>
+        <h1>{{$ep_brand|escape|default:'NextPanel'}}</h1>
         <p>Kangle · CDN</p>
       </div>
-      <button type="button" class="sidebar-close" aria-label="关闭菜单"><i data-lucide="x"></i></button>
+      <button type="button" class="sidebar-close" aria-label="{{$lang.header_close_menu|escape|default:'Close menu'}}"><i data-lucide="x"></i></button>
     </div>
-    <nav class="ep-sidebar-nav" aria-label="主导航">
-      <div class="nav-section-title">服务器管理</div>
+    <nav class="ep-sidebar-nav" aria-label="{{$lang.nav_server|escape|default:'Main navigation'}}">
+      <div class="nav-section-title">{{$lang.nav_server|default:'Server'}}</div>
       <ul>
-        <li><a href="?c=index&amp;a=main" class="{{if $smarty.get.c|default:'index'=='index'}}active{{/if}}"><i data-lucide="monitor"></i>服务器信息</a></li>
-        <li><a href="?c=nodes&amp;a=editForm&amp;name=localhost" class="{{if $smarty.get.c=='nodes' && $smarty.get.a=='editForm'}}active{{/if}}"><i data-lucide="settings"></i>服务器设置</a></li>
-        <li><a href="?c=nodes&amp;a=initForm&amp;name=localhost" class="{{if $smarty.get.c=='nodes' && $smarty.get.a=='initForm'}}active{{/if}}"><i data-lucide="refresh-cw"></i>初始化服务器</a></li>
-        {{if $dbadmin_url}}<li><a href="{{$dbadmin_url}}" target="_blank"><i data-lucide="database"></i>mysql管理</a></li>{{/if}}
-        <li><a href="?c=nodes&amp;a=virtualhost" class="{{if $smarty.get.c=='nodes' && $smarty.get.a=='virtualhost'}}active{{/if}}"><i data-lucide="globe"></i>虚拟主机设置</a></li>
+        <li><a href="?c=index&amp;a=main" class="{{if $smarty.get.c|default:'index'=='index'}}active{{/if}}"><i data-lucide="monitor"></i>{{$lang.nav_server_info|default:'Server Info'}}</a></li>
+        <li><a href="?c=nodes&amp;a=editForm&amp;name=localhost" class="{{if $smarty.get.c=='nodes' && $smarty.get.a=='editForm'}}active{{/if}}"><i data-lucide="settings"></i>{{$lang.nav_server_settings|default:'Server Settings'}}</a></li>
+        <li><a href="?c=nodes&amp;a=initForm&amp;name=localhost" class="{{if $smarty.get.c=='nodes' && $smarty.get.a=='initForm'}}active{{/if}}"><i data-lucide="refresh-cw"></i>{{$lang.nav_server_init|default:'Initialize Server'}}</a></li>
+        {{if $dbadmin_url}}<li><a href="{{$dbadmin_url}}" target="_blank"><i data-lucide="database"></i>{{$lang.nav_mysql|default:'MySQL'}}</a></li>{{/if}}
+        <li><a href="?c=nodes&amp;a=virtualhost" class="{{if $smarty.get.c=='nodes' && $smarty.get.a=='virtualhost'}}active{{/if}}"><i data-lucide="globe"></i>{{$lang.nav_vhost_settings|default:'Virtual Hosts'}}</a></li>
       </ul>
 
-      <div class="nav-section-title">网站管理</div>
+      <div class="nav-section-title">{{$lang.nav_site|default:'Websites'}}</div>
       <ul>
-        <li><a href="?c=vhost&amp;a=pageVhost" class="{{if $smarty.get.c=='vhost'}}active{{/if}}"><i data-lucide="globe"></i>所有网站</a></li>
-        <li><a href="?c=product&amp;a=sellForm&amp;product=vhost" class="{{if $smarty.get.c=='product' && $smarty.get.a=='sellForm'}}active{{/if}}"><i data-lucide="plus-circle"></i>新增网站</a></li>
-        <li><a href="?c=vhostproduct&amp;a=pageListProduct" class="{{if $smarty.get.c=='vhostproduct'}}active{{/if}}"><i data-lucide="list"></i>产品列表</a></li>
+        <li><a href="?c=vhost&amp;a=pageVhost" class="{{if $smarty.get.c=='vhost'}}active{{/if}}"><i data-lucide="globe"></i>{{$lang.nav_all_sites|default:'All Websites'}}</a></li>
+        <li><a href="?c=product&amp;a=sellForm&amp;product=vhost" class="{{if $smarty.get.c=='product' && $smarty.get.a=='sellForm'}}active{{/if}}"><i data-lucide="plus-circle"></i>{{$lang.nav_new_site|default:'Add Website'}}</a></li>
+        <li><a href="?c=vhostproduct&amp;a=pageListProduct" class="{{if $smarty.get.c=='vhostproduct'}}active{{/if}}"><i data-lucide="list"></i>{{$lang.nav_product_list|default:'Products'}}</a></li>
       </ul>
 
-      <div class="nav-section-title">其他设置</div>
+      <div class="nav-section-title">{{$lang.nav_other|default:'Settings'}}</div>
       <ul>
-        <li><a href="?c=manynode&amp;a=pageList" class="{{if $smarty.get.c=='manynode'}}active{{/if}}"><i data-lucide="layers"></i>多节点设置</a></li>
-        <li><a href="?c=certdeploy&amp;a=pageList" class="{{if $smarty.get.c=='certdeploy'}}active{{/if}}"><i data-lucide="send"></i>证书分发</a></li>
-        <li><a href="?c=backup&amp;a=addForm" class="{{if $smarty.get.c=='backup'}}active{{/if}}"><i data-lucide="archive"></i>备份恢复</a></li>
-        <li><a href="?c=backupremote&amp;a=addForm" class="{{if $smarty.get.c=='backupremote'}}active{{/if}}"><i data-lucide="cloud-upload"></i>远程备份</a></li>
-        <li><a href="?c=migrate&amp;a=index" class="{{if $smarty.get.c=='migrate'}}active{{/if}}"><i data-lucide="arrow-left-right"></i>数据迁移</a></li>
-        <li><a href="?c=flow&amp;a=flowSort&amp;t=day" class="{{if $smarty.get.c=='flow'}}active{{/if}}"><i data-lucide="bar-chart"></i>流量排名</a></li>
-        <li><a href="?c=acmessl&amp;a=index" class="{{if $smarty.get.c=='acmessl' && $smarty.get.a!='dnsconfig'}}active{{/if}}"><i data-lucide="shield-check"></i>SSL 证书</a></li>
-        <li><a href="?c=acmessl&amp;a=dnsconfig" class="{{if $smarty.get.c=='acmessl' && $smarty.get.a=='dnsconfig'}}active{{/if}}"><i data-lucide="key-round"></i>DNS 凭据</a></li>
-        <li><a href="?c=security&amp;a=addFrom" class="{{if $smarty.get.c=='security'}}active{{/if}}"><i data-lucide="shield"></i>安全设置</a></li>
+        <li><a href="?c=manynode&amp;a=pageList" class="{{if $smarty.get.c=='manynode'}}active{{/if}}"><i data-lucide="layers"></i>{{$lang.nav_multi_node|default:'Multi-Node'}}</a></li>
+        <li><a href="?c=certdeploy&amp;a=pageList" class="{{if $smarty.get.c=='certdeploy'}}active{{/if}}"><i data-lucide="send"></i>{{$lang.nav_cert_deploy|default:'Certificate Deploy'}}</a></li>
+        <li><a href="?c=backup&amp;a=addForm" class="{{if $smarty.get.c=='backup'}}active{{/if}}"><i data-lucide="archive"></i>{{$lang.nav_backup|default:'Backup & Restore'}}</a></li>
+        <li><a href="?c=backupremote&amp;a=addForm" class="{{if $smarty.get.c=='backupremote'}}active{{/if}}"><i data-lucide="cloud-upload"></i>{{$lang.nav_backup_remote|default:'Remote Backup'}}</a></li>
+        <li><a href="?c=migrate&amp;a=index" class="{{if $smarty.get.c=='migrate'}}active{{/if}}"><i data-lucide="arrow-left-right"></i>{{$lang.nav_migrate|default:'Data Migration'}}</a></li>
+        <li><a href="?c=flow&amp;a=flowSort&amp;t=day" class="{{if $smarty.get.c=='flow'}}active{{/if}}"><i data-lucide="bar-chart"></i>{{$lang.nav_traffic|default:'Traffic Ranking'}}</a></li>
+        <li><a href="?c=acmessl&amp;a=index" class="{{if $smarty.get.c=='acmessl' && $smarty.get.a!='dnsconfig'}}active{{/if}}"><i data-lucide="shield-check"></i>{{$lang.nav_ssl_cert|default:'SSL Certificates'}}</a></li>
+        <li><a href="?c=acmessl&amp;a=dnsconfig" class="{{if $smarty.get.c=='acmessl' && $smarty.get.a=='dnsconfig'}}active{{/if}}"><i data-lucide="key-round"></i>{{$lang.nav_dns_cred|default:'DNS Credentials'}}</a></li>
+        <li><a href="?c=security&amp;a=addFrom" class="{{if $smarty.get.c=='security'}}active{{/if}}"><i data-lucide="shield"></i>{{$lang.nav_security_settings|default:'Security Settings'}}</a></li>
       </ul>
 
-      <div class="nav-section-title">主机运维</div>
+      <div class="nav-section-title">{{$lang.nav_ops|default:'Operations'}}</div>
       <ul>
-        <li><a href="?c=admincron&amp;a=index" class="{{if $smarty.get.c=='admincron'}}active{{/if}}"><i data-lucide="clock"></i>计划任务</a></li>
-        <li><a href="?c=docker&amp;a=pageList" class="{{if $smarty.get.c=='docker'}}active{{/if}}"><i data-lucide="box"></i>容器管理</a></li>
-        <li><a href="?c=health&amp;a=index" class="{{if $smarty.get.c=='health'}}active{{/if}}"><i data-lucide="activity"></i>健康探测</a></li>
-        <li><a href="?c=host&amp;a=index" class="{{if $smarty.get.c=='host'}}active{{/if}}"><i data-lucide="shield-alert"></i>主机安全</a></li>
-        <li><a href="?c=filemanager&amp;a=index" class="{{if $smarty.get.c=='filemanager'}}active{{/if}}"><i data-lucide="folder"></i>文件管理</a></li>
-        <li><a href="?c=notify&amp;a=pageList" class="{{if $smarty.get.c=='notify'}}active{{/if}}"><i data-lucide="bell"></i>通知渠道</a></li>
+        <li><a href="?c=admincron&amp;a=index" class="{{if $smarty.get.c=='admincron'}}active{{/if}}"><i data-lucide="clock"></i>{{$lang.nav_cron|default:'Scheduled Tasks'}}</a></li>
+        <li><a href="?c=docker&amp;a=pageList" class="{{if $smarty.get.c=='docker'}}active{{/if}}"><i data-lucide="box"></i>{{$lang.nav_docker|default:'Containers'}}</a></li>
+        <li><a href="?c=health&amp;a=index" class="{{if $smarty.get.c=='health'}}active{{/if}}"><i data-lucide="activity"></i>{{$lang.nav_health|default:'Health Checks'}}</a></li>
+        <li><a href="?c=host&amp;a=index" class="{{if $smarty.get.c=='host'}}active{{/if}}"><i data-lucide="shield-alert"></i>{{$lang.nav_host_security|default:'Host Security'}}</a></li>
+        <li><a href="?c=filemanager&amp;a=index" class="{{if $smarty.get.c=='filemanager'}}active{{/if}}"><i data-lucide="folder"></i>{{$lang.nav_filemanager|default:'File Manager'}}</a></li>
+        <li><a href="?c=notify&amp;a=pageList" class="{{if $smarty.get.c=='notify'}}active{{/if}}"><i data-lucide="bell"></i>{{$lang.nav_notify|default:'Notification Channels'}}</a></li>
       </ul>
 
-      <div class="nav-section-title">账号管理</div>
+      <div class="nav-section-title">{{$lang.nav_account|default:'Account'}}</div>
       <ul>
-        <li><a href="?c=session&amp;a=changePasswordForm" class="{{if $smarty.get.c=='session' && $smarty.get.a=='changePasswordForm'}}active{{/if}}"><i data-lucide="key"></i>修改帐号信息</a></li>
-        <li><a href="?c=session&amp;a=logout"><i data-lucide="log-out"></i>退出登录</a></li>
+        <li><a href="?c=session&amp;a=changePasswordForm" class="{{if $smarty.get.c=='session' && $smarty.get.a=='changePasswordForm'}}active{{/if}}"><i data-lucide="key"></i>{{$lang.nav_account_edit|default:'Account Settings'}}</a></li>
+        <li><a href="?c=session&amp;a=logout"><i data-lucide="log-out"></i>{{$lang.nav_logout|default:'Sign Out'}}</a></li>
       </ul>
     </nav>
     <div class="ep-sidebar-footer">
       <div class="ep-sidebar-user">
         <div class="ep-avatar">{{if $role.admin}}{{$role.admin|substr:0:1|upper|escape}}{{else}}A{{/if}}</div>
         <div>
-          <div class="user-name">{{$role.admin|escape|default:'管理员'}}</div>
-          <div class="user-role">Administrator</div>
+          <div class="user-name">{{$role.admin|escape|default:$lang.role_administrator}}</div>
+          <div class="user-role">{{$lang.role_administrator|default:'Administrator'}}</div>
         </div>
       </div>
     </div>
@@ -258,18 +259,22 @@ document.addEventListener('DOMContentLoaded', function(){
   <div class="ep-main">
     <header class="ep-header">
       <div class="ep-breadcrumb">
-        <button type="button" class="menu-toggle" aria-label="切换菜单" aria-expanded="false" aria-controls="epSidebar"><i data-lucide="menu"></i></button>
-        <a href="?c=index&amp;a=main">首页</a>
+        <button type="button" class="menu-toggle" aria-label="{{$lang.header_menu_toggle|escape|default:'Toggle menu'}}" aria-expanded="false" aria-controls="epSidebar"><i data-lucide="menu"></i></button>
+        <a href="?c=index&amp;a=main">{{$lang.header_home|default:'Home'}}</a>
         <span class="sep">/</span>
-        <span class="current">{{$breadcrumb|escape|default:'当前页面'}}</span>
+        <span class="current">{{$breadcrumb|escape|default:$lang.header_current|default:'Current Page'}}</span>
       </div>
       <div class="ep-header-actions">
-        <button type="button" id="epThemeToggle" class="btn btn-sm btn-secondary" title="切换主题（自动 / 明亮 / 暗黑）" aria-label="切换主题">
+        <div class="ep-lang-switch" role="group" aria-label="{{$lang.lang_switch|escape|default:'Language'}}">
+          <a href="{{$ep_lang_url_en|escape|default:'?lang=en'}}" class="btn btn-sm {{if $ep_locale!='zh'}}btn-primary{{else}}btn-secondary{{/if}}" title="{{$lang.lang_en|escape|default:'English'}}">EN</a>
+          <a href="{{$ep_lang_url_zh|escape|default:'?lang=zh'}}" class="btn btn-sm {{if $ep_locale=='zh'}}btn-primary{{else}}btn-secondary{{/if}}" title="{{$lang.lang_zh|escape|default:'中文'}}">中文</a>
+        </div>
+        <button type="button" id="epThemeToggle" class="btn btn-sm btn-secondary" title="{{$lang.header_theme_title|escape|default:'Toggle theme (auto / light / dark)'}}" aria-label="{{$lang.header_theme|escape|default:'Toggle theme'}}">
           <i data-lucide="sun"></i>
-          <span class="theme-label">明亮</span>
+          <span class="theme-label">{{$lang.theme_light|default:'Light'}}</span>
         </button>
-        <a href="?c=session&amp;a=changePasswordForm" class="btn btn-sm btn-secondary">账号</a>
-        <a href="?c=session&amp;a=logout" class="btn btn-sm btn-danger">退出</a>
+        <a href="?c=session&amp;a=changePasswordForm" class="btn btn-sm btn-secondary">{{$lang.header_account|default:'Account'}}</a>
+        <a href="?c=session&amp;a=logout" class="btn btn-sm btn-danger">{{$lang.header_logout|default:'Sign Out'}}</a>
       </div>
     </header>
     {{assign var='__ep_c' value=$smarty.get.c|default:'index'}}
@@ -277,8 +282,8 @@ document.addEventListener('DOMContentLoaded', function(){
     <div class="ep-page-head-wrap">
       <header class="ep-page-header">
         <div class="ep-page-header-text">
-          <span class="ep-eyebrow">EasyPanel</span>
-          <h1>{{if $breadcrumb}}{{$breadcrumb|escape}}{{else}}{{ep_page_title($__ep_c)}}{{/if}}</h1>
+          <span class="ep-eyebrow">{{$ep_brand|escape|default:'NextPanel'}}</span>
+          <h1>{{if $ep_locale=='zh' && $breadcrumb}}{{$breadcrumb|escape}}{{else}}{{$ep_page_title|escape}}{{/if}}</h1>
           {{if $page_subtitle}}<p>{{$page_subtitle|escape}}</p>{{/if}}
         </div>
         {{if $page_actions}}<div class="ep-page-header-actions">{{$page_actions}}</div>{{/if}}

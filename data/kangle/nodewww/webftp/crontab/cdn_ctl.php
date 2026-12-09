@@ -146,7 +146,7 @@ case 'status':
 
 	$data = array(
 		'local_cdn_name' => $local ? $local : '(未设置)',
-		'version' => defined('EASYPANEL_VERSION') ? EASYPANEL_VERSION : '',
+		'version' => defined('NEXPANEL_VERSION') ? NEXPANEL_VERSION : '',
 		'local_vhosts' => is_array($vhs) ? count($vhs) : 0,
 		'nodes_total' => count($nodes),
 		'nodes_failed' => $failed,
@@ -301,7 +301,7 @@ case 'autosync':
 
 case 'version':
 	cdn_ctl_emit(array(
-		'version' => defined('EASYPANEL_VERSION') ? EASYPANEL_VERSION : '',
+		'version' => defined('NEXPANEL_VERSION') ? NEXPANEL_VERSION : '',
 		'local_cdn_name' => daocall('setting', 'get', array('local_cdn_name')),
 		'php' => PHP_VERSION,
 	), $json);

@@ -779,7 +779,7 @@ class AdmincronAPI extends API
 		$context = stream_context_create(array('http' => array(
 			'timeout' => 30,
 			'ignore_errors' => true,
-			'user_agent' => 'EasyPanel-Cron/1.0'
+			'user_agent' => 'NextPanel-Cron/1.0'
 		)));
 		// 响应头从 stream 元数据读取：PHP 5.6~8.x 通用，且不触碰已弃用的 $http_response_header
 		$body = false;

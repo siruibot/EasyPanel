@@ -122,8 +122,8 @@ class CdnControl extends Control
 	 */
 	public function upgrade()
 	{
-		$want = EASYPANEL_VERSION;
-		$current = daocall('setting', 'get', array('EASYPANEL_VERSION'));
+		$want = NEXPANEL_VERSION;
+		$current = ep_db_version();
 
 		if (is_scalar($current) && strval($current) === $want) {
 			whm_return(200, array('version' => get_number_version(), 'upgraded' => 0));
@@ -151,7 +151,7 @@ class CdnControl extends Control
 			whm_return(500, array('error' => '写入安装版本失败'));
 		}
 
-		if (!daocall('setting', 'add', array('EASYPANEL_VERSION', $want))) {
+		if (!daocall('setting', 'add', array('NEXPANEL_VERSION', $want))) {
 			whm_return(500, array('error' => '写入版本设置失败'));
 		}
 
