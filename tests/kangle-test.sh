@@ -4845,6 +4845,31 @@ grep -Fq "name='region'" "$WEBROOT/admin/view/default/manynode/addfrom.html" \
   && ok "多节点页面提供区域/备用IP/版本入口" \
   || bad "多节点页面缺少区域/升级入口"
 
+# UI 设计系统一致性：弹层/辅助文本组件必须有定义，模板颜色必须使用已定义变量。
+THEME_CSS="$WEBROOT/style/ep-theme.css"
+grep -Fq '.modal-overlay {' "$THEME_CSS" \
+  && grep -Fq '.modal-content {' "$THEME_CSS" \
+  && grep -Fq '.modal-header {' "$THEME_CSS" \
+  && grep -Fq '.modal-body {' "$THEME_CSS" \
+  && grep -Fq '.modal-footer {' "$THEME_CSS" \
+  && grep -Fq '.ep-muted,' "$THEME_CSS" \
+  && ok "主题提供对话框与 muted 辅助样式" \
+  || bad "主题缺少 modal / muted 组件样式"
+if grep -rEn --include='*.html' --include='*.js' -- \
+     '--color-(primary|bg-card|bg-base|bg-hover|green)\b' \
+     "$WEBROOT/admin/view/default" "$WEBROOT/vhost/view/default" 2>/dev/null; then
+  bad "模板仍引用未定义的主题变量"
+else
+  ok "模板颜色统一使用已定义主题变量"
+fi
+grep -Fq '<span class="track"></span>' "$WEBROOT/admin/view/default/host/index.html" \
+  && grep -Fq "dispatchEvent(new Event('change'" "$WEBROOT/admin/view/default/common/head.html" \
+  && ok "开关样式与 change 事件联动正常" \
+  || bad "开关仍使用错误类名或未补发 change 事件"
+grep -Fq 'class="modal-overlay" id="changePassword"' "$WEBROOT/vhost/view/default/httpauth/index.html" \
+  && ok "HTTP 认证改密弹层使用统一对话框组件" \
+  || bad "HTTP 认证改密弹层未接入主题"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

@@ -124,10 +124,24 @@ fi
 # ── 主题组件补齐：模板长期使用但此前无样式的类 ──────────
 for c in '\.table-toolbar' '\.toolbar-left' '\.toolbar-right' '\.form-hint' \
          '\.ep-empty-title' '\.ep-muted' '\.text-success' '\.text-danger' \
-         '\.btn-primary' '\.skeleton'; do
+         '\.btn-primary' '\.skeleton' '\.modal-overlay' '\.modal-content' \
+         '\.modal-header' '\.modal-body' '\.modal-footer'; do
   grep -q "^${c}" "$WEB/style/ep-theme.css" \
     && ok "主题已定义 ${c#\\}" || bad "主题缺少样式 ${c#\\}"
 done
+if grep -rEn --include='*.html' --include='*.js' -- \
+     '--color-(primary|bg-card|bg-base|bg-hover|green)\b' \
+     "$WEB/admin/view" "$WEB/vhost/view" >/dev/null 2>&1; then
+  bad "模板仍引用未定义的主题变量"
+else
+  ok "模板颜色变量全部有定义"
+fi
+has admin/view/default/host/index.html '<span class="track"></span>' \
+  && ok "主机安全开关使用主题 track 结构" || bad "开关滑块类名不匹配主题"
+has admin/view/default/common/head.html "dispatchEvent(new Event('change'" \
+  && ok "开关点击补发 change 事件" || bad "开关点击不触发 change"
+has vhost/view/default/httpauth/index.html 'class="modal-overlay" id="changePassword"' \
+  && ok "HTTP 认证改密弹层使用统一组件" || bad "HTTP 认证改密弹层仍未接入主题"
 grep -q ':focus-visible' "$WEB/style/ep-theme.css" \
   && ok "键盘焦点可见" || bad "缺少 :focus-visible 焦点样式"
 grep -q 'epSkeleton' "$WEB/style/ep-theme.css" \

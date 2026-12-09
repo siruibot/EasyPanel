@@ -106,7 +106,7 @@ var left = null;
             </td>
           </tr>
           {{foreach from=$files item=file}} {{$tr=$tr+1}}
-          <tr id='tr{{$tr}}' onMouseOver="setbgcolor('tr{{$tr}}','var(--color-bg-hover)')" onMouseOut="setbgcolor('tr{{$tr}}','transparent')">
+          <tr id='tr{{$tr}}' onMouseOver="setbgcolor('tr{{$tr}}','var(--color-bg-muted)')" onMouseOut="setbgcolor('tr{{$tr}}','transparent')">
             <td>
               <input name='files[]' type='checkbox' value='{{$cwd|escape}}/{{$file.filename|escape}}'>
               <span class="badge badge-info">{{$file.type|escape}}</span>

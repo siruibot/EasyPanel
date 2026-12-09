@@ -123,11 +123,19 @@ document.addEventListener('DOMContentLoaded', function(){
       checkbox.checked = !checkbox.checked;
       sw.classList.toggle('is-on', checkbox.checked);
       sw.classList.toggle('is-off', !checkbox.checked);
+      // 手动改 checked 不会触发原生 change；补发事件，依赖 change 的页面
+      // 才能在点击滑块时真正提交。
+      checkbox.dispatchEvent(new Event('change', { bubbles: true }));
     });
     checkbox.addEventListener('change', function(){
       sw.classList.toggle('is-on', checkbox.checked);
       sw.classList.toggle('is-off', !checkbox.checked);
     });
+  });
+
+  // 给当前高亮导航补上无障碍语义，读屏器可播报“当前页面”。
+  document.querySelectorAll('.ep-sidebar-nav a.active').forEach(function(a){
+    a.setAttribute('aria-current', 'page');
   });
 });
 </script>
@@ -154,7 +162,7 @@ document.addEventListener('DOMContentLoaded', function(){
       </div>
       <button type="button" class="sidebar-close" aria-label="关闭菜单"><i data-lucide="x"></i></button>
     </div>
-    <nav class="ep-sidebar-nav">
+    <nav class="ep-sidebar-nav" aria-label="主导航">
       <div class="nav-section-title">概览</div>
       <ul>
         <li><a href="?c=index&amp;a=main" class="{{if $smarty.get.c|default:'index'=='index'}}active{{/if}}"><i data-lucide="home"></i> 主机信息</a></li>

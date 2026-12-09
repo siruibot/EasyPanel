@@ -114,6 +114,7 @@
     <div class="ep-card-header"><h3>HSTS（按域名）</h3></div>
     <div class="ep-card-body">
       {{if $rows}}
+      <div class="ep-table-responsive">
       <table class="ep-table">
         <thead>
           <tr>
@@ -142,6 +143,7 @@
           {{/foreach}}
         </tbody>
       </table>
+      </div>
       <p class="help-text">按域名开启仅对该域名的响应生效（内核 acl_wide_host 匹配），适合与全站策略不一致的个别域名。</p>
       {{else}}
       <p class="ep-text-muted">暂无域名，请先在「域名管理」添加域名。</p>

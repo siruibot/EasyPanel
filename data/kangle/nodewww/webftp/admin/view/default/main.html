@@ -97,6 +97,7 @@
         <a href='{{$kangle_console_url}}' target="_blank" class="btn btn-sm btn-secondary"><i data-lucide="external-link"></i> Kangle 后台</a>
       </div>
       <div class="ep-card-body">
+        <div class="ep-table-responsive">
         <table class="table ep-table-plain">
           <tbody>
             <tr><td class="ep-muted">服务器 IP</td><td>{{gethostbyname($smarty.server.SERVER_NAME)}}</td></tr>
@@ -114,6 +115,7 @@
             <tr><td class="ep-muted">已启动</td><td id="time">-</td></tr>
           </tbody>
         </table>
+        </div>
       </div>
     </div>
 

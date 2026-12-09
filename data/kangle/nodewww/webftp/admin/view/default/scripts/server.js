@@ -223,7 +223,7 @@ function server_init2()
 			var m = document.getElementById("msg");
 			if (m instanceof Object) {
 				m.innerHTML = "<font color='red'>正在执行请等待</font><span class='ep-loader'></span>";
-				m.style.background = '#fffff';
+				m.style.background = '';
 				m.style.display = 'block';
 			}
 			$.ajax({

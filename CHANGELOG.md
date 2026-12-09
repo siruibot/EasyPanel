@@ -22,6 +22,10 @@
   惰性 `ALTER TABLE` 自愈，避免未执行 `upgrade.sql` 的环境因缺列整页 500。
 
 ### Tests
+- 新增 UI 回归断言：主题必须定义 dialog/muted 组件、模板不得引用未定义
+  色值变量、主机安全开关类名与 change 事件联动、改密弹层使用统一组件
+  （ui-test 109 条 + kangle-test 4 条）。
+
 - 新增 1 条静态断言：主节点拉取辅节点流量的 URL 必须为 IPv6 补方括号，
   并对 `local_cdn_name` 做 URL 编码。
 
@@ -510,6 +514,15 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- **UI 组件缺失与主题变量断链（全站整体梳理）**：补齐主题此前缺失的
+  `.modal-overlay/.modal-content/.modal-header/.modal-body/.modal-footer`
+  对话框样式与 `.text-muted` 辅助色，修复证书详情、HTTP 认证改密弹层无
+  遮罩/无弹层样式的问题，并为弹层补充 `role="dialog"`、Esc 关闭与密码框
+  类型；模板中 5 处引用的未定义变量（`--color-primary`、`--color-bg-card`、
+  `--color-bg-base`、`--color-bg-hover`、`--color-green`）统一改为主题变量，修复
+  文件管理链接偏蓝、深色模式弹窗白底、表单栅格 gap 失效等问题；主机安全
+  开关改用正确的 `.track` 结构并在点击时补发 `change`，修复滑块点击不生效。
+
 - **主节点拉取辅节点流量时 IPv6 节点恒失败**：`shell.api.php::sync_host_flow()`
   直接把 `$node['host']` 拼进 `http://host:port/...`，IPv6 节点会得到
   `http://2001:db8::1:3312/` 这类无法解析的地址，整轮流量同步静默失败。

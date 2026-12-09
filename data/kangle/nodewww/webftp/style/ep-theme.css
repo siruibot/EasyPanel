@@ -1076,7 +1076,7 @@ input[type="file"]:hover {
 .ep-captcha-img { height: 42px; border-radius: var(--radius-md); border: 1px solid var(--color-border); }
 .ep-card-grid { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
 .ep-form-inline { display: inline-block; }
-.ep-form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--spacing-3); align-items: center; }
+.ep-form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--spacing-3, 12px); align-items: center; }
 .ep-chart { height: 360px; margin: 15px 0; }
 .span1 { width: 80px !important; }
 .span2 { width: 160px !important; }
@@ -2130,3 +2130,105 @@ input:focus, select:focus, textarea:focus {
 @media (prefers-reduced-motion: reduce) {
   .skeleton { animation: none; }
 }
+
+/* ---------- 24. Utility & Dialog Components ---------- */
+/* muted 辅助文本：模板中大量使用 .ep-muted / .text-muted，此前未定义导致
+   说明文字与正文同色，层次不清。 */
+.ep-muted,
+.text-muted {
+  color: var(--color-font-muted);
+}
+
+.ep-mb-0 { margin-bottom: 0; }
+
+/* 通用对话框：证书详情、HTTP 认证改密等页面直接使用了 modal-* 结构，
+   但主题此前没有对应样式，弹层只是页面底部的一块普通内容。 */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(15, 23, 42, 0.55);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+  overflow-y: auto;
+}
+
+.modal-content {
+  display: flex;
+  flex-direction: column;
+  width: min(640px, 100%);
+  max-height: min(86vh, 860px);
+  overflow: hidden;
+  color: var(--color-font-primary);
+  background: var(--color-bg-elevated);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg), 0 24px 64px oklch(0% 0 0deg / 18%);
+  animation: epModalIn 0.18s ease-out;
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(var(--spacing) * 3);
+  padding: calc(var(--spacing) * 4) calc(var(--spacing) * 5);
+  font-size: var(--font-size-md);
+  font-weight: 600;
+  color: var(--color-font-primary);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.modal-header h3 {
+  margin: 0;
+  font-size: var(--font-size-md);
+  font-weight: 600;
+}
+
+.modal-body {
+  padding: calc(var(--spacing) * 4.5) calc(var(--spacing) * 5);
+  overflow-y: auto;
+  font-size: var(--font-size-base);
+  color: var(--color-font-secondary);
+}
+
+.modal-body textarea,
+.modal-body input,
+.modal-body select {
+  color: var(--color-font-primary);
+  background: var(--color-bg);
+}
+
+.modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: calc(var(--spacing) * 2.5);
+  padding: calc(var(--spacing) * 3.5) calc(var(--spacing) * 5);
+  background: var(--color-bg-muted);
+  border-top: 1px solid var(--color-border);
+}
+
+@keyframes epModalIn {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (max-width: 640px) {
+  .modal-overlay {
+    align-items: flex-end;
+    padding: 12px;
+  }
+  .modal-content {
+    width: 100%;
+    max-height: 88vh;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .modal-content { animation: none; }
+}
+

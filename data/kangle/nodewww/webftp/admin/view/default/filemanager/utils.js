@@ -116,7 +116,7 @@
 			trail.append($('<span> / </span>').css('color', 'var(--color-font-secondary,#94a3b8)'));
 			trail.append($('<a href="javascript:;"></a>')
 				.text(seg)
-				.css('color', 'var(--color-primary,#2563eb)')
+				.css('color', 'var(--color-brand,#7c3aed)')
 				.on('click', function () { load(acc); }));
 		});
 	}
@@ -184,7 +184,7 @@
 					load((cur === '/' ? '' : cur) + '/' + name);
 				});
 			} else {
-				nameLink.css('color', 'var(--color-primary,#2563eb)').on('click', function () { download(name); });
+				nameLink.css('color', 'var(--color-brand,#7c3aed)').on('click', function () { download(name); });
 			}
 
 			nameCell.append(nameLink);

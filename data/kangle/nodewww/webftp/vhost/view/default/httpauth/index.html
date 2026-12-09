@@ -7,23 +7,23 @@
       <a href='javascript:epPost("?c=httpauth&a=sync")' class="btn btn-sm btn-secondary"><i data-lucide="refresh-cw"></i> 重建</a>
     </div>
     <div class="ep-card-body">
-      <div class="modal hide" id="changePassword">
-        <form action='?c=httpauth&a=changePassword' method='POST' class="ep-form">
+      <div class="modal-overlay" id="changePassword" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="changePasswordTitle2">
+        <form action='?c=httpauth&a=changePassword' method='POST' class="ep-form modal-content">
           <div class="modal-header">
-            <a class="close" data-dismiss="modal" onclick='hide_div("changePassword")'>×</a>
-            <h3><div id='changePasswordTitle2'></div></h3>
+            <h3 id="changePasswordTitle2"></h3>
+            <button type="button" class="btn btn-sm btn-secondary" onclick='hide_div("changePassword")' aria-label="关闭"><i data-lucide="x"></i></button>
           </div>
           <div class="modal-body">
             <input name='httpuser' type=hidden value='' id='httpuser'>
-            <div class="form-group">
-              <label>输入新密码:</label>
+            <div class="form-group ep-mb-0">
+              <label for="passwd">输入新密码:</label>
               <div class="controls">
-                <input name='passwd' id='passwd'>
+                <input name='passwd' id='passwd' type="password" autocomplete="new-password">
               </div>
             </div>
           </div>
           <div class="modal-footer">
-            <a href="#" data-dismiss="modal" class="btn btn-secondary" onclick='hide_div("changePassword")'><i data-lucide="power-off"></i> 关闭</a>
+            <button type="button" class="btn btn-secondary" onclick='hide_div("changePassword")'><i data-lucide="power-off"></i> 关闭</button>
             <input type='submit' class="btn" value='修改'>
           </div>
         </form>
@@ -71,13 +71,16 @@
 
 <script>
   function changePassword(httpuser) {
-    $("#changePasswordTitle2").html("修改"+httpuser+"的密码");
+    $("#changePasswordTitle2").text("修改 " + httpuser + " 的密码");
     $("#httpuser").val(httpuser);
-    $("#changePassword").show();
-    $("#passwd").focus();
+    $("#changePassword").css('display', 'flex');
+    $("#passwd").val('').focus();
   }
   function hide_div(id) {
     $("#"+id).hide();
   }
+  $(document).on('keydown', function(e) {
+    if (e.key === 'Escape' && $('#changePassword').is(':visible')) { hide_div('changePassword'); }
+  });
 </script>
 {{include file='common/foot.html'}}
