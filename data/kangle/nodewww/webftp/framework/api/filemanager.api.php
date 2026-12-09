@@ -619,22 +619,40 @@ class FilemanagerApi extends API
 		/* 直接 file_put_contents 会先截断旧文件；磁盘满/配额超限时虽然返回
 		 * 实际字节数，但旧内容已经丢失。先写同目录临时文件，校验长度后
 		 * 原子替换，失败时保留原文件。 */
-		$tmp = $target . '.ep-tmp.' . getmypid();
-		$ret = @file_put_contents($tmp, $content, LOCK_EX);
 		$expect = strlen(strval($content));
+		/* 临时名必须随机且独占创建（'xb'）：站点目录对站点用户可写，若沿用
+		 * 可预测的 pid 命名，用户可预置同名符号链接，诱导面板（root）把内容
+		 * 写穿到 /etc 等目录。O_EXCL 在目标已存在（含悬空链接）时直接失败。 */
+		$tmp = $target . '.ep-tmp.' . $this->randToken();
+		$fp = @fopen($tmp, 'xb');
 
-		if ($ret === false) {
-			@unlink($tmp);
+		if (!$fp) {
 			return $this->fail('写入失败：' . $this->lastError());
 		}
 
-		// 磁盘满 / 配额超限时 file_put_contents 会返回实际写入的字节数而不是 false，
-		// 原实现只判 false，截断的文件仍报「已保存」，面板编辑器随后读到残缺内容。
-		// 现校验写入长度，不完整即视为失败并回报实际字节数。
-		if ($ret !== $expect) {
+		$written = 0;
+		$write_ok = true;
+
+		while ($written < $expect) {
+			$n = @fwrite($fp, substr($content, $written, 8192));
+
+			if ($n === false || $n === 0) {
+				$write_ok = false;
+				break;
+			}
+
+			$written += $n;
+		}
+
+		$flushed = @fflush($fp);
+		$closed = @fclose($fp);
+
+		// 磁盘满 / 配额超限时 fwrite/fflush 可能短写或失败，原实现只判 false，
+		// 截断的文件仍报「已保存」，面板编辑器随后读到残缺内容。
+		if (!$write_ok || !$flushed || !$closed || $written !== $expect) {
 			@unlink($tmp);
-			$this->auditFile('writeFile', $target, 'error', array('bytes' => $ret, 'expected' => $expect));
-			return $this->fail('写入不完整（' . intval($ret) . '/' . $expect . ' 字节），请检查磁盘空间');
+			$this->auditFile('writeFile', $target, 'error', array('bytes' => $written, 'expected' => $expect));
+			return $this->fail('写入不完整（' . intval($written) . '/' . $expect . ' 字节），请检查磁盘空间');
 		}
 
 		$old_mode = 0644;

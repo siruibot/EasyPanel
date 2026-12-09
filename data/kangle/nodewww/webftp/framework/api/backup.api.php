@@ -1671,7 +1671,12 @@ class BackupAPI extends API
 		}
 
 		$this->delLocalfile($filename);
-		$fp = fopen($filename, 'wt');
+		/* 清单文件写在站点根（站点用户可写），若直接 fopen('wt')，用户可预置
+		 * 同名符号链接，诱导面板（root）把清单写进 /etc 等目录。改为同目录
+		 * 随机临时文件 + 'xb' 独占创建，最后 rename 原子替换（rename 只替换
+		 * 链接本身，不会跟随）。 */
+		$tmp = $filename . '.ep-tmp.' . bin2hex(random_bytes(8));
+		$fp = @fopen($tmp, 'xb');
 
 		if (!$fp) {
 			$this->showMsg('open ' . $filename . " to write failed\n");
@@ -1681,6 +1686,7 @@ class BackupAPI extends API
 		if (count($list_content) <= 0) {
 			$this->showMsg("list_content count is less than 1 \n");
 			@fclose($fp);
+			@unlink($tmp);
 			return false;
 		}
 
@@ -1706,12 +1712,21 @@ class BackupAPI extends API
 			}
 		}
 
-		if (!@fclose($fp) || !$ok) {
-			$this->showMsg('write ' . $filename . " failed\n");
-			return false;
+		$closed = @fclose($fp);
+
+		// Windows 的 rename() 不能覆盖已存在目标，先删旧清单；即使站点用户
+		// 在此期间再放一个同名链接，rename 也只替换链接本身，不会跟随写入。
+		if ($closed && $ok) {
+			@unlink($filename);
+
+			if (@rename($tmp, $filename)) {
+				return true;
+			}
 		}
 
-		return true;
+		@unlink($tmp);
+		$this->showMsg('write ' . $filename . " failed\n");
+		return false;
 	}
 
 	/**

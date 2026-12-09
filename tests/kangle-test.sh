@@ -2163,9 +2163,16 @@ grep -Fq 'PHP 缺少 simplexml 扩展，跳过 config.xml 校验' "$ROOT/kangle/
   && ok "入口脚本缺 simplexml 时放行启动而非拒绝启动" \
   || bad "缺 simplexml 被当成 config.xml 损坏，容器无限重启"
 
-grep -Fq '$ret !== $expect' "$ROOT/data/kangle/nodewww/webftp/framework/api/filemanager.api.php" \
+grep -Fq '$written !== $expect' "$ROOT/data/kangle/nodewww/webftp/framework/api/filemanager.api.php" \
   && ok "文件编辑器校验写入字节数，磁盘满短写不再报已保存" \
   || bad "writeFile 仍只判 false，截断文件会被当作保存成功"
+
+# 站点目录对站点用户可写：临时文件若沿用可预测的 pid 名，用户可预置同名符号
+# 链接诱导面板（root）写穿。必须随机命名并用 'xb' 独占创建。
+grep -Fq "\$tmp = \$target . '.ep-tmp.' . \$this->randToken()" "$ROOT/data/kangle/nodewww/webftp/framework/api/filemanager.api.php" \
+  && grep -Fq "fopen(\$tmp, 'xb')" "$ROOT/data/kangle/nodewww/webftp/framework/api/filemanager.api.php" \
+  && ok "writeFile 临时文件随机命名且独占创建（防符号链接写穿）" \
+  || bad "writeFile 临时文件可被预置符号链接，面板可能越权写宿主文件"
 
 grep -Fq '文件内容格式非法' "$ROOT/data/kangle/nodewww/webftp/admin/control/filemanager.ctl.php" \
   && ok "后台在线编辑拒绝数组型 content，避免清空原文件" \
@@ -2253,6 +2260,13 @@ grep -Fq 'if (!$this->writeListFile($result[0], $txt, $vh)) {' "$ROOT/data/kangl
 grep -Fq 'if (@fwrite($fp, $row) !== strlen($row)) {' "$ROOT/data/kangle/nodewww/webftp/framework/api/backup.api.php" \
   && ok "备份清单逐行校验写入长度" \
   || bad "清单短写被忽略，增量备份漏文件"
+
+# 备份清单写在站点根，站点用户可预置同名符号链接诱导 root 写穿；
+# 必须随机命名 + 'xb' 独占创建，最后 rename 替换链接本身。
+grep -Fq "\$tmp = \$filename . '.ep-tmp.' . bin2hex(random_bytes(8))" "$ROOT/data/kangle/nodewww/webftp/framework/api/backup.api.php" \
+  && grep -Fq "fopen(\$tmp, 'xb')" "$ROOT/data/kangle/nodewww/webftp/framework/api/backup.api.php" \
+  && ok "备份清单临时文件独占创建（防符号链接写穿）" \
+  || bad "备份清单可被站点用户预置符号链接，root 可能写穿宿主文件"
 
 grep -Fq '初始化失败：无法写入 all_in_one.xml（权限或磁盘空间不足）' "$ROOT/data/kangle/nodewww/webftp/admin/control/session.ctl.php" \
   && ok "初始化写 all_in_one.xml 失败即中止" \
