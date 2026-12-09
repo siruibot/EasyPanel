@@ -111,7 +111,9 @@ integration_check() {
   info "MySQL 就绪"
   local mysql_pass
   mysql_pass="$(grep -E '^MYSQL_ROOT_PASSWORD=' .env | head -1 | cut -d= -f2- | tr -d '"')"
-  if docker exec -e MYSQL_PWD="$mysql_pass" mysql8 mysqladmin ping -h127.0.0.1 -uroot >/dev/null 2>&1; then
+  # 口令经 docker 客户端环境变量传递（-e VAR 不带值），不要写进 argv：
+  # 本脚本在真实主机上运行，`ps` 对同机其他用户可见。
+  if MYSQL_PWD="$mysql_pass" docker exec -e MYSQL_PWD mysql8 mysqladmin ping -h127.0.0.1 -uroot >/dev/null 2>&1; then
     ok "mysql ping"
   else
     bad "mysql ping"

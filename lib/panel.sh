@@ -105,11 +105,12 @@ panel_login_check() {
   fi
   : >"$PANEL_LOGIN_BODY" 2>/dev/null || true
 
-  http="$(curl -s -L -c "$jar" -b "$jar" \
+  # 口令经 stdin 交给 curl 编码，不写进命令行参数（同机用户 ps 可见）。
+  http="$(printf '%s' "$pass" | curl -s -L -c "$jar" -b "$jar" \
     -o "$PANEL_LOGIN_BODY" -w '%{http_code}' -m 30 \
     -X POST "http://localhost:${port}/admin/index.php?c=session&a=login" \
     --data-urlencode "username=admin" \
-    --data-urlencode "passwd=$pass" 2>/dev/null || echo 000)"
+    --data-urlencode 'passwd@-' 2>/dev/null || echo 000)"
   rm -f "$jar" 2>/dev/null || true
 
   PANEL_LOGIN_HTTP="$http"
@@ -184,7 +185,7 @@ panel_inject_secret() {
 # $1=管理员口令 $2=MySQL 口令 [$3=容器名]
 panel_persist_credentials() {
   local admin="$1" dbpass="$2" container="${3:-nextpanel}"
-  local good bad rc=0
+  local good bad rc=0 _nrf=""
 
   if ! docker exec "$container" test -f /vhs/kangle/etc/config.xml 2>/dev/null; then
     warn "未找到引擎核心 config.xml，跳过口令持久化（容器可能未正常启动）"
@@ -231,17 +232,27 @@ panel_persist_credentials() {
       # 缺 curl 时两次探测都得到 000，会把「无法验证」误报成「验证异常」。
       info "未找到 curl，跳过 Basic Auth 强弱口令探测"
     else
-      good="$(curl -s -o /dev/null -m5 -w '%{http_code}' \
-        --user "admin:${admin}" http://localhost:3311/ 2>/dev/null || echo 000)"
-      bad="$(curl -s -o /dev/null -m5 -w '%{http_code}' \
-        -u "admin:kangle" http://localhost:3311/ 2>/dev/null || echo 000)"
-      if [[ "$good" == "200" && "$bad" != "200" ]]; then
-        ok "验证通过：强口令生效，弱口令 'kangle' 已被拒绝"
+      # 强口令经 0600 netrc 临时文件交给 curl：`--user` 会把明文放进 argv，
+      # 同机用户 ps 可读；该探测在安装与每次 reconcile 都会执行，不止一次。
+      _nrf="$(mktemp "${TMPDIR:-/tmp}/ep_curl_netrc.XXXXXX" 2>/dev/null || true)"
+      if [[ -z "$_nrf" ]]; then
+        info "无法创建临时 netrc，跳过 Basic Auth 强弱口令探测"
       else
-        # 弱口令仍被接受是明确的失败：磁盘强口令没有真正生效（或 Basic Auth 仍读旧值），
-        # 历史实现只打一行告警仍返回成功，调用方会把打印的强口令当成已验证的有效凭证。
-        [[ "$bad" == "200" ]] && rc=1
-        warn "验证异常：强口令HTTP=$good 弱口令HTTP=$bad（请手动检查 /vhs/kangle/etc/config.xml）"
+        chmod 600 "$_nrf" 2>/dev/null || true
+        printf 'machine localhost login admin password %s\n' "$admin" >"$_nrf" 2>/dev/null || true
+        good="$(curl -s -o /dev/null -m5 -w '%{http_code}' \
+          --netrc-file "$_nrf" http://localhost:3311/ 2>/dev/null || echo 000)"
+        rm -f "$_nrf" 2>/dev/null || true
+        bad="$(curl -s -o /dev/null -m5 -w '%{http_code}' \
+          -u "admin:kangle" http://localhost:3311/ 2>/dev/null || echo 000)"
+        if [[ "$good" == "200" && "$bad" != "200" ]]; then
+          ok "验证通过：强口令生效，弱口令 'kangle' 已被拒绝"
+        else
+          # 弱口令仍被接受是明确的失败：磁盘强口令没有真正生效（或 Basic Auth 仍读旧值），
+          # 历史实现只打一行告警仍返回成功，调用方会把打印的强口令当成已验证的有效凭证。
+          [[ "$bad" == "200" ]] && rc=1
+          warn "验证异常：强口令HTTP=$good 弱口令HTTP=$bad（请手动检查 /vhs/kangle/etc/config.xml）"
+        fi
       fi
     fi
   else

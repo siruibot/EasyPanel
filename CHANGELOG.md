@@ -42,6 +42,16 @@
   误提交，后续重装切换模式会让受控文件变脏，自动更新将永久判定「有未提交改动」。
 - `Makefile` 的 `.PHONY` 补上遗漏的 `php-test`，避免同名文件存在时该目标被跳过。
 
+### Security
+- 引擎核心启动时的口令注入与首次登录自检不再把明文口令放进 argv：
+  `kangle/entrypoint.sh` 改由 stdin 传入 PHP，`lib/panel.sh` 改由 stdin 交给
+  curl `--data-urlencode 'passwd@-'`，避免同机用户通过 `ps` /
+  `/proc/*/cmdline` 短暂读到面板管理员与 MySQL root 口令。
+- 安装 / reconcile 的 Basic Auth 强弱口令探测改用 0600 临时 netrc
+  （`--netrc-file`），不再用 `--user "admin:<口令>"` 把强口令暴露在 curl argv。
+- `tests/smoke.sh --up` 的 MySQL 探活改用 `docker exec -e MYSQL_PWD`
+  （从 docker 客户端环境取值），不再把 root 口令写进 docker CLI 参数。
+
 ## [3.3.0] - 2026-12-09
 
 ### Changed

@@ -232,8 +232,12 @@ inject_secret_php()
 {
     local mode="$1" file="$2" value="$3"
     [ -n "$PHP_BIN" ] && [ -f "$file" ] || return 1
-    "$PHP_BIN" -r '
-        $mode = $argv[1]; $file = $argv[2]; $value = $argv[3];
+    # 口令经 stdin 传入 PHP，绝不放进命令行参数：/proc/<pid>/cmdline 与 ps
+    # 对容器内任意进程可见，argv 会短暂泄露面板管理员口令与 MySQL root 口令
+    # （与 lib/panel.sh 的注入实现保持同一口径）。
+    printf '%s' "$value" | "$PHP_BIN" -r '
+        $mode = $argv[1]; $file = $argv[2];
+        $value = stream_get_contents(STDIN);
         $data = @file_get_contents($file);
         if ($data === false) { exit(1); }
         $count = 0;

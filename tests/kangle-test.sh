@@ -73,6 +73,21 @@ else
 fi
 has mysql/init/01-init.sh 'MYSQL_PWD' && ok "MySQL 初始化不经 argv" || bad "MySQL 初始化口令仍进 argv"
 has mysql/init/01-init.sh 'PASS_SQL' && ok "MySQL 初始化口令做 SQL 转义" || bad "MySQL 初始化口令未转义"
+# 口令不得进入命令行参数：容器入口注入 / 首次登录自检 / 冒烟探活统一走 stdin
+# 或 docker 客户端环境变量，否则宿主机 ps 与 /proc/*/cmdline 可短暂读到明文。
+if grep -Fq '$argv[3]' "$ROOT/kangle/entrypoint.sh"; then
+  bad "entrypoint 仍把口令作为 PHP argv 传入"
+else
+  has kangle/entrypoint.sh 'stream_get_contents(STDIN)' \
+    && ok "入口口令经 stdin 注入" || bad "入口口令注入未走 stdin"
+fi
+has lib/panel.sh "passwd@-" && ok "登录自检口令经 stdin 交给 curl" || bad "登录自检口令仍进 curl argv"
+has lib/panel.sh '--netrc-file' && ok "强口令探测经临时 netrc" || bad "强口令探测仍把口令放进 curl argv"
+if grep -Fq 'docker exec -e MYSQL_PWD="' "$ROOT/tests/smoke.sh"; then
+  bad "smoke MySQL 口令仍进入 docker argv"
+else
+  ok "smoke MySQL 探活不经 argv"
+fi
 
 # ── 面板运行时加固 ─────────────────────────────────────
 has data/kangle/nodewww/webftp/framework/runtime.php '非法模块名' && ok "load_mod 校验模块名" || bad "load_mod 未校验模块名"
