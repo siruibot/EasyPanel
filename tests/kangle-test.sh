@@ -3972,6 +3972,13 @@ grep -Fq "ep_vhost_user(\$vhost)" "$WEBROOT/vhost/control/domain.ctl.php" \
 grep -Fq "isset(\$user['port']) && strpos(\$user['port'], 's')" "$WEBROOT/vhost/control/domain.ctl.php" \
   && ok "域名页 SSL 判断先判端口" \
   || bad "域名页仍对缺失 port 调用 strpos"
+
+# 泛域名冲突检查：首段在域名中重复出现时（a.a.com / www.www.com），
+# 全局 str_replace 会算成 `*.*.com`，从而绕过真实泛域名 *.a.com 的占用校验。
+grep -Fq "\$domain2 = '*' . substr(\$domain, strpos(\$domain, '.'))" "$WEBROOT/vhost/control/domain.ctl.php" \
+  && ! grep -Fq 'str_replace(substr($domain' "$WEBROOT/vhost/control/domain.ctl.php" \
+  && ok "二级域名冲突检查精确替换首段为 *" \
+  || bad "泛域名冲突检查仍全局替换首段（a.a.com 算成 *.*.com）"
 grep -Fq "ep_vhost_user(\$vhost)" "$WEBROOT/vhost/control/tplenv.ctl.php" \
   && grep -Fq "isset(\$user['templete'])" "$WEBROOT/vhost/control/tplenv.ctl.php" \
   && ok "模板变量页会话读取判空" \
@@ -4751,7 +4758,7 @@ grep -Fq "if (!daocall('slaves', 'slaveDel', array(\$server)))" \
 # 添加子域名时若 *.主域 已被暂停用户占用，应解绑该泛域名（$domain2）；
 # 原实现误传精确域名 $domain，delInfo 删除 0 行返回 false，分支直接报错，
 # 泛域名永远无法释放（同一分支的精确域名处理是对的，可对照）。
-wildcard_body=$(grep -A18 '\$domain2 = str_replace' "$WEBROOT/vhost/control/domain.ctl.php")
+wildcard_body=$(grep -A18 "\$domain2 = '\*' . substr(\$domain" "$WEBROOT/vhost/control/domain.ctl.php")
 body_has "$wildcard_body" "array(\$ret['vhost'], \$domain2, 0, null)" \
   && ! body_has "$wildcard_body" "array(\$ret['vhost'], \$domain, 0, null)" \
   && ok "泛域名占用时按实际被占泛域名解绑" \

@@ -22,6 +22,9 @@
   惰性 `ALTER TABLE` 自愈，避免未执行 `upgrade.sql` 的环境因缺列整页 500。
 
 ### Tests
+- 新增 1 条静态断言：二级域名绑定前的泛域名占用检查必须只替换最左标签，
+  禁止全局 `str_replace()`（a.a.com 会算成 *.*.com）。
+
 - 新增 1 条静态断言 + 行为实测：固定端口链接必须先剥离 Host 端口，IPv6
   方括号保持完整。
 
@@ -504,6 +507,11 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- **泛域名占用校验可被重复首段绕过**：`domain.ctl.php` 绑定 `a.a.com` 时用
+  `str_replace()` 把首段全局替换为 `*`，得到 `*.*.com` 而非 `*.a.com`，于是
+  `*.a.com` 已被他人占用也能继续绑定（`www.www.com` 同理）。改为
+  `'*' . substr($domain, strpos($domain, '.'))`，只替换最左侧标签。
+
 - **面板端口链接拼出非法地址**：管理端 phpMyAdmin（`:3313`/`:4413`）、kangle
   控制台（`:3311`）与用户端 MySQL 管理链接直接用 `ep_request_host()` 作为
   主机，而面板以 `host:3312` 访问时 HTTP_HOST 自带 `:3312`，链接变成

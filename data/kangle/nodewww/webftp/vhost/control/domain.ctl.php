@@ -270,7 +270,10 @@ class DomainControl extends Control
 			
 			//当绑定xx.www.com的时候判断*.www.com是否被别的用户绑定
 			if(strpos($domain, '.')!=strrpos($domain, '.') && substr($domain, 0 ,1)!='*' && !getRole('admin')){
-				$domain2 = str_replace(substr($domain,0,strpos($domain, '.')),'*',$domain);
+				/* 只把最左侧标签替换为 *。原实现用 str_replace() 全局替换首段，
+				 * 首段在域名中重复出现时（a.a.com / www.www.com）会算成
+				 * `*.*.com`，检查的泛域名根本不存在，从而绕过 *.a.com 的占用校验。 */
+				$domain2 = '*' . substr($domain, strpos($domain, '.'));
 				$ret = daocall('vhostinfo', 'findDomain', array($domain2));
 
 				if ($ret) {
