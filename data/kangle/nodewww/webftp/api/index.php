@@ -133,6 +133,11 @@ function whm_dump($ret)
 	return whm_xml_escape($ret);
 }
 
+/**
+ * 输出 WHM 响应（JSON/XML）并以 exit() 终止请求，永不返回调用方。
+ *
+ * @return never
+ */
 function whm_return($status, $ret = null)
 {
 	$json_mode = ep_request_str('json') === '1' || ep_request_str('fmt') === 'json';

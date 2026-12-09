@@ -445,24 +445,6 @@ function loadSetting($tpl)
 	}
 }
 
-/**
- * 按类型白名单过滤外部入参（H2 / HARD-01）
- *
- * 为什么必须修：原实现只有 `return trim($param);`，名为「过滤」实为空实现，
- * 所有历史调用点都误以为自己拿到了安全值。此处改为按 $type 走白名单正则，
- * 校验不通过统一返回空字符串，由调用方决定「拒绝」还是「取默认值」。
- *
- * 重要（SH-2）：本函数只做「入参合法性收敛」，**不是 shell 安全边界**。
- * 任何要拼进 shell 命令的变量，必须另外用 escapeshellarg() 包裹。
- *
- * 兼容说明：既有调用点实际用到的 $type 为 param / dir / url / mime / path，
- * 本实现覆盖了这些类型，并补充 int / alnum / word / domain 供新增代码使用。
- * 未知 $type 一律降级为 param（拒绝控制字符），绝不降级为「原样放行」。
- *
- * @param mixed  $param 待过滤的值；数组/null 一律返回空字符串
- * @param string $type  白名单类型：param|int|alnum|word|dir|path|url|mime|domain
- * @return string 校验通过返回 trim 后的原值；否则返回空字符串
- */
 /* PHP 8 数组参数兜底：PHP 8 起把数组传给 trim()/strval()/md5()/base64_decode()
  * 等字符串函数会抛 TypeError，直接 500。历史上控制器里大量 `$_REQUEST['x']`
  * 直接当字符串用，逐个补 is_scalar 难以穷尽。这里在入口统一把「非白名单键」
@@ -617,6 +599,24 @@ function ep_vhost_user($vhost)
 	return is_array($user) ? $user : array();
 }
 
+/**
+ * 按类型白名单过滤外部入参（H2 / HARD-01）
+ *
+ * 为什么必须修：原实现只有 `return trim($param);`，名为「过滤」实为空实现，
+ * 所有历史调用点都误以为自己拿到了安全值。此处改为按 $type 走白名单正则，
+ * 校验不通过统一返回空字符串，由调用方决定「拒绝」还是「取默认值」。
+ *
+ * 重要（SH-2）：本函数只做「入参合法性收敛」，**不是 shell 安全边界**。
+ * 任何要拼进 shell 命令的变量，必须另外用 escapeshellarg() 包裹。
+ *
+ * 兼容说明：既有调用点实际用到的 $type 为 param / dir / url / mime / path，
+ * 本实现覆盖了这些类型，并补充 int / alnum / word / domain 供新增代码使用。
+ * 未知 $type 一律降级为 param（拒绝控制字符），绝不降级为「原样放行」。
+ *
+ * @param mixed  $param 待过滤的值；数组/null 一律返回空字符串
+ * @param string $type  白名单类型：param|int|alnum|word|dir|path|url|mime|domain
+ * @return string 校验通过返回 trim 后的原值；否则返回空字符串
+ */
 function filterParam($param, $type = 'param')
 {
 	if ($param === null || is_array($param) || is_object($param)) {

@@ -1258,6 +1258,7 @@ class RestoreAPI extends API
 		$count = count($ftp_dirs);
 		$start_index = false;
 		$i = 0;
+		$restore_dir = array();
 
 		while ($i < $count) {
 			if ($ftp_dirs[$i] == $this->dir) {

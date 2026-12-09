@@ -108,26 +108,6 @@ class Process
 		return $code;
 	}
 
-	public function runtest()
-	{
-		$test_cmd = "D:\\project\\vhsnode\\Debug\\testcmd.exe";
-		if (!is_win()) {
-			$test_cmd = "/home/keengo/test/php/testcmd";
-		}
-		$test_args = "`~!@#\$%^&*()-_=+\\|[{]};:'\",<.>/?";
-		$command = array($test_cmd);
-		$i = 0;
-		while ($i < strlen($test_args)) {
-			$command[] = substr($test_args, $i, 1);
-			++$i;
-		}
-		$rs = $this->run(array(array($test_cmd)), null, $pipes, "c:\\a.txt");
-		print_r($pipes);
-		echo "time=" . time() . "\n";
-		$this->handle($rs, $pipes, "test", $stdout, $stderr);
-		echo "time=" . time() . " stdout=" . $stdout . " stderr=" . $stderr . "\n";
-	}
-
 	private function winrun(array $cmds, $vh, &$pipes, $stdin_file = null, $stdout_file = null, $stderr_file = null)
 	{
 		$command = "";
