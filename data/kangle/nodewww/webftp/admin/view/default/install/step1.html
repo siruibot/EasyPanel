@@ -19,45 +19,45 @@ function check_db()
     <div class="ep-card-body">
       <form id="form1" name="form1" method="post" action="?c=install&a=step2" class="ep-form">
         <div class="form-group">
-          <label>数据库地址</label>
+          <label for="db_host">数据库地址</label>
     <div class="controls">
-    <input name="db_host" type="text" value="{{$request.db_host|escape}}"  />
+    <input id="db_host" name="db_host" type="text" value="{{$request.db_host|escape}}" autocomplete="off" autofocus />
   </div>
   </div>
         <div class="form-group">
-          <label>数据库名</label>
+          <label for="db_name">数据库名</label>
     <div class="controls">
-    <input name="db_name" type="text" value="{{$request.db_name|escape}}"  />
+    <input id="db_name" name="db_name" type="text" value="{{$request.db_name|escape}}" autocomplete="off" />
   </div>
   </div>
         <div class="form-group">
-          <label>数据库用户名</label>
+          <label for="db_user">数据库用户名</label>
     <div class="controls">
-    <input name="db_user" type="text" value="{{$request.db_user|escape}}"  />
+    <input id="db_user" name="db_user" type="text" value="{{$request.db_user|escape}}" autocomplete="off" />
   </div>
   </div>
         <div class="form-group">
-          <label>数据库密码</label>
+          <label for="db_passwd">数据库密码</label>
     <div class="controls">
-    <input name="db_passwd" type="password" autocomplete='off'  />
+    <input id="db_passwd" name="db_passwd" type="password" autocomplete="off" />
   </div>
   </div>
         <div class="form-group">
-          <label>域名</label>
+          <label for="domain">域名</label>
     <div class="controls">
-    <input name="domain" type="text" value="{{$request.domain|escape}}"  />
+    <input id="domain" name="domain" type="text" value="{{$request.domain|escape}}" autocomplete="off" />
   </div>
   </div>
         <div class="form-group">
-          <label>初始管理员</label>
+          <label for="admin_user">初始管理员</label>
     <div class="controls">
-    <input name="admin_user" type="text" value="{{$request.admin_user|escape}}"  />
+    <input id="admin_user" name="admin_user" type="text" value="{{$request.admin_user|escape}}" autocomplete="off" />
   </div>
   </div>
         <div class="form-group">
-          <label>初始管理员密码</label>
+          <label for="admin_passwd">初始管理员密码</label>
     <div class="controls">
-    <input name="admin_passwd" type="password" autocomplete='off'  />
+    <input id="admin_passwd" name="admin_passwd" type="password" autocomplete="new-password" />
   </div>
   </div>
         <div class="ep-flex ep-gap-2 ep-mt-4">

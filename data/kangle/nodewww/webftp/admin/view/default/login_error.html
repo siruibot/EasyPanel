@@ -3,40 +3,69 @@
 {{include file='common/head.html'}}
 
 <div class="login-page">
-  <div class="login-card">
-    <h1>管理员登录</h1>
-    <p>请输入您的账号和密码以继续</p>
-    <div class="ep-alert ep-alert-danger" style="margin-bottom:16px;">
-      {{$msg|escape|default:'用户名或密码错误，请重新尝试。'}}
+  <section class="login-hero">
+    <div class="login-brand">
+      <span class="ep-brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M5 4.5h13M5 4.5v15M5 19.5h13M5 12h9"/>
+          <path d="M18 4.5v4M14 12v7.5" opacity=".55"/>
+        </svg>
+      </span>
+      <div>
+        <strong>EasyPanel</strong>
+        <span>Kangle · CDN · DNS</span>
+      </div>
     </div>
-    <form action="index.php?c=session&amp;a=login" method="post" name="form1" class="ep-form">
-      {{* 失败重答同样处于 enforce 档（会话此时已下发 token，豁免通道关闭），必须带隐藏域 *}}
-      {{$csrf_field}}
-      <div class="form-group">
-        <label>用户名</label>
-        <div class="controls">
-          <input type="text" name="username" placeholder="请输入用户名" autofocus />
-        </div>
+
+    <div class="login-hero-copy">
+      <div class="eyebrow">Admin Console</div>
+      <h1>重新验证，<br>回到你的工作台。</h1>
+      <p>上一次登录未成功。检查账号与密码后在右侧继续。</p>
+    </div>
+
+    <div class="login-hero-meta">
+      <span>Heavy Panel</span>
+      <span>Self Hosted</span>
+    </div>
+  </section>
+
+  <div class="login-form-wrap">
+    <div class="login-card">
+      <span class="eyebrow">Sign in again</span>
+      <h1>管理员登录</h1>
+      <p>请输入您的账号和密码以继续</p>
+      <div class="ep-alert ep-alert-danger" style="margin-bottom:16px;">
+        {{$msg|escape|default:'用户名或密码错误，请重新尝试。'}}
       </div>
-      <div class="form-group">
-        <label>密码</label>
-        <div class="controls">
-          <input type="password" name="passwd" placeholder="请输入密码" />
-        </div>
-      </div>
-      {{if $img}}
-      <div class="form-group">
-        <label>验证码</label>
-        <div class="controls">
-          <div class="ep-flex ep-gap-2">
-            <input type="text" name="imgnumber" placeholder="验证码" autocomplete="off" style="flex:1;" />
-            <img src="?c=session&amp;a=initImg&amp;action=init" onclick="this.src='?c=session&amp;a=initImg&amp;action=init&amp;r='+Math.random()" style="height:42px;border-radius:8px;border:1px solid var(--color-border);" />
+      <form action="index.php?c=session&amp;a=login" method="post" name="form1" class="ep-form">
+        {{* 失败重答同样处于 enforce 档（会话此时已下发 token，豁免通道关闭），必须带隐藏域 *}}
+        {{$csrf_field}}
+        <div class="form-group">
+          <label for="username">用户名</label>
+          <div class="controls">
+            <input id="username" type="text" name="username" placeholder="请输入用户名" autocomplete="username" autofocus />
           </div>
         </div>
-      </div>
-      {{/if}}
-      <button type="submit" class="btn btn-login"><i data-lucide="log-in"></i> 登 录</button>
-    </form>
+        <div class="form-group">
+          <label for="passwd">密码</label>
+          <div class="controls">
+            <input id="passwd" type="password" name="passwd" placeholder="请输入密码" autocomplete="current-password" />
+          </div>
+        </div>
+        {{if $img}}
+        <div class="form-group">
+          <label for="imgnumber">验证码</label>
+          <div class="controls">
+            <div class="ep-flex ep-gap-2">
+              <input id="imgnumber" type="text" name="imgnumber" placeholder="验证码" autocomplete="off" style="flex:1;" />
+              <img class="ep-captcha-img" src="?c=session&amp;a=initImg&amp;action=init" onclick="this.src='?c=session&amp;a=initImg&amp;action=init&amp;r='+Math.random()" alt="验证码" />
+            </div>
+          </div>
+        </div>
+        {{/if}}
+        <button type="submit" class="btn btn-login"><i data-lucide="log-in"></i> 登 录</button>
+      </form>
+    </div>
   </div>
 </div>
 

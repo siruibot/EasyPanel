@@ -22,6 +22,9 @@
   惰性 `ALTER TABLE` 自愈，避免未执行 `upgrade.sql` 的环境因缺列整页 500。
 
 ### Tests
+- 新增 2 条 UI 断言：登录失败页完整布局、登录表单自动填充
+  （ui-test 125 条全绿）。
+
 - 新增 6 条 UI 断言：嵌套表格不被撑宽、移动端表单自适应、artDialog
   深色适配、备份恢复浮层、日志弹层组件化与 Esc（ui-test 123 条全绿）。
 
@@ -520,6 +523,14 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- **登录/改密页面与移动端收口（第四轮 UI）**：登录失败页
+  `login_error.html` / `loginerror.html` 此前只有单张卡片却套在两列栅格
+  中，页面半屏空白；补齐品牌区并统一表单布局。登录、改密、安装向导补充
+  `label for`、`autocomplete` 与验证码 `alt`，浏览器自动填充和读屏可用；
+  移动端 `.form-group` 改为单列，修复 640px 以下标签与输入框挤压；面包屑
+  长域名省略、分页可换行；警告/成功按钮按明暗主题调整文字对比；内联
+  `code` 统一为弱化底纹。
+
 - **第三轮 UI 收口：响应式与遗留弹层**：修复 `.ep-table-responsive` 的
   后代选择器把嵌套子表也强制 `min-width:640px` 导致「辅服务器」列表撑破；
   移动端表单控件收敛为 100% 宽，修复通知/健康探测等页面内联 420/360px

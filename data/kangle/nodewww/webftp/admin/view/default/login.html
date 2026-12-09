@@ -54,24 +54,24 @@
             而 session/login 处于 enforce 档——表单必须自带 token *}}
         {{$csrf_field}}
         <div class="form-group">
-          <label>用户名</label>
+          <label for="username">用户名</label>
           <div class="controls">
-            <input type="text" name="username" placeholder="请输入用户名" autofocus />
+            <input id="username" type="text" name="username" placeholder="请输入用户名" autocomplete="username" autofocus />
           </div>
         </div>
         <div class="form-group">
-          <label>密码</label>
+          <label for="passwd">密码</label>
           <div class="controls">
-            <input type="password" name="passwd" placeholder="请输入密码" />
+            <input id="passwd" type="password" name="passwd" placeholder="请输入密码" autocomplete="current-password" />
           </div>
         </div>
         {{if $img}}
         <div class="form-group">
-          <label>验证码</label>
+          <label for="imgnumber">验证码</label>
           <div class="controls">
             <div class="ep-flex ep-gap-2">
-              <input type="text" name="imgnumber" placeholder="验证码" autocomplete="off" style="flex:1;" />
-              <img src="?c=session&amp;a=initImg&amp;action=init" onclick="this.src='?c=session&amp;a=initImg&amp;action=init&amp;r='+Math.random()" style="height:46px;border-radius:10px;border:1px solid var(--color-border);" />
+              <input id="imgnumber" type="text" name="imgnumber" placeholder="验证码" autocomplete="off" style="flex:1;" />
+              <img class="ep-captcha-img" src="?c=session&amp;a=initImg&amp;action=init" onclick="this.src='?c=session&amp;a=initImg&amp;action=init&amp;r='+Math.random()" alt="验证码" />
             </div>
           </div>
         </div>

@@ -90,6 +90,20 @@ a:hover {
   color: var(--color-brand-hover);
   text-decoration: underline;
 }
+code,
+kbd,
+samp {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  font-size: 0.92em;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--color-bg-muted);
+  color: var(--color-font-primary);
+}
+pre code {
+  padding: 0;
+  background: transparent;
+}
 ::selection {
   background: var(--color-brand-subtle);
   color: var(--color-brand);
@@ -290,11 +304,14 @@ a:hover {
   display: flex;
   align-items: center;
   gap: calc(var(--spacing) * 3);
+  min-width: 0;
+  overflow: hidden;
   font-size: var(--font-size-sm);
   color: var(--color-font-secondary);
 }
 .ep-breadcrumb a {
   color: var(--color-font-secondary);
+  white-space: nowrap;
 }
 .ep-breadcrumb a:hover {
   color: var(--color-brand);
@@ -305,6 +322,9 @@ a:hover {
 .ep-breadcrumb .current {
   color: var(--color-font-primary);
   font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .menu-toggle {
   display: none;
@@ -432,7 +452,7 @@ a:hover {
 .btn-warning {
   background: var(--color-warning);
   border-color: var(--color-warning);
-  color: var(--color-font-primary);
+  color: oklch(28% 0.05 85);
 }
 .btn-sm {
   padding: calc(var(--spacing) * 1.5) calc(var(--spacing) * 3);
@@ -2253,6 +2273,7 @@ input:focus, select:focus, textarea:focus {
 }
 
 /* artDialog（twitter 皮肤）暗色适配：默认白底会与深色页面强烈冲突 */
+[data-theme="dark"] .btn-success { color: oklch(22% 0.04 148); }
 [data-theme="dark"] .aui_dialog { background: var(--color-bg-elevated); }
 [data-theme="dark"] .aui_content { color: var(--color-font-primary); }
 [data-theme="dark"] .aui_buttons button {
@@ -2269,6 +2290,7 @@ input:focus, select:focus, textarea:focus {
 }
 
 @media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .btn-success { color: oklch(22% 0.04 148); }
   :root:not([data-theme="light"]) .aui_dialog { background: var(--color-bg-elevated); }
   :root:not([data-theme="light"]) .aui_content { color: var(--color-font-primary); }
   :root:not([data-theme="light"]) .aui_buttons button {
@@ -2287,6 +2309,18 @@ input:focus, select:focus, textarea:focus {
 
 /* 移动端：内联固定宽度的表单控件不得撑破卡片 */
 @media (max-width: 640px) {
+  .form-group {
+    grid-template-columns: 1fr;
+    gap: calc(var(--spacing) * 1.5);
+  }
+  .form-group > label:first-child {
+    text-align: left;
+    padding-top: 0;
+  }
+  .ep-pagination {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
   .form-group input[type="text"],
   .form-group input[type="password"],
   .form-group input[type="email"],

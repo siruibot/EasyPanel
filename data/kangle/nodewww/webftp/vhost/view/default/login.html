@@ -53,19 +53,19 @@
         {{* 与 admin 端一致：隐藏域服务端直出（vhost 侧守卫本轮未启用，接线保持两端统一，为后续纳入 enforce 做准备） *}}
         {{$csrf_field}}
         <div class="form-group">
-          <label>用户名</label>
-          <div class="controls"><input type="text" name="username" placeholder="请输入用户名" autofocus /></div>
+          <label for="username">用户名</label>
+          <div class="controls"><input id="username" type="text" name="username" placeholder="请输入用户名" autocomplete="username" autofocus /></div>
         </div>
         <div class="form-group">
-          <label>密码</label>
-          <div class="controls"><input type="password" name="passwd" placeholder="请输入密码" /></div>
+          <label for="passwd">密码</label>
+          <div class="controls"><input id="passwd" type="password" name="passwd" placeholder="请输入密码" autocomplete="current-password" /></div>
         </div>
         {{if $img}}
         <div class="form-group">
-          <label>验证码</label>
+          <label for="imgnumber">验证码</label>
           <div class="controls">
-            <input type="text" name="imgnumber" placeholder="验证码" autocomplete="off" />
-            <img class="ep-captcha-img" src="?c=session&amp;a=initImg&amp;action=init" onclick="this.src='?c=session&amp;a=initImg&amp;action=init&amp;r='+Math.random()" />
+            <input id="imgnumber" type="text" name="imgnumber" placeholder="验证码" autocomplete="off" />
+            <img class="ep-captcha-img" src="?c=session&amp;a=initImg&amp;action=init" onclick="this.src='?c=session&amp;a=initImg&amp;action=init&amp;r='+Math.random()" alt="验证码" />
           </div>
         </div>
         {{/if}}

@@ -163,8 +163,12 @@ has admin/view/default/slave/pagelist.html 'max-height:86vh' \
 # 表格 / 移动端 / 第三方弹层
 grep -q '^\.ep-table-responsive > table\.table {' "$WEB/style/ep-theme.css" \
   && ok "响应式表格样式只作用于主表" || bad "嵌套表格会被强制撑宽"
-grep -q 'width: 100% !important' "$WEB/style/ep-theme.css" \
+grep -q 'min-width: 0 !important' "$WEB/style/ep-theme.css" \
   && ok "移动端表单控件自适应宽度" || bad "移动端固定宽度输入框会溢出"
+has admin/view/default/login_error.html 'class="login-form-wrap"' \
+  && ok "登录失败页复用完整登录布局" || bad "登录失败页仍是半宽空布局"
+has admin/view/default/login.html 'autocomplete="username"' \
+  && ok "登录表单支持浏览器自动填充" || bad "登录表单缺少 autocomplete"
 grep -q '\[data-theme="dark"\] \.aui_dialog' "$WEB/style/ep-theme.css" \
   && ok "artDialog 适配深色主题" || bad "artDialog 深色下仍白底"
 has admin/view/default/backup/restore.html 'max-height:86vh' \
