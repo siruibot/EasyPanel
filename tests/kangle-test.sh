@@ -3821,6 +3821,15 @@ grep -Fq 'path_is_safe_subpath(strval($subdir))' "$WEBROOT/vhost/control/domain.
   && ok "绑定子目录拒绝 ..（覆盖复制 index 与 .htaccess 读写删）" \
   || bad "子目录仍可借 .. 把文件落点带出站点目录"
 
+# 词法校验挡不住软链：站点用户可把子目录或 index.html 换成悬空软链，
+# copy() 会跟随链接以 root 覆盖宿主文件。复制前必须校验真实父目录在 docroot 内，
+# 且目标本身不是链接。
+grep -Fq 'is_link($filename)' "$WEBROOT/framework/api/vhost.api.php" \
+  && grep -Fq "realpath(\$docroot . '/' . \$dir)" "$WEBROOT/framework/api/vhost.api.php" \
+  && grep -Fq 'is_link($filename)' "$WEBROOT/framework/lib/vhostProduct.lib.php" \
+  && ok "复制 index.html 前拒绝软链落点（防 root 跟随链接覆盖）" \
+  || bad "copyIndexForUser 仍可能跟随站点用户预置的软链写宿主文件"
+
 # verificationSkey 只允许定义一次：api/control/migrate.ctl.php 曾整段复制该函数，
 # dispatch 加载时触发 Cannot redeclare，迁移 API 直接 fatal。
 [ "$(grep -rl '^function verificationSkey' "$WEBROOT/api" 2>/dev/null | wc -l)" -eq 1 ] \

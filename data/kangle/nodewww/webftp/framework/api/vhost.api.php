@@ -716,8 +716,25 @@ class VhostAPI extends API
 		}
 
 		$filename = $docroot . '/' . $dir . '/index.html';
+		/* path_is_safe_subpath() 只挡词法穿越；站点用户仍可把子目录或
+		 * index.html 换成软链。悬空软链在 file_exists() 下返回 false，
+		 * copy() 却会跟随链接，以 root 覆盖宿主文件。这里要求落点父目录
+		 * 的真实路径仍在 docroot 内，且目标本身不是链接（含悬空）。 */
+		$base = realpath($docroot);
+		$parent = realpath($docroot . '/' . $dir);
 
-		if (file_exists($filename)) {
+		if ($base === false || $parent === false) {
+			return false;
+		}
+
+		$base_n = rtrim(str_replace('\\', '/', $base), '/');
+		$parent_n = rtrim(str_replace('\\', '/', $parent), '/');
+
+		if ($parent_n !== $base_n && strpos($parent_n . '/', $base_n . '/') !== 0) {
+			return false;
+		}
+
+		if (is_link($filename) || file_exists($filename)) {
 			return false;
 		}
 

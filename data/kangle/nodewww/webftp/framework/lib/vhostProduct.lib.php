@@ -279,8 +279,9 @@ class VhostProduct extends Product
 		$docroot = $this->getDocRoot($name);
 		$file = dirname(__FILE__) . '/../../../../etc/index.html';
 		$filename = $docroot . '/index.html';
-
-		if (file_exists($filename)) {
+		/* 悬空软链在 file_exists() 下返回 false，copy() 却会跟随链接，
+		 * 以 root 覆盖宿主文件；目标本身是链接（含悬空）时直接跳过。 */
+		if (is_link($filename) || file_exists($filename)) {
 			return true;
 		}
 
