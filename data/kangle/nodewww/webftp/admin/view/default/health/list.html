@@ -27,7 +27,7 @@
           <label>故障自动移除辅节点</label>
           <div class="controls">
             <input type="checkbox" name="auto_del" value="1" {{if $auto_del==1}}checked{{/if}}>
-            <span class="help-text">判定 down 时，除通知该辅节点清理自身 CDN 外，直接从「多节点设置」中移除该节点（移出同步/上游池）；恢复后需在多节点页手动重新添加并同步。默认关闭：只通知、不删配置。</span>
+            <span class="help-text">判定 down 时，除通知该辅节点清理自身 {{$ep_brand_cdn|escape|default:'下一代智能CDN'}} 外，直接从「多节点设置」中移除该节点（移出同步/上游池）；恢复后需在多节点页手动重新添加并同步。默认关闭：只通知、不删配置。</span>
           </div>
         </div>
         <div class="form-group">
@@ -94,7 +94,7 @@
                 <option value="{{$nd.name|escape}}">{{$nd.name|escape}}（{{$nd.host|escape}}:{{$nd.port}}）</option>
                 {{/foreach}}
               </select>
-              <span class="help-text">关联后，判定 down 会向该辅节点发 CDN 清理请求（摘除联动）</span>
+              <span class="help-text">关联后，判定 down 会向该辅节点发 {{$ep_brand_cdn|escape|default:'下一代智能CDN'}} 清理请求（摘除联动）</span>
             </div>
           </div>
           <div class="form-group">

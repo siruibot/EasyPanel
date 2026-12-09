@@ -170,7 +170,7 @@ class BanipControl extends Control
 	 * 一键批量导入 IP / 网段到黑名单。
 	 *
 	 * 支持换行、逗号、分号、空格分隔；自动去重并跳过非法项，单次上限 500 条，
-	 * 避免粘贴大段日志/情报列表时产生过多链导致 kangle 重载超时。
+	 * 避免粘贴大段日志/情报列表时产生过多链导致 引擎核心重载超时。
 	 * 导入即自动启用黑名单表（BEGIN 挂载），无需再点开关。
 	 */
 	public function addBanipBatch()
@@ -331,7 +331,7 @@ class BanipControl extends Control
 			exit('增加失败');
 		}
 
-		/* 同 IP 黑名单：新增 URL 规则后立即让 kangle 重载 */
+		/* 同 IP 黑名单：新增 URL 规则后立即让 引擎核心重载 */
 		apicall('vhost', 'updateVhostSyncseq', array(getRole('vhost')));
 		exit('成功');
 	}

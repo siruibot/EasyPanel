@@ -72,7 +72,7 @@ function copyText(id, btn){
                 <option value="{{$v.name|escape}}">{{$v.name|escape}}（{{$v.doc_root|escape}}）</option>
                 {{/foreach}}
               </select>
-              <span class="form-hint">证书将写入网站目录的 ssl.crt 与 ssl.key，并自动通知 Kangle 重载配置。</span>
+              <span class="form-hint">证书将写入网站目录的 ssl.crt 与 ssl.key，并自动通知{{$ep_brand_core|escape|default:'下一代智能引擎核心'}}重载配置。</span>
             </div>
           </div>
           <div class="ep-flex ep-gap-2 ep-mt-4">

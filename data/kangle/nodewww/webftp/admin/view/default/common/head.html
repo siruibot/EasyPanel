@@ -196,7 +196,7 @@ document.addEventListener('DOMContentLoaded', function(){
       </span>
       <div class="ep-sidebar-logo-text">
         <h1>{{$ep_brand|escape|default:'NextPanel'}}</h1>
-        <p>Kangle · CDN</p>
+        <p>{{$ep_brand_core|escape|default:'Next-Gen Engine Core'}} · {{$ep_brand_cdn|escape|default:'Next-Gen Intelligent CDN'}}</p>
       </div>
       <button type="button" class="sidebar-close" aria-label="{{$lang.header_close_menu|escape|default:'Close menu'}}"><i data-lucide="x"></i></button>
     </div>
@@ -226,7 +226,7 @@ document.addEventListener('DOMContentLoaded', function(){
         <li><a href="?c=migrate&amp;a=index" class="{{if $smarty.get.c=='migrate'}}active{{/if}}"><i data-lucide="arrow-left-right"></i>{{$lang.nav_migrate|default:'Data Migration'}}</a></li>
         <li><a href="?c=flow&amp;a=flowSort&amp;t=day" class="{{if $smarty.get.c=='flow'}}active{{/if}}"><i data-lucide="bar-chart"></i>{{$lang.nav_traffic|default:'Traffic Ranking'}}</a></li>
         <li><a href="?c=acmessl&amp;a=index" class="{{if $smarty.get.c=='acmessl' && $smarty.get.a!='dnsconfig'}}active{{/if}}"><i data-lucide="shield-check"></i>{{$lang.nav_ssl_cert|default:'SSL Certificates'}}</a></li>
-        <li><a href="?c=acmessl&amp;a=dnsconfig" class="{{if $smarty.get.c=='acmessl' && $smarty.get.a=='dnsconfig'}}active{{/if}}"><i data-lucide="key-round"></i>{{$lang.nav_dns_cred|default:'DNS Credentials'}}</a></li>
+        <li><a href="?c=acmessl&amp;a=dnsconfig" class="{{if $smarty.get.c=='acmessl' && $smarty.get.a=='dnsconfig'}}active{{/if}}"><i data-lucide="key-round"></i>{{$lang.nav_dns_cred|default:'Intelligent DNS Credentials'}}</a></li>
         <li><a href="?c=security&amp;a=addFrom" class="{{if $smarty.get.c=='security'}}active{{/if}}"><i data-lucide="shield"></i>{{$lang.nav_security_settings|default:'Security Settings'}}</a></li>
       </ul>
 

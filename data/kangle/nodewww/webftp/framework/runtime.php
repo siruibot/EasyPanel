@@ -124,6 +124,36 @@ function ep_brand_full()
 }
 
 /**
+ * CDN 子模块品牌名。
+ *
+ * @return string
+ */
+function ep_brand_cdn()
+{
+	return ep_locale() === 'zh' ? EP_BRAND_CDN_ZH : EP_BRAND_CDN;
+}
+
+/**
+ * DNS 子模块品牌名。
+ *
+ * @return string
+ */
+function ep_brand_dns()
+{
+	return ep_locale() === 'zh' ? EP_BRAND_DNS_ZH : EP_BRAND_DNS;
+}
+
+/**
+ * 引擎核心（原 Kangle）品牌名。
+ *
+ * @return string
+ */
+function ep_brand_core()
+{
+	return ep_locale() === 'zh' ? EP_BRAND_CORE_ZH : EP_BRAND_CORE;
+}
+
+/**
  * 生成保留当前路径、仅替换 lang 参数的切换链接。
  *
  * @param string $locale en|zh
@@ -246,6 +276,9 @@ function loadSetting($tpl)
 	$tpl->assign('ep_locale', ep_locale());
 	$tpl->assign('ep_brand', ep_brand());
 	$tpl->assign('ep_brand_full', ep_brand_full());
+	$tpl->assign('ep_brand_cdn', ep_brand_cdn());
+	$tpl->assign('ep_brand_dns', ep_brand_dns());
+	$tpl->assign('ep_brand_core', ep_brand_core());
 	$tpl->assign('lang', get_lang());
 	$tpl->assign('ep_lang_url_en', ep_lang_switch_url('en'));
 	$tpl->assign('ep_lang_url_zh', ep_lang_switch_url('zh'));
@@ -2747,12 +2780,19 @@ register_shutdown_function(function () {
 	}
 });
 
-define('NEXPANEL_VERSION', '3.0.0');
+define('NEXPANEL_VERSION', '3.1.0');
 /* 品牌标识：英文短名 / 中文短名 / 英文全称。模板与 PHP 文案统一引用，
  * 避免版本更名后再次散落硬编码。 */
 define('EP_BRAND_NAME', 'NextPanel');
 define('EP_BRAND_NAME_ZH', '下一代智能面板');
 define('EP_BRAND_FULL', 'Next-Generation Intelligent Panel');
+/* 子模块品牌：CDN / DNS / 引擎核心（原 Kangle）。 */
+define('EP_BRAND_CDN', 'Next-Gen Intelligent CDN');
+define('EP_BRAND_CDN_ZH', '下一代智能CDN');
+define('EP_BRAND_DNS', 'Next-Gen Intelligent DNS');
+define('EP_BRAND_DNS_ZH', '下一代智能DNS');
+define('EP_BRAND_CORE', 'Next-Gen Engine Core');
+define('EP_BRAND_CORE_ZH', '下一代智能引擎核心');
 define('PHP_DEFAULT_VERSION', 'php74');
 define('IIS_DEFAULT_VERSION', 'v2.0.50727');
 define('ASDF_10_BVCX', 'ZHNhZmRqb2ozbzBqZmQwb2p1WzA0LTIzOT0yMy09aWUtZmpvc2lkZ');

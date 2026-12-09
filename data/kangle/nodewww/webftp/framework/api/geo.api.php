@@ -163,7 +163,7 @@ class GeoAPI extends API
 
 		switch (isset($status['hint']) ? $status['hint'] : '') {
 		case 'kernel_missing':
-			return '当前 kangle 内核未编译 KGeoMark 地区模块，地区封禁不可用。';
+			return '当前引擎核心未编译 KGeoMark 地区模块，地区封禁不可用。';
 		case 'geo_mark_download':
 			return '全局请求控制链尚未挂载 mark_geo 数据源：需在 config.xml 全局 request BEGIN 链增加 <mark_geo file=... flush_time=... name=\'_geo\'/> 并放置文本格式地区库（见 etc/geo-ipdata.txt 注释），reload 后面板自动开放。';
 		case 'data_missing':

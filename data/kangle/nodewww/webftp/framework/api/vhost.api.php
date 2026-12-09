@@ -345,7 +345,7 @@ class VhostAPI extends API
 		$attr = array('status' => $status);
 
 		if (daocall('vhost', 'updateVhost', array($name, $attr))) {
-			// 原实现忽略 noticeChange 返回值：数据库已改启停状态但 kangle 重载
+			// 原实现忽略 noticeChange 返回值：数据库已改启停状态但 引擎核心重载
 			// 失败时仍返回成功，界面显示已变更而实际流量未切换。必须如实返回失败。
 			if (!$this->noticeChange($node, $name)) {
 				return false;

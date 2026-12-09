@@ -170,7 +170,7 @@ class WebwafControl extends Control
 		}
 
 		if (strpos($reason, 'kernel') !== false) {
-			return '未检测到雷池WAF服务（当前 kangle 内核未编译 acl_safeline_waf 支持）';
+			return '未检测到雷池WAF服务（当前引擎核心未编译 acl_safeline_waf 支持）';
 		}
 
 		return '未检测到雷池WAF服务（' . htmlspecialchars($reason, ENT_QUOTES) . '）';

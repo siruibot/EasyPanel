@@ -4,7 +4,7 @@
 <div class="ep-content">
   <div class="ep-card">
     <div class="ep-card-header">
-      <h3>DNS线路列表</h3>
+      <h3>{{$ep_brand_dns|escape|default:'下一代智能DNS'}}线路列表</h3>
       <div class="actions">
         <a href='javascript:;' onclick='view_sync();' class="btn btn-sm btn-secondary">更新线路</a>
       </div>
@@ -28,7 +28,7 @@
                 <div class="ep-empty">
                   <div class="ep-empty-icon"><i data-lucide="globe"></i></div>
                   <h4>暂无数据</h4>
-                  <p>当前没有 DNS 线路记录。</p>
+                  <p>当前没有 {{$ep_brand_dns|escape|default:'下一代智能DNS'}} 线路记录。</p>
                 </div>
               </td>
             </tr>

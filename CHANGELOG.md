@@ -4,6 +4,27 @@
 [语义化版本](https://semver.org/lang/zh-CN/)。发布由 `vX.Y.Z` 标签触发，
 并校验 `runtime.php` 中的 `NEXPANEL_VERSION` 与标签一致。
 
+## [3.1.0] - 2026-12-09
+
+### Changed
+- 子模块品牌深度重构：CDN 正式命名为 **下一代智能CDN**（Next-Gen Intelligent CDN），
+  DNS 正式命名为 **下一代智能DNS**（Next-Gen Intelligent DNS），
+  网站引擎（原 Kangle）正式命名为 **下一代智能引擎核心**（Next-Gen Engine Core）。
+- 新增 `EP_BRAND_CDN*` / `EP_BRAND_DNS*` / `EP_BRAND_CORE*` 常量与
+  `ep_brand_cdn()` / `ep_brand_dns()` / `ep_brand_core()` 读取函数，模板统一通过
+  `ep_brand_cdn` / `ep_brand_dns` / `ep_brand_core` 变量输出，避免再次散落硬编码。
+- 后台与用户中心侧栏、登录页品牌副标题、首页概览、安装向导、证书分发、多节点、
+  健康探测、DNS 线路等界面全部切换到新子模块品牌；导航菜单与页面标题同步更新。
+- 双语语言包同步：英文 Next-Gen Intelligent CDN / DNS / Engine Core，
+  中文 下一代智能CDN / 下一代智能DNS / 下一代智能引擎核心。
+- README、架构文档与版本号（3.1.0）同步更新；部署目录、容器名、命令与协议字段保持不变。
+
+### Tests
+- `tests/ui-test.sh` 267 项全绿；`tests/kangle-test.sh` 1189 项全绿；
+  `make test` 29 项全绿；`make php-test` 56 项全绿；
+  `tools/sql-audit.sh`、`tools/exec-audit.sh`、`tools/php8-audit.sh --strict`
+  高危项均为 0。新增子模块品牌常量、读取函数、外壳展示与旧品牌残留断言。
+
 ## [3.0.0] - 2026-12-09
 
 ### Changed

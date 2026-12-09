@@ -191,9 +191,9 @@ class SslControl extends Control
 		}
 		change_to_super();
 
-		// kangle 重载失败时新证书尚未生效，原实现仍提示「保存成功」。
+		// 引擎核心重载失败时新证书尚未生效，原实现仍提示「保存成功」。
 		if (apicall('vhost', 'noticeChange', array('localhost', $vhost)) === false) {
-			exit("<script language='javascript'>alert('证书已保存，但 kangle 重载失败，请稍后重试或重启 kangle');history.go(-1);</script>");
+			exit("<script language='javascript'>alert('证书已保存，但 引擎核心重载失败，请稍后重试或重启引擎核心');history.go(-1);</script>");
 		}
 		notice_cdn_changed();
 		exit("<script language='javascript'>alert('保存成功');history.go(-1);</script>");
@@ -433,7 +433,7 @@ class SslControl extends Control
 
 		// 单域名证书保存同样要确认 kangle 已重载，否则页面显示已保存、443 仍在用旧证书。
 		if (apicall('vhost', 'noticeChange', array('localhost', $vhost)) === false) {
-			exit("<script language='javascript'>alert('证书已保存，但 kangle 重载失败，请稍后重试或重启 kangle');history.go(-1);</script>");
+			exit("<script language='javascript'>alert('证书已保存，但 引擎核心重载失败，请稍后重试或重启引擎核心');history.go(-1);</script>");
 		}
 		notice_cdn_changed();
 		exit("<script language='javascript'>alert('保存成功');history.go(-1);</script>");
@@ -493,7 +493,7 @@ class SslControl extends Control
 		if($result){
 			// 与证书保存一致：重载失败时 HTTP/2 开关并未真正生效，不能提示成功。
 			if (apicall('vhost', 'noticeChange', array('localhost', $vhost)) === false) {
-				exit('配置已保存，但 kangle 重载失败，请稍后重试');
+				exit('配置已保存，但 引擎核心重载失败，请稍后重试');
 			}
 			notice_cdn_changed();
 			exit('成功');

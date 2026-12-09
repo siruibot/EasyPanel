@@ -1,21 +1,21 @@
 # NextPanel Heavy · 下一代智能面板
 
-基于 NextPanel（下一代智能面板）的网站管理面板 Docker 化部署方案。项目将 Kangle Web 服务器、NextPanel 管理后台、MySQL 数据库以及多个 PHP-FPM 版本封装为 Docker Compose 编排，并提供统一的宿主控制面、CDN 主从同步、DNS 双栈管理与轻量化的 Atelier 后台界面。
+基于 NextPanel（下一代智能面板）的网站管理面板 Docker 化部署方案。项目将下一代智能引擎核心（原 Kangle Web 服务器）、NextPanel 管理后台、MySQL 数据库以及多个 PHP-FPM 版本封装为 Docker Compose 编排，并提供统一的宿主控制面、下一代智能CDN 主从同步、下一代智能DNS 双栈管理与轻量化的 Atelier 后台界面。
 
-当前面板版本以 `data/kangle/nodewww/webftp/framework/runtime.php` 中的 `NEXPANEL_VERSION` 为准（当前 `3.0.0`）。界面内置英文 / 简体中文语言包，默认英文，可通过 `?lang=zh` 切换。
+当前面板版本以 `data/kangle/nodewww/webftp/framework/runtime.php` 中的 `NEXPANEL_VERSION` 为准（当前 `3.1.0`）。界面内置英文 / 简体中文语言包，默认英文，可通过 `?lang=zh` 切换。
 
 ## 主要特性
 
-- 容器化部署：Kangle、NextPanel、MySQL、phpMyAdmin 全部通过 Docker Compose 管理。
+- 容器化部署：下一代智能引擎核心、NextPanel、MySQL、phpMyAdmin 全部通过 Docker Compose 管理。
 - 多 PHP 版本：默认内置 PHP 7.4，可通过 `add_php.sh` 快速接入 PHP 8.x 独立容器。
 - 自动安装 Docker：在支持的 Linux 发行版上，安装脚本会自动检测并安装 Docker Engine 与 Compose 插件。
 - SSL 支持：集成 acme.sh，可在容器内申请与自动续期 Let's Encrypt 证书。
 - 数据持久化：所有业务数据通过 bind 挂载保存在 `./data` 目录，容器重建不丢失。
 - 自动更新：安装后默认每日检查 `origin` 并快进同步，失败自动回滚；可用 `AUTO_UPDATE=0` 关闭。
 - 官网自动发布：`official-web/` 与代码同仓，配置 `SITE_SYNC_TARGET` 后随自动更新发布到站点，发布前备份、失败回滚、保留 `.well-known`。
-- 平台控制面：`ep.sh status` 聚合 Kangle / 面板 / MySQL / CDN / DNS / 自动更新 / 安全状态，`reconcile` 幂等收敛系统状态。
-- CDN 运维：`cdn.sh` + 容器内 `cdn_ctl.php` 提供节点状态、全量/单节点同步、缓存清理与连通性探测；主从同步已做结果聚合与载荷校验。
-- DNS 双栈：`dns.sh` 支持 IPv4/IPv6、DoT、多网络管理器适配、`chattr`/守护锁定、一键还原，且**默认不改**系统 DNS。
+- 平台控制面：`ep.sh status` 聚合 引擎核心 / 面板 / MySQL / 智能CDN / 智能DNS / 自动更新 / 安全状态，`reconcile` 幂等收敛系统状态。
+- 智能CDN 运维：`cdn.sh` + 容器内 `cdn_ctl.php` 提供节点状态、全量/单节点同步、缓存清理与连通性探测；主从同步已做结果聚合与载荷校验。
+- 智能DNS 双栈：`dns.sh` 支持 IPv4/IPv6、DoT、多网络管理器适配、`chattr`/守护锁定、一键还原，且**默认不改**系统 DNS。
 - 安全与 BBR：`security.sh` 一键网络安全基线、fail2ban、可选已有防火墙；BBR 自动检测内核 / 模块 / 虚拟化，按内存自适应队列与缓冲区，支持一键回滚。
 - 轻量界面：全站 Atelier 主题、静态主题缓存、`?v=` 资源版本号、自研 7KB SVG 图表；登录页跳过约 500KB 非必要脚本。
 
@@ -23,9 +23,9 @@
 
 - **脚本内核**：`.env` 解析统一为 `dotenv_get`（单双引号 / CRLF），自动更新、编排选型、模式探测共用一套；未知参数直接报错，`doctor` 切换目录失败即退出。
 - **平台融合**：新增 `ep.sh` 与 `crontab/platform_ctl.php`，宿主/面板统一状态口径；`install.sh` 完成后直接输出 `ep.sh` 运维入口。
-- **CDN 深构**：主节点按节点聚合 `sync/del/url` 结果，辅节点对 nodename、站点名、证书文件名做白名单校验，证书/访问文件原子写入；新增 `cdn.sh` 运维命令与更严格的 compose 健康检查。
-- **DNS 深构**：抽出纯函数 `lib/dns.sh`，覆盖 `systemd-resolved`、NetworkManager、ifcfg、ifupdown、SUSE、cloud-init；支持 `--doctor`、`--test`、`--status --json`、`--family=auto|4|6|both`、`--dot`。
-- **Kangle 运行时**：entrypoint 在 kangle 退出后主动退出、凭据注入支持任意特殊字符、启动前校验 `config.xml`、MySQL 就绪探测不再暴露口令；新增统一 `healthcheck.sh`。
+- **智能CDN 深构**：主节点按节点聚合 `sync/del/url` 结果，辅节点对 nodename、站点名、证书文件名做白名单校验，证书/访问文件原子写入；新增 `cdn.sh` 运维命令与更严格的 compose 健康检查。
+- **智能DNS 深构**：抽出纯函数 `lib/dns.sh`，覆盖 `systemd-resolved`、NetworkManager、ifcfg、ifupdown、SUSE、cloud-init；支持 `--doctor`、`--test`、`--status --json`、`--family=auto|4|6|both`、`--dot`。
+- **引擎核心运行时**：entrypoint 在引擎核心进程退出后主动退出、凭据注入支持任意特殊字符、启动前校验 `config.xml`、MySQL 就绪探测不再暴露口令；新增统一 `healthcheck.sh`。
 - **面板内核**：请求 ID 与 PHP fatal 落盘、会话空闲超时、管理端/用户端/DA API 登录失败共用来源 IP 落盘节流（防丢 Cookie 绕过），任意角色授权统一轮换会话 ID（防会话固定）、DA API 全写操作鉴权、DA/API 通信安全码恒定时间比较、控制器幂等会话启动、迁移主机/前缀白名单、用户端 PHP 设置原子写入与站点名路径校验、CSRF/SQLite/执行审计、文件管理路径防护、证书任务退避重试。
 - **PHP 安全默认值**：关闭 `expose_php`、开启会话严格模式与 HttpOnly；面板动态页面 `no-store` 禁缓存，避免敏感信息残留。
 - **SSO 与会话**：SSO 临时密钥使用 CSPRNG 并在入口轮换会话；跳转仅允许同源或受信主机，拒绝 `//host`、反斜杠与控制字符；管理端/用户端口令比较恒定时间。
@@ -154,7 +154,7 @@ cd /opt/kangle-build
 4. 看一眼整体状态，再按需收敛调度或体检：
 
 ```bash
-./ep.sh status          # Kangle / 面板 / MySQL / CDN / DNS / 自动更新 / 安全状态
+./ep.sh status          # 引擎核心 / 面板 / MySQL / 智能CDN / 智能DNS / 自动更新 / 安全状态
 ./ep.sh reconcile       # 幂等重建 cron、校准自动更新、DNS 守护与面板健康
 ./ep.sh autoupdate off  # 一键关闭每日自动更新（status / on 同理）
 ./security.sh           # 安全体检（只读）；加 --apply 一键加固
@@ -275,7 +275,7 @@ make site-sync                 # Makefile 封装
 
 **保留（面板与 CDN 能力全部在线）**
 
-- Kangle 主服务（80 / 443 反代 + 缓存 —— CDN 的本体就是这台反向代理）
+- 引擎核心主服务（80 / 443 反代 + 缓存 —— 智能CDN 的本体就是这台反向代理）
 - easypanel 后台（3312）、kangle 管理（3311）、hostcdn 管理界面、CDN 主从同步、CDN 节点管理
 - 面板运行所需的 php74-cgi（**这是面板自身的运行时，不是站点 PHP**，移除会导致面板 500）
 - pure-ftpd + webftp、acme.sh 证书、memcached、crond
@@ -306,14 +306,14 @@ make site-sync                 # Makefile 封装
 ### 平台控制面（`ep.sh`）
 
 ```bash
-./ep.sh status              # Kangle / 面板 / MySQL / CDN / DNS / 自动更新 一屏汇总
+./ep.sh status              # 引擎核心 / 面板 / MySQL / 智能CDN / 智能DNS / 自动更新 一屏汇总
 ./ep.sh status --json       # 监控用 JSON；关键项失败时退出码 1
 ./ep.sh reconcile           # 幂等重建系统 cron、校准自动更新、检查 DNS 守护与面板健康
 ./ep.sh reconcile --cdn     # 追加一次 CDN 全量同步
 ./ep.sh doctor              # 转调 tools/doctor.sh
 ```
 
-`status` 的容器侧数据来自 `crontab/platform_ctl.php`（站点/CDN/证书/计划任务/DNS 记录计数），宿主侧补齐容器健康、端口、磁盘、DNS 守护与安全状态，避免多脚本口径不一致。
+`status` 的容器侧数据来自 `crontab/platform_ctl.php`（站点/智能CDN/证书/计划任务/智能DNS记录计数），宿主侧补齐容器健康、端口、磁盘、DNS 守护与安全状态，避免多脚本口径不一致。
 
 ### 服务器安全与 BBR（`security.sh`）
 
@@ -355,7 +355,7 @@ make site-sync                 # Makefile 封装
 - 会话默认空闲 7200s 过期（`.env` 的 `EP_SESSION_IDLE` 可改），超时清空角色并轮换 Session ID。
 - 部署后可用 `./tools/doctor.sh` 体检容器、`vhs.db integrity_check`、错误日志与备份完整性。
 
-### CDN 运维（`cdn.sh`）
+### 智能CDN 运维（`cdn.sh`）
 
 ```bash
 ./cdn.sh status [--json]        # 主/辅节点状态、最近同步时间、失败计数

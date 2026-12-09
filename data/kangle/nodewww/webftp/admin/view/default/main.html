@@ -83,7 +83,7 @@
     <div class="ep-stat-card">
       <div class="stat-icon-box"><i data-lucide="layers"></i></div>
       <div class="ep-stat-info">
-        <div class="stat-label">{{$lang.main_stat_cdn|default:'CDN Nodes'}}</div>
+        <div class="stat-label">{{$lang.main_stat_cdn|default:'Intelligent CDN Nodes'}}</div>
         <div class="stat-value">{{$cdn_nodes}}{{if $cdn_failed>0}} <span class="text-danger" style="font-size:13px">/ {{$cdn_failed}} {{$lang.main_cdn_failed|default:'failed'}}</span>{{/if}}</div>
         <div class="ep-muted" style="font-size:12px">{{if $cdn_nodes>0}}{{$lang.main_stat_cdn_synced|default:'Auto-sync enabled'}}{{else}}{{$lang.main_stat_cdn_single|default:'Single-node mode'}}{{/if}}</div>
       </div>
@@ -103,7 +103,7 @@
       <div class="ep-stat-info">
         <div class="stat-label">{{$ep_brand|escape|default:'NextPanel'}} {{$lang.main_stat_version|default:'Version'}}</div>
         <div class="stat-value">{{$NEXPANEL_VERSION}}</div>
-        <div class="ep-muted" style="font-size:12px">Kangle {{$kangle_version}}</div>
+        <div class="ep-muted" style="font-size:12px">{{$ep_brand_core|escape|default:'Next-Gen Engine Core'}} {{$kangle_version}}</div>
       </div>
     </div>
   </div>
@@ -144,7 +144,7 @@
       <div class="ep-card-body">
         <ul class="ep-status-list">
           <li><span>{{$lang.main_web_mysql|default:'Web / MySQL Service'}}</span><span id="node-status"><span class="badge badge-warning">{{$lang.main_status_checking|default:'Checking'}}</span></span></li>
-          <li><span>{{$lang.main_dns|default:'DNS Service'}}</span><span id="dns-status"><span class="badge badge-warning">{{$lang.main_status_checking|default:'Checking'}}</span></span></li>
+          <li><span>{{$lang.main_dns|default:'Intelligent DNS Service'}}</span><span id="dns-status"><span class="badge badge-warning">{{$lang.main_status_checking|default:'Checking'}}</span></span></li>
           <li><span>{{$lang.main_admin|default:'Administrator'}}</span><span class="ep-muted">{{$role.admin}}</span></li>
         </ul>
 
@@ -160,7 +160,7 @@
             <span class="qa-icon"><i data-lucide="archive"></i></span><span class="qa-label">{{$lang.main_backup|default:'Backup & Restore'}}</span>
           </a>
           <a href="?c=manynode&amp;a=pageList" class="quick-action-btn">
-            <span class="qa-icon"><i data-lucide="layers"></i></span><span class="qa-label">{{$lang.main_cdn_nodes|default:'CDN Nodes'}}</span>
+            <span class="qa-icon"><i data-lucide="layers"></i></span><span class="qa-label">{{$lang.main_cdn_nodes|default:'Intelligent CDN Nodes'}}</span>
           </a>
           <a href="?c=admincron&amp;a=index" class="quick-action-btn">
             <span class="qa-icon"><i data-lucide="clock"></i></span><span class="qa-label">{{$lang.main_cron|default:'Scheduled Tasks'}}</span>

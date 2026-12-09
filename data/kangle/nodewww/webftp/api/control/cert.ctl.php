@@ -1000,7 +1000,7 @@ class CertControl extends Control
 			return '更新虚拟主机证书配置失败（数据库写入异常）';
 		}
 		if (apicall('vhost', 'noticeChange', array('localhost', $vh['name'])) === false) {
-			return 'kangle 重载失败（证书已落盘，稍后可重试）';
+			return '引擎核心重载失败（证书已落盘，稍后可重试）';
 		}
 		notice_cdn_changed($vh['name']);
 		return true;

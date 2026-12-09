@@ -9,7 +9,7 @@
   {{/if}}
   <div class="ep-card">
     <div class="ep-card-header">
-      <h3>多节点CDN设置</h3>
+      <h3>{{$ep_brand_cdn|escape|default:'下一代智能CDN'}} 多节点设置</h3>
       <div class="actions">
         <a href='?c=health&amp;a=index' class="btn btn-sm"><i data-lucide="activity"></i> 健康探测</a>
         <a href='?c=manynode&a=addFrom' class="btn btn-sm"><i data-lucide="plus"></i> + 增加辅节点</a>
@@ -21,7 +21,7 @@
           <button type="submit" class="btn btn-sm"><i data-lucide="search-check"></i> 检查版本</button>
         </form>
         <form action="?c=manynode&a=checkResolution" method="post" style="display:inline;margin-left:8px;"
-              onsubmit="return confirm('确认检查全部 CDN 站点域名的解析？域名较多时可能耗时较长。');">
+              onsubmit="return confirm('确认检查全部 {{$ep_brand_cdn|default:'下一代智能CDN'|escape:'javascript'}} 站点域名的解析？域名较多时可能耗时较长。');">
           <button type="submit" class="btn btn-sm"><i data-lucide="globe"></i> 检查解析</button>
         </form>
         <form action="?c=manynode&a=upgradeNodes" method="post" style="display:inline;margin-left:8px;"

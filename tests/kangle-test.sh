@@ -2884,7 +2884,7 @@ grep -Fq '缺失一段 binlog' "$ROOT/data/kangle/nodewww/webftp/framework/api/r
   || bad "restoreMysqlInc 仍继续并 return true"
 
 grep -Fq '更新虚拟主机证书配置失败' "$ROOT/data/kangle/nodewww/webftp/vhost/control/ssl.ctl.php" \
-  && grep -Fq 'kangle 重载失败' "$ROOT/data/kangle/nodewww/webftp/vhost/control/ssl.ctl.php" \
+  && grep -Fq '引擎核心重载失败' "$ROOT/data/kangle/nodewww/webftp/vhost/control/ssl.ctl.php" \
   && ok "站点证书保存校验写库与重载结果" \
   || bad "ssl() 仍忽略 updateVhost/noticeChange"
 

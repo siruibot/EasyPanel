@@ -183,7 +183,7 @@ document.addEventListener('DOMContentLoaded', function(){
       </span>
       <div class="ep-sidebar-logo-text">
         <h1>{{$ep_brand|escape|default:'NextPanel'}}</h1>
-        <p>Site Console</p>
+        <p>{{$ep_brand_core|escape|default:'Next-Gen Engine Core'}} · {{$ep_brand_cdn|escape|default:'Next-Gen Intelligent CDN'}}</p>
       </div>
       <button type="button" class="sidebar-close" aria-label="{{$lang.header_close_menu|escape|default:'Close menu'}}"><i data-lucide="x"></i></button>
     </div>
@@ -224,7 +224,7 @@ document.addEventListener('DOMContentLoaded', function(){
       <ul>
         <li><a href="?c=cache&amp;a=cachefrom" class="{{if $smarty.get.c=='cache'}}active{{/if}}"><i data-lucide="zap"></i> {{$lang.nav_page_cache|default:'Page Cache'}}</a></li>
         <li><a href="?c=cacheclean&amp;a=cachecleanfrom" class="{{if $smarty.get.c=='cacheclean'}}active{{/if}}"><i data-lucide="eraser"></i> {{$lang.nav_cache_clean|default:'Purge Cache'}}</a></li>
-        <li><a href="?c=cdn&amp;a=addTableFrom" class="{{if $smarty.get.c=='cdn'}}active{{/if}}"><i data-lucide="map"></i> {{$lang.nav_cdn|default:'CDN Settings'}}</a></li>
+        <li><a href="?c=cdn&amp;a=addTableFrom" class="{{if $smarty.get.c=='cdn'}}active{{/if}}"><i data-lucide="map"></i> {{$lang.nav_cdn|default:'Intelligent CDN'}}</a></li>
         <li><a href="?c=http3&amp;a=show" class="{{if $smarty.get.c=='http3'}}active{{/if}}"><i data-lucide="wifi"></i> HTTP/3</a></li>
         {{* Gzip 压缩：本构建无对应控制器（?c=gzip 点击必崩），已从导航移除 *}}
       </ul>

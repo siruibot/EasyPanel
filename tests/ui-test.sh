@@ -625,14 +625,32 @@ grep -Fq '{{$ep_brand' "$WEB/admin/view/default/common/head.html" \
   && ok "后台品牌使用动态变量" || bad "后台品牌未使用动态变量"
 grep -Fq '{{$ep_brand' "$WEB/vhost/view/default/common/head.html" \
   && ok "用户中心品牌使用动态变量" || bad "用户中心品牌未使用动态变量"
-grep -Fq "define('NEXPANEL_VERSION', '3.0.0')" "$WEB/framework/runtime.php" \
-  && ok "版本常量为 NEXPANEL_VERSION 3.0.0" || bad "版本常量未更新"
+grep -Fq "define('NEXPANEL_VERSION', '3.1.0')" "$WEB/framework/runtime.php" \
+  && ok "版本常量为 NEXPANEL_VERSION 3.1.0" || bad "版本常量未更新"
 grep -Fq "{{assign var='title' value=\$lang.login_admin_title}}" "$WEB/admin/view/default/login.html" \
   && ok "后台登录标题走语言包" || bad "后台登录标题未走语言包"
 if grep -rq 'EasyPanel' "$WEB/admin/view" "$WEB/vhost/view" 2>/dev/null; then
   bad "模板仍残留 EasyPanel 品牌串"
 else
   ok "模板无 EasyPanel 品牌残留"
+fi
+
+# 子模块品牌：CDN / DNS / 引擎核心
+grep -Fq "define('EP_BRAND_CDN_ZH', '下一代智能CDN')" "$WEB/framework/runtime.php" \
+  && grep -Fq "define('EP_BRAND_DNS_ZH', '下一代智能DNS')" "$WEB/framework/runtime.php" \
+  && grep -Fq "define('EP_BRAND_CORE_ZH', '下一代智能引擎核心')" "$WEB/framework/runtime.php" \
+  && ok "CDN / DNS / 引擎核心品牌常量齐全" || bad "子模块品牌常量缺失"
+grep -Fq "function ep_brand_cdn" "$WEB/framework/runtime.php" \
+  && grep -Fq "function ep_brand_dns" "$WEB/framework/runtime.php" \
+  && grep -Fq "function ep_brand_core" "$WEB/framework/runtime.php" \
+  && ok "子模块品牌读取函数齐全" || bad "子模块品牌读取函数缺失"
+grep -Fq '{{$ep_brand_cdn' "$WEB/admin/view/default/common/head.html" \
+  && grep -Fq '{{$ep_brand_core' "$WEB/vhost/view/default/common/head.html" \
+  && ok "外壳展示后台 / 用户中心子模块品牌" || bad "外壳未展示子模块品牌"
+if grep -rq 'Kangle · CDN\|kangle虚拟主机' "$WEB/admin/view" "$WEB/vhost/view" 2>/dev/null; then
+  bad "模板仍残留旧 Kangle / CDN 品牌串"
+else
+  ok "模板无旧 Kangle / CDN 品牌残留"
 fi
 
 printf '\n----------------------------------------------\n'

@@ -3777,3 +3777,10 @@ tr.ep-expired td {
   padding: 12px 20px;
   box-sizing: border-box;
 }
+
+/* 品牌副标题：CDN / 引擎核心等完整品牌名较长，取消全大写与宽字距并允许换行 */
+.ep-sidebar-logo-text p {
+  text-transform: none;
+  letter-spacing: 0.02em;
+  line-height: 1.4;
+}

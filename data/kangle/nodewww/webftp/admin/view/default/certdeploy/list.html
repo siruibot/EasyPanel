@@ -2,7 +2,7 @@
 <div class="ep-content">
   <div class="ep-card">
     <div class="ep-card-header">
-      <h3><i data-lucide="send"></i> 证书分发（续签 → CDN 辅节点）</h3>
+      <h3><i data-lucide="send"></i> 证书分发（续签 → {{$ep_brand_cdn|escape|default:'下一代智能CDN'}} 辅节点）</h3>
       <div class="actions">
         <form action="?c=certdeploy&amp;a=runNow" method="post" style="display:inline;" onsubmit="return confirm('立即执行一轮分发任务？到期任务将马上推送。');">
           <button type="submit" class="btn btn-sm"><i data-lucide="play"></i> 立即执行一轮</button>
@@ -16,7 +16,7 @@
       {{if !$nodes}}
       <div class="ep-alert ep-alert-warning">
         <i data-lucide="alert-triangle"></i>
-        <span>尚未配置任何 CDN 辅节点，分发任务无处可推。请先在「<a href="?c=manynode&amp;a=pageList">多节点设置</a>」中添加辅节点。</span>
+        <span>尚未配置任何 {{$ep_brand_cdn|escape|default:'下一代智能CDN'}} 辅节点，分发任务无处可推。请先在「<a href="?c=manynode&amp;a=pageList">多节点设置</a>」中添加辅节点。</span>
       </div>
       {{/if}}
       {{if !$cron_installed}}

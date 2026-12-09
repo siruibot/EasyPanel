@@ -98,7 +98,7 @@ class CdnSlaveAPI extends API
 			}
 
 			if ($names !== '' && !$this->noticeKangle($names)) {
-				$errors[] = 'kangle 重载失败，配置可能延迟生效';
+				$errors[] = '引擎核心重载失败，配置可能延迟生效';
 			}
 		}
 

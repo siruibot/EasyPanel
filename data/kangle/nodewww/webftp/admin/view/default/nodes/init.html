@@ -25,7 +25,7 @@ function go_back()
         <div class="form-group">
           <label>服务重启:</label>
     <div class="controls">
-            <label class="ep-checkbox-label"><input name="reboot_flag" type="checkbox" id="reboot_flag" value="1" checked {{if $smarty.session.setup_wizard==1}}onclick="this.checked=!this.checked"{{/if}}>重起kangle</label>
+            <label class="ep-checkbox-label"><input name="reboot_flag" type="checkbox" id="reboot_flag" value="1" checked {{if $smarty.session.setup_wizard==1}}onclick="this.checked=!this.checked"{{/if}}>重启{{$ep_brand_core|escape|default:'下一代智能引擎核心'}}</label>
           </div>
   </div>
         <div class="ep-flex ep-gap-2 ep-mt-4">
