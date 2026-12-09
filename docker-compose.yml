@@ -131,12 +131,12 @@ services:
     stop_grace_period: 1m
     # 同上：MYSQL_ROOT_PASSWORD 仅来自 .env，避免静默弱口令兜底。
     env_file: .env
-    # mysql_native_password 在 mysql:8.0 上默认加载，easypanel / 旧版 PHP mysqli
-    # 驱动可直接连接，无需额外启用。切勿加 --mysql-native-password=ON：该选项
-    # 8.4.0 才引入，8.0 的 mysqld 会因 unknown option 直接启动失败（本 bug 根因）。
-    # 若未来升级到 8.4（默认禁用该插件），才需重新加回 --mysql-native-password=ON。
+    # 镜像为 mysql:8.4 LTS（见 mysql/Dockerfile）：8.4 默认禁用 mysql_native_password，
+    # 而 easypanel / 旧版 PHP mysqli 驱动仅支持该插件，必须以 --mysql-native-password=ON
+    # 显式启用，否则 native 账号登录报 "Plugin 'mysql_native_password' is not loaded"。
+    # 该选项 8.4.0 引入，与镜像版本匹配（8.0 镜像则不识别，勿混用）。
     # innodb-buffer-pool-size 压到 256M：3.5G 主机上给面板/内核留内存，实测足够面板负载。
-    command: ["mysqld", "--innodb-buffer-pool-size=256M"]
+    command: ["mysqld", "--mysql-native-password=ON", "--innodb-buffer-pool-size=256M"]
     mem_limit: 1073741824
     # MySQL 连接线程 + 后台线程，1024 足够且可防异常进程耗尽宿主 PID
     pids_limit: 1024
