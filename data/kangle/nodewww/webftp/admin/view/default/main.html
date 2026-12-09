@@ -1,5 +1,5 @@
 {{include file='common/head.html'}}
-<script language='javascript'>
+<script>
 	function getSysInfo() {
 		$.getJSON('?c=index&a=getSysInfo', outInfo);
 	}
@@ -165,7 +165,7 @@
     </div>
   </div>
 </div>
-<script language='javascript'>
+<script>
 	function checkNode(node) {
 		$('#node-status').html('<span class="badge badge-warning">检测中</span>');
 		$.ajax({

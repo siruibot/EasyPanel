@@ -1,6 +1,6 @@
 {{include file='common/head.html'}}
-<script language='javascript' src='/style/common.js'></script>
-<script language="javascript">
+<script src='/style/common.js'></script>
+<script>
 function changeProduct()
 {
 	var product = new Array(
@@ -9,9 +9,9 @@ function changeProduct()
 			{{/foreach}}
 			new Array(0,0,0));
 	var i = upgrade.product_id.selectedIndex;
-	$('web_quota').innerHTML=product[i][0]+"M";
-	$('db_quota').innerHTML = product[i][1] + "M";
-	$('price').innerHTML = product[i][2]/100 + '元/年';
+	ep_id('web_quota').innerHTML=product[i][0]+"M";
+	ep_id('db_quota').innerHTML = product[i][1] + "M";
+	ep_id('price').innerHTML = product[i][2]/100 + '元/年';
 }
 </script>
 <div class="ep-content">
@@ -54,7 +54,7 @@ function changeProduct()
     </div>
   </div>
 </div>
-<script language='javascript'>
+<script>
 changeProduct();
 </script>
 {{include file='common/foot.html'}}

@@ -1,5 +1,5 @@
-<script language='javascript' src='/style/common.js'></script>
-<script language='javascript'>
+<script src='/style/common.js'></script>
+<script>
 function list_subtemplete_result() {
   var recv_msg=false;
   try{
@@ -91,7 +91,7 @@ function change_cdn(val)
     //var html = jQuery("#model-template").html();
     jQuery(".cdnpanel").show();
     document.getElementById("max_worker").value = 8;
-    //$('cdnpanel').style.display='block';
+    //ep_id('cdnpanel').style.display='block';
     document.getElementById('subdir_flag').checked = true;
     document.getElementById('ftp_connect').style.display = "";
     document.getElementById('ftp_usl').style.display = "";
@@ -100,7 +100,7 @@ function change_cdn(val)
   } else {
     jQuery(".cdnpanel").hide();
     document.getElementById("max_worker").value = 0;
-    //$('cdnpanel').style.display='none';
+    //ep_id('cdnpanel').style.display='none';
     document.getElementById('ftp_connect').style.display = "none";
     document.getElementById('ftp_usl').style.display = "none";
     document.getElementById('ftp_dsl').style.display = "none";
@@ -111,9 +111,9 @@ function change_module(val)
 {
 
   if(val==""){
-    $('old_module').style.display='';
+    ep_id('old_module').style.display='';
   } else {
-    $('old_module').style.display='none';
+    ep_id('old_module').style.display='none';
   }
 }
 function display_obj()
@@ -320,7 +320,7 @@ function check_db(status)
   </div>
 </div>
 
-<script language='javascript'>
+<script>
 changeNode();
 </script>
 <script type='text/template' id="model-template">

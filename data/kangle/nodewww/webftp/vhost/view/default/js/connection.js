@@ -2,14 +2,9 @@
 	var sortDesc = false;
 	var rqs=new Array();
 		
-	function $(id) 
-	{ 
-		if (document.getElementById) { 
-			return document.getElementById(id);
-		} else if (document.all){
-			return document.all(id);
-		}
-		return document.layers[id];
+	function ep_id(id)
+	{
+		return document.getElementById(id);
 	}
 	function showRequest()
 	{
@@ -37,7 +32,7 @@
 			s += '</tr>';
 		}
 		s += '</table></div>';
-		$('rq').innerHTML = s;
+		ep_id('rq').innerHTML = s;
 	}
 	function banip(ip)
 	{

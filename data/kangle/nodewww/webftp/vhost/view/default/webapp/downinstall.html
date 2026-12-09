@@ -23,15 +23,15 @@ function checkInstallResult() {
           }
           msg += '[<a href="?id=';
           msg += install_id + '">点这里返回</a>]';
-          $('msg').innerHTML = msg;
+          ep_id('msg').innerHTML = msg;
         }else{
           msg = "复制数据出错,错误号=" + code;
-          $('msg').innerHTML = msg;
+          ep_id('msg').innerHTML = msg;
         }
       }
     }catch(e){
       msg='有问题,请联系管理员.';
-      $('msg').innerHTML = msg;
+      ep_id('msg').innerHTML = msg;
       alert(xmlhttp2.responseText);
     }
   }
@@ -54,7 +54,7 @@ function installResult(node) {
       }
     }catch(e){
       msg='有问题,请联系管理员.';
-      $('msg').innerHTML = msg;
+      ep_id('msg').innerHTML = msg;
       alert(xmlhttp2.responseText);
     }
   }
@@ -84,7 +84,7 @@ function checkResult() {
         code = dataArray[0].getAttribute('code');
         if(code==200){
           msg='下载完成,正在复制数据...';
-          $('msg').innerHTML = msg;
+          ep_id('msg').innerHTML = msg;
           ajaxInstall();
         }else if(code==201){
           var total = dataArray[0].getAttribute('total');
@@ -96,10 +96,10 @@ function checkResult() {
           msg='下载出错';
         }
       }
-      $('msg').innerHTML = msg;
+      ep_id('msg').innerHTML = msg;
     }catch(e){
       msg='有异常，请重新安装过.';
-      $('msg').innerHTML = msg;
+      ep_id('msg').innerHTML = msg;
       alert(xmlhttp2.responseText);
     }
   }

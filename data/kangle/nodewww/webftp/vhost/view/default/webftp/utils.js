@@ -5,19 +5,10 @@
 	// 当前待重命名文件，同上
 	var rename_target = '';
 	var xxkf_ftlObj=new Array();
-	var xxkf_ie =  (document.all) ? true : false; 
 	function UrlEncode(str) {
-		var ret = "";
-		//var strSpecial = "!\"#$%&'()*+,/:;<=>?[]^`{|}~%";
-		for ( var i = 0; i < str.length; i++) {
-			var chr = str.charAt(i);
-			if (chr == '+') {
-				ret += '%2B';
-			} else {
-				ret += escape(chr);
-			}
-		}
-		return ret;
+		// encodeURIComponent 输出 UTF-8 百分号编码；旧的 escape 编码产生 %uXXXX，
+		// 中文/日文文件名在服务端 urldecode 后无法还原。
+		return encodeURIComponent(str == null ? '' : str);
 	}
 	/**
 	 * 文件编辑
@@ -516,40 +507,10 @@
 					var pY=0;
 					var pX=0;
 					if(!xxkf_oncaptured){
-						if(xxkf_ie){
-							if(document.documentElement&&document.documentElement.scrollTop){
-								pY=document.documentElement.scrollTop;
-								pX=document.documentElement.scrollLeft;
-							}else if(document.body){
-								pY=document.body.scrollTop;
-								pX=document.body.scrollLeft;
-							}					
-						}else{
-							pY = pageYOffset;
-							pX = pageXOffset;
-						}
-						var total_x=0;
-						var total_y=0;
-						if(xxkf_ie){
-							if(document.documentElement&&document.documentElement.clientWidth){
-									total_x=document.documentElement.clientWidth;
-									total_y=document.documentElement.clientHeight;
-								//	alert(total_y);
-							/*		if(document.body){
-										total_x=Math.min(total_x,document.body.clientWidth);
-										total_y=Math.min(total_y,document.body.clientHeight);
-									}
-								*/
-							}else if(document.body){
-									total_x=document.body.clientWidth;
-									total_y=document.body.clientHeight;
-									//	alert(total_y);
-							}
-						}else{
-							total_x=window.innerWidth-15;
-							total_y=window.innerHeight;
-
-						}
+						pY = window.pageYOffset;
+						pX = window.pageXOffset;
+						var total_x = window.innerWidth - 15;
+						var total_y = window.innerHeight;
 						
 						for(var i=0;i<xxkf_ftlObj.length;i++){
 							var x=xxkf_ftlObj[i].x;

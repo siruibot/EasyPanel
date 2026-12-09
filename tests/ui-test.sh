@@ -412,6 +412,23 @@ grep -q 'min-width: 520px) and (max-width: 768px)' "$WEB/style/ep-theme.css" \
   && ok "平板统计卡使用两列布局" || bad "平板统计卡仍被压成单列"
 grep -q 'max-height: 520px' "$WEB/style/ep-theme.css" \
   && ok "横屏手机登录页优先展示表单" || bad "横屏登录页首屏看不到表单"
+has style/common.js 'function ep_id(id)' \
+  && not_has style/common.js 'function $(id)' \
+  && ok "common.js 不再覆盖 jQuery 的 \$" || bad "common.js 仍会覆盖全局 \$"
+not_has style/common.js 'ActiveXObject' \
+  && not_has style/common.js 'document.all' \
+  && ok "common.js 已移除 IE / ActiveX 分支" || bad "common.js 仍保留 IE 分支"
+not_has vhost/view/default/js/connection.js 'document.all' \
+  && not_has vhost/view/default/js/connection.js 'document.layers' \
+  && ok "connection.js 已移除旧浏览器分支" || bad "connection.js 仍有旧浏览器分支"
+has vhost/view/default/webftp/utils.js 'encodeURIComponent' \
+  && not_has vhost/view/default/webftp/utils.js 'escape(' \
+  && ok "文件路径按 UTF-8 编码，中文文件名可用" || bad "仍使用已废弃的 escape()"
+if grep -rq "language=['\"]javascript['\"]" "$WEB/admin/view/default" "$WEB/vhost/view/default"; then
+  bad "模板仍残留 language=javascript"
+else
+  ok "模板已清理 language=javascript 旧属性"
+fi
 grep -q '\.ep-header-actions .theme-label' "$WEB/style/ep-theme.css" \
   && grep -q '\.ep-header-actions > a\.btn-secondary' "$WEB/style/ep-theme.css" \
   && ok "窄屏保留主题切换、收起重复入口" || bad "窄屏主题切换被一并隐藏"

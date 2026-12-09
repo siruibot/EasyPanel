@@ -21,15 +21,15 @@ function checkUnstallResult() {
             msg += '[<a href="'+ uninstall_url +'" target="_blank">点这里继续反安装</a>]';
           }
           msg += '[<a href="javascript:epPost(\'?c=webapp&a=uninstallComplete&id={{$app.id}}\')">点这里返回</a>]';
-          $('msg').innerHTML = msg;
+          ep_id('msg').innerHTML = msg;
         }else{
           msg = "删除数据出错,错误号=" + code;
-          $('msg').innerHTML = msg;
+          ep_id('msg').innerHTML = msg;
         }
       }
     }catch(e){
       msg='有问题,请联系管理员.';
-      $('msg').innerHTML = msg;
+      ep_id('msg').innerHTML = msg;
       alert(xmlhttp2.responseText);
     }
   }
