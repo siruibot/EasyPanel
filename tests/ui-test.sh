@@ -486,6 +486,8 @@ hasf vhost/view/default/hsts/form.html '{{$current_value|escape}}' \
   && ok "HSTS 当前头值输出已转义" || bad "HSTS 当前头值仍原样输出"
 hasf vhost/view/default/domain/add.html '{{$default_subdir|escape}}' \
   && ok "域名绑定目录回显已转义" || bad "域名绑定目录回显仍原样输出"
+hasf admin/view/default/product/product_list.js "\$product.name|escape:'html'|escape:'javascript'" \
+  && ok "产品快速导航名称已转义" || bad "产品快速导航名称仍原样输出"
 
 # 安全 JSON：数组内联进 <script> 必须 HEX 转义，避免 </script> 逃逸
 hasf framework/runtime.php 'function ep_json_for_script' \
