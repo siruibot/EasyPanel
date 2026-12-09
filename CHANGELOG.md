@@ -29,6 +29,9 @@
   重复安装时沿用旧值，避免无文档的 compose 变量在重装后被重置。
 - 架构文档中 Docker Socket 代理 overlay 的文件名补全为
   `docker-compose.socket-proxy.yml`。
+- 引擎核心 WebAdmin 语言文件存在重复属性导致 XML 非良构：
+  `lang_zh/tw/en.xml` 删除重复的 `LANG_NO_FILTER`；
+  `lang_en.xml` 的第二处 `app_share2` 更正为缺失的 `app_share3`。
 
 ## [3.3.0] - 2026-12-09
 
