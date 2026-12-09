@@ -92,18 +92,29 @@ class SecurityControl extends Control
 
 		$crtfile = $GLOBALS['safe_dir'] . 'server.crt';
 		$keyfile = $GLOBALS['safe_dir'] . 'server.key';
+		/* 先写同目录临时文件再 rename：直接覆盖会先截断旧证书，写入中途
+		 * 失败会让面板 TLS 失效；rename 在 POSIX 上是原子替换。 */
+		$crt_tmp = $crtfile . '.tmp.' . getmypid();
+		$key_tmp = $keyfile . '.tmp.' . getmypid();
 
-		// 磁盘满时 file_put_contents 返回已写字节数而非 false，截断的证书/私钥
-		// 会让面板 TLS 直接失效；原实现只判 false 仍提示保存成功。
-		$crt_ok = (file_put_contents($crtfile, $crt) === strlen($crt));
-		$key_ok = (file_put_contents($keyfile, $key) === strlen($key));
+		// 磁盘满时 file_put_contents 返回已写字节数而非 false，必须比对长度。
+		$crt_ok = (file_put_contents($crt_tmp, $crt) === strlen($crt));
+		$key_ok = (file_put_contents($key_tmp, $key) === strlen($key));
 
 		if (!$crt_ok || !$key_ok) {
+			@unlink($crt_tmp);
+			@unlink($key_tmp);
 			exit("<script language='javascript'>alert('证书写入失败，请检查目录权限或磁盘空间');history.go(-1);</script>");
 		}
 		/* 面板级私钥收紧为 0600：safe_dir 默认 755，0644 会被同机站点用户读取。 */
-		@chmod($crtfile, 0644);
-		@chmod($keyfile, 0600);
+		@chmod($crt_tmp, 0644);
+		@chmod($key_tmp, 0600);
+
+		if (!@rename($crt_tmp, $crtfile) || !@rename($key_tmp, $keyfile)) {
+			@unlink($crt_tmp);
+			@unlink($key_tmp);
+			exit("<script language='javascript'>alert('证书替换失败，请检查目录权限');history.go(-1);</script>");
+		}
 
 		// 证书已落盘但 kangle 没重启时，新证书不会生效；原实现无条件提示保存成功。
 		$reboot_ok = apicall('nodes', 'reboot', array('localhost'));

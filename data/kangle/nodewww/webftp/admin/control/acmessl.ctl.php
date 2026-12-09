@@ -875,34 +875,40 @@ class AcmesslControl extends control
 		change_to_user($user['uid'], $user['gid']);
 		$crt_target = $docRoot . '/ssl.crt';
 		$key_target = $docRoot . '/ssl.key';
-		if (is_file($crt_target) || is_link($crt_target)) @unlink($crt_target);
-		if (is_file($key_target) || is_link($key_target)) @unlink($key_target);
+		/* 同目录临时文件 + rename：不再先 unlink 旧证书。写入中途失败时旧
+		 * 证书仍然可用，避免 443 端口出现无证书 / 半截证书。 */
+		$crt_tmp = $crt_target . '.tmp.' . getmypid();
+		$key_tmp = $key_target . '.tmp.' . getmypid();
 
-		// 旧文件删不掉时继续写可能沿符号链接写穿或被截断，直接失败更安全。
-		if (file_exists($crt_target) || is_link($crt_target) || file_exists($key_target) || is_link($key_target)) {
-			change_to_super();
-			return '清理旧证书文件失败，请检查目录权限';
-		}
-
-		// 磁盘满时 file_put_contents 返回已写字节数而非 false，截断的证书会让
-		// 443 端口 TLS 握手失败，原实现仍按成功继续下发。
-		$crt_written = @file_put_contents($crt_target, $certificate);
-		$key_written = @file_put_contents($key_target, $certificate_key);
+		// 磁盘满时 file_put_contents 返回已写字节数而非 false，必须比对长度。
+		$crt_written = @file_put_contents($crt_tmp, $certificate);
+		$key_written = @file_put_contents($key_tmp, $certificate_key);
 
 		if ($crt_written === false || $crt_written !== strlen($certificate)
 			|| $key_written === false || $key_written !== strlen($certificate_key)) {
-			@unlink($crt_target);
-			@unlink($key_target);
+			@unlink($crt_tmp);
+			@unlink($key_tmp);
 			change_to_super();
 			return '写入证书文件不完整（磁盘空间不足？）';
 		}
 		/* 私钥仅属主可读：默认 umask 下 0644 会让同机其它站点用户读到私钥。 */
-		@chmod($crt_target, 0644);
+		@chmod($crt_tmp, 0644);
 
-		// 原实现忽略 chmod 与 setSystemFile 结果：收紧失败时仍继续下发，
-		// 私钥可能保持 0644，同机其它站点用户可直接读取。
-		if (!@chmod($key_target, 0600)
-			|| apicall('vhost', 'setSystemFile', array($vhostName, $docRoot, array('ssl.crt', 'ssl.key'))) === false) {
+		if (!@chmod($key_tmp, 0600)) {
+			@unlink($crt_tmp);
+			@unlink($key_tmp);
+			change_to_super();
+			return '设置证书文件权限失败（私钥可能被其他用户读取）';
+		}
+
+		if (!@rename($crt_tmp, $crt_target) || !@rename($key_tmp, $key_target)) {
+			@unlink($crt_tmp);
+			@unlink($key_tmp);
+			change_to_super();
+			return '替换证书文件失败，请检查目录权限';
+		}
+
+		if (apicall('vhost', 'setSystemFile', array($vhostName, $docRoot, array('ssl.crt', 'ssl.key'))) === false) {
 			@unlink($crt_target);
 			@unlink($key_target);
 			change_to_super();

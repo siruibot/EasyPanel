@@ -22,6 +22,10 @@
   惰性 `ALTER TABLE` 自愈，避免未执行 `upgrade.sql` 的环境因缺列整页 500。
 
 ### Tests
+- 新增 5 条兼容性/可靠性断言：php74/php8 CLI 回退、证书原子替换、
+  named-checkconf 可执行判断、旧文件管理器图片与 busy.gif 清理
+  （kangle-test 1177 条全绿）。
+
 - 新增 10 条安全/可靠性/性能不变量：会话目录权限、SSO 密钥来源、ACME
   token 熵、FTP 写操作 POST、shell 参数校验、原子写入、目录列举截断、
   named 配置校验、无用文件清理与资源路径（kangle-test 1172 条全绿）。
@@ -531,6 +535,13 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- **兼容性 / 证书可靠性 / 资源清理（第七轮）**：计划任务与面板 shell 命令
+  不再硬编码 `/usr/bin/php74`，按 `php74 → php` 探测并仅在 ini 实际存在时
+  追加 `-c`，兼容仅含 PHP 8 的基座；`named-checkconf` 改为仅在可执行时
+  调用，避免不可执行文件阻断 DNS 同步；面板证书、ACME 证书与证书上传统一
+  改为同目录临时文件 + 权限收紧 + rename 原子替换，写入失败不再删除或
+  截断旧证书；清理 21 个无引用的旧文件管理器图标与 `style/busy.gif`。
+
 - **安全 / 稳定性 / 性能全量收口（第六轮）**：面板以 root 运行时把会话目录
   收紧为 0700，阻断同机用户预置 session 文件伪造管理员；用户端 SSO 改用
   `setting.skey` 签名（原引用从未赋值的 `$GLOBALS['skey']`）；ACME hook

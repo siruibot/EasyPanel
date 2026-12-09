@@ -328,6 +328,38 @@ function is_win()
 	return false;
 }
 
+/**
+ * 面板 CLI PHP 路径：优先内置 php74，缺失时回退到 php。
+ *
+ * 兼容性：旧实现把 /usr/bin/php74 写死在 cron 与 shell 命令里，升级到
+ * 仅含 php8 的基座后计划任务会因解释器不存在而静默失败。这里与
+ * entrypoint / healthprobe 的探测顺序保持一致。
+ *
+ * @return string
+ */
+function ep_php_cli_binary()
+{
+	foreach (array('/usr/bin/php74', '/usr/bin/php') as $candidate) {
+		if (is_file($candidate) && is_executable($candidate)) {
+			return $candidate;
+		}
+	}
+
+	return 'php';
+}
+
+/**
+ * 内置 php74 的 ini 模板；不存在时返回空串，由调用方省略 -c。
+ *
+ * @return string
+ */
+function ep_php_cli_ini()
+{
+	$ini = '/vhs/kangle/ext/tpl_php74/php-templete.ini';
+
+	return is_file($ini) ? $ini : '';
+}
+
 function isEnt()
 {
 	return defined('EP_ENT_KEYS') && defined('EP_ENT_EXPIRE') && defined('EP_ENT_HOST');

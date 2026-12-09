@@ -340,7 +340,14 @@ class CronAPI extends API
 		$msg = "SHELL=/bin/bash\n";
 		$msg .= "PATH=/sbin:/bin:/usr/sbin:/usr/bin\n";
 		$msg .= "HOME=/\n";
-		$msg .= '*/' . $cron['step'] . ' * * * * root /usr/bin/php74 -c /vhs/kangle/ext/tpl_php74/php-templete.ini ' . $cron['cmd'];
+		$php_cmd = escapeshellarg(ep_php_cli_binary());
+		$ini = ep_php_cli_ini();
+
+		if ($ini !== '') {
+			$php_cmd .= ' -c ' . escapeshellarg($ini);
+		}
+
+		$msg .= '*/' . $cron['step'] . ' * * * * root ' . $php_cmd . ' ' . $cron['cmd'];
 		$msg .= "\n";
 		// 短写同样要让调用方知道：残缺的 cron 行不会执行任务。
 		$written = @fwrite($fp, $msg);

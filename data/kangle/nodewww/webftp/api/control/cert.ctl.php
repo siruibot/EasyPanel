@@ -945,38 +945,42 @@ class CertControl extends Control
 		change_to_user($vh['uid'], $vh['gid']);
 		$crt_target = $docRoot . '/ssl.crt';
 		$key_target = $docRoot . '/ssl.key';
-		if (is_file($crt_target) || is_link($crt_target)) {
-			@unlink($crt_target);
-		}
-		if (is_file($key_target) || is_link($key_target)) {
-			@unlink($key_target);
-		}
-		// 磁盘满时 file_put_contents 返回已写字节数而非 false；截断的证书会让
-		// 443 TLS 握手失败，原实现仍继续更新 vhost 并返回成功。
-		$written = @file_put_contents($crt_target, $certificate);
+		/* 同目录临时文件 + rename：不再先 unlink 旧证书，写入失败时旧证书仍可用。 */
+		$crt_tmp = $crt_target . '.tmp.' . getmypid();
+		$key_tmp = $key_target . '.tmp.' . getmypid();
+
+		// 磁盘满时 file_put_contents 返回已写字节数而非 false，必须比对长度。
+		$written = @file_put_contents($crt_tmp, $certificate);
 
 		if ($written !== strlen($certificate)) {
-			@unlink($crt_target);
+			@unlink($crt_tmp);
 			change_to_super();
 			return '写入 ssl.crt 失败（磁盘空间或目录权限）';
 		}
 
-		$written = @file_put_contents($key_target, $certificate_key);
+		$written = @file_put_contents($key_tmp, $certificate_key);
 
 		if ($written !== strlen($certificate_key)) {
-			@unlink($key_target);
+			@unlink($crt_tmp);
+			@unlink($key_tmp);
 			change_to_super();
 			return '写入 ssl.key 失败（磁盘空间或目录权限）';
 		}
 		/* 私钥仅属主可读：默认 umask 下 0644 会让同机其它站点用户读到私钥。 */
-		@chmod($crt_target, 0644);
+		@chmod($crt_tmp, 0644);
 
-		// 原实现忽略 chmod 结果：失败时私钥仍是 0644，同机其它站点用户可直接读取。
-		if (!@chmod($key_target, 0600)) {
-			@unlink($crt_target);
-			@unlink($key_target);
+		if (!@chmod($key_tmp, 0600)) {
+			@unlink($crt_tmp);
+			@unlink($key_tmp);
 			change_to_super();
 			return '设置 ssl.key 权限失败（私钥可能被其他用户读取）';
+		}
+
+		if (!@rename($crt_tmp, $crt_target) || !@rename($key_tmp, $key_target)) {
+			@unlink($crt_tmp);
+			@unlink($key_tmp);
+			change_to_super();
+			return '替换证书文件失败，请检查目录权限';
 		}
 
 		apicall('vhost', 'setSystemFile', array($vh['name'], $docRoot, array('ssl.crt', 'ssl.key')));

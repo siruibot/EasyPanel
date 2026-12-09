@@ -75,12 +75,17 @@ class ProcessApi extends API
 	 */
 	public function get_easypanel_shell()
 	{
-		$cmd = '/usr/bin/php74';
+		/* 兼容仅含 php8 的基座：php74 不存在时回退到 php，ini 模板也仅在
+		 * 实际存在时追加，避免 -c 指向不存在的文件导致解释器启动失败。 */
+		$cmd = escapeshellarg(ep_php_cli_binary());
+		$ini = ep_php_cli_ini();
 
-		$cmd .= ' -c "/vhs/kangle/ext/tpl_php74/php-templete.ini"';
+		if ($ini !== '') {
+			$cmd .= ' -c ' . escapeshellarg($ini);
+		}
 
-		$cmd .= ' -f "';
-		$cmd .= dirname(dirname(dirname(__FILE__))) . '/framework/shell.php"';
+		$cmd .= ' -f ';
+		$cmd .= escapeshellarg(dirname(dirname(dirname(__FILE__))) . '/framework/shell.php');
 		return $cmd;
 	}
 

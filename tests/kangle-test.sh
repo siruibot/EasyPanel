@@ -371,10 +371,10 @@ grep -Fq '// 清单缺失意味着本次恢复没有执行' "$ROOT/data/kangle/n
 has data/kangle/nodewww/webftp/framework/api/filemanager.api.php 'function sweepChunkDirs' \
   && has data/kangle/nodewww/webftp/framework/api/filemanager.api.php '$this->sweepChunkDirs($dir, $current)' \
   && ok "分片上传清理超期残留目录" || bad "分片上传残留目录永不回收"
-# ── 私钥文件权限：仅属主可读 ───────────────────────────
-has data/kangle/nodewww/webftp/admin/control/acmessl.ctl.php 'chmod($key_target, 0600)' && ok "ACME 私钥 0600" || bad "ACME 私钥权限未收紧"
-has data/kangle/nodewww/webftp/api/control/cert.ctl.php 'chmod($key_target, 0600)' && ok "证书上传私钥 0600" || bad "证书上传私钥权限未收紧"
-has data/kangle/nodewww/webftp/admin/control/security.ctl.php 'chmod($keyfile, 0600)' && ok "面板私钥 0600" || bad "面板私钥权限未收紧"
+# ── 私钥文件权限：仅属主可读（写临时文件时收紧，再原子替换）──
+has data/kangle/nodewww/webftp/admin/control/acmessl.ctl.php 'chmod($key_tmp, 0600)' && ok "ACME 私钥 0600" || bad "ACME 私钥权限未收紧"
+has data/kangle/nodewww/webftp/api/control/cert.ctl.php 'chmod($key_tmp, 0600)' && ok "证书上传私钥 0600" || bad "证书上传私钥权限未收紧"
+has data/kangle/nodewww/webftp/admin/control/security.ctl.php 'chmod($key_tmp, 0600)' && ok "面板私钥 0600" || bad "面板私钥权限未收紧"
 has data/kangle/nodewww/webftp/vhost/control/ssl.ctl.php 'chmod($key_file, 0600)' && ok "站点 SSL 私钥 0600" || bad "站点 SSL 私钥权限未收紧"
 has data/kangle/nodewww/webftp/vhost/control/ssl.ctl.php '同时填写或同时留空' && ok "站点 SSL 拒绝半套证书" || bad "站点 SSL 允许只填证书或私钥"
 # ── CLI 入口：引导 runtime 之前先拒绝 Web SAPI ─────────
@@ -4915,6 +4915,27 @@ has data/kangle/nodewww/webftp/admin/view/default/manynode/pagelist.html '{{$STA
   && ! has data/kangle/nodewww/webftp/admin/view/default/manynode/pagelist.html '{{$STATIC}}/scripts/manynode.js' \
   && ok "多节点脚本路径无双斜杠" \
   || bad "多节点脚本路径仍为双斜杠"
+has data/kangle/nodewww/webftp/framework/runtime.php 'function ep_php_cli_binary' \
+  && has data/kangle/nodewww/webftp/framework/api/cron.api.php 'ep_php_cli_binary()' \
+  && has data/kangle/nodewww/webftp/framework/api/process.api.php 'ep_php_cli_binary()' \
+  && ! grep -Fq '/usr/bin/php74' "$WEBROOT/framework/api/cron.api.php" \
+  && ! grep -Fq '/usr/bin/php74' "$WEBROOT/framework/api/process.api.php" \
+  && ok "计划任务 / shell 命令兼容 php74 与 php8 基座" \
+  || bad "仍硬编码 /usr/bin/php74"
+has data/kangle/nodewww/webftp/admin/control/security.ctl.php 'rename($crt_tmp, $crtfile)' \
+  && has data/kangle/nodewww/webftp/admin/control/acmessl.ctl.php 'rename($crt_tmp, $crt_target)' \
+  && has data/kangle/nodewww/webftp/api/control/cert.ctl.php 'rename($crt_tmp, $crt_target)' \
+  && ok "证书部署使用临时文件原子替换" \
+  || bad "证书部署仍先删后写"
+has data/kangle/nodewww/webftp/framework/api/bind.api.php 'is_executable($bin)' \
+  && ok "named-checkconf 仅在实际可执行时调用" \
+  || bad "named-checkconf 可能因不可执行而阻断同步"
+if find "$WEBROOT/vhost/view/default/webftp" -maxdepth 1 \( -name '*.gif' -o -name '*.png' \) 2>/dev/null | grep -q .; then
+  bad "旧文件管理器图片仍未清理"
+else
+  ok "旧文件管理器图片已清理"
+fi
+[[ ! -e "$WEBROOT/style/busy.gif" ]] && ok "无引用 busy.gif 已清理" || bad "busy.gif 仍存在"
 
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"

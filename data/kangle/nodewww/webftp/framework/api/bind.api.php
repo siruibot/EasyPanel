@@ -78,7 +78,7 @@ class BindAPI extends API
 
 		$bin = $this->bind_dir . 'sbin/named-checkconf';
 
-		if (is_file($bin)) {
+		if (is_executable($bin)) {
 			$cmd = $bin . ' ' . escapeshellarg($filename);
 			exec($cmd, $out, $status);
 
