@@ -319,13 +319,6 @@
 		document.getElementById('restorewebfile').value = file;
 	}
 	//sta div开关，on是提交，off是取消
-	function addmysqldumpin(sta,file,mysqlpasswd)
-	{
-		if(sta=='off'){
-			show_div('mysqldumpin', false);
-		}
-		return false;
-	}
 	function rmfile(file) 
 	{
 		if (confirm('你真得要删除该文件或目录吗?')) {
@@ -378,18 +371,6 @@
 	function getfile(file, dir) {
 		window.location = '?c=webftp&a=getfile&dir=' + dir + '&file='
 				+ UrlEncode(file);
-	}
-	function cutfile(file) {
-		ep_ajax_post('?c=webftp&a=cut', {files: [file]}, opfile_result);
-	}
-	function copyfile(file) {
-		ep_ajax_post('?c=webftp&a=copy', {files: [file]}, opfile_result);
-	}
-	function selectAll() {
-		var aa = document.getElementsByName('files[]');
-		for ( var i = 0; i < aa.length; i++) {
-			aa[i].checked = true;
-		}
 	}
 	
 	function reversSelectAll() {
@@ -455,83 +436,10 @@
 		ep_ajax_post('?c=webftp&a=copy', {files: files}, opfile_result);
 	}
 
-	function parseall() {
-		ep_post_go('?c=webftp&a=parse', {});
-	}
-	function keypress(evt) {
-		evt = evt ? evt : (window.event ? window.event : null);
-		var keyCode = evt.keyCode;
-		if (window.event) {
-			if (keyCode == 22) {
-				parseall();
-			} else if (keyCode == 24) {
-				cutall();
-			}
-		}
-	}
-	function keyup(evt) {
-		evt = evt ? evt : (window.event ? window.event : null);
-		var keyCode = evt.keyCode;
-		if (keyCode == 67) {
-			copyall();
-		}
-		if (window.event == null) {
-			if (keyCode == 88) {
-				cutall();
-			} else if (keyCode == 86) {
-				parseall();
-			}
-		}
-	}
 	function refresh() {
 		window.location = '?c=webftp&a=index';
 	}
 	var xxkf_oncaptured = false;
 	var xxkf_moved=false;
-	function xxkf_JSFX_FloatTopDiv(layer_obj,startX,startY)
-	{
-	        function xxkf_ml(el)
-	        {
-				//var el=xxkf_obj(id);	
-				el.sP=function(x,y){
-					this.style.left=x+'px';
-					this.style.top=y+'px';
-					//alert(this.style.top);
-				};			
-				el.x=startX;
-				el.y=startY;  				
-	            return el;        
-	        }
-	        window.xxkf_stayTopleft=function()
-	        {
-					var pY=0;
-					var pX=0;
-					if(!xxkf_oncaptured){
-						pY = window.pageYOffset;
-						pX = window.pageXOffset;
-						var total_x = window.innerWidth - 15;
-						var total_y = window.innerHeight;
-						
-						for(var i=0;i<xxkf_ftlObj.length;i++){
-							var x=xxkf_ftlObj[i].x;
-							var y=xxkf_ftlObj[i].y;	
-							if(x<0 && !xxkf_moved)
-								x+=(total_x-xxkf_ftlObj[i].offsetWidth);
-							if(y<0 && !xxkf_moved)
-								y+=(total_y-xxkf_ftlObj[i].offsetHeight);						
-							if(x<0) x=0;
-							if(y<0) y=0;
-						
-							if(x>total_x-xxkf_ftlObj[i].offsetWidth) x=total_x-xxkf_ftlObj[i].offsetWidth;
-							if(y>total_y-xxkf_ftlObj[i].offsetHeight) y=total_y-xxkf_ftlObj[i].offsetHeight;
-						
-							xxkf_ftlObj[i].sP(pX+x,pY+y);
-						}
-					}
-					setTimeout("xxkf_stayTopleft()", 500);				
-	        };
-	        xxkf_ftlObj.push(xxkf_ml(layer_obj));
-	        xxkf_stayTopleft();
-	}
 	
 	

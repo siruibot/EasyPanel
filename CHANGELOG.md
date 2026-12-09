@@ -20,8 +20,6 @@
   - 新增 `ep_json_for_script()`，把内联进 `<script>` 的数组用
     `JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT` 编码，
     修复 `</script>` 提前闭合导致的脚本逃逸（ACME 凭据 / 站点列表）。
-  - 产品快速导航脚本（`product_list.js`）改用 DOM 构建选项，产品名经
-    JavaScript 转义后写入 `textContent`，彻底去掉 `document.write` 与标签注入。
   - 管理端表单回显收口：节点 `skey` / 页脚代码 / 数据库账号 / 赠送域名 /
     CNAME / pasv 端口，远程备份 SFTP / WebDAV / S3 凭据，软件设置项与
     PHP 环境配置键、HSTS 头值、webwaf 端点、GeoIP 提示等统一实体编码。
@@ -39,6 +37,15 @@
   `vhost.js` 的 `show_piao_div` / `close_showmsg` / `init_div`、`domain.js` 的空
   `domain_sync`；`piao_msg()` 对缺失锚点 / 内容做判空退化，旧模板无参调用不再抛错。
 
+### Removed
+- 删除无任何模板引用的 `ProductControl::productList()` 旧端点及其
+  `product_list.js` 模板，并同步移除对应的 target 白名单 / 转义断言。
+- 删除前端确认无引用的死函数：`vhost.js::ajaxSync` / `delVhost`、
+  `server.js::server_init2`、`func.js::get_event`、`mime.js::update_mime_from` /
+  `update_mime`、`webftp/utils.js::addmysqldumpin` / `copyfile` / `cutfile` /
+  `selectAll` / `parseall` / `keypress` / `keyup` / `xxkf_JSFX_FloatTopDiv`。
+- 移除 14 处模板中冗余的 `type="text/javascript"` 属性（HTML5 默认脚本类型）。
+
 ### Added
 - 多节点 CDN 补齐 CDNBEST 的三项集中管控能力：
   - **区域分组**：辅节点可设置区域，列表支持按区域筛选，并可把站点只同步到
@@ -55,13 +62,13 @@
   惰性 `ALTER TABLE` 自愈，避免未执行 `upgrade.sql` 的环境因缺列整页 500。
 
 ### Tests
-- 新增 53 条 XSS / 稳定性 / 死代码断言：计划任务、防 CC 白名单、过滤关键词、
+- 新增 62 条 XSS / 稳定性 / 死代码断言：计划任务、防 CC 白名单、过滤关键词、
   dig、备份目录与文件名、SSL 证书与私钥、ACME 证书、伪静态规则、产品模块名与
   快速导航、错误文案、HSTS 头值、域名绑定目录、节点与远程备份回显、PHP 配置键、
   应用安装 / 反安装链接的转义输出；安全 JSON 编码器与三处 ACME 模板；连接列表
   `epEsc` 与禁用原始拼接；DNS 凭据结果与任务预览；同步 XHR 全部移除、死函数与
   未定义 `count` 清理、`document.write` 移除；备份浮层与证书过期行样式收敛主题
-  （ui-test 245 条全绿）。
+  （ui-test 254 条、kangle-test 1189 条全绿）。
 - 新增 42 条交互 / 响应式断言：轻提示、表单防重复提交与实际触发按钮标记、
   弹层背景锁定、宽表键盘可达与首列冻结、二次确认弹层焦点锁定、AJAX 失败
   兜底、提交中旋转指示、开关隐藏原生 checkbox 但保留键盘操作、窄屏保留主题

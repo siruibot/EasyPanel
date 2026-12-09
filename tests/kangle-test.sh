@@ -3441,8 +3441,6 @@ grep -Fq 'function ep_strip_html_chars' "$RT" \
   && grep -Fq 'ep_strip_html_chars' "$ROOT/data/kangle/nodewww/webftp/admin/control/nodes.ctl.php" \
   && grep -Fq 'ep_strip_html_chars' "$ROOT/data/kangle/nodewww/webftp/vhost/control/webapp.ctl.php" \
   && ok "请求参数回显前剥离 HTML/JS 危险字符" || bad "仍有请求参数原样回显到模板"
-grep -Fq "in_array(\$target, array('self'" "$ROOT/data/kangle/nodewww/webftp/admin/control/product.ctl.php" \
-  && ok "product_list.js 的 target 使用窗口引用白名单" || bad "product_list.js 的 target 可注入 JS"
 grep -Fq '{{$msg|escape}}' "$ROOT/data/kangle/nodewww/webftp/admin/view/default/vhostproduct/showVhost.html" \
   && grep -Fq "{{\$msg|escape:'javascript'}}" "$ROOT/data/kangle/nodewww/webftp/admin/view/default/vhostproduct/pageListProduct.html" \
   && grep -Fq '{{$server|escape}}' "$ROOT/data/kangle/nodewww/webftp/admin/view/default/servers/tools.html" \

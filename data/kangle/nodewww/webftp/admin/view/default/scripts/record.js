@@ -35,7 +35,6 @@ function domain_dig(domain,name)
 				}
 				var m = document.getElementById('msg');
 				if (msg['code'] != 200) {
-					//$("#msg").html("查询出错");
 					m.textContent = '查询出错';
 					m.style.display = 'block';
 					return;
@@ -46,6 +45,5 @@ function domain_dig(domain,name)
 				$("#msg").append(o);
 				m.style.display = 'block';
 		}
-	
 	});
 }

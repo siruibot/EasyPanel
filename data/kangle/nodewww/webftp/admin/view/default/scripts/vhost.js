@@ -1,20 +1,3 @@
-function ajaxSync(name) {
-	//$("#sync").css('display', '');
-	var dlog = art.dialog({id:'id22',icon: 'face-smile',left:'50%',top:'20%'});
-	dlog.content("请等待,正在执行中...<br>如果该空间数据量大，则有可能会超过php执行时间而失败");
-	$.ajax({
-		type : 'post',
-		url : '?c=vhost&a=resync',
-		data : {name: name},
-		dataType : 'json',
-		success : function(ret) {
-			var msg = ret['code'] == 200 ? "重建成功" : ret['msg'] ? ret['msg'] : "重建失败";
-			dlog.content($('<div>').text(msg).html());
-			dlog.title("三秒后关闭");
-			dlog.time(3);
-		}
-	});
-}
 function change_checked_status(status) {
 	if (confirm("确定要对所有选中的主机进行操作吗?") === false) {
 		return;
@@ -167,24 +150,4 @@ function select_all(checked) {
 			val.checked = !val.checked;
 		});
 	}
-}
-function delVhost(name) {
-	var r = confirm("如果要关闭空间，更改其状态即可，删除空间后数据不可恢复，确定要删除空间吗?");
-	if (r == false) {
-		return;
-	}
-	var dlog = art.dialog({id:'id22',content:'请等待,正在执行中...<br>',icon: 'face-smile',left:'50%',top:'20%'});
-	$.ajax({
-		type : 'post',
-		url : "?c=vhost&a=del",
-		data : {name: name},
-		dataType : 'json',
-		success : function(ret) {
-			if (ret['code'] != 200) {
-				dlog.content($('<div>').text(ret['msg'] ? ret['msg'] : '删除' + name + '失败').html());
-				return ;
-			}
-			window.location.reload();
-		}
-	});
 }

@@ -204,42 +204,6 @@ function show_msg(setp)
 /**
  * @user server_init
  */
-function server_init2()
-{
-	if (confirm("确定要初始化吗") === false){
-		return;
-	}
-	$.ajax({
-		type: 'get',
-		url : '?c=bind&a=getInit',
-		data: null,
-		success:function(msg) {
-			if (msg == 1) {
-				var c = confirm("检测系统已经初始化，再次初始化有可能导致不可预料的错误，是否需要重新初始化？");
-				if (c === false) {
-					return;
-				}
-			}
-			var m = document.getElementById("msg");
-			if (m instanceof Object) {
-				m.innerHTML = "<font color='red'>正在执行请等待</font><span class='ep-loader'></span>";
-				m.style.background = '';
-				m.style.display = 'block';
-			}
-			$.ajax({
-				type:'post',
-				url :'?c=bind&a=bindInit',
-				data:null,
-				success:function(msg) {
-					$("#msg").html("");
-					document.getElementById("msg").style.display = 'none';
-					return alert(msg);
-				}
-			});
-		}	
-
-	});
-}
 function slave_del(s,sl)
 {
 	if (confirm("确定要删除?") === false) {

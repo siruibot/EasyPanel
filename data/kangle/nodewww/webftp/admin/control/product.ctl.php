@@ -17,36 +17,6 @@ class ProductControl extends Control
 		apicall('shell', 'check_flow', array());
 	}
 
-	public function productList()
-	{
-		try {
-			$products = apicall('product', 'getProducts', null);
-		} catch (\Throwable $e) {
-			// 底层节点/产品数据未配置（如 vhostproduct DAO 缺失）时，避免裸 500，
-			// 降级为仅含默认分组头的产品列表，保证下拉框可正常渲染。
-			$products = array(
-				array('name' => '--虚拟主机产品--', 'type' => '', 'id' => 0),
-			);
-		}
-
-		if (!is_array($products)) {
-			$products = array();
-		}
-
-		$this->_tpl->assign('products', $products);
-		/* target 会被原样拼成 `{{$target}}.window.location=...` 的 JS 前缀，
-		   只允许固定的窗口引用，杜绝 ?target=alert(1); 这类反射型 JS 注入。 */
-		$target = ep_request_str('target') ?: 'self';
-
-		if (!in_array($target, array('self', 'top', 'parent', 'window', 'window.self', 'window.top', 'window.parent'), true)) {
-			$target = 'self';
-		}
-
-		$this->_tpl->assign('target', $target);
-		$this->_tpl->display('product/product_list.js');
-		exit();
-	}
-
 	public function sellForm()
 	{
 		if (getRole('admin') == '') {

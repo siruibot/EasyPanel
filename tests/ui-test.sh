@@ -486,8 +486,6 @@ hasf vhost/view/default/hsts/form.html '{{$current_value|escape}}' \
   && ok "HSTS 当前头值输出已转义" || bad "HSTS 当前头值仍原样输出"
 hasf vhost/view/default/domain/add.html '{{$default_subdir|escape}}' \
   && ok "域名绑定目录回显已转义" || bad "域名绑定目录回显仍原样输出"
-hasf admin/view/default/product/product_list.js "\$product.name|escape:'javascript'" \
-  && ok "产品快速导航名称已转义" || bad "产品快速导航名称仍原样输出"
 hasf admin/view/default/nodes/addnode.html '{{$setting.skey|escape}}' \
   && ok "节点 skey 回显已转义" || bad "节点 skey 回显仍原样输出"
 hasf admin/view/default/nodes/addnode.html '{{$setting.footer|escape}}' \
@@ -516,11 +514,6 @@ for f in admin/view/default/scripts/vhost.js \
     ok "$f 已移除同步 XHR"
   fi
 done
-if grep -Fq 'document.write' "$WEB/admin/view/default/product/product_list.js"; then
-  bad "产品导航仍使用 document.write"
-else
-  ok "产品导航改用 DOM 构建"
-fi
 if grep -Fq 'function piao_view_change' "$WEB/admin/view/default/scripts/view.js"; then
   bad "view.js 仍保留死弹层函数"
 else
@@ -541,6 +534,27 @@ if grep -Fq 'function domain_sync' "$WEB/vhost/view/default/js/domain.js"; then
 else
   ok "domain.js 已清理空函数"
 fi
+if [[ -e "$WEB/admin/view/default/product/product_list.js" ]]; then
+  bad "已下线的 product_list.js 仍存在"
+else
+  ok "已删除无引用的 product_list.js"
+fi
+if grep -rq 'text/javascript' "$WEB/admin/view" "$WEB/vhost/view" 2>/dev/null; then
+  bad "模板仍含冗余 text/javascript 属性"
+else
+  ok "模板已移除冗余脚本 type 属性"
+fi
+for d in 'function ajaxSync' 'function server_init2' 'function get_event' \
+         'function addmysqldumpin' 'function copyfile' 'function selectAll' \
+         'function update_mime_from' 'function xxkf_JSFX_FloatTopDiv'; do
+  if grep -rqF -- "$d" "$WEB/admin/view" "$WEB/vhost/view" 2>/dev/null; then
+    bad "仍存在死函数: ${d#function }"
+  else
+    ok "已清理死函数: ${d#function }"
+  fi
+done
+grep -Fq 'function domain_dig' "$WEB/admin/view/default/scripts/record.js" \
+  && ok "DNS 解析函数保留" || bad "误删 DNS 解析函数"
 
 # 安全 JSON：数组内联进 <script> 必须 HEX 转义，避免 </script> 逃逸
 hasf framework/runtime.php 'function ep_json_for_script' \

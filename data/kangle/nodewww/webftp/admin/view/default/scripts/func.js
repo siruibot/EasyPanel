@@ -156,10 +156,6 @@ function piao_ftpconnect(obj)
 	//piao_msg(id,html,'160px','60px');
 	dlog.content(html);
 }
-function get_event(event)
-{
-	return window.event || event;
-}
 function change_ftpconnect(val)
 {
 	if (val != '') {
