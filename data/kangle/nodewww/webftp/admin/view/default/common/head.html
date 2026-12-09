@@ -19,7 +19,10 @@
   }
 })();
 </script>
-{{* 登录页只加载主题 CSS：不需要 jQuery / 弹层 / CSRF 全局钩子 / 图标库 *}}
+{{* 轻量交互层（无依赖）：表单防重复提交、弹层焦点管理、轻提示。
+    登录页也加载，保证登录按钮同样有提交中状态。 *}}
+<script src="/style/public.js?v={{$ep_asset_ver}}"></script>
+{{* 登录页只加载主题 CSS + 轻量交互脚本：不需要 jQuery / 弹层 / CSRF 全局钩子 / 图标库 *}}
 {{if $layout_type != 'login'}}
 <script src="/style/jquery.js?v={{$ep_asset_ver}}"></script>
 {{* 必须在 jQuery 之后、其它业务脚本之前：csrf.js 用 $.ajaxPrefilter 注册全局钩子，
@@ -30,7 +33,6 @@
     不依赖 jQuery，放在 csrf.js 之后即可。 *}}
 <script src="{{$STATIC}}common/reauth.js?v={{$ep_asset_ver}}"></script>
 <script src="/style/jq.cookie.js?v={{$ep_asset_ver}}"></script>
-<script src="/style/public.js?v={{$ep_asset_ver}}"></script>
 <script src="/style/artdialog/artDialog.js?v={{$ep_asset_ver}}"></script>
 <link rel="stylesheet" href="/style/artdialog/skins/twitter.css?v={{$ep_asset_ver}}">
 <script src="/style/lucide.min.js?v={{$ep_asset_ver}}" defer></script>
@@ -42,27 +44,36 @@ document.addEventListener('DOMContentLoaded', function(){
   var overlay = document.getElementById('epSidebarOverlay');
   var toggles = document.querySelectorAll('.menu-toggle');
   var closeBtns = document.querySelectorAll('.sidebar-close');
+  var lastToggle = null;
   function syncExpanded(){
     var open = !!(sidebar && sidebar.classList.contains('is-open'));
     toggles.forEach(function(btn){ btn.setAttribute('aria-expanded', open ? 'true' : 'false'); });
+    // 移动端抽屉展开时锁定背景滚动，避免遮罩下滑动页面
+    document.body.classList.toggle('ep-sidebar-open', open);
   }
   function openSidebar(){
     if(!sidebar) return;
+    lastToggle = document.activeElement;
     sidebar.classList.add('is-open');
     if(overlay) overlay.classList.add('is-visible');
     syncExpanded();
+    var closeBtn = document.querySelector('.sidebar-close');
+    if(closeBtn){ try{ closeBtn.focus({preventScroll:true}); }catch(e){ closeBtn.focus(); } }
   }
   function closeSidebar(){
-    if(!sidebar) return;
+    if(!sidebar || !sidebar.classList.contains('is-open')) return;
     sidebar.classList.remove('is-open');
     if(overlay) overlay.classList.remove('is-visible');
     syncExpanded();
+    // 焦点归还到打开抽屉的按钮，键盘用户不会丢失位置
+    if(lastToggle && document.documentElement.contains(lastToggle) && lastToggle.getClientRects().length){
+      try{ lastToggle.focus({preventScroll:true}); }catch(e){ lastToggle.focus(); }
+    }
+    lastToggle = null;
   }
   function toggleSidebar(){
     if(!sidebar) return;
-    sidebar.classList.toggle('is-open');
-    if(overlay) overlay.classList.toggle('is-visible');
-    syncExpanded();
+    if(sidebar.classList.contains('is-open')) closeSidebar(); else openSidebar();
   }
   toggles.forEach(function(btn){
     btn.setAttribute('aria-expanded', 'false');
@@ -73,6 +84,10 @@ document.addEventListener('DOMContentLoaded', function(){
   // Esc 关闭移动端侧栏，避免键盘用户被困在遮罩下
   document.addEventListener('keydown', function(e){
     if(e.key === 'Escape') closeSidebar();
+  });
+  // 旋转到宽屏后抽屉已无意义，顺手关闭并解除背景锁定
+  window.addEventListener('resize', function(){
+    if(window.innerWidth > 768) closeSidebar();
   });
 
   // Theme toggle

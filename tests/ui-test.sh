@@ -337,6 +337,45 @@ grep -q '^\.ep-page-head-wrap {' "$WEB/style/ep-theme.css" \
   && grep -q 'padding: 24px 28px 28px' "$WEB/style/ep-theme.css" \
   && ok "大标题容器与内容区对齐" || bad "大标题容器未对齐内容区"
 
+# ── 交互层：提交反馈 / 弹层焦点 / 轻提示 / 窄屏头部 ──
+has style/public.js 'function epToast' \
+  && ok "公共脚本提供轻提示" || bad "缺少轻提示能力"
+has style/public.js 'data-ep-busy' \
+  && ok "表单具备防重复提交标记" || bad "表单会重复提交"
+has style/public.js 'activeSubmitButton' \
+  && ok "多提交按钮只标记实际触发者" || bad "多提交按钮反馈标记错误"
+has style/public.js 'ep-modal-open' \
+  && ok "弹层打开时锁定背景滚动" || bad "弹层背景仍可滚动"
+has style/public.js '数据表格，可左右滚动查看' \
+  && ok "可滚动表格具备键盘可达语义" || bad "宽表无法键盘横向滚动"
+has style/public.js 'ajaxError' \
+  && ok "AJAX 网络/5xx 失败有兜底提示" || bad "AJAX 失败仍静默"
+grep -q '^\.ep-toast-host {' "$WEB/style/ep-theme.css" \
+  && ok "主题定义轻提示容器" || bad "主题缺少轻提示样式"
+grep -q '^\.btn\.is-loading::after,' "$WEB/style/ep-theme.css" \
+  && ok "提交中按钮显示旋转指示" || bad "提交中按钮无视觉反馈"
+grep -q '^body\.ep-modal-open {' "$WEB/style/ep-theme.css" \
+  && ok "主题定义弹层背景锁定" || bad "主题缺少背景锁定"
+grep -q '^\.ep-switch > input\[type="checkbox"\] {' "$WEB/style/ep-theme.css" \
+  && ok "开关隐藏原生 checkbox 但保留键盘操作" || bad "开关重复渲染原生 checkbox"
+grep -q '\.ep-header-actions .theme-label' "$WEB/style/ep-theme.css" \
+  && grep -q '\.ep-header-actions > a\.btn-secondary' "$WEB/style/ep-theme.css" \
+  && ok "窄屏保留主题切换、收起重复入口" || bad "窄屏主题切换被一并隐藏"
+for f in admin/view/default/common/head.html vhost/view/default/common/head.html; do
+  has "$f" 'ep-sidebar-open' \
+    && ok "$f 抽屉展开锁定背景滚动" || bad "$f 抽屉打开后背景仍会滚动"
+done
+grep -q 'body\.ep-sidebar-open' "$WEB/style/ep-theme.css" \
+  && ok "主题定义移动端抽屉背景锁定" || bad "主题缺少抽屉背景锁定"
+# 登录页也需要提交反馈：public.js 必须在登录分支之前加载
+for f in admin/view/default/common/head.html vhost/view/default/common/head.html; do
+  if awk "/public\.js/{p=NR} /layout_type != 'login'/{l=NR} END{exit !(p && l && p<l)}" "$WEB/$f"; then
+    ok "$f 登录页也加载轻量交互脚本"
+  else
+    bad "$f 登录页缺少交互脚本"
+  fi
+done
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

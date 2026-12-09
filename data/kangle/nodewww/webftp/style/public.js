@@ -96,3 +96,403 @@ function close_piao(id)
 	document.getElementById(id).style.display = 'none';
 	document.getElementById(id).innerHTML = '';
 }
+
+/* =========================================================================
+   交互增强层（无第三方依赖，登录页同样加载）
+   - epToast：非阻断轻提示，用于网络状态等全局反馈
+   - 表单：提交中状态 + 防重复提交（AJAX 表单不受影响）
+   - 弹层：Esc / 点击遮罩关闭、焦点锁定与归还、背景滚动锁定
+   - 宽表：可键盘聚焦后横向滚动
+   ========================================================================= */
+(function (window, document) {
+	'use strict';
+
+	function each(list, fn) {
+		for (var i = 0; i < list.length; i++) {
+			fn(list[i], i);
+		}
+	}
+
+	/* ---- 轻提示 ---- */
+	var toastHost = null;
+
+	function ensureToastHost() {
+		if (toastHost && document.body && document.body.contains(toastHost)) {
+			return toastHost;
+		}
+		toastHost = document.getElementById('epToastHost');
+		if (!toastHost) {
+			toastHost = document.createElement('div');
+			toastHost.id = 'epToastHost';
+			toastHost.className = 'ep-toast-host';
+			toastHost.setAttribute('role', 'status');
+			toastHost.setAttribute('aria-live', 'polite');
+			document.body.appendChild(toastHost);
+		}
+		return toastHost;
+	}
+
+	function epToast(message, type, duration) {
+		if (!message || !document.body) {
+			return null;
+		}
+		var host = ensureToastHost();
+		var el = document.createElement('div');
+		el.className = 'ep-toast' + (type ? ' ep-toast-' + type : '');
+		el.textContent = String(message);
+		host.appendChild(el);
+		window.setTimeout(function () {
+			el.className += ' is-in';
+		}, 10);
+		var ttl = typeof duration === 'number' ? duration : (type === 'danger' ? 6000 : 4000);
+		window.setTimeout(function () {
+			el.className = el.className.replace(' is-in', '');
+			window.setTimeout(function () {
+				if (el.parentNode) {
+					el.parentNode.removeChild(el);
+				}
+			}, 240);
+		}, ttl);
+		return el;
+	}
+	window.epToast = epToast;
+
+	/* ---- 表单：提交中状态 + 防重复提交 ---- */
+	function submitButton(form) {
+		return form.querySelector('button[type="submit"], input[type="submit"], button:not([type])');
+	}
+
+	function resetFormBusy(form) {
+		if (!form) {
+			return;
+		}
+		form.removeAttribute('data-ep-busy');
+		form.__epBusyToken = null;
+		each(form.querySelectorAll('.is-loading'), function (btn) {
+			btn.className = btn.className.replace(/(^|\s)is-loading(\s|$)/g, ' ');
+			btn.removeAttribute('aria-busy');
+		});
+	}
+
+	// 一个表单可能有多个提交按钮（如批量操作），优先标记真正触发提交的那个
+	function activeSubmitButton(form, event) {
+		if (event && event.submitter && form.contains(event.submitter)) {
+			return event.submitter;
+		}
+		var focused = document.activeElement;
+		if (focused && form.contains(focused) &&
+			(focused.nodeName === 'BUTTON' || (focused.nodeName === 'INPUT' && focused.type === 'submit'))) {
+			return focused;
+		}
+		return submitButton(form);
+	}
+
+	function resetAllBusy() {
+		each(document.querySelectorAll('form[data-ep-busy]'), resetFormBusy);
+	}
+
+	// 冒泡阶段监听：让页面自身的 onsubmit / jQuery 处理器先执行。
+	// 若它们已经 preventDefault（AJAX 表单），这里不再锁按钮。
+	document.addEventListener('submit', function (event) {
+		var form = event.target;
+		if (!form || form.nodeName !== 'FORM' || event.defaultPrevented) {
+			return;
+		}
+		if ((form.getAttribute('target') || '').toLowerCase() === '_blank') {
+			return;
+		}
+		if (form.getAttribute('data-ep-busy') === '1') {
+			event.preventDefault();
+			return;
+		}
+		form.setAttribute('data-ep-busy', '1');
+		var btn = activeSubmitButton(form, event);
+		if (btn) {
+			btn.className += ' is-loading';
+			btn.setAttribute('aria-busy', 'true');
+		}
+		// 服务端返回同页或用户中止时自愈，避免按钮永久锁死。
+		// token 保证旧定时器不会清掉下一次提交的状态。
+		var busyToken = new Date().getTime() + Math.random();
+		form.__epBusyToken = busyToken;
+		window.setTimeout(function () {
+			if (form.__epBusyToken === busyToken) {
+				resetFormBusy(form);
+			}
+		}, 20000);
+	});
+	window.addEventListener('pageshow', resetAllBusy);
+
+	/* ---- 弹层：可见性 / 焦点 / Esc / 遮罩点击 ---- */
+	var FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+	function isDisplayed(el) {
+		if (!el) {
+			return false;
+		}
+		var cs = window.getComputedStyle(el);
+		return cs.display !== 'none' && cs.visibility !== 'hidden' && cs.opacity !== '0';
+	}
+
+	function visibleModal() {
+		var list = document.querySelectorAll('.modal-overlay');
+		for (var i = list.length - 1; i >= 0; i--) {
+			if (isDisplayed(list[i])) {
+				return list[i];
+			}
+		}
+		return null;
+	}
+
+	function focusables(root) {
+		var out = [];
+		each(root.querySelectorAll(FOCUSABLE), function (node) {
+			if (isDisplayed(node) && node.getClientRects().length) {
+				out.push(node);
+			}
+		});
+		return out;
+	}
+
+	function syncModalLock() {
+		if (!document.body) {
+			return;
+		}
+		if (visibleModal()) {
+			document.body.classList.add('ep-modal-open');
+		} else {
+			document.body.classList.remove('ep-modal-open');
+		}
+	}
+
+	function onModalShown(modal) {
+		modal.__epReturnFocus = document.activeElement;
+		if (!modal.hasAttribute('tabindex')) {
+			modal.setAttribute('tabindex', '-1');
+		}
+		var content = modal.querySelector('.modal-content') || modal;
+		var list = focusables(content);
+		var target = content.querySelector('[autofocus]') || list[0] || content;
+		window.setTimeout(function () {
+			try {
+				target.focus({ preventScroll: true });
+			} catch (e) {
+				target.focus();
+			}
+		}, 30);
+	}
+
+	function onModalHidden(modal) {
+		var back = modal.__epReturnFocus;
+		modal.__epReturnFocus = null;
+		if (back && typeof back.focus === 'function' && document.documentElement.contains(back)) {
+			try {
+				back.focus({ preventScroll: true });
+			} catch (e) {
+				back.focus();
+			}
+		}
+	}
+
+	function hideModal(modal) {
+		if (!modal) {
+			return;
+		}
+		modal.style.display = 'none';
+		modal.setAttribute('aria-hidden', 'true');
+		onModalHidden(modal);
+		syncModalLock();
+	}
+	window.epCloseModal = hideModal;
+
+	function scanModals() {
+		each(document.querySelectorAll('.modal-overlay'), function (modal) {
+			if (!modal.hasAttribute('role')) {
+				modal.setAttribute('role', 'dialog');
+			}
+			if (!modal.hasAttribute('aria-modal')) {
+				modal.setAttribute('aria-modal', 'true');
+			}
+			var shown = isDisplayed(modal);
+			if (shown) {
+				// 页面脚本通过 style.display 重新打开时，清掉上次关闭写入的 aria-hidden
+				modal.removeAttribute('aria-hidden');
+			} else {
+				modal.setAttribute('aria-hidden', 'true');
+			}
+			if (shown !== !!modal.__epVisible) {
+				modal.__epVisible = shown;
+				if (shown) {
+					onModalShown(modal);
+				} else {
+					onModalHidden(modal);
+				}
+			}
+		});
+		syncModalLock();
+	}
+
+	var modalScanTimer = null;
+	function scheduleModalScan() {
+		if (modalScanTimer) {
+			window.clearTimeout(modalScanTimer);
+		}
+		modalScanTimer = window.setTimeout(scanModals, 80);
+	}
+
+	// 记录 mousedown / touchstart 的目标：从弹层内部拖到遮罩上松手时不应关闭
+	var pressTarget = null;
+	document.addEventListener('mousedown', function (event) {
+		pressTarget = event.target;
+	}, true);
+	document.addEventListener('touchstart', function (event) {
+		pressTarget = event.target;
+	}, true);
+
+	document.addEventListener('click', function (event) {
+		var el = event.target;
+		if (el && el.classList && el.classList.contains('modal-overlay') &&
+			el === pressTarget && isDisplayed(el)) {
+			hideModal(el);
+		}
+		pressTarget = null;
+	});
+
+	document.addEventListener('keydown', function (event) {
+		var modal = visibleModal();
+		if (!modal) {
+			return;
+		}
+		if (event.key === 'Escape') {
+			event.preventDefault();
+			hideModal(modal);
+			return;
+		}
+		if (event.key !== 'Tab') {
+			return;
+		}
+		var content = modal.querySelector('.modal-content') || modal;
+		var list = focusables(content);
+		if (!list.length) {
+			event.preventDefault();
+			content.focus();
+			return;
+		}
+		var first = list[0];
+		var last = list[list.length - 1];
+		if (!content.contains(document.activeElement)) {
+			event.preventDefault();
+			(event.shiftKey ? last : first).focus();
+		} else if (event.shiftKey && document.activeElement === first) {
+			event.preventDefault();
+			last.focus();
+		} else if (!event.shiftKey && document.activeElement === last) {
+			event.preventDefault();
+			first.focus();
+		}
+	});
+
+	/* ---- 宽表：可键盘聚焦后横向滚动 ---- */
+	function scanTables() {
+		each(document.querySelectorAll('.ep-table-responsive'), function (box) {
+			if (box.scrollWidth > box.clientWidth + 2) {
+				if (!box.__epTableA11y) {
+					box.__epTableA11y = true;
+					box.setAttribute('tabindex', '0');
+					box.setAttribute('role', 'region');
+					box.setAttribute('aria-label', '数据表格，可左右滚动查看');
+				}
+			} else if (box.__epTableA11y) {
+				box.__epTableA11y = false;
+				box.removeAttribute('tabindex');
+				box.removeAttribute('role');
+				box.removeAttribute('aria-label');
+			}
+		});
+	}
+
+	var tableScanTimer = null;
+	function scheduleTableScan() {
+		if (tableScanTimer) {
+			window.clearTimeout(tableScanTimer);
+		}
+		tableScanTimer = window.setTimeout(scanTables, 150);
+	}
+
+	window.addEventListener('resize', scheduleTableScan);
+	window.addEventListener('orientationchange', scheduleTableScan);
+	window.addEventListener('load', scanTables);
+
+	/* ---- 初始化：DOM 就绪后再挂观察器 ---- */
+	function initInteraction() {
+		scanModals();
+		scanTables();
+		if (window.MutationObserver && document.body) {
+			var observer = new MutationObserver(function (mutations) {
+				for (var i = 0; i < mutations.length; i++) {
+					var mutation = mutations[i];
+					if (mutation.type === 'childList') {
+						for (var j = 0; j < mutation.addedNodes.length; j++) {
+							var node = mutation.addedNodes[j];
+							if (node.nodeType !== 1 || !node.querySelector) {
+								continue;
+							}
+							if (node.classList.contains('modal-overlay') ||
+								node.classList.contains('ep-table-responsive') ||
+								node.querySelector('.modal-overlay, .ep-table-responsive')) {
+								scheduleModalScan();
+								scheduleTableScan();
+								return;
+							}
+						}
+						continue;
+					}
+					if (mutation.target && mutation.target.classList &&
+						mutation.target.classList.contains('modal-overlay')) {
+						scheduleModalScan();
+						return;
+					}
+				}
+			});
+			observer.observe(document.body, {
+				subtree: true,
+				childList: true,
+				attributes: true,
+				attributeFilter: ['style', 'class', 'aria-hidden']
+			});
+		}
+		window.addEventListener('offline', function () {
+			epToast('网络已断开，操作可能无法提交', 'danger', 8000);
+		});
+		window.addEventListener('online', function () {
+			epToast('网络已恢复', 'success', 3000);
+		});
+		// 兜底：页面只用 success 回调、没有 .fail 时，网络中断 / 5xx 不再静默。
+		// 8 秒内只提示一次，避免轮询类请求连续弹提示；settings.epToast=false 可关闭。
+		var lastAjaxToastAt = 0;
+		if (window.jQuery) {
+			window.jQuery(document).ajaxError(function (event, xhr, settings, thrown) {
+				if (!xhr || (settings && settings.epToast === false) || thrown === 'abort') {
+					return;
+				}
+				var now = new Date().getTime();
+				if (now - lastAjaxToastAt < 8000) {
+					return;
+				}
+				if (xhr.status === 0) {
+					lastAjaxToastAt = now;
+					epToast('请求未送达，请检查网络连接', 'danger');
+				} else if (xhr.status >= 500) {
+					lastAjaxToastAt = now;
+					epToast('服务器异常（' + xhr.status + '），请稍后重试', 'danger');
+				}
+			});
+		}
+	}
+
+	if (document.readyState === 'loading') {
+		document.addEventListener('DOMContentLoaded', initInteraction);
+	} else {
+		initInteraction();
+	}
+}(window, document));

@@ -3186,3 +3186,277 @@ table.table > tbody > tr > td,
   .ep-page-header h1 { font-size: 1.45rem; }
   .ep-card-body { padding: 18px; }
 }
+
+/* ═══════════════════════════════════════════════════════════════════
+   27. 交互与响应式增强
+   -------------------------------------------------------------------
+   与 public.js 的交互层配套：
+   - 27.1 轻提示（epToast）
+   - 27.2 提交中 / 防重复提交
+   - 27.3 弹层焦点与移动端形态
+   - 27.4 表格键盘可达
+   - 27.5 窄屏头部与卡片收口
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* ---- 27.1 轻提示：底部胶囊，成功/危险语义色 ---- */
+.ep-toast-host {
+  position: fixed;
+  left: 50%;
+  bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: 9500;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  max-width: min(92vw, 480px);
+  pointer-events: none;
+}
+.ep-toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 18px;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--color-font-primary) 92%, transparent);
+  color: var(--color-bg-elevated);
+  border: 1px solid color-mix(in oklab, var(--color-font-primary) 68%, transparent);
+  box-shadow: var(--shadow-lg);
+  font-size: 0.86rem;
+  font-weight: 500;
+  line-height: 1.5;
+  text-align: center;
+  opacity: 0;
+  transform: translateY(8px) scale(0.98);
+  transition: opacity 0.2s var(--ease-standard), transform 0.2s var(--ease-standard);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+.ep-toast.is-in {
+  opacity: 1;
+  transform: none;
+}
+/* 语义色只用圆点与描边表达，正文保持中性高对比，深浅主题都可读 */
+.ep-toast-success::before,
+.ep-toast-danger::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.ep-toast-success {
+  border-color: color-mix(in oklab, var(--color-success) 62%, transparent);
+}
+.ep-toast-success::before {
+  background: var(--color-success);
+}
+.ep-toast-danger {
+  border-color: color-mix(in oklab, var(--color-danger) 62%, transparent);
+}
+.ep-toast-danger::before {
+  background: var(--color-danger);
+}
+
+/* 开关内保留真实 checkbox 供键盘与表单提交，视觉上隐藏，只显示 track */
+.ep-switch {
+  position: relative;
+}
+.ep-switch > input[type="checkbox"] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+.ep-switch:focus-within .track {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 3px;
+}
+
+/* ---- 27.2 提交中：保留文字，尾部追加旋转指示 ---- */
+.btn.is-loading,
+button.is-loading {
+  pointer-events: none;
+  cursor: progress;
+}
+.btn.is-loading::after,
+button.is-loading::after {
+  content: "";
+  width: 13px;
+  height: 13px;
+  margin-left: 2px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: epBtnSpin 0.7s linear infinite;
+  flex-shrink: 0;
+}
+input[type="submit"].is-loading {
+  cursor: progress;
+  opacity: 0.7;
+}
+@keyframes epBtnSpin {
+  to { transform: rotate(360deg); }
+}
+
+/* ---- 27.3 弹层：背景锁定 + 焦点可见 + 移动端底部卡片 ---- */
+body.ep-modal-open {
+  overflow: hidden;
+}
+.modal-overlay:focus {
+  outline: none;
+}
+.modal-overlay:focus-visible,
+.modal-content:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 3px;
+}
+.modal-content {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border-hover) transparent;
+}
+@media (max-width: 640px) {
+  .modal-overlay {
+    padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  }
+  .modal-content {
+    border-radius: 20px 20px 14px 14px;
+  }
+  .modal-footer {
+    flex-wrap: wrap;
+  }
+  .modal-footer .btn {
+    flex: 1 1 auto;
+  }
+}
+
+/* ---- 27.4 表格键盘可达：JS 仅在需要横向滚动时注入 tabindex ---- */
+.ep-table-responsive[tabindex]:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
+}
+.ep-table-responsive[tabindex]::-webkit-scrollbar {
+  height: 8px;
+}
+.ep-table-responsive[tabindex]::-webkit-scrollbar-thumb {
+  background: var(--color-border-hover);
+  border-radius: 999px;
+}
+
+/* ---- 27.5 窄屏收口：保留主题切换，隐藏重复入口 ---- */
+/* 刘海屏横向显示时，顶栏内容避开安全区 */
+@supports (padding: env(safe-area-inset-left)) {
+  .ep-header {
+    padding-left: max(28px, env(safe-area-inset-left));
+    padding-right: max(28px, env(safe-area-inset-right));
+  }
+  .ep-sidebar {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}
+@media (max-width: 768px) {
+  body.ep-sidebar-open {
+    overflow: hidden;
+  }
+  @supports (padding: env(safe-area-inset-left)) {
+    .ep-header {
+      padding-left: max(12px, env(safe-area-inset-left));
+      padding-right: max(12px, env(safe-area-inset-right));
+    }
+  }
+  .ep-header-actions {
+    gap: 6px;
+  }
+  .ep-header-actions .btn {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+  .ep-card-header .actions {
+    gap: 6px;
+  }
+  .ep-table-responsive {
+    -webkit-overflow-scrolling: touch;
+  }
+  /* artDialog 宽度由调用方内联指定，窄屏下收进视口，避免横向裁切 */
+  .aui_dialog {
+    max-width: calc(100vw - 24px) !important;
+  }
+  .aui_content {
+    overflow-wrap: anywhere;
+  }
+}
+@media (max-width: 480px) {
+  /* 旧规则会把主题切换一起隐藏；这里改为仅收起文字标签与「账号」入口
+     （侧栏「账号管理」中仍有完整入口）。 */
+  .ep-header-actions .btn:not(.btn-danger) {
+    display: inline-flex;
+  }
+  .ep-header-actions .theme-label {
+    display: none;
+  }
+  .ep-header-actions > a.btn-secondary {
+    display: none;
+  }
+  .ep-header-actions .btn {
+    padding: 5px 10px;
+  }
+  .ep-breadcrumb .current {
+    max-width: 40vw;
+  }
+  .ep-content {
+    padding: 14px 16px 20px;
+  }
+  .ep-page-head-wrap {
+    padding: 14px 16px 0;
+  }
+  .ep-page-header h1 {
+    font-size: 1.32rem;
+  }
+  .ep-card-header,
+  .ep-card-body {
+    padding: 14px 16px;
+  }
+  .ep-toast-host {
+    bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  }
+  .ep-toast {
+    padding: 10px 14px;
+    font-size: 0.82rem;
+  }
+}
+
+/* ---- 27.6 系统偏好降级 ---- */
+@media (prefers-reduced-motion: reduce) {
+  .ep-toast {
+    transition: none;
+    transform: none;
+  }
+  .btn.is-loading::after,
+  button.is-loading::after {
+    animation: none;
+    border-right-color: currentColor;
+    opacity: 0.55;
+  }
+}
+@media (pointer: coarse) {
+  .ep-switch,
+  .aui_buttons button,
+  [data-ep-reauth] button {
+    min-height: 44px;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .ep-toast {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
