@@ -42,7 +42,9 @@ class IndexControl extends Control
 		$dbadmin_url = '';
 
 		if (ep_phpmyadmin_available()) {
-			$request_host = ep_request_host();
+			// 下面固定拼 :3313/:4413，Host 若自带面板端口（host:3312）会拼出
+			// 非法地址，故先剥离端口。
+			$request_host = ep_request_hostname();
 
 			if ($request_host === '') {
 				$request_host = 'localhost';
@@ -129,7 +131,7 @@ class IndexControl extends Control
 		$this->assign('kangle_version', $kangle_version);
 		$this->assign('kangle_type', $kangle_type);
 		$this->assign('EASYPANEL_VERSION', EASYPANEL_VERSION);
-		$request_host = ep_request_host();
+		$request_host = ep_request_hostname();
 		$kangle_console_url = 'http://' . ($request_host === '' ? 'localhost' : $request_host) . ':3311/';
 		$this->assign('kangle_console_url', $kangle_console_url);
 

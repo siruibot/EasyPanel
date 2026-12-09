@@ -1162,6 +1162,34 @@ function ep_request_host()
 }
 
 /**
+ * 取当前请求的主机名但剥离端口，IPv6 字面量保留方括号。
+ *
+ * 面板常直接以 `host:3312` 访问，HTTP_HOST 自带 `:3312`；调用方再拼接
+ * `:3313` 之类的面板端口会得到 `host:3312:3313` 这种非法地址，链接打不开。
+ * 需要拼接固定端口的场景一律先经本函数去掉原端口。
+ *
+ * @return string 形如 `example.com` / `1.2.3.4` / `[::1]`；无 Host 时为空串
+ */
+function ep_request_hostname()
+{
+	$host = ep_request_host();
+
+	if ($host === '') {
+		return '';
+	}
+
+	if (strncmp($host, '[', 1) === 0) {
+		$end = strpos($host, ']');
+
+		return $end === false ? $host : substr($host, 0, $end + 1);
+	}
+
+	$pos = strrpos($host, ':');
+
+	return $pos === false ? $host : substr($host, 0, $pos);
+}
+
+/**
  * 解析主机名为全部 IP（A + AAAA），IP 字面量归一后原样返回。
  *
  * 为什么不用 gethostbyname()：解析失败时它会把输入原样返回，IPv6 字面量、

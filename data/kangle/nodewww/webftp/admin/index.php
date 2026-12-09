@@ -20,7 +20,9 @@ $tpl->assign('title', getTitle());
 $dbadmin_url = '';
 
 if (ep_phpmyadmin_available()) {
-	$request_host = ep_request_host();
+	// 面板可能以 host:3312 访问，HTTP_HOST 带端口；这里必须先剥离，
+	// 否则拼出 host:3312:3313 的非法地址。
+	$request_host = ep_request_hostname();
 
 	if ($request_host === '') {
 		$request_host = 'localhost';

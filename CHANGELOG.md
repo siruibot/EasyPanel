@@ -22,6 +22,9 @@
   惰性 `ALTER TABLE` 自愈，避免未执行 `upgrade.sql` 的环境因缺列整页 500。
 
 ### Tests
+- 新增 1 条静态断言 + 行为实测：固定端口链接必须先剥离 Host 端口，IPv6
+  方括号保持完整。
+
 - 新增 3 条静态断言 + 1 条实测：应用安装域名校验必须按 A/AAAA 集合求交、
   域名页 IP 提示必须解析方括号 Host，并实测 IPv6 字面量/端口归一/不误判。
 
@@ -501,6 +504,12 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- **面板端口链接拼出非法地址**：管理端 phpMyAdmin（`:3313`/`:4413`）、kangle
+  控制台（`:3311`）与用户端 MySQL 管理链接直接用 `ep_request_host()` 作为
+  主机，而面板以 `host:3312` 访问时 HTTP_HOST 自带 `:3312`，链接变成
+  `host:3312:3313` 打不开。新增 `ep_request_hostname()` 剥离原端口（IPv6
+  保留方括号），上述固定端口链接统一改用。
+
 - **应用安装的域名解析校验误判 IPv6 / 多 IP 节点**：`webapp.ctl.php` 用
   `gethostbyname($domain) != $node_ip` 判断域名是否解析到节点。该函数失败时
   原样返回输入，且只返回单个 A 记录，导致 IPv6 节点、AAAA-only 域名和多 IP

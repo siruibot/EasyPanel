@@ -344,7 +344,7 @@ class IndexControl extends Control
 
 		$proto = is_https() ? 'https' : 'http';
 		$port = is_https() ? '4413' : '3313';
-		$request_host = ep_request_host();
+		$request_host = ep_request_hostname();
 		$dbadmin_url = $proto . '://' . ($request_host === '' ? 'localhost' : $request_host) . ':' . $port
 			. '/?db=' . urlencode($dbName);
 

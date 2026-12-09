@@ -1154,6 +1154,14 @@ grep -Fq 'ep_host_ips_match($node_host, $domain)' "$WEBAPP_CTL" \
   && ok "应用安装域名校验按 IP 集合求交（IPv6/多 IP 不误判）" || bad "webapp 仍用 gethostbyname 单值比较"
 grep -Fq 'ep_resolve_host_ips($request_host)' "$ROOT/data/kangle/nodewww/webftp/vhost/control/domain.ctl.php" \
   && ok "域名页服务器 IP 提示支持 IPv6/方括号 Host" || bad "domain 页仍把 Host 原样当 IP 展示"
+
+# 拼接固定端口（3311/3313/4413）前必须剥离 Host 自带的面板端口，
+# 否则 host:3312 会被拼成 host:3312:3313 的非法地址。
+grep -Fq 'function ep_request_hostname' "$RUNTIME_PHP" \
+  && grep -Fq 'ep_request_hostname()' "$ROOT/data/kangle/nodewww/webftp/admin/index.php" \
+  && grep -Fq 'ep_request_hostname()' "$ROOT/data/kangle/nodewww/webftp/admin/control/index.ctl.php" \
+  && grep -Fq 'ep_request_hostname()' "$ROOT/data/kangle/nodewww/webftp/vhost/control/index.ctl.php" \
+  && ok "面板端口链接先剥离 Host 端口，避免 :3312:3313" || bad "固定端口链接仍拼接带端口的 Host"
 if command -v php >/dev/null 2>&1; then
   out=$(php -r '
     define("SYS_ROOT", $argv[1] . "/framework");
@@ -1164,11 +1172,15 @@ if command -v php >/dev/null 2>&1; then
       && ep_host_ips_match("127.0.0.1", "localhost:80")
       && !ep_host_ips_match("127.0.0.2", "localhost")
       && ep_resolve_host_ips("[::1]:8080") === array("::1");
+    $_SERVER["HTTP_HOST"] = "example.com:3312";
+    $ok = $ok && ep_request_hostname() === "example.com";
+    $_SERVER["HTTP_HOST"] = "[::1]:3312";
+    $ok = $ok && ep_request_hostname() === "[::1]";
     echo $ok ? "ok" : "no";
   ' "$ROOT/data/kangle/nodewww/webftp" 2>/dev/null)
   [ "$out" = ok ] \
-    && ok "IP 集合求交实测：IPv6 字面量/端口归一/不误判" \
-    || bad "ep_host_ips_match 实测结果不符（得到: ${out:-空}）"
+    && ok "IP 集合求交 + 面板端口剥离实测通过" \
+    || bad "ep_host_ips_match/ep_request_hostname 实测结果不符（得到: ${out:-空}）"
 fi
 
 # 节点操作：makeWhm() 缺配置返回 false，不得直接 ->call()；call() 失败不得 ->getAll()
