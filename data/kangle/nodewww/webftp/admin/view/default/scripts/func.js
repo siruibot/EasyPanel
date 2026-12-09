@@ -181,10 +181,17 @@ function change_ftpconnect(val)
 }
 function piao_msg(id,html,w,h)
 {
-	//var event = get_event(event);
-	//event.cancelBubble = true;
-	var offset = $("#" + id).offset();
+	// 部分旧模板以无参方式调用（piao_msg()），锚点/内容可能不存在；
+	// 直接取 offset() 会在空 jQuery 对象上抛 TypeError，先判空退化为无操作。
+	if (!id || !html) {
+		return;
+	}
+	var anchor = document.getElementById(id);
 	var msg = document.getElementById('msg');
+	if (!anchor || !msg) {
+		return;
+	}
+	var offset = $(anchor).offset() || {top: 0, left: 0};
 	msg.style.top = offset.top + 54 + 'px';
 	msg.style.left = offset.left + 90 + 'px';
 	msg.style.height = h ? h : '40px';

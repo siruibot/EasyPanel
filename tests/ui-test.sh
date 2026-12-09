@@ -486,8 +486,61 @@ hasf vhost/view/default/hsts/form.html '{{$current_value|escape}}' \
   && ok "HSTS 当前头值输出已转义" || bad "HSTS 当前头值仍原样输出"
 hasf vhost/view/default/domain/add.html '{{$default_subdir|escape}}' \
   && ok "域名绑定目录回显已转义" || bad "域名绑定目录回显仍原样输出"
-hasf admin/view/default/product/product_list.js "\$product.name|escape:'html'|escape:'javascript'" \
+hasf admin/view/default/product/product_list.js "\$product.name|escape:'javascript'" \
   && ok "产品快速导航名称已转义" || bad "产品快速导航名称仍原样输出"
+hasf admin/view/default/nodes/addnode.html '{{$setting.skey|escape}}' \
+  && ok "节点 skey 回显已转义" || bad "节点 skey 回显仍原样输出"
+hasf admin/view/default/nodes/addnode.html '{{$setting.footer|escape}}' \
+  && ok "节点页脚代码回显已转义" || bad "节点页脚代码回显仍原样输出"
+hasf admin/view/default/backup/remote.html '{{$setting.sftp_host|escape}}' \
+  && ok "远程备份凭据回显已转义" || bad "远程备份凭据回显仍原样输出"
+hasf vhost/view/default/phpset.html 'config[{{$key|escape}}]' \
+  && ok "PHP 环境配置键已转义" || bad "PHP 环境配置键仍原样输出"
+hasf vhost/view/default/webapp/downinstall.html 'function epEscHtml' \
+  && ok "应用安装结果提供转义函数" || bad "应用安装结果缺少转义"
+hasf vhost/view/default/webapp/downinstall.html 'epEscHtml(install_url)' \
+  && ok "应用安装跳转链接已转义" || bad "应用安装跳转链接仍原样输出"
+hasf vhost/view/default/webapp/uninstall.html 'epEscHtml(uninstall_url)' \
+  && ok "应用反安装跳转链接已转义" || bad "应用反安装跳转链接仍原样输出"
+hasf admin/view/default/scripts/func.js 'if (!anchor || !msg)' \
+  && ok "旧提示函数对缺失锚点做防守" || bad "旧提示函数仍会在空锚点上抛错"
+
+# 同步 XHR / 废弃 API / 死函数清理
+for f in admin/view/default/scripts/vhost.js \
+         admin/view/default/scripts/view.js \
+         admin/view/default/scripts/server.js \
+         vhost/view/default/js/domain.js; do
+  if grep -Eq 'async[[:space:]]*:[[:space:]]*false' "$WEB/$f"; then
+    bad "$f 仍使用同步 XHR"
+  else
+    ok "$f 已移除同步 XHR"
+  fi
+done
+if grep -Fq 'document.write' "$WEB/admin/view/default/product/product_list.js"; then
+  bad "产品导航仍使用 document.write"
+else
+  ok "产品导航改用 DOM 构建"
+fi
+if grep -Fq 'function piao_view_change' "$WEB/admin/view/default/scripts/view.js"; then
+  bad "view.js 仍保留死弹层函数"
+else
+  ok "view.js 已清理死弹层函数"
+fi
+if grep -Fq 'function show_piao_div' "$WEB/admin/view/default/scripts/vhost.js"; then
+  bad "vhost.js 仍保留死提示函数"
+else
+  ok "vhost.js 已清理死提示函数"
+fi
+if grep -Fq 'count++' "$WEB/admin/view/default/scripts/vhost.js"; then
+  bad "vhost.js 仍引用未定义的 count"
+else
+  ok "vhost.js 已移除未定义 count"
+fi
+if grep -Fq 'function domain_sync' "$WEB/vhost/view/default/js/domain.js"; then
+  bad "domain.js 仍保留空函数 domain_sync"
+else
+  ok "domain.js 已清理空函数"
+fi
 
 # 安全 JSON：数组内联进 <script> 必须 HEX 转义，避免 </script> 逃逸
 hasf framework/runtime.php 'function ep_json_for_script' \

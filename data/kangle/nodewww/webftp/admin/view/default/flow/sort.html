@@ -9,7 +9,7 @@
         <div class="toolbar-left">
           <a href="?c=flow&a=flowSort&t=month" class="btn btn-sm btn-secondary">查询当月流量排名</a>
           <a href="?c=flow&a=flowSort&t=day" class="btn btn-sm btn-secondary">查询当天流量排名</a>
-          <form name='form1' action='?c=flow&a=flowSort&t={{$t}}' method='post' class="ep-search-form">
+          <form name='form1' action='?c=flow&a=flowSort&t={{$t|escape}}' method='post' class="ep-search-form">
             <label>查询记录数</label>
             <input type='text' name='count' value='{{$count}}'>
             <button type='submit' class="btn btn-sm"><i data-lucide="search"></i> 搜索</button>

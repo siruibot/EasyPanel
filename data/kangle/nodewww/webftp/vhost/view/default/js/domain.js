@@ -13,15 +13,13 @@ function domain_add()
 	$.ajax({
 		type:'POST',
 		url: '?c=domain&a=add',
-		data:'domain=' + domain + '&subdir=' + subdir + '&proto=' + proto + '&replace=' + replace,
-		async:false,
+		data: {domain: domain, subdir: subdir, proto: proto, replace: replace},
 		success:function(msg){
 			if (msg != "成功"){
-				//document.getElementById("button").disabled=true;
 				return alert(msg);
 			}
 		},
-		complete:function(msg){
+		complete:function(){
 			show_sync();
 			window.location = window.location;
 		}
@@ -47,84 +45,83 @@ function domain_import()
 		return false;
 	}
 	dialog.close();
-	var addmsg ='';
+	var addmsg = '';
 	var last = null;
 	var rows = values.split("\n");
-	for( var i in rows) {
-		var row = rows[i].split(' ');
-		var domain = row[0];
-		if (!domain) {
-			break;
-		}
-		var ip = row[1];
-		if (!ip) {
-			if (last) {
-				ip = last;
-			}else {
-				addmsg += domain + '没有值,增加失败<br>';
-				continue;
-			}
-		}
-		$.ajax({
-			url:'?c=domain&a=add',
-			type:'POST',
-			data:{
-				domain:domain,subdir:ip,replace:replace?1:!1
-			},
-			async:false,
-			success:function(a) {
-				addmsg += "<b";
-				if (a =='成功') {
-					last = ip;
-					addmsg += ' class="green">';
-				}else {
-					addmsg +=' class="red">';
-				}
-				addmsg += domain + a + '</b><br>';
-			}
-		});
-		
+	var idx = 0;
+	function lineText(domain, msg, ok) {
+		addmsg += '<div class="' + (ok ? 'green' : 'red') + '">' + $('<div>').text(domain + msg).html() + '</div>';
 	}
-	if (addmsg) {
+	function done() {
+		if (!addmsg) {
+			return;
+		}
 		var pd = art.dialog({id:'domain_import_msg',title:'批量导入',esc:false});
 		pd.content(addmsg);
 		$(".aui_close").bind("click",function(){
 			window.location = window.location;
 		});
 	}
+	function next() {
+		if (idx >= rows.length) {
+			done();
+			return;
+		}
+		var row = rows[idx++].split(' ');
+		var domain = row[0];
+		if (!domain) {
+			done();
+			return;
+		}
+		var ip = row[1];
+		if (!ip) {
+			if (last) {
+				ip = last;
+			} else {
+				lineText(domain, '没有值,增加失败', false);
+				next();
+				return;
+			}
+		}
+		$.ajax({
+			url:'?c=domain&a=add',
+			type:'POST',
+			data:{domain: domain, subdir: ip, replace: replace ? 1 : 0}
+		}).done(function(a){
+			var ok = (a == '成功');
+			if (ok) {
+				last = ip;
+			}
+			lineText(domain, a, ok);
+		}).always(next);
+	}
+	next();
 }
-function domain_sync()
+function domain_del(val, id)
 {
-}
-function domain_del(val,id)
-{
-	if (confirm("确定要删除?") !=true) {
+	if (confirm("确定要删除?") != true) {
 		return;
 	}
 	$.ajax({
 		type:'POST',
 		url: '?c=domain&a=del',
-		data:'domain=' + val,
-		async:false,
+		data: {domain: val},
 		success:function(msg){
 			if(msg != "成功"){
 				return alert(msg);
 			}
-			 //$("#" + id +"t" ).fadeOut(1000);//cdn未实现
-			
 		},
-		complete:function(msg){
+		complete:function(){
 			show_sync();
 			window.location.reload();
 		}
 	});
-	
 }
 function domain_edit(val)
 {
 	$.ajax({
 		type:'GET',
-		url: '?c=domain&a=info&domain=' + val,
+		url: '?c=domain&a=info&domain=' + encodeURIComponent(val),
 		dataType: "json",
 		success:function(data){
 			if(data.code == 0){

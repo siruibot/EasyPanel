@@ -32,18 +32,18 @@
   <div class="ep-card">
     <div class="ep-card-header"><h3>系统设置</h3></div>
     <div class="ep-card-body">
-      <form action='?c=setting&a=set&sub={{$sub}}' method='post' class="ep-form">
+      <form action='?c=setting&a=set&sub={{$sub|escape}}' method='post' class="ep-form">
         {{foreach item=e from=$env}}
         <div class="form-group">
           <label>{{$lang[$e.name]}}</label>
     <div class="controls">
-            <input type='hidden' name='name[]' value='{{$e.name}}'/>
+            <input type='hidden' name='name[]' value='{{$e.name|escape}}'/>
             {{if $e.value.0=='TEXT'}}
-            <input type='text' name='{{$e.name}}' value='{{if !$e.password}}{{$val[$e.name].value|escape}}{{/if}}'>
+            <input type='text' name='{{$e.name|escape}}' value='{{if !$e.password}}{{$val[$e.name].value|escape}}{{/if}}'>
             {{else if $e.value.0=='RADIO'}}
             <div class="ep-flex ep-flex-wrap ep-gap-2">
               {{foreach item=v from=$e.value.1}}
-              <label><input type='radio' name='{{$e.name}}' {{if $val[$e.name].value==$v.1}}checked{{/if}} value='{{$v.1}}'> {{$lang[$v.0]}}</label>
+              <label><input type='radio' name='{{$e.name|escape}}' {{if $val[$e.name].value==$v.1}}checked{{/if}} value='{{$v.1|escape}}'> {{$lang[$v.0]}}</label>
               {{/foreach}}
             </div>
             {{else if $e.value.0=='CHECKBOX'}}

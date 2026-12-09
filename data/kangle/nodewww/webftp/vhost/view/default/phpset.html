@@ -7,7 +7,7 @@
       <form action="?c=phpset&a=change" method="POST" onsubmit="return change_version()" class="ep-form">
         <div class="form-group">
           <label>当前版本</label>
-    <div class="controls"><div>{{$version}}</div>
+    <div class="controls"><div>{{$version|escape}}</div>
         </div>
   </div>
         <div class="form-group">
@@ -15,7 +15,7 @@
     <div class="controls">
             <select name="v" id="v">
               {{foreach from=$versions key=key item=row}}
-              <option value="{{$key}}" {{if $version==$row}}selected{{/if}}>{{$row}}</option>
+              <option value="{{$key|escape}}" {{if $version==$row}}selected{{/if}}>{{$row|escape}}</option>
               {{/foreach}}
             </select>
             <button type="submit" class="btn"><i data-lucide="check"></i> 确定</button></div>
@@ -29,7 +29,7 @@
 
   {{if strncasecmp(PHP_OS, 'WIN', 3) != 0}}
   <div class="ep-card">
-    <div class="ep-card-header"><h3>{{$version}} 环境设置</h3></div>
+    <div class="ep-card-header"><h3>{{$version|escape}} 环境设置</h3></div>
     <div class="ep-card-body">
       <form action='?c=phpset&a=edit' method='post' onsubmit="return edit_submit()" id="form-store" class="ep-form">
         <h4 class="ep-mb-3 ep-text-danger">PHP扩展开关</h4>
@@ -46,8 +46,8 @@
             <tr>
               <td><strong>{{$row.name|escape}}</strong></td>
               <td>
-                <label><input name='ext[{{$key}}]' type='radio' value='0' {{if $row.value==0}}checked{{/if}}/> 关闭</label>
-                <label><input name='ext[{{$key}}]' type='radio' value='1' {{if $row.value==1}}checked{{/if}}/> 开启</label>
+                <label><input name='ext[{{$key|escape}}]' type='radio' value='0' {{if $row.value==0}}checked{{/if}}/> 关闭</label>
+                <label><input name='ext[{{$key|escape}}]' type='radio' value='1' {{if $row.value==1}}checked{{/if}}/> 开启</label>
               </td>
               <td><span class="help-text">{{$row.description|escape}}</span></td>
             </tr>
@@ -67,15 +67,15 @@
           <tbody>
             {{foreach from=$configlist key=key item=row}}
             <tr>
-              <td><strong>{{$key}}</strong></td>
+              <td><strong>{{$key|escape}}</strong></td>
               <td>
                 {{if $row.type=='switch'}}
-                <label><input name='config[{{$key}}]' type='radio' value='0' {{if $row.value==0}}checked{{/if}}/> 关闭</label>
-                <label><input name='config[{{$key}}]' type='radio' value='1' {{if $row.value==1}}checked{{/if}}/> 开启</label>
+                <label><input name='config[{{$key|escape}}]' type='radio' value='0' {{if $row.value==0}}checked{{/if}}/> 关闭</label>
+                <label><input name='config[{{$key|escape}}]' type='radio' value='1' {{if $row.value==1}}checked{{/if}}/> 开启</label>
                 {{elseif $row.type=='number'}}
-                <input name="config[{{$key}}]" type='number' class="wid_tpl" value="{{$row.value|escape}}" {{if $row.maxlimit>0}}max="{{$row.maxlimit}}"{{/if}} {{if $row.minlimit>0}}min="{{$row.minlimit}}"{{/if}}>
+                <input name="config[{{$key|escape}}]" type='number' class="wid_tpl" value="{{$row.value|escape}}" {{if $row.maxlimit>0}}max="{{$row.maxlimit}}"{{/if}} {{if $row.minlimit>0}}min="{{$row.minlimit}}"{{/if}}>
                 {{elseif $row.type=='number-M'}}
-                <input name="config[{{$key}}]" type='number' class="wid_tpl" value="{{$row.value|escape}}" {{if $row.maxlimit>0}}max="{{$row.maxlimit}}"{{/if}} {{if $row.minlimit>0}}min="{{$row.minlimit}}"{{/if}}>M
+                <input name="config[{{$key|escape}}]" type='number' class="wid_tpl" value="{{$row.value|escape}}" {{if $row.maxlimit>0}}max="{{$row.maxlimit}}"{{/if}} {{if $row.minlimit>0}}min="{{$row.minlimit}}"{{/if}}>M
                 {{else}}
                 不支持的参数设置
                 {{/if}}

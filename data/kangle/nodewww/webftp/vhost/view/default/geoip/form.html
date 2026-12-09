@@ -10,7 +10,7 @@
       <button type="button" class="btn btn-sm btn-secondary" onclick="geo_recheck()"><i data-lucide="refresh-cw"></i> 重新检测</button>
     </div>
     <div class="ep-card-body">
-      <p class="help-text" style="margin-bottom:12px">{{if $geo_hint}}{{$geo_hint}}{{else}}无法读取地区数据源状态，请点击“重新检测”。{{/if}}</p>
+      <p class="help-text" style="margin-bottom:12px">{{if $geo_hint}}{{$geo_hint|escape}}{{else}}无法读取地区数据源状态，请点击“重新检测”。{{/if}}</p>
       <div class="ep-table-responsive">
         <table class="table">
           <thead>

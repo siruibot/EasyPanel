@@ -113,7 +113,7 @@ function testDnsdun()
           <div class="form-group">
             <label>面板通信安全码:</label>
     <div class="controls">
-              <input name='skey' value="{{$setting.skey}}"><button type="button" class="btn btn-sm" onclick='rand_skey(this.form.skey)'><i data-lucide="refresh-cw"></i> 随机</button>
+              <input name='skey' value="{{$setting.skey|escape}}"><button type="button" class="btn btn-sm" onclick='rand_skey(this.form.skey)'><i data-lucide="refresh-cw"></i> 随机</button>
             </div>
   </div>
           <div class="form-group">
@@ -125,7 +125,7 @@ function testDnsdun()
           <div class="form-group">
             <label>面板foot代码:</label>
     <div class="controls">
-              <textarea name='footer' rows=4>{{$setting.footer}}</textarea>
+              <textarea name='footer' rows=4>{{$setting.footer|escape}}</textarea>
             </div>
   </div>
         </div>
@@ -135,8 +135,8 @@ function testDnsdun()
           <div class="form-group">
             <label>mysql数据库:</label>
     <div class="controls">
-              账号:<input name="db_user" id='db_user' value="{{if $node.db_user}}{{$node.db_user}}{{/if}}" style="width:100px;">
-              密码:<input name="db_passwd" type="password" id='db_passwd' value="{{$node.db_passwd}}" autoComplete='off' style="width:100px;">
+              账号:<input name="db_user" id='db_user' value="{{if $node.db_user}}{{$node.db_user|escape}}{{/if}}" style="width:100px;">
+              密码:<input name="db_passwd" type="password" id='db_passwd' value="{{$node.db_passwd|escape}}" autoComplete='off' style="width:100px;">
               端口:<input name="db_port" id='db_port' value="{{$node.db_port|escape}}" style="width:60px;">
               主机:<input name="db_host" id='db_host' value="{{$node.db_host|escape}}" style="width:120px;">
               <label class="ep-checkbox-label"><input name="del_test_database" type='checkbox' value=1 {{if !$node.db_user&&!$node.db_passwd}}checked{{/if}}>删除test数据库</label>
@@ -159,8 +159,8 @@ function testDnsdun()
           <div class="form-group">
             <label>域名绑定设置:</label>
     <div class="controls">
-              赠送域名:<input name='vhost_domain' id="vhost_domain" value="{{$setting.vhost_domain}}" style="width:160px;" title='用于开通空间后，自动给空间绑定一个二级域名'/>
-              域名绑定CNAME记录:<input name='cname_host' id="cname_host" value="{{$setting.cname_host}}" style="width:160px;" placeholder="*会自动替换成用户名" title='该CNAME域名需要先解析到服务器IP'/>
+              赠送域名:<input name='vhost_domain' id="vhost_domain" value="{{$setting.vhost_domain|escape}}" style="width:160px;" title='用于开通空间后，自动给空间绑定一个二级域名'/>
+              域名绑定CNAME记录:<input name='cname_host' id="cname_host" value="{{$setting.cname_host|escape}}" style="width:160px;" placeholder="*会自动替换成用户名" title='该CNAME域名需要先解析到服务器IP'/>
               <span id="cname_host_msg"></span>
               <label class="ep-checkbox-label"><input name="domain_bind" id="domain_bind" type="checkbox" value='1' {{if $setting.domain_bind==1}}checked{{/if}}>允许泛绑定域名</label>
             </div>
@@ -185,7 +185,7 @@ function testDnsdun()
     <div class="controls">
               <select name='default_version'>
                 {{foreach from=$phpversions key=key item=row}}
-                <option value="{{$key}}" {{if $setting.default_version==$key}}selected{{/if}}>{{$row}}</option>
+                <option value="{{$key|escape}}" {{if $setting.default_version==$key}}selected{{/if}}>{{$row|escape}}</option>
                 {{/foreach}}
               </select>
               <span class="help-text">新增网站默认的PHP版本</span>
@@ -197,7 +197,7 @@ function testDnsdun()
               <select name='phpcli_version'>
                 <option value="">未设置</option>
                 {{foreach from=$phpcli_versions key=key item=row}}
-                <option value="{{$key}}" {{if $setting.phpcli_version==$key}}selected{{/if}}>{{$row}}</option>
+                <option value="{{$key|escape}}" {{if $setting.phpcli_version==$key}}selected{{/if}}>{{$row|escape}}</option>
                 {{/foreach}}
               </select>
               <span class="help-text">命令行运行php时使用的PHP版本</span>
@@ -220,7 +220,7 @@ function testDnsdun()
             <label>FTP相关设置:</label>
     <div class="controls">
               ftp端口<input name='ftp_port' value="{{if $setting.ftp_port}}{{$setting.ftp_port}}{{else}}21{{/if}}" style="width:60px;">
-              pasv端口范围(最小端口:最大端口)<input name='ftp_pasv_port' value="{{$setting.ftp_pasv_port}}" placeholder="默认为30000:50000" style="width:200px;">
+              pasv端口范围(最小端口:最大端口)<input name='ftp_pasv_port' value="{{$setting.ftp_pasv_port|escape}}" placeholder="默认为30000:50000" style="width:200px;">
             </div>
   </div>
         </div>

@@ -128,7 +128,6 @@ var s = new Array(7);
 	s.push('5');
 	s.push('6');
 	s.push('7');
-var outmsg;
 var busy = "<span class='ep-loader ep-loader-sm'></span>";
 
 function server_init()
@@ -149,14 +148,28 @@ function server_init()
 				}
 			}
 			var dlog = art.dialog({id:'id22',content:'正在执行请等待...<br>', icon: 'face-smile',left:'50%',top:'20%'});
-			for (i=step;i<=7;i++) {
-				show_msg(i);
-				init(i);
-				$("#aui_content").append(outmsg + "<br>");
-				if (outmsg != "成功") {
-					break;
+			var i = 1;
+			function next() {
+				if (i > 7) {
+					return;
 				}
+				show_msg(i);
+				var current = i++;
+				$.ajax({
+					type: 'post',
+					url : '?c=bind&a=init',
+					data: {step: current}
+				}).done(function(out) {
+					$("#aui_content").append($('<span>').text(out)).append('<br>');
+					if (out != "成功") {
+						return;
+					}
+					next();
+				}).fail(function() {
+					$("#aui_content").append('<span style="color:red">请求失败</span><br>');
+				});
 			}
+			next();
 		}
 	});
 }
@@ -187,19 +200,6 @@ function show_msg(setp)
 		default :
 			break;
 	}
-}
-function init(step)
-{
-	step = step;
-	$.ajax({
-		type: 'post',
-		url : '?c=bind&a=init',
-		data: 'step=' + step,
-		async: false,
-		success:function(msg) {
-			outmsg = msg;
-		}
-	});
 }
 /**
  * @user server_init

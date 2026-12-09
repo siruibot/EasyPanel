@@ -20,9 +20,24 @@
   - 新增 `ep_json_for_script()`，把内联进 `<script>` 的数组用
     `JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT` 编码，
     修复 `</script>` 提前闭合导致的脚本逃逸（ACME 凭据 / 站点列表）。
-  - 产品快速导航脚本（`product_list.js`）中的产品名按 HTML + JavaScript 双重
-    转义后再 `document.write`，避免产品名里的标签在后台执行。
+  - 产品快速导航脚本（`product_list.js`）改用 DOM 构建选项，产品名经
+    JavaScript 转义后写入 `textContent`，彻底去掉 `document.write` 与标签注入。
+  - 管理端表单回显收口：节点 `skey` / 页脚代码 / 数据库账号 / 赠送域名 /
+    CNAME / pasv 端口，远程备份 SFTP / WebDAV / S3 凭据，软件设置项与
+    PHP 环境配置键、HSTS 头值、webwaf 端点、GeoIP 提示等统一实体编码。
+  - 应用安装 / 反安装的跳转 URL 经 `epEscHtml()` 转义后再拼进链接，并改用
+    `escape:'url'` / `encodeURIComponent` 组装查询串，避免 `&`、引号破坏请求。
   - 清理数据迁移页永远为空的 `{{$scr}}` 输出与控制器里的死赋值。
+
+### Changed
+- 移除前端全部同步 XHR（`async:false`）：站点批量开通 / 暂停 / 删除 / 重建，
+  服务器初始化分步执行，线路同步，域名增删与批量导入改为异步顺序 / 并发执行。
+- 批量操作改用完成计数收敛弹层与刷新，修复 `count` 未定义导致的
+  `ReferenceError`（此前批量操作只处理第一个选中项）；服务器初始化循环改用
+  局部计数，避免复用未初始化全局变量。
+- 清理前端死代码：`view.js` 的 `piao_view_change` / `view_change` / `close_piao`、
+  `vhost.js` 的 `show_piao_div` / `close_showmsg` / `init_div`、`domain.js` 的空
+  `domain_sync`；`piao_msg()` 对缺失锚点 / 内容做判空退化，旧模板无参调用不再抛错。
 
 ### Added
 - 多节点 CDN 补齐 CDNBEST 的三项集中管控能力：
@@ -40,11 +55,13 @@
   惰性 `ALTER TABLE` 自愈，避免未执行 `upgrade.sql` 的环境因缺列整页 500。
 
 ### Tests
-- 新增 36 条 XSS / 死代码断言：计划任务、防 CC 白名单、过滤关键词、dig、
-  备份目录与文件名、SSL 证书与私钥、ACME 证书、伪静态规则、产品模块名与
-  快速导航、错误文案、HSTS 头值、域名绑定目录的转义输出；安全 JSON 编码器
-  与三处 ACME 模板；连接列表 `epEsc` 与禁用原始拼接；DNS 凭据结果与任务
-  预览；迁移页 `scr` 清理；备份浮层与证书过期行样式收敛主题（ui-test 228 条全绿）。
+- 新增 53 条 XSS / 稳定性 / 死代码断言：计划任务、防 CC 白名单、过滤关键词、
+  dig、备份目录与文件名、SSL 证书与私钥、ACME 证书、伪静态规则、产品模块名与
+  快速导航、错误文案、HSTS 头值、域名绑定目录、节点与远程备份回显、PHP 配置键、
+  应用安装 / 反安装链接的转义输出；安全 JSON 编码器与三处 ACME 模板；连接列表
+  `epEsc` 与禁用原始拼接；DNS 凭据结果与任务预览；同步 XHR 全部移除、死函数与
+  未定义 `count` 清理、`document.write` 移除；备份浮层与证书过期行样式收敛主题
+  （ui-test 245 条全绿）。
 - 新增 42 条交互 / 响应式断言：轻提示、表单防重复提交与实际触发按钮标记、
   弹层背景锁定、宽表键盘可达与首列冻结、二次确认弹层焦点锁定、AJAX 失败
   兜底、提交中旋转指示、开关隐藏原生 checkbox 但保留键盘操作、窄屏保留主题

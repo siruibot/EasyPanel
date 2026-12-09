@@ -7,6 +7,9 @@ var checkInstallInterval = 0;
 var phy_dir = null;
 var install_url = null;
 var install_id = 0;
+function epEscHtml(v) {
+  return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
 function checkInstallResult() {
   var msg='';
   if (xmlhttp2.readyState==4) {
@@ -19,10 +22,10 @@ function checkInstallResult() {
         }else if (code==200) {
           msg='复制数据完成.';
           if(install_url){
-            msg += '[<a href="'+ install_url +'" target="_blank">点这里继续运行安装程序</a>]';
+            msg += '[<a href="'+ epEscHtml(install_url) +'" target="_blank">点这里继续运行安装程序</a>]';
           }
           msg += '[<a href="?id=';
-          msg += install_id + '">点这里返回</a>]';
+          msg += epEscHtml(install_id) + '">点这里返回</a>]';
           ep_id('msg').innerHTML = msg;
         }else{
           msg = "复制数据出错,错误号=" + code;
@@ -60,7 +63,7 @@ function installResult(node) {
   }
 }
 function ajaxInstall() {
-  var url = '?c=webapp&a=ajaxInstall&appid={{$appid|escape:'javascript'}}&appname={{$appname|escape:'javascript'}}&appver={{$appver|escape:'javascript'}}&domain={{$domain|escape:'javascript'}}&dir={{$dir|escape:'javascript'}}&id={{$id}}';
+  var url = '?c=webapp&a=ajaxInstall&appid={{$appid|escape:'url'}}&appname={{$appname|escape:'url'}}&appver={{$appver|escape:'url'}}&domain={{$domain|escape:'url'}}&dir={{$dir|escape:'url'}}&id={{$id}}';
   var node = 'msg';
   xmlhttp2 = create_xmlhttp();
   // 安装会复制文件（写状态），必须 POST 并携带 CSRF token（原生 XHR 不被 csrf.js 的
@@ -90,7 +93,7 @@ function checkResult() {
           var total = dataArray[0].getAttribute('total');
           var finished = dataArray[0].getAttribute('finished');
           var percent = Math.floor(finished*100/total);
-          msg='&nbsp;&nbsp;正在下载中...总大小:'+total+',已完成:'+percent+'%';
+          msg='&nbsp;&nbsp;正在下载中...总大小:'+epEscHtml(total)+',已完成:'+percent+'%';
           setTimeout("checkDownload()",2000);
         }else{
           msg='下载出错';
@@ -105,7 +108,7 @@ function checkResult() {
   }
 }
 function checkInstall() {
-  var url = '?c=webapp&a=ajaxCheckAppinstall&op=install&appid={{$appid|escape:'javascript'}}&phy_dir=' + phy_dir + '&id=' + install_id;
+  var url = '?c=webapp&a=ajaxCheckAppinstall&op=install&appid={{$appid|escape:'url'}}&phy_dir=' + encodeURIComponent(phy_dir == null ? '' : phy_dir) + '&id=' + encodeURIComponent(install_id == null ? '' : install_id);
   var node = 'msg';
   xmlhttp2 = create_xmlhttp();
   xmlhttp2.open("GET",url,true);

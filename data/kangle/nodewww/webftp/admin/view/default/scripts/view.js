@@ -1,6 +1,3 @@
-var step = 1;
-var out_msg;
-var out_img = "<span class='ep-loader ep-loader-sm'></span>";
 function view_sync()
 {
 	if (confirm("确定要同步吗") === false) {
@@ -10,36 +7,37 @@ function view_sync()
 	$.ajax({
 		type:'get',
 		url :'?c=views&a=getViewVersion',
-		dataType:'json',
-		async:false,
-		success:function(msg) {
-			if (msg['code'] != 200) {
-				$("#aui_content").append(msg['error']);
+		dataType:'json'
+	}).done(function(msg) {
+		if (msg['code'] != 200) {
+			$("#aui_content").append($('<span>').text(msg['error'] || '获取版本失败')).append('<br>');
+			return;
+		}
+		var step = 1;
+		function next() {
+			if (step > 3) {
 				return;
 			}
-			for (i=1; i<=3; i++) {
-				show_msg(i);
-				sync(i);
-				if (out_msg != undefined) {
-					$("#aui_content").append("<font color='red'>" + out_msg + "</font><br>");
-					if (out_msg != "成功") {
-						break ;
-					}
+			show_msg(step);
+			var current = step;
+			$.ajax({
+				type: 'get',
+				url : '?c=views&a=viewsSync',
+				data: 'step=' + current
+			}).done(function(out) {
+				$("#aui_content").append($('<span style="color:red">').text(out)).append('<br>');
+				if (out != "成功") {
+					return;
 				}
-			}
+				step++;
+				next();
+			}).fail(function() {
+				$("#aui_content").append('<span style="color:red">请求失败</span><br>');
+			});
 		}
-	});
-}
-function sync(step)
-{
-	$.ajax({
-		type: 'get',
-		url : '?c=views&a=viewsSync',
-		data: 'step=' + step,
-		async:false,
-		success:function(msg){
-			out_msg = msg;
-		}
+		next();
+	}).fail(function() {
+		dlog.content('获取版本失败');
 	});
 }
 function show_msg(step)
@@ -57,41 +55,4 @@ function show_msg(step)
 		default:
 			break;
 	}
-}
-function close_piao(id)
-{
-	document.getElementById(id).style.display = 'none';
-}
-function piao_view_change(name,desc)
-{
-	$("#msg").html("");
-	 var msg = "<form name='server' action='javascript:view_change(\"" + name + "\");' method='post'>";
-	msg += "<div class='piao_div_1'>描述:</div><div class='piao_div_2'><input id='desc' name='desc' value=" + desc + " ></div>";
-	//msg += "<div class='piao_div_1'>skey:</div><div class='piao_div_2'><input id='key' name='key' ></div>";
-	msg += "<div class='piao_submit'><input type='submit'  value='提交'><input type='button' value='关闭' onclick=close_piao('msg')></div>";
-	msg += "</form>";
-	$("#msg").append(msg);
-	document.getElementById("msg").style.display = 'block';
-}
-function view_change(name)
-{
-	var de = $("#desc").val();
-	if (de == ""){
-		return alert('输入不能为空');
-	}
-	if (de == document.getElementById("desc").defaultValue){
-		close_piao('msg');
-		return;
-	}
-	$.ajax({
-			type: 'post',
-			url : '?c=views&a=viewChange',
-			data: 'desc=' + de + '&name=' + name,
-			success:function(msg){
-				if (msg != "成功") {
-					return alert(msg);
-				}
-				window.location.reload();
-			}
-	});
 }
