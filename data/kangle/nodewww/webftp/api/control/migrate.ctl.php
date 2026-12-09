@@ -28,8 +28,6 @@ class MigrateControl extends control
 
 	public function migrate_domain()
 	{
-		exit('ccc.com=>wwwroot');
-
 		$vh = ep_request_str('vh');
 
 		if ($vh === '') {

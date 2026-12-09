@@ -16,11 +16,11 @@ function sys_linux()
 	// 预先初始化，短运行时间的机器不再产生 PHP 8 告警。
 	$res = array('uptime' => '');
 
-	if ($days !== 0) {
+	if ($days != 0) {
 		$res['uptime'] = $days . '天';
 	}
 
-	if ($hours !== 0) {
+	if ($hours != 0) {
 		$res['uptime'] .= $hours . '小时';
 	}
 
@@ -98,11 +98,11 @@ function sys_windows()
 	// 与 sys_linux() 同款：开机不足 1 小时时 uptime 键尚未创建。
 	$res = array('uptime' => '');
 
-	if ($days !== 0) {
+	if ($days != 0) {
 		$res['uptime'] = $days . '天';
 	}
 
-	if ($hours !== 0) {
+	if ($hours != 0) {
 		$res['uptime'] .= $hours . '小时';
 	}
 
