@@ -568,7 +568,7 @@ class ShellAPI extends API
 	}
 
 	/**
-	 * 中止一个whm shell(还未实现)
+	 * 中止一个 WHM shell 会话
 	 * @param $session
 	 * @param $vhost
 	 */
