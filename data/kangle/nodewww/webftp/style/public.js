@@ -423,8 +423,44 @@ function close_piao(id)
 	window.addEventListener('orientationchange', scheduleTableScan);
 	window.addEventListener('load', scanTables);
 
+	/* ---- 无障碍：跳到主内容 / 侧栏当前项定位 ---- */
+	function initA11y() {
+		var main = document.querySelector('.ep-content');
+		if (main) {
+			if (!main.id) {
+				main.id = 'epMainContent';
+			}
+			if (!main.hasAttribute('tabindex')) {
+				main.setAttribute('tabindex', '-1');
+			}
+			if (!main.hasAttribute('role')) {
+				main.setAttribute('role', 'main');
+			}
+			if (!document.querySelector('.ep-skip-link')) {
+				var skip = document.createElement('a');
+				skip.className = 'ep-skip-link';
+				skip.href = '#' + main.id;
+				skip.textContent = '跳到主要内容';
+				document.body.insertBefore(skip, document.body.firstChild);
+			}
+		}
+		var nav = document.querySelector('.ep-sidebar-nav');
+		var active = nav ? nav.querySelector('a.active') : null;
+		if (nav && active) {
+			window.setTimeout(function () {
+				if (nav.scrollHeight <= nav.clientHeight) {
+					return;
+				}
+				var offset = active.getBoundingClientRect().top -
+					nav.getBoundingClientRect().top + nav.scrollTop;
+				nav.scrollTop = Math.max(0, offset - (nav.clientHeight - active.offsetHeight) / 2);
+			}, 60);
+		}
+	}
+
 	/* ---- 初始化：DOM 就绪后再挂观察器 ---- */
 	function initInteraction() {
+		initA11y();
 		scanModals();
 		scanTables();
 		if (window.MutationObserver && document.body) {

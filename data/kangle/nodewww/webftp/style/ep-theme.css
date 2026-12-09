@@ -3434,7 +3434,35 @@ body.ep-modal-open {
   }
 }
 
-/* ---- 27.6 系统偏好降级 ---- */
+/* ---- 27.6 键盘直达：跳转链接与主内容定位 ---- */
+.ep-skip-link {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 10000;
+  padding: 10px 16px;
+  border-radius: 10px;
+  background: var(--color-brand);
+  color: var(--color-brand-text);
+  font-size: 0.86rem;
+  font-weight: 600;
+  box-shadow: var(--shadow-lg);
+  transform: translateY(calc(-100% - 16px));
+  transition: transform 0.15s var(--ease-standard);
+}
+.ep-skip-link:focus {
+  transform: none;
+  outline: 2px solid var(--color-font-primary);
+  outline-offset: 2px;
+}
+.ep-content {
+  scroll-margin-top: calc(var(--header-height) + 12px);
+}
+.ep-content:focus {
+  outline: none;
+}
+
+/* ---- 27.7 系统偏好降级 ---- */
 @media (prefers-reduced-motion: reduce) {
   .ep-toast {
     transition: none;

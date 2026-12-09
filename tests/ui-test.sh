@@ -358,6 +358,15 @@ grep -q '^body\.ep-modal-open {' "$WEB/style/ep-theme.css" \
   && ok "主题定义弹层背景锁定" || bad "主题缺少背景锁定"
 grep -q '^\.ep-switch > input\[type="checkbox"\] {' "$WEB/style/ep-theme.css" \
   && ok "开关隐藏原生 checkbox 但保留键盘操作" || bad "开关重复渲染原生 checkbox"
+has style/public.js '跳到主要内容' \
+  && ok "键盘可跳过导航直达主内容" || bad "缺少跳转主内容入口"
+has style/public.js "setAttribute('role', 'main')" \
+  && ok "内容区具备 main 地标" || bad "内容区缺少 main 地标"
+grep -q '^\.ep-skip-link {' "$WEB/style/ep-theme.css" \
+  && ok "跳转链接样式仅在聚焦时出现" || bad "主题缺少跳转链接样式"
+grep -q 'format-detection' "$WEB/admin/view/default/common/head.html" \
+  && grep -q 'format-detection' "$WEB/vhost/view/default/common/head.html" \
+  && ok "移动端不再把 IP / 端口识别为电话号码" || bad "移动端数字串会被误识别"
 grep -q '\.ep-header-actions .theme-label' "$WEB/style/ep-theme.css" \
   && grep -q '\.ep-header-actions > a\.btn-secondary' "$WEB/style/ep-theme.css" \
   && ok "窄屏保留主题切换、收起重复入口" || bad "窄屏主题切换被一并隐藏"
