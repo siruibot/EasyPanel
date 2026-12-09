@@ -107,7 +107,7 @@ status_cmd() {
   local tmp
   tmp="$(mktemp -d 2>/dev/null)" || die "无法创建临时目录"
 
-  local ks ms
+  local ks kh ms mh
   IFS=$'\t' read -r ks kh <<<"$(docker_state "$CONTAINER")"
   IFS=$'\t' read -r ms mh <<<"$(docker_state "$MYSQL_CONTAINER")"
 
@@ -193,6 +193,9 @@ status_cmd() {
     # 否则编排/监控在缺 Python 的主机上永远收到 0，故障被判成健康。
     local f_rc=0
     [[ "$ks" == "running" ]] || f_rc=1
+    # 与 --json 的 critical 口径对齐：容器 running 但面板 3312 不可达同样是故障。
+    # 无 curl 时 p3312 为 "-"（未探测），不能按 000 判失败。
+    [[ "$p3312" == "000" ]] && f_rc=1
     # 与 --json 的 critical 口径对齐：全量模式下 MySQL 停止 / running 但 unhealthy
     # 同样是故障，文本降级不能只检查引擎核心就返回 0。
     if [[ "$ks" == "running" && "$MODE" == "full" ]]; then
