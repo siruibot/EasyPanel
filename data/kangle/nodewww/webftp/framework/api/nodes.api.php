@@ -386,7 +386,6 @@ class NodesAPI extends API
 				$cfg_ok = false;
 			}
 
-			$tpl->assign('php_extend', $php_extend);
 			$content = $tpl->fetch('templete.xml');
 			$filename = $GLOBALS['safe_dir'] . '../ext/templete.xml';
 

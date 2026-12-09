@@ -417,6 +417,9 @@ class NodesControl extends Control
 		$reboot_flag = ep_request_str('reboot_flag');
 
 		if (apicall('nodes', 'init', array($name, $config_flag, $init_flag, $reboot_flag))) {
+			// 仅在需要重启时追加脚本：未初始化时下面拼接 $msg 会在 PHP 8 告警。
+			$msg = '';
+
 			if ($reboot_flag === '1') {
 				$msg = '<script>(function(){var f=new FormData();f.append("name","' . htmlspecialchars($name, ENT_QUOTES, 'UTF-8') . '");f.append("_csrf","' . htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8') . '");fetch("?c=nodes&a=reboot",{method:"POST",body:f,credentials:"same-origin"}).catch(function(){});})();</script>';
 			}

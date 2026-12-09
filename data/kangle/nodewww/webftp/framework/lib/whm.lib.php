@@ -171,6 +171,9 @@ class WhmResult
 
 	private function stdClassToArray($arr)
 	{
+		// 空结果时不能返回未定义变量：PHP 8 会告警，调用方按数组使用还会出错。
+		$ar = array();
+
 		foreach ($arr as $a) {
 			$ar[] = (array) $a;
 		}

@@ -102,6 +102,8 @@ class UtilsAPI extends API
 		}
 
 		$temp_array = array();
+		// 未匹配到任何 MAC 时返回空串，避免 PHP 8 未定义变量告警。
+		$macaddr = '';
 
 		foreach ($macarray as $value) {
 			if (preg_match('/[0-9a-f][0-9a-f][:-]' . '[0-9a-f][0-9a-f][:-]' . '[0-9a-f][0-9a-f][:-]' . '[0-9a-f][0-9a-f][:-]' . '[0-9a-f][0-9a-f][:-]' . '[0-9a-f][0-9a-f]/i', $value, $temp_array)) {

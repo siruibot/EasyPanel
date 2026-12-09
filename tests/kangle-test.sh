@@ -5006,6 +5006,40 @@ has data/kangle/nodewww/webftp/vhost/control/anticc.ctl.php '$access_xml' \
   && ok "access.xml 只读一次，不再随链路重复读盘" \
   || bad "access.xml 仍在循环内重复读取"
 
+# ── PHP 8 未定义变量/属性回归（静态分析发现）──────────────────
+# switchIp 关闭 IP 封禁曾访问不存在的 $this->access，PHP 8 下直接 500 且封禁不解除。
+if grep -Fq '$this->access' "$WEBROOT/vhost/control/cdn.ctl.php"; then
+  bad "CDN 封禁开关仍访问未定义的 \$this->access"
+else
+  ok "CDN 封禁开关使用局部 Access 实例"
+fi
+has data/kangle/nodewww/webftp/vhost/control/cdn.ctl.php '$expire = 0;' \
+  && ok "CDN 封禁永久有效期有默认值" || bad "CDN 封禁未初始化 expire"
+has data/kangle/nodewww/webftp/admin/control/nodes.ctl.php "\$msg = '';" \
+  && ok "节点初始化不再使用未定义的 \$msg" || bad "节点初始化仍可能使用未定义 \$msg"
+if grep -Fq "assign('php_extend', \$php_extend)" "$WEBROOT/framework/api/nodes.api.php"; then
+  bad "节点初始化仍引用从未赋值的 \$php_extend"
+else
+  ok "节点初始化不再引用未定义的 \$php_extend"
+fi
+has data/kangle/nodewww/webftp/framework/lib/whm.lib.php '$ar = array();' \
+  && ok "WHM 空结果归一为数组" || bad "WHM 空结果仍可能返回未定义变量"
+has data/kangle/nodewww/webftp/framework/dao/records.dao.php "\$where = '';" \
+  && ok "解析记录删除的 where 有默认值" || bad "解析记录删除仍可能使用未定义 where"
+has data/kangle/nodewww/webftp/framework/dao/vhostwebapp.dao.php '$id = null;' \
+  && ok "应用记录 ID 异常时有默认值" || bad "应用记录 ID 仍可能未定义"
+has data/kangle/nodewww/webftp/framework/api/checkparam.api.php '$a = array();' \
+  && ok "批量参数过滤空输入返回数组" || bad "批量参数过滤空输入返回未定义变量"
+has data/kangle/nodewww/webftp/framework/api/utils.api.php "\$macaddr = '';" \
+  && ok "MAC 地址未匹配时返回空串" || bad "MAC 地址未匹配时返回未定义变量"
+has data/kangle/nodewww/webftp/framework/api/dnsapi.api.php 'use ($rr, $nameFilter)' \
+  && ok "百度云记录过滤闭包捕获域名参数" || bad "百度云记录过滤闭包未捕获 nameFilter"
+if grep -Eq '->run\(array\(\$cmd, \$cmd2\), null, \$pipes, null, null, \$stderr\)' "$WEBROOT/framework/api/backup.api.php"; then
+  bad "增量备份仍把未定义 \$stderr 传给 Process::run"
+else
+  ok "增量备份不再传递未定义的 stderr 参数"
+fi
+
 # ── 外部命令统一 OS 超时兜底 ──
 has data/kangle/nodewww/webftp/framework/runtime.php 'function ep_cmd_timeout' \
   && has data/kangle/nodewww/webftp/framework/api/docker.api.php 'ep_cmd_timeout(' \

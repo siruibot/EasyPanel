@@ -37,6 +37,8 @@ class RecordsDAO extends DAO
 	{
 		/* 调用方可能只带 id 或只带 domain，缺键直接读取在 PHP 8 会告警。 */
 		$arr = is_array($arr) ? $arr : array();
+		// id/domain 均为空时 $where 从未赋值，下面 if ($where) 会告警。
+		$where = '';
 
 		if (!empty($arr['id'])) {
 			$where = $this->getFieldValue2('id', $arr['id']);

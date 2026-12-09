@@ -1552,7 +1552,7 @@ class DnsapiApi extends API
 		$rows = $cur['records'];
 		if ($nameFilter != '') {
 			$rr = $this->rrOf($nameFilter, $zone);
-			$rows = array_values(array_filter($rows, function ($x) use ($rr) { return $x['rr'] === $rr || $x['name'] === strtolower(trim($nameFilter, '.')); }));
+			$rows = array_values(array_filter($rows, function ($x) use ($rr, $nameFilter) { return $x['rr'] === $rr || $x['name'] === strtolower(trim($nameFilter, '.')); }));
 		}
 		return array('code' => 0, 'msg' => 'OK', 'zone' => $zone, 'rows' => $rows);
 	}

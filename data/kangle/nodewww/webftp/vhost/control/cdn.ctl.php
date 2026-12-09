@@ -90,7 +90,7 @@ class CdnControl extends Control
 		if ($status == 2) {
 			// 原实现忽略删链结果直接跳回列表：删除失败时 CDN 节点仍挂着 IP 封禁链，
 			// 用户以为已关闭，封禁实际继续生效。
-			if ($this->access->findChain(BEGIN, DENY_BANIP_TABLE)
+			if ($access->findChain(BEGIN, DENY_BANIP_TABLE)
 				&& !$access->delChainByName(BEGIN, DENY_BANIP_TABLE)) {
 				$this->_tpl->assign('msg', '关闭 IP 封禁失败：访问链删除异常');
 				return $this->fetch('msg.html');
@@ -112,6 +112,8 @@ class CdnControl extends Control
 		}
 
 		$lifetime = intval(ep_request_str('life_time'));
+		// 0 表示永久封禁：未赋值时下面 $arr['expire'] 在 PHP 8 会告警。
+		$expire = 0;
 
 		if (0 < $lifetime) {
 			$expire = time() + $lifetime * 60;

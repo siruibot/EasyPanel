@@ -25,6 +25,9 @@ class CheckparamAPI extends API
 
 	public function checkArrParam($arr, $grade = 0)
 	{
+		// 空数组时 $a 不会产生，直接返回会触发 PHP 8 未定义变量告警。
+		$a = array();
+
 		foreach ($arr as $key => $value) {
 			$a[$key] = $this->checkParam($value, $grade);
 		}

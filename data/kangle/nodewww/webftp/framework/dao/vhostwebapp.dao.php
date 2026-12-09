@@ -23,6 +23,9 @@ class VhostwebappDAO extends DAO
 		$result = $this->insertData($arr);
 
 		if ($result) {
+			// lastInsertId 抛异常时不能返回未定义变量（PHP 8 告警）。
+			$id = null;
+
 			try {
 				$id = $this->getPdo()->lastInsertId();
 			}
