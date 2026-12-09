@@ -308,6 +308,23 @@ grep -q ':user-invalid' "$WEB/style/ep-theme.css" \
 grep -q 'text-wrap: balance' "$WEB/style/ep-theme.css" \
   && ok "标题排版避免孤字" || bad "缺少标题排版优化"
 
+# ── Apple Design System v2：外壳材质 / 大标题 / 组件统一 ──
+grep -q -- '--sidebar-bg' "$WEB/style/ep-theme.css" \
+  && grep -q 'backdrop-filter: saturate(180%) blur(24px)' "$WEB/style/ep-theme.css" \
+  && ok "侧栏与顶栏采用统一的半透明材质" || bad "外壳材质未统一"
+grep -q '^\.ep-page-header {' "$WEB/style/ep-theme.css" \
+  && grep -q 'ep-page-header' "$WEB/admin/view/default/main.html" \
+  && ok "页面大标题层级已定义并在仪表盘落地" || bad "缺少页面大标题层级"
+grep -q -- '--sidebar-active-bg' "$WEB/style/ep-theme.css" \
+  && grep -q -- '--sidebar-active-text' "$WEB/style/ep-theme.css" \
+  && ok "侧栏选中态使用语义化胶囊令牌" || bad "侧栏选中态未令牌化"
+grep -q '^\.login-card {' "$WEB/style/ep-theme.css" \
+  && grep -q 'border-radius: 24px' "$WEB/style/ep-theme.css" \
+  && ok "登录卡升级为玻璃材质" || bad "登录卡未升级"
+grep -q 'prefers-reduced-transparency: reduce' "$WEB/style/ep-theme.css" \
+  && grep -q '^  \.ep-sidebar,$' "$WEB/style/ep-theme.css" \
+  && ok "侧栏玻璃支持减少透明度降级" || bad "侧栏玻璃无降级"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

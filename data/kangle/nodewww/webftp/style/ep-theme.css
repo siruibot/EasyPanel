@@ -2663,3 +2663,516 @@ table.table > tbody > tr:focus-within,
   }
 }
 
+/* ═══════════════════════════════════════════════════════════════════
+   26. Apple Design System v2 — 全站视觉升级
+   -------------------------------------------------------------------
+   在保留品牌暖色识别的前提下，按 Apple HIG 的设计语言重建外壳与
+   基础组件：
+   - 层次（Hierarchy）：大标题 + 次级说明 + 语义色，减少装饰性分隔；
+   - 深度（Depth）：仅导航层使用半透明材质，内容层保持实色（两层模型）；
+   - 克制（Restraint）：统一 8/12/18px 圆角、hairline 边界与柔和投影；
+   - 反馈（Feedback）：pointer-down 即时按压、标准缓动、清晰焦点环；
+   - 自适应：深色、减少透明度、提高对比度、减少动效均有降级。
+   本节位于文件末尾，作为最终权威层覆盖前几轮的历史样式，
+   旧模板无需迁移即可整体升级。
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* ---- 26.1 令牌：冷调中性 + 品牌暖色 ---- */
+:root {
+  --color-bg: oklch(96.6% 0.006 250);
+  --color-bg-elevated: oklch(100% 0 0);
+  --color-bg-muted: oklch(93.4% 0.008 250);
+  --color-border: oklch(90% 0.008 250);
+  --color-border-hover: oklch(80% 0.014 250);
+  --color-font-primary: oklch(22% 0.015 255);
+  --color-font-secondary: oklch(42% 0.015 255);
+  --color-font-muted: oklch(52% 0.012 255);
+
+  --color-brand: oklch(58% 0.18 40);
+  --color-brand-hover: oklch(51% 0.19 38);
+  --color-brand-subtle: oklch(95% 0.035 55);
+  --color-brand-text: #fff;
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --shadow-sm: 0 1px 2px oklch(22% 0.02 255 / 6%), 0 1px 3px oklch(22% 0.02 255 / 5%);
+  --shadow-md: 0 12px 32px -18px oklch(22% 0.03 255 / 26%), 0 2px 8px -4px oklch(22% 0.02 255 / 8%);
+  --shadow-lg: 0 32px 64px -32px oklch(22% 0.04 255 / 32%), 0 8px 24px -16px oklch(22% 0.03 255 / 16%);
+
+  --font-family-base: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text",
+    "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  --font-display: var(--font-family-base);
+
+  --sidebar-width: 252px;
+  --header-height: 64px;
+  --content-max-width: 1440px;
+  --control-height: 40px;
+
+  --sidebar-bg: color-mix(in oklab, var(--color-bg-elevated) 78%, transparent);
+  --sidebar-border: color-mix(in oklab, var(--color-border) 70%, transparent);
+  --sidebar-text: var(--color-font-secondary);
+  --sidebar-text-strong: var(--color-font-primary);
+  --sidebar-muted: var(--color-font-muted);
+  --sidebar-hover: color-mix(in oklab, var(--color-brand) 8%, transparent);
+  --sidebar-active-bg: color-mix(in oklab, var(--color-brand) 14%, transparent);
+  --sidebar-active-text: var(--color-brand);
+}
+
+[data-theme="dark"] {
+  --color-bg: oklch(17.5% 0.012 255);
+  --color-bg-elevated: oklch(22.5% 0.014 255);
+  --color-bg-muted: oklch(27% 0.014 255);
+  --color-border: oklch(31% 0.014 255);
+  --color-border-hover: oklch(42% 0.018 255);
+  --color-font-primary: oklch(96% 0.005 255);
+  --color-font-secondary: oklch(78% 0.01 255);
+  --color-font-muted: oklch(64% 0.012 255);
+  --color-brand: oklch(66% 0.16 45);
+  --color-brand-hover: oklch(72% 0.15 48);
+  --color-brand-subtle: oklch(32% 0.06 45);
+  --color-brand-text: #fff;
+
+  --shadow-sm: 0 1px 2px oklch(0% 0 0 / 32%);
+  --shadow-md: 0 12px 30px -18px oklch(0% 0 0 / 60%), 0 2px 8px -4px oklch(0% 0 0 / 24%);
+  --shadow-lg: 0 32px 64px -32px oklch(0% 0 0 / 70%), 0 8px 24px -16px oklch(0% 0 0 / 32%);
+
+  --sidebar-bg: color-mix(in oklab, oklch(20% 0.014 255) 76%, transparent);
+  --sidebar-border: color-mix(in oklab, oklch(38% 0.016 255) 58%, transparent);
+  --sidebar-text: oklch(80% 0.01 255);
+  --sidebar-text-strong: oklch(97% 0.005 255);
+  --sidebar-muted: oklch(64% 0.012 255);
+  --sidebar-hover: oklch(100% 0 0 / 6%);
+  --sidebar-active-bg: color-mix(in oklab, var(--color-brand) 24%, transparent);
+  --sidebar-active-text: oklch(88% 0.06 50);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --color-bg: oklch(17.5% 0.012 255);
+    --color-bg-elevated: oklch(22.5% 0.014 255);
+    --color-bg-muted: oklch(27% 0.014 255);
+    --color-border: oklch(31% 0.014 255);
+    --color-border-hover: oklch(42% 0.018 255);
+    --color-font-primary: oklch(96% 0.005 255);
+    --color-font-secondary: oklch(78% 0.01 255);
+    --color-font-muted: oklch(64% 0.012 255);
+    --color-brand: oklch(66% 0.16 45);
+    --color-brand-hover: oklch(72% 0.15 48);
+    --color-brand-subtle: oklch(32% 0.06 45);
+    --color-brand-text: #fff;
+
+    --shadow-sm: 0 1px 2px oklch(0% 0 0 / 32%);
+    --shadow-md: 0 12px 30px -18px oklch(0% 0 0 / 60%), 0 2px 8px -4px oklch(0% 0 0 / 24%);
+    --shadow-lg: 0 32px 64px -32px oklch(0% 0 0 / 70%), 0 8px 24px -16px oklch(0% 0 0 / 32%);
+
+    --sidebar-bg: color-mix(in oklab, oklch(20% 0.014 255) 76%, transparent);
+    --sidebar-border: color-mix(in oklab, oklch(38% 0.016 255) 58%, transparent);
+    --sidebar-text: oklch(80% 0.01 255);
+    --sidebar-text-strong: oklch(97% 0.005 255);
+    --sidebar-muted: oklch(64% 0.012 255);
+    --sidebar-hover: oklch(100% 0 0 / 6%);
+    --sidebar-active-bg: color-mix(in oklab, var(--color-brand) 24%, transparent);
+    --sidebar-active-text: oklch(88% 0.06 50);
+  }
+}
+
+/* ---- 26.2 画布与排版 ---- */
+body {
+  background-color: var(--color-bg);
+  background-image:
+    radial-gradient(1100px 620px at 88% -12%, color-mix(in oklab, var(--color-brand) 9%, transparent), transparent 62%),
+    radial-gradient(900px 520px at -8% 110%, color-mix(in oklab, var(--color-info) 8%, transparent), transparent 60%);
+  background-attachment: fixed;
+  font-family: var(--font-family-base);
+  color: var(--color-font-primary);
+}
+[data-theme="dark"] body {
+  background-image:
+    radial-gradient(1100px 620px at 88% -12%, color-mix(in oklab, var(--color-brand) 12%, transparent), transparent 62%),
+    radial-gradient(900px 520px at -8% 110%, color-mix(in oklab, var(--color-info) 10%, transparent), transparent 60%);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) body {
+    background-image:
+      radial-gradient(1100px 620px at 88% -12%, color-mix(in oklab, var(--color-brand) 12%, transparent), transparent 62%),
+      radial-gradient(900px 520px at -8% 110%, color-mix(in oklab, var(--color-info) 10%, transparent), transparent 60%);
+  }
+}
+
+h1, h2, h3, h4,
+.ep-stat-info .stat-value,
+.ep-sidebar-logo h1,
+.login-card h1,
+.ep-breadcrumb .current {
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: -0.022em;
+}
+h1 { line-height: 1.16; }
+
+/* 页面标题：统一的大标题层级，供各页面渐进采用 */
+.ep-page-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin: 2px 0 24px;
+}
+.ep-page-header-text { min-width: 0; }
+.ep-eyebrow {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--color-brand);
+}
+.ep-page-header h1 {
+  margin: 6px 0 6px;
+  font-size: clamp(1.5rem, 1.15rem + 1vw, 2rem);
+  line-height: 1.15;
+}
+.ep-page-header p {
+  margin: 0;
+  color: var(--color-font-muted);
+  font-size: 0.9rem;
+}
+.ep-page-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ep-content { padding: 28px; max-width: var(--content-max-width); }
+
+/* ---- 26.3 外壳：玻璃侧栏 + 玻璃顶栏 ---- */
+.ep-sidebar {
+  background: var(--sidebar-bg);
+  -webkit-backdrop-filter: saturate(180%) blur(24px);
+  backdrop-filter: saturate(180%) blur(24px);
+  border-right: 1px solid var(--sidebar-border);
+  box-shadow: none;
+}
+.ep-sidebar-logo { border-bottom-color: var(--sidebar-border); }
+.ep-sidebar-logo h1 { color: var(--sidebar-text-strong); letter-spacing: -0.01em; }
+.ep-sidebar-logo p { color: var(--sidebar-muted); }
+.nav-section-title { color: var(--sidebar-muted); letter-spacing: 0.16em; }
+.ep-sidebar-nav li a {
+  color: var(--sidebar-text);
+  border-left: 0;
+  border-radius: 10px;
+  transition: background-color var(--duration-base) var(--ease-standard),
+    color var(--duration-base) var(--ease-standard), transform var(--duration-fast) var(--ease-standard);
+}
+.ep-sidebar-nav li a:hover {
+  background: var(--sidebar-hover);
+  color: var(--sidebar-text-strong);
+}
+.ep-sidebar-nav li a.active {
+  background: var(--sidebar-active-bg);
+  color: var(--sidebar-active-text);
+  box-shadow: none;
+  font-weight: 600;
+}
+.ep-sidebar-nav li a.active i[data-lucide],
+.ep-sidebar-nav li a.active svg { color: currentColor; opacity: 1; }
+.ep-sidebar-nav li a i[data-lucide],
+.ep-sidebar-nav li a svg { color: currentColor; opacity: 0.85; }
+.ep-sidebar-footer {
+  background: transparent;
+  border-top-color: var(--sidebar-border);
+}
+.ep-sidebar-user .user-name { color: var(--sidebar-text-strong); }
+.ep-sidebar-user .user-role { color: var(--sidebar-muted); letter-spacing: 0.06em; }
+.sidebar-close { color: var(--sidebar-text); }
+.sidebar-close:hover { background: var(--sidebar-hover); color: var(--sidebar-text-strong); }
+
+.ep-header {
+  background: color-mix(in oklab, var(--color-bg-elevated) 74%, transparent);
+  -webkit-backdrop-filter: saturate(180%) blur(24px);
+  backdrop-filter: saturate(180%) blur(24px);
+  border-bottom: 1px solid color-mix(in oklab, var(--color-border) 72%, transparent);
+  padding: 0 28px;
+}
+.ep-breadcrumb .current { font-size: 1.05rem; letter-spacing: -0.01em; }
+.ep-header-actions .btn { box-shadow: none; }
+
+/* ---- 26.4 卡片与表面 ---- */
+.ep-card {
+  background: var(--color-bg-elevated);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  margin-bottom: 24px;
+}
+.ep-card-header {
+  padding: 18px 24px;
+  background: transparent;
+  border-bottom: 1px solid color-mix(in oklab, var(--color-border) 80%, transparent);
+}
+.ep-card-header h3 { font-size: 1.02rem; letter-spacing: -0.01em; }
+.ep-card-header h3::before { display: none; }
+.ep-card-body { padding: 24px; }
+.ep-card-footer {
+  background: transparent;
+  padding: 16px 24px;
+  border-top-color: color-mix(in oklab, var(--color-border) 80%, transparent);
+}
+
+/* ---- 26.5 按钮：填充 / 描边 / 文字三级层次 ---- */
+.btn {
+  min-height: 38px;
+  padding: 8px 18px;
+  border-radius: var(--radius-md);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  background: linear-gradient(180deg, color-mix(in oklab, var(--color-brand) 92%, #fff), var(--color-brand));
+  border-color: color-mix(in oklab, var(--color-brand) 82%, #000);
+  box-shadow: inset 0 1px 0 oklch(100% 0 0 / 22%), 0 6px 16px -10px var(--color-brand);
+  transition: transform var(--duration-base) var(--ease-standard),
+    box-shadow var(--duration-base) var(--ease-standard),
+    background-color var(--duration-base) var(--ease-standard),
+    border-color var(--duration-base) var(--ease-standard);
+}
+.btn:hover {
+  transform: translateY(-1px);
+  background: linear-gradient(180deg, var(--color-brand), var(--color-brand-hover));
+  border-color: var(--color-brand-hover);
+  box-shadow: inset 0 1px 0 oklch(100% 0 0 / 24%), 0 12px 22px -12px var(--color-brand);
+}
+.btn:active:not(:disabled) {
+  transform: scale(0.98) translateY(0);
+  box-shadow: inset 0 2px 6px oklch(0% 0 0 / 18%);
+}
+.btn-secondary {
+  background: color-mix(in oklab, var(--color-bg-elevated) 72%, transparent);
+  border-color: var(--color-border-hover);
+  color: var(--color-font-secondary);
+  box-shadow: inset 0 1px 0 oklch(100% 0 0 / 55%);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+.btn-secondary:hover {
+  background: var(--color-bg-muted);
+  border-color: var(--color-border-hover);
+  color: var(--color-font-primary);
+}
+.btn-danger {
+  background: linear-gradient(180deg, color-mix(in oklab, var(--color-danger) 92%, #fff), var(--color-danger));
+  border-color: color-mix(in oklab, var(--color-danger) 82%, #000);
+  box-shadow: inset 0 1px 0 oklch(100% 0 0 / 20%), 0 6px 16px -10px var(--color-danger);
+}
+.btn-danger:hover {
+  background: linear-gradient(180deg, var(--color-danger), oklch(46% 0.18 26));
+  border-color: oklch(46% 0.18 26);
+}
+.btn-sm { min-height: 30px; padding: 5px 12px; border-radius: 9px; }
+.btn-lg { min-height: 46px; padding: 12px 26px; border-radius: 14px; }
+.btn svg, .btn i[data-lucide] { width: 16px; height: 16px; }
+
+/* ---- 26.6 表单控件 ---- */
+:is(input[type="text"], input:not([type]), input[type="password"],
+  input[type="email"], input[type="number"], input[type="tel"], input[type="url"],
+  input[type="search"], input[type="date"], input[type="datetime-local"],
+  select, textarea) {
+  min-height: var(--control-height);
+  border-radius: var(--radius-md);
+  background: color-mix(in oklab, var(--color-bg-elevated) 94%, transparent);
+  border-color: var(--color-border-hover);
+}
+:is(input[type="text"], input:not([type]), input[type="password"],
+  input[type="email"], input[type="number"], input[type="tel"], input[type="url"],
+  input[type="search"], input[type="date"], input[type="datetime-local"],
+  select, textarea):focus {
+  border-color: var(--color-brand);
+  box-shadow: 0 0 0 4px color-mix(in oklab, var(--color-brand) 18%, transparent);
+  outline: none;
+}
+.form-group > label:first-child {
+  font-weight: 600;
+  color: var(--color-font-secondary);
+}
+.form-section-title { border-bottom-color: var(--color-brand-subtle); }
+
+/* ---- 26.7 表格 ---- */
+.ep-table-responsive {
+  border-radius: 14px;
+  border-color: var(--color-border);
+}
+table.table > thead > tr > th,
+.ep-table > thead > tr > th,
+.ep-table-responsive > table.table > thead > tr > th {
+  background: color-mix(in oklab, var(--color-bg-muted) 55%, transparent);
+  color: var(--color-font-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+table.table > tbody > tr:hover,
+.ep-table > tbody > tr:hover,
+.ep-table-responsive > table.table > tbody > tr:hover {
+  background: color-mix(in oklab, var(--color-brand) 6%, transparent);
+}
+table.table > tbody > tr > td,
+.ep-table > tbody > tr > td {
+  border-bottom-color: color-mix(in oklab, var(--color-border) 82%, transparent);
+}
+
+/* ---- 26.8 徽标 / 提示 / 分页 / 进度 / 开关 ---- */
+.badge {
+  border-radius: 999px;
+  padding: 2px 10px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+.ep-alert {
+  border-radius: 14px;
+  border: 1px solid color-mix(in oklab, currentColor 16%, transparent);
+  padding: 14px 16px;
+}
+.ep-pagination a,
+.ep-pagination span {
+  min-width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  border-color: var(--color-border);
+}
+.ep-pagination a:hover { background: var(--color-brand-subtle); }
+.progress-bar { height: 8px; border-radius: 999px; background: var(--color-bg-muted); }
+.progress-fill { border-radius: 999px; }
+.ep-switch { border-radius: 12px; }
+.ep-switch .track { border-radius: 999px; }
+.ep-switch .track::before { box-shadow: 0 1px 2px oklch(0% 0 0 / 25%); }
+.ep-switch.is-on { background: color-mix(in oklab, var(--color-success) 14%, transparent); }
+
+/* ---- 26.9 仪表盘 ---- */
+.ep-stats-row {
+  gap: 16px;
+  margin-bottom: 24px;
+}
+.ep-stat-card {
+  padding: 20px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-border);
+  background: color-mix(in oklab, var(--color-bg-elevated) 88%, transparent);
+  box-shadow: var(--shadow-sm);
+}
+.ep-stat-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); }
+.ep-stat-card:first-child {
+  background: linear-gradient(150deg,
+    color-mix(in oklab, var(--color-brand) 20%, var(--color-bg-elevated)),
+    var(--color-bg-elevated) 76%);
+  border-color: color-mix(in oklab, var(--color-brand) 32%, var(--color-border));
+  color: var(--color-font-primary);
+}
+.ep-stat-card:first-child .stat-label { color: var(--color-brand); }
+.ep-stat-card:first-child .stat-value { color: var(--color-font-primary); }
+.ep-stat-card:first-child .stat-icon-box { background: var(--color-brand); }
+.ep-stat-card:first-child .stat-icon-box svg,
+.ep-stat-card:first-child .stat-icon-box i[data-lucide] { color: #fff; }
+.stat-icon-box {
+  border-radius: 14px;
+  background: color-mix(in oklab, var(--color-brand) 12%, transparent);
+}
+.ep-stat-info .stat-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-font-muted);
+  margin-bottom: 4px;
+}
+.ep-stat-info .stat-value { font-size: 1.9rem; letter-spacing: -0.03em; }
+
+.ep-dash-grid { gap: 24px; }
+.ep-status-list li { border-bottom-color: color-mix(in oklab, var(--color-border) 80%, transparent); }
+.ep-section-title {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-font-muted);
+}
+.quick-action-btn {
+  border-radius: 14px;
+  border: 1px solid var(--color-border);
+  background: color-mix(in oklab, var(--color-bg-elevated) 82%, transparent);
+  transition: transform var(--duration-base) var(--ease-standard),
+    border-color var(--duration-base) var(--ease-standard),
+    background-color var(--duration-base) var(--ease-standard);
+}
+.quick-action-btn:hover {
+  transform: translateY(-1px);
+  border-color: color-mix(in oklab, var(--color-brand) 40%, var(--color-border));
+  background: var(--color-brand-subtle);
+}
+.quick-action-btn .qa-icon { color: var(--color-brand); }
+
+/* ---- 26.10 空状态与页脚 ---- */
+.ep-empty { padding: 56px 24px; }
+.ep-empty-icon {
+  width: 72px;
+  height: 72px;
+  background: color-mix(in oklab, var(--color-brand) 10%, var(--color-bg-muted));
+}
+.ep-footer { border-top-color: var(--color-border); }
+
+/* ---- 26.11 登录页：玻璃卡 + 极光底 ---- */
+.login-page {
+  background:
+    radial-gradient(1200px 700px at 78% -10%, color-mix(in oklab, var(--color-brand) 16%, transparent), transparent 60%),
+    radial-gradient(900px 600px at -10% 110%, color-mix(in oklab, var(--color-info) 14%, transparent), transparent 62%),
+    var(--color-bg);
+}
+.login-card {
+  background: color-mix(in oklab, var(--color-bg-elevated) 82%, transparent);
+  -webkit-backdrop-filter: saturate(180%) blur(24px);
+  backdrop-filter: saturate(180%) blur(24px);
+  border: 1px solid color-mix(in oklab, var(--color-border) 72%, transparent);
+  border-radius: 24px;
+  box-shadow: var(--shadow-lg);
+}
+.login-card .btn-login { border-radius: 12px; }
+.login-card input { border-radius: 12px; }
+
+/* ---- 26.12 系统偏好降级 ---- */
+@media (prefers-reduced-transparency: reduce) {
+  .ep-sidebar,
+  .ep-header,
+  .login-card,
+  .btn-secondary {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .ep-sidebar { background: var(--color-bg-elevated); }
+  .ep-header { background: var(--color-bg-elevated); }
+  .login-card { background: var(--color-bg-elevated); }
+}
+@media (prefers-contrast: more) {
+  :is(.ep-card, .ep-stat-card, .ep-sidebar, .ep-header, .login-card,
+    input, select, textarea, table.table th, table.table td,
+    .ep-table th, .ep-table td) {
+    border-color: var(--color-font-secondary);
+  }
+  .ep-sidebar,
+  .ep-header,
+  .login-card { background: var(--color-bg-elevated); }
+}
+@media (pointer: coarse) {
+  .btn,
+  .btn-sm { min-height: 44px; }
+  :is(input[type="text"], input:not([type]), input[type="password"],
+    input[type="email"], input[type="number"], input[type="tel"], input[type="url"],
+    input[type="search"], input[type="date"], input[type="datetime-local"],
+    select, textarea) { min-height: 44px; }
+}
+@media (max-width: 768px) {
+  .ep-content { padding: 18px; }
+  .ep-page-header { align-items: flex-start; }
+  .ep-page-header h1 { font-size: 1.45rem; }
+  .ep-card-body { padding: 18px; }
+}
