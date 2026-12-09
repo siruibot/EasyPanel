@@ -166,7 +166,7 @@ function server_init()
 					}
 					next();
 				}).fail(function() {
-					$("#aui_content").append('<span style="color:red">请求失败</span><br>');
+					$("#aui_content").append('<span style="color:var(--color-danger)">请求失败</span><br>');
 				});
 			}
 			next();

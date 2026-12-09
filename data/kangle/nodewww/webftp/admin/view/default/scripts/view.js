@@ -25,14 +25,14 @@ function view_sync()
 				url : '?c=views&a=viewsSync',
 				data: 'step=' + current
 			}).done(function(out) {
-				$("#aui_content").append($('<span style="color:red">').text(out)).append('<br>');
+				$("#aui_content").append($('<span style="color:var(--color-danger)">').text(out)).append('<br>');
 				if (out != "成功") {
 					return;
 				}
 				step++;
 				next();
 			}).fail(function() {
-				$("#aui_content").append('<span style="color:red">请求失败</span><br>');
+				$("#aui_content").append('<span style="color:var(--color-danger)">请求失败</span><br>');
 			});
 		}
 		next();
