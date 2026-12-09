@@ -88,7 +88,7 @@ panel_vendor_check() {
 # 由 panel_login_check 首次调用时用 mktemp 生成（0600）。
 PANEL_LOGIN_BODY="${PANEL_LOGIN_BODY:-}"
 panel_login_check() {
-  local pass="$1" port="${2:-3312}" container="${3:-kangle}"
+  local pass="$1" port="${2:-3312}" container="${3:-nextpanel}"
   local jar http
   PANEL_LOGIN_OK=0
   PANEL_LOGIN_HTTP="000"
@@ -130,7 +130,7 @@ panel_login_check() {
 #   支持 & ' < > $ \ 等任意字符，且不会把口令写进 argv / ps / 临时明文文件。
 # $1=模式(kangle|admin|db) $2=容器内文件 $3=口令 [$4=容器名]
 panel_inject_secret() {
-  local mode="$1" file="$2" value="$3" container="${4:-kangle}"
+  local mode="$1" file="$2" value="$3" container="${4:-nextpanel}"
   [[ -n "$value" ]] || return 0
 
   # 镜像内 PHP 运行时是 /usr/bin/php74（或 /usr/bin/php），不存在通用 `php` 命令
@@ -183,7 +183,7 @@ panel_inject_secret() {
 # 将安装口令写回磁盘并 SIGHUP 软重载，最后验证强口令生效、弱口令被拒绝。
 # $1=管理员口令 $2=MySQL 口令 [$3=容器名]
 panel_persist_credentials() {
-  local admin="$1" dbpass="$2" container="${3:-kangle}"
+  local admin="$1" dbpass="$2" container="${3:-nextpanel}"
   local good bad rc=0
 
   if ! docker exec "$container" test -f /vhs/kangle/etc/config.xml 2>/dev/null; then

@@ -3,7 +3,7 @@
  * platform_ctl.php — 平台级状态 CLI（容器内执行）
  *
  * 把 Kangle / 面板 / CDN / 证书 / DNS / 计划任务的状态收敛成一个 JSON，
- * 供宿主 ./ep.sh status 聚合，避免运维分别进容器查多套数据。
+ * 供宿主 ./np.sh status 聚合，避免运维分别进容器查多套数据。
  *
  * 用法：
  *   php platform_ctl.php status [--json]
@@ -127,7 +127,7 @@ function platform_status()
 
 		// last_status 语义由 admincron.api::run 写入：1=成功、2=失败、0=从未执行。
 		// 历史实现写成 "!== 0"，会把每天正常运行成功的任务全部计为失败，
-		// 导致 ep.sh status / platform health 长期误报 cron 故障。
+		// 导致 np.sh status / platform health 长期误报 cron 故障。
 		if (!empty($c['last_run']) && intval($c['last_status']) === 2) {
 			$cron_failed++;
 		}
@@ -208,7 +208,7 @@ function platform_health()
 	$checks['cdn_nodes_failed'] = $status['cdn']['nodes_failed'];
 
 	// 计划任务执行失败、CDN 辅节点同步失败都属于「有失败项」，必须反映到退出码。
-	// 历史实现只把数据库与目录可写计入 ok，导致 ep.sh reconcile 在 cron 已损坏时
+	// 历史实现只把数据库与目录可写计入 ok，导致 np.sh reconcile 在 cron 已损坏时
 	// 仍报告「面板健康」，故障被长期掩盖。
 	if ($status['cron']['failed'] > 0 || $status['cdn']['nodes_failed'] > 0) {
 		$ok = false;

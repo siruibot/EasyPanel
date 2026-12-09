@@ -47,7 +47,7 @@ if ! declare -F info >/dev/null 2>&1; then
 fi
 
 # ───────────────────────── 状态目录 ─────────────────────────
-STATE_DIR="${STATE_DIR:-/var/lib/kangle-net}"
+STATE_DIR="${STATE_DIR:-/var/lib/nextpanel}"
 RESTART_FLAG="$STATE_DIR/.need-docker-restart"
 
 ensure_state_dir() { mkdir -p "$STATE_DIR" 2>/dev/null || true; }
@@ -64,12 +64,13 @@ require_root() {
 
 # 解析容器内的 PHP 可执行文件。
 # 镜像只提供 /usr/bin/php74（没有通用的 php 命令）：宿主脚本若固定写 `php`，
-# docker exec 会直接 "executable file not found"，表现为 ep.sh / cdn.sh 全部功能不可用。
-# 与 kangle/entrypoint.sh、lib/panel.sh 的探测顺序保持一致；可用 KANGLE_PHP_BIN 覆盖。
+# docker exec 会直接 "executable file not found"，表现为 np.sh / cdn.sh 全部功能不可用。
+# 与 kangle/entrypoint.sh、lib/panel.sh 的探测顺序保持一致；可用 NEXPANEL_PHP_BIN（兼容旧 KANGLE_PHP_BIN）覆盖。
 container_php_bin() {
-  local container="${1:-kangle}" cand
-  if [[ -n "${KANGLE_PHP_BIN:-}" ]]; then
-    printf '%s' "$KANGLE_PHP_BIN"
+  local container="${1:-nextpanel}" cand
+  local _pb="${NEXPANEL_PHP_BIN:-${KANGLE_PHP_BIN:-}}"
+  if [[ -n "$_pb" ]]; then
+    printf '%s' "$_pb"
     return 0
   fi
   for cand in /usr/bin/php74 /usr/bin/php; do

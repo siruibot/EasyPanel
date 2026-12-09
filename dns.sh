@@ -23,7 +23,7 @@
 #   ./dns.sh --list                           列出预设
 #   ./dns.sh --unlock                         解锁（不改内容）
 #   ./dns.sh --restore                        完整还原到修改前
-#   ./dns.sh --ensure-guard                   自愈：按历史配置重建守护并由 ep.sh reconcile 定期调用
+#   ./dns.sh --ensure-guard                   自愈：按历史配置重建守护并由 np.sh reconcile 定期调用
 #   ./dns.sh --no-restart                     不重启 docker（供 install.sh 调用）
 #   ./dns.sh --yes                            非交互
 #
@@ -416,7 +416,7 @@ do_restore() {
   [[ "$_dns_cleanup_failed" -eq 0 ]] \
     || warn "daemon.json 的 DNS 配置未能移除（缺少 jq/python3 或写入失败），请手动清理"
   rm -f "$STATE_FILE" 2>/dev/null || true
-  # 记录删除失败时 fail-closed：ep.sh reconcile 的 --ensure-guard 会按残留记录
+  # 记录删除失败时 fail-closed：np.sh reconcile 的 --ensure-guard 会按残留记录
   # 重建守护并把 resolv.conf 改回托管服务器，用户以为「已还原」实际又被接管。
   if [[ -f "$STATE_FILE" ]]; then
     warn "DNS 修改记录 $STATE_FILE 未能删除（只读/权限），--ensure-guard 仍会按旧记录重建守护"
@@ -502,7 +502,7 @@ EOF
 }
 
 # 自愈：按 dns.state 里保存的目标服务器重建守护脚本与定时器。
-# 用于 ep.sh reconcile / 运维巡检，修复「resolv.conf 被 DHCP 改写后无人还原」。
+# 用于 np.sh reconcile / 运维巡检，修复「resolv.conf 被 DHCP 改写后无人还原」。
 # 返回：0=已就绪；3=从未用 dns.sh 托管过（跳过）；其他=失败。
 do_ensure_guard() {
   if [[ ! -f "$STATE_FILE" ]]; then

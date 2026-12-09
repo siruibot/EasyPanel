@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 #
-# install.sh — EasyPanel Heavy 一键安装脚本
+# install.sh — NextPanel Heavy 一键安装脚本
 #
 # 职责：
 #   1) 检测 Linux 发行版并自动安装 Docker Engine + Compose 插件（如未安装）。
-#   2) 设置密码 —— kangle / easypanel 后台管理员（两者共用同一 kangle WHM 凭证）、
+#   2) 设置密码 —— 引擎核心 / NextPanel 后台管理员（两者共用同一 kangle WHM 凭证）、
 #      MySQL root。任意一项留空则自动生成 16 位随机强密码。
 #   3) 生成 .env（KANGLE_ADMIN_PASSWORD / MYSQL_ROOT_PASSWORD / MIRROR_BASE / KANGLE_MODE）。
 #   4) 构建并启动 docker compose 编排（kangle + mysql + 可选 phpX.X-fpm）。
-#   5) 首次启动自动初始化 easypanel（写入 node 配置 + 建库 + install.lock）。
+#   5) 首次启动自动初始化 NextPanel（写入 node 配置 + 建库 + install.lock）。
 #   6) 可选 BBR 自动优化（自动检测内核/模块/虚拟化，自适应队列与缓冲区）。
 #   7) 可选服务器安全基线（sysctl 网络加固 + fail2ban + 可选已有防火墙）。
 #   8) 集成 acme.sh（SSL 证书申请 / 自动续期底层工具）并注册容器内固定续期任务。
@@ -57,8 +57,8 @@
 #   ./install.sh --auto                       # 全自动：随机密码 + 自动启用安全基线与 BBR（能力允许时）
 #   注：已存在 .env 时视为重复安装（修复 / 补组件 / 改配置），默认沿用其中的口令、
 #       安装模式、自动更新与站点发布配置；显式传入的参数仍然优先。这样不会把已在
-#       运行的 MySQL / 面板口令悄悄换掉。如需更换口令请显式传 --kangle-pass/--mysql-pass。
-#   ./install.sh --kangle-pass=XXX --mysql-pass=YYY
+#       运行的 MySQL / 面板口令悄悄换掉。如需更换口令请显式传 --nextpanel-pass/--mysql-pass。
+#   ./install.sh --nextpanel-pass=XXX --mysql-pass=YYY
 #   ./install.sh --php-versions=8.2,8.5       # 非交互安装额外 PHP 版本
 #   ./install.sh --enable-bbr                 # 非交互启用 BBR 自动优化
 #   ./install.sh --no-security                # 配合 --auto 关闭自动安全基线
@@ -76,29 +76,33 @@
 #   ./install.sh --auto-update-time=05:30     # 自定义自动更新时间（默认 04:30）
 #   ./install.sh --backup-keep=5              # 升级前备份保留份数（0=不自动清理）
 #   ./install.sh --allow-unsupported          # 允许在 UNSUPPORTED 系统上强制继续
-#   注：也可经官网一键命令 bash <(curl -fsSL https://raw.githubusercontent.com/siruibot/EasyPanel/main/install.sh) 直接执行，脚本会自动克隆本仓库后再安装。
+#   注：也可经官网一键命令 bash <(curl -fsSL https://raw.githubusercontent.com/siruibot/NextPanel/main/install.sh) 直接执行，脚本会自动克隆本仓库后再安装。
 #
 set -euo pipefail
 
 # ───────────────────────── 自举：确保在仓库内 ─────────────────────────
 # 官网一键脚本（bash <(curl -fsSL .../install.sh)）通常运行于任意目录且不在 git 仓库中，
 # 这里自动克隆本仓库并进入后执行；若已克隆或本身就在仓库内，则跳过克隆、绝不重复克隆。
-REPO_URL="https://github.com/siruibot/EasyPanel.git"
-REPO_DIR="EasyPanel"
+REPO_URL="https://github.com/siruibot/NextPanel.git"
+REPO_DIR="NextPanel"
+LEGACY_REPO_DIR="EasyPanel"
 
 _in_our_repo() {
   # 仅凭 docker-compose.yml + install.sh 不足以证明是本仓库：在任意其它项目的
   # 目录里运行官网一键命令时会误判「已在仓库内」，随后执行那个项目的 install.sh。
   # 因此要求本仓库特有的文件组合（CDN 编排 + 统一控制面）同时存在。
-  [[ -f docker-compose.yml && -f docker-compose.cdn.yml && -f install.sh && -f ep.sh ]] && return 0
+  [[ -f docker-compose.yml && -f docker-compose.cdn.yml && -f install.sh && -f np.sh ]] && return 0
   git rev-parse --is-inside-work-tree >/dev/null 2>&1 || return 1
   local remote
   remote="$(git remote get-url origin 2>/dev/null || true)"
-  if [[ "$remote" == *"siruibot/EasyPanel"* || "$remote" == *"kanglesoft/EasyPanel"* ]]; then return 0; fi
+  if [[ "$remote" == *"siruibot/NextPanel"* || "$remote" == *"siruibot/EasyPanel"* || "$remote" == *"kanglesoft/EasyPanel"* ]]; then return 0; fi
   return 1
 }
 
 if ! _in_our_repo; then
+  if [[ ! -d "$REPO_DIR/.git" && -d "$LEGACY_REPO_DIR/.git" ]]; then
+    REPO_DIR="$LEGACY_REPO_DIR"
+  fi
   if [[ -d "$REPO_DIR/.git" ]]; then
     echo "[install] 检测到已克隆的仓库，直接进入 $REPO_DIR"
     cd "$REPO_DIR" || { echo "[error] 无法进入 $REPO_DIR" >&2; exit 1; }
@@ -208,9 +212,9 @@ while [[ $# -gt 0 ]]; do
     --no-bbr) ENABLE_BBR=0; BBR_DISABLED=1 ;;
     --no-fail2ban) SECURITY_FAIL2BAN=0 ;;
     --force-recreate) FORCE_RECREATE=1 ;;
-    --kangle-pass=*) KANGLE_PASS="${1#*=}"; KANGLE_PASS_SET=1 ;;
+    --nextpanel-pass=*|--kangle-pass=*) KANGLE_PASS="${1#*=}"; KANGLE_PASS_SET=1 ;;
     --mysql-pass=*)  MYSQL_PASS="${1#*=}"; MYSQL_PASS_SET=1 ;;
-    --easypanel-pass=*) EASYPANEL_PASS="${1#*=}" ;;
+    --panel-pass=*|--easypanel-pass=*) EASYPANEL_PASS="${1#*=}" ;;
     --php-versions=*) PHP_VERSIONS="${1#*=}" ;;
     --mode=*) INSTALL_MODE="${1#*=}"; INSTALL_MODE_SET=1 ;;
     --mirror=*) MIRROR_OPT="${1#*=}" ;;
@@ -376,7 +380,7 @@ validate_password() {
     die "$name 不能包含换行符。"
   fi
 }
-validate_password "kangle 管理员密码" "$KANGLE_PASS"
+validate_password "NextPanel 管理员密码" "$KANGLE_PASS"
 validate_password "MySQL root 密码" "$MYSQL_PASS"
 
 # 非交互判定：用于决定子脚本是否自动确认（避免无 TTY 时卡在 read 上）
@@ -471,9 +475,9 @@ run_mirror_step() {
   log "检测系统源状态并按需换源（mirror: $MIRROR_OPT）..."
   # 换源是"尽力而为"：非 EOL 系统本就无需换源，失败不应阻断安装。
   "$PROJECT_DIR/mirror.sh" "${args[@]}" || warn "mirror.sh 未完全成功，已忽略并继续安装"
-  if [[ -f "${STATE_DIR:-/var/lib/kangle-net}/mirror.env" ]]; then
+  if [[ -f "${STATE_DIR:-/var/lib/nextpanel}/mirror.env" ]]; then
     # shellcheck source=/dev/null
-    . "${STATE_DIR:-/var/lib/kangle-net}/mirror.env"
+    . "${STATE_DIR:-/var/lib/nextpanel}/mirror.env"
   fi
 }
 
@@ -521,7 +525,7 @@ compose_require
 # BBR 实现见 lib/os.sh（kernel_supports_bbr / enable_bbr）
 
 # ───────────────────────── 密码收集 ─────────────────────────
-# 说明：easypanel 后台管理员与 kangle 管理员是同一凭证（登录时经 kangle WHM 校验），
+# 说明：NextPanel 后台管理员与引擎核心管理员是同一凭证（登录时经引擎核心 WHM 校验），
 #       因此两者必须一致；若分别指定且不一致，以 kangle 为准并提示。
 
 # ───────────────────────── BBR 自动检测（选项层前置）─────────────────────────
@@ -539,13 +543,13 @@ fi
 
 if [[ "$NONINTERACTIVE" -eq 1 ]]; then
   # 无 TTY（CI / curl | bash）或 --auto：绝不 read，未显式指定的口令随机生成。
-  # 显式传入的 --kangle-pass / --mysql-pass 优先保留，不被随机值覆盖。
+  # 显式传入的 --nextpanel-pass / --mysql-pass 优先保留，不被随机值覆盖。
   [[ -n "$KANGLE_PASS" ]] || KANGLE_PASS="$(genpass)"
   [[ -n "$MYSQL_PASS" ]] || MYSQL_PASS="$(genpass)"
-  # 非交互也必须提示：显式传了 --easypanel-pass 却与 kangle 不同时，
+  # 非交互也必须提示：显式传了 --panel-pass 却与引擎核心不同时，
   # 直接覆盖会让用户以为该口令已生效，实际登录仍是 kangle 密码。
   if [[ -n "$EASYPANEL_PASS" && "$EASYPANEL_PASS" != "$KANGLE_PASS" ]]; then
-    warn "easypanel 后台与 kangle 共用同一管理员凭证，--easypanel-pass 已按 kangle 密码统一。"
+    warn "NextPanel 后台与引擎核心共用同一管理员凭证，--panel-pass 已按引擎核心密码统一。"
   fi
   EASYPANEL_PASS="$KANGLE_PASS"
   if [[ "$AUTO" -eq 1 ]]; then
@@ -555,15 +559,15 @@ if [[ "$NONINTERACTIVE" -eq 1 ]]; then
   fi
 else
   if [[ -z "$KANGLE_PASS" ]]; then
-    read -r -p "kangle / easypanel 管理员密码 [留空随机生成]: " KANGLE_PASS || true
+    read -r -p "引擎核心 / NextPanel 管理员密码 [留空随机生成]: " KANGLE_PASS || true
     KANGLE_PASS="${KANGLE_PASS:-$(genpass)}"
   fi
   if [[ -z "$EASYPANEL_PASS" ]]; then
-    read -r -p "easypanel 管理员密码 [留空等同 kangle]: " EASYPANEL_PASS || true
+    read -r -p "NextPanel 管理员密码 [留空等同 kangle]: " EASYPANEL_PASS || true
     EASYPANEL_PASS="${EASYPANEL_PASS:-$KANGLE_PASS}"
   fi
   if [[ "$EASYPANEL_PASS" != "$KANGLE_PASS" ]]; then
-    warn "easypanel 后台与 kangle 共用同一管理员凭证，已统一使用 kangle 密码。"
+    warn "NextPanel 后台与引擎核心共用同一管理员凭证，已统一使用引擎核心密码。"
     EASYPANEL_PASS="$KANGLE_PASS"
   fi
   if [[ -z "$MYSQL_PASS" ]]; then
@@ -590,7 +594,7 @@ else
 fi
 
 # 口令在生成后再校验一次（随机值天然合法，显式传入的值可能含破坏性字符）
-validate_password "kangle 管理员密码" "$KANGLE_PASS"
+validate_password "NextPanel 管理员密码" "$KANGLE_PASS"
 validate_password "MySQL root 密码" "$MYSQL_PASS"
 
 # 解析并校验额外 PHP 版本
@@ -617,7 +621,7 @@ fi
 # ───────────────────────── 安装模式解析 ─────────────────────────
 #   full：全量 —— 面板 + 网站环境（MySQL / 站点 PHP / phpMyAdmin）
 #   cdn ：仅 CDN —— 保留面板与 CDN 全部能力，不装 MySQL / php-fpm / phpMyAdmin
-#         可行性：easypanel 自身数据层是 sqlite，不装 MySQL 不影响面板与 CDN 功能。
+#         可行性：NextPanel 自身数据层是 sqlite，不装 MySQL 不影响面板与 CDN 功能。
 resolve_mode() {
   local m="$INSTALL_MODE"
   if [[ -z "$m" ]]; then
@@ -746,9 +750,9 @@ fi
 write_env_file_status=0
 write_env_file <<EOF || write_env_file_status=1
 # 由 install.sh 生成 — $(date '+%Y-%m-%d %H:%M:%S')
-# kangle 管理员 / easypanel 后台管理员（同一凭证）
+# 引擎核心管理员 / NextPanel 后台管理员（同一凭证）
 KANGLE_ADMIN_PASSWORD="$KANGLE_PASS"
-# MySQL root（及 easypanel 专用库用户）密码
+# MySQL root（及 NextPanel 专用库用户）密码
 MYSQL_ROOT_PASSWORD="$MYSQL_PASS"
 
 # ── 面板节点配置凭据（C3 / SEC-17）────────────────────────────
@@ -849,7 +853,7 @@ if [[ "$INSTALL_MODE" != "cdn" ]]; then
   fi
 fi
 if wait_healthy kangle 120; then
-  ok "kangle 容器健康"
+  ok "nextpanel 容器健康"
 else
   rc=$?
   [[ "$rc" -eq 2 ]] || warn "kangle 容器未在预期时间内健康（将继续）"
@@ -867,16 +871,16 @@ else
   mysql_ensure_root_password
 fi
 
-# ───────────────────────── 初始化 easypanel ─────────────────────────
+# ───────────────────────── 初始化 NextPanel ─────────────────────────
 # 登录判定口径（302 成功 / 200 失败、cookie 双向传递、CSRF 特征）见 lib/panel.sh，
 # 修复历史不要再改回：原实现以 200 判成功恰好相反，且 cookie 未真正携带。
-log "初始化 / 登录 easypanel 以完成首次安装..."
-LOCK_EXISTS=$(docker exec kangle test -f /vhs/kangle/nodewww/webftp/framework/install.lock 2>/dev/null && echo 存在 || echo 不存在)
+log "初始化 / 登录 NextPanel 以完成首次安装..."
+LOCK_EXISTS=$(docker exec nextpanel test -f /vhs/kangle/nodewww/webftp/framework/install.lock 2>/dev/null && echo 存在 || echo 不存在)
 
 if panel_login_check "$KANGLE_PASS" 3312 kangle; then
-  ok "easypanel 登录成功（最终 HTTP=$PANEL_LOGIN_HTTP，已取得后台会话与 CSRF token，install.lock=$LOCK_EXISTS）"
+  ok "NextPanel 登录成功（最终 HTTP=$PANEL_LOGIN_HTTP，已取得后台会话与 CSRF token，install.lock=$LOCK_EXISTS）"
 else
-  warn "easypanel 登录未成功：最终 HTTP=$PANEL_LOGIN_HTTP，install.lock=$LOCK_EXISTS。可登录后台继续完成初始化向导。"
+  warn "NextPanel 登录未成功：最终 HTTP=$PANEL_LOGIN_HTTP，install.lock=$LOCK_EXISTS。可登录后台继续完成初始化向导。"
   [[ -n "$PANEL_LOGIN_REASON" ]] && warn "  失败原因: $PANEL_LOGIN_REASON"
   warn "  请用生成的密码手动登录 http://<服务器IP>:3312/admin/ 确认（响应体已存 $PANEL_LOGIN_BODY）。"
 fi
@@ -920,26 +924,26 @@ done
 
 # ───────────────────────── 自动更新调度 ─────────────────────────
 if [[ "$AUTO_UPDATE_ON" -eq 1 ]]; then
-  if [[ -x ./auto-update.sh ]]; then
+  if [[ -x ./np-auto-update.sh ]]; then
     log "安装每日自动更新任务（$AUTO_UPDATE_TIME）..."
-    if ./auto-update.sh --install-schedule --time="$AUTO_UPDATE_TIME"; then
+    if ./np-auto-update.sh --install-schedule --time="$AUTO_UPDATE_TIME"; then
       AUTO_UPDATE_DONE=1
       ok "自动更新已启用：每天 $AUTO_UPDATE_TIME 检查 origin 当前分支"
     else
-      warn "自动更新任务安装失败，可稍后手动运行: ./auto-update.sh --install-schedule"
+      warn "自动更新任务安装失败，可稍后手动运行: ./np-auto-update.sh --install-schedule"
     fi
   else
-    warn "auto-update.sh 不存在或不可执行，跳过自动更新任务"
+    warn "np-auto-update.sh 不存在或不可执行，跳过自动更新任务"
   fi
 else
   # 关闭自动更新必须同时移除已有定时任务，否则重跑安装无法收敛：
   # 历史实现只打印「跳过」，之前装过的 systemd timer / cron 仍会每天执行。
   log "自动更新为关闭状态（默认关闭 / .env AUTO_UPDATE=0 / --no-auto-update），移除已有定时任务..."
-  if [[ -x ./auto-update.sh ]]; then
-    if ./auto-update.sh --remove-schedule >/dev/null 2>&1; then
+  if [[ -x ./np-auto-update.sh ]]; then
+    if ./np-auto-update.sh --remove-schedule >/dev/null 2>&1; then
       ok "已确保自动更新定时任务不存在"
     else
-      warn "移除自动更新定时任务失败，可稍后运行: ./auto-update.sh --remove-schedule"
+      warn "移除自动更新定时任务失败，可稍后运行: ./np-auto-update.sh --remove-schedule"
     fi
   fi
 fi
@@ -979,7 +983,7 @@ if [[ "$AUTO_UPDATE_ON" -eq 1 ]]; then
   if [[ "$AUTO_UPDATE_DONE" -eq 1 ]]; then
     echo "  自动更新: 已启用（每日 $AUTO_UPDATE_TIME）"
   else
-    echo "  自动更新: 未完成（定时任务安装失败，可运行 ./auto-update.sh --install-schedule 重试）"
+    echo "  自动更新: 未完成（定时任务安装失败，可运行 ./np-auto-update.sh --install-schedule 重试）"
   fi
 else
   echo "  自动更新: 未启用（默认关闭；需要时加 --auto-update 开启，make auto-update-status 可查最近结果）"
@@ -991,11 +995,11 @@ else
 fi
 [[ -n "$ENV_BACKUP" ]] && echo "  .env 备份: $(basename "$ENV_BACKUP")（原文件，含自定义变量；需要时手动合并）"
 if [[ "$PANEL_CRED_OK" -eq 1 ]]; then
-  echo -e "  面板管理员 (kangle 3311 / easypanel 3312): \033[1;33m$KANGLE_PASS\033[0m"
+  echo -e "  面板管理员 (引擎核心 3311 / NextPanel 3312): \033[1;33m$KANGLE_PASS\033[0m"
 else
   # 口令未写入磁盘时，打印的密码只在当前容器进程内有效，重启后会回退为旧值；
   # 不加标注会让用户把它当成可长期使用的凭证，重启后再也登不进后台。
-  echo -e "  面板管理员 (kangle 3311 / easypanel 3312): \033[1;33m$KANGLE_PASS\033[0m \033[1;31m(未能写入磁盘，重启后可能失效，请按上方告警处理)\033[0m"
+  echo -e "  面板管理员 (引擎核心 3311 / NextPanel 3312): \033[1;33m$KANGLE_PASS\033[0m \033[1;31m(未能写入磁盘，重启后可能失效，请按上方告警处理)\033[0m"
 fi
 if [[ "$INSTALL_MODE" != "cdn" ]]; then
   echo -e "  MySQL root 密码:                          \033[1;33m$MYSQL_PASS\033[0m"
@@ -1009,13 +1013,13 @@ fi
 echo
 echo "  访问地址："
 echo "    kangle 管理:  http://<服务器IP>:3311/   (admin / 上述密码)"
-echo "    easypanel 后台: http://<服务器IP>:3312/admin/  (admin / 上述密码，用户中心为 :3312/vhost/)"
+echo "    NextPanel 后台: http://<服务器IP>:3312/admin/  (admin / 上述密码，用户中心为 :3312/vhost/)"
 if [[ "$PHPMYADMIN_OK" -eq 1 ]]; then
   echo "    phpMyAdmin:    http://<服务器IP>:3313/   (BasicAuth: 同 MySQL root)"
 fi
 echo
 echo "  已安装组件："
-echo "    - kangle + easypanel（内置 PHP 7.4，含 CDN 反向代理与缓存）"
+echo "    - 引擎核心 + NextPanel（内置 PHP 7.4，含 CDN 反向代理与缓存）"
 if [[ "$INSTALL_MODE" != "cdn" ]]; then
   echo "    - MySQL 8（mysql_native_password）"
   [[ "$PHPMYADMIN_OK" -eq 1 ]] && echo "    - phpMyAdmin（3313）"
@@ -1028,8 +1032,8 @@ fi
 [[ -n "$MIRROR_BASE" ]] && echo "    - 容器构建镜像站: $MIRROR_BASE"
 echo
 echo "  日常运维："
-echo "    ./ep.sh status          # 平台聚合状态（Kangle/面板/MySQL/CDN/DNS）"
-echo "    ./ep.sh reconcile       # 幂等收敛 cron / 自动更新 / 健康检查"
+echo "    ./np.sh status          # 平台聚合状态（Kangle/面板/MySQL/CDN/DNS）"
+echo "    ./np.sh reconcile       # 幂等收敛 cron / 自动更新 / 健康检查"
 echo "    ./security.sh           # 服务器安全体检（BBR / 防火墙 / fail2ban / SSH）"
 echo "    ./tools/doctor.sh       # 只读部署体检"
 echo

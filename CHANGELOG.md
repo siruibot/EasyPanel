@@ -4,6 +4,32 @@
 [语义化版本](https://semver.org/lang/zh-CN/)。发布由 `vX.Y.Z` 标签触发，
 并校验 `runtime.php` 中的 `NEXPANEL_VERSION` 与标签一致。
 
+## [3.3.0] - 2026-12-09
+
+### Changed
+- **仓库改名**：仓库目录与 GitHub 地址统一为 `NextPanel`
+  （`https://github.com/siruibot/NextPanel.git`），README 安装路径改为 `/opt/nextpanel`。
+- **一键命令**：平台控制面由 `ep.sh` 更名为 `np.sh`；保留 `ep.sh → np.sh` 兼容软链。
+- **一键自动脚本**：`auto-update.sh` 更名为 `np-auto-update.sh`；保留旧名兼容软链。
+- **容器与网络**：Compose 服务名与容器名 `kangle` 改为 `nextpanel`，
+  项目网络 `kangle_net` 改为 `nextpanel_net`；`mysql8`、`phpfpm-*` 等
+  通用基础设施名称保持不变。
+- **协议字段**：基础设施容器标签 `com.kangle.role=infra` 改为
+  `com.nextpanel.role=infra`；面板、计划任务与容器管理统一按新标签识别。
+- **安装参数**：`--kangle-pass` 更名为 `--nextpanel-pass`，
+  `--easypanel-pass` 更名为 `--panel-pass`，旧参数保留为兼容别名。
+- 保留引擎内部路径与进程名（`/vhs/kangle`、`data/kangle`、`kangle` 二进制）不变，
+  避免破坏站点数据与引擎运行时；文档中统一以「下一代智能引擎核心」表述。
+- 版本升至 3.3.0，README、架构文档、官网文案与 CHANGELOG 全量同步。
+
+### Tests
+- `tests/platform-test.sh` 246 项、`tests/ui-test.sh` 271 项、
+  `tests/kangle-test.sh` 1189 项、`tests/dns-test.sh` 92 项全绿。
+- 新增仓库地址、`np.sh` / `np-auto-update.sh` 及兼容软链、Compose 服务/容器/网络、
+  `com.nextpanel.role` 标签、安装参数别名断言；`make test` 29 项与 `make php-test`
+  56 项全绿；`tools/sql-audit.sh`、`tools/exec-audit.sh`、`tools/php8-audit.sh --strict`
+  高危项均为 0。
+
 ## [3.2.0] - 2026-12-09
 
 ### Changed

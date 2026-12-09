@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#0f172a">
 <meta name="format-detection" content="telephone=no">
-<title>EasyPanel Heavy · 现代化虚拟主机控制面板</title>
-<meta name="description" content="EasyPanel Heavy 是基于 Docker 的现代化虚拟主机控制面板，一行命令完成部署，支持多 PHP 版本、自动 SSL 与数据持久化，内置安全加固，并新增 EOL 老系统换源、DNS 锁定防污染、CDN-only 安装模式与 Docker registry 镜像加速。" />
+<title>NextPanel Heavy · 下一代智能面板</title>
+<meta name="description" content="NextPanel Heavy（下一代智能面板）是基于下一代智能虚拟化容器的网站管理面板，一行命令完成部署，支持多 PHP 版本、自动 SSL 与数据持久化，内置安全加固，并新增 EOL 老系统换源、DNS 锁定防污染、CDN-only 安装模式与 Docker registry 镜像加速。" />
 <link rel="stylesheet" href="assets/css/style.css?v=20261205">
 </head>
 <body>
@@ -26,7 +26,7 @@
 <path d="M9 21V9"></path>
 </svg>
 </span>
-<span class="nav-logo-text">EasyPanel Heavy</span>
+<span class="nav-logo-text">NextPanel Heavy</span>
 </a>
 <button class="nav-toggle" id="navToggle" aria-label="打开菜单" aria-controls="navLinks" aria-expanded="false">
 <span></span><span></span><span></span>
@@ -40,7 +40,7 @@
 <a href="#advantages">优势</a>
 <a href="#v3">v3 能力</a>
 <a href="#changelog">更新日志</a>
-<a class="nav-github" href="https://github.com/kanglesoft/EasyPanel" target="_blank" rel="noopener">GitHub</a>
+<a class="nav-github" href="https://github.com/siruibot/NextPanel" target="_blank" rel="noopener">GitHub</a>
 </nav>
 </div>
 </header>
@@ -54,7 +54,7 @@
 <span class="badge">安全加固</span>
 <span class="badge">v3 能力</span>
 </div>
-<h1 class="hero-title">EasyPanel Heavy<br>开箱即用的虚拟主机控制面板</h1>
+<h1 class="hero-title">NextPanel Heavy<br>开箱即用的下一代智能面板</h1>
 <p class="hero-sub">把虚拟主机控制面板装进容器，一行命令搞定。</p>
 <div class="hero-cta">
 <a class="btn btn-primary" href="#install">立即安装</a>
@@ -79,7 +79,7 @@
 <span class="code-lang">bash</span>
 <button class="copy-btn" data-copy="install-script" type="button">复制</button>
 </div>
-<pre class="code-body"><code id="install-script"><span class="tok-cmd">bash</span> &lt;(curl -fsSL <span class="tok-url">https://raw.githubusercontent.com/kanglesoft/EasyPanel/main/install.sh</span>)</code></pre>
+<pre class="code-body"><code id="install-script"><span class="tok-cmd">bash</span> &lt;(curl -fsSL <span class="tok-url">https://raw.githubusercontent.com/siruibot/NextPanel/main/install.sh</span>)</code></pre>
 </div>
 <p class="hint">提示：命令会自动从 GitHub 拉取安装脚本，在干净 Linux 服务器上以 root 运行即可。</p>
 </div>
@@ -89,9 +89,9 @@
 <span class="code-lang">bash</span>
 <button class="copy-btn" data-copy="install-git" type="button">复制</button>
 </div>
-<pre class="code-body"><code id="install-git">git clone <span class="tok-url">https://github.com/kanglesoft/EasyPanel.git</span> &amp;&amp; cd EasyPanel &amp;&amp; <span class="tok-cmd">sudo ./install.sh</span></code></pre>
+<pre class="code-body"><code id="install-git">git clone <span class="tok-url">https://github.com/siruibot/NextPanel.git</span> &amp;&amp; cd NextPanel &amp;&amp; <span class="tok-cmd">sudo ./install.sh</span></code></pre>
 </div>
-<p class="hint">提示：克隆后进入 EasyPanel 目录运行安装脚本。</p>
+<p class="hint">提示：克隆后进入 NextPanel 目录运行安装脚本。</p>
 </div>
 <p class="install-note">需 <strong>root</strong> 权限 · 建议使用<strong>干净</strong>的 Linux 服务器 · 推荐配置 <strong>2 核 4G</strong> 以上。</p>
 </div>
@@ -346,7 +346,7 @@
 </svg>
 </div>
 <h3 class="feature-title">CDN-only 安装模式</h3>
-<p class="feature-desc">使用 <code>--mode=cdn</code> 只装面板与 CDN 能力（Kangle 反代 + 缓存 + easypanel + CDN 主从同步），不装 MySQL / php-fpm / phpMyAdmin，适合纯 CDN 用户。</p>
+<p class="feature-desc">使用 <code>--mode=cdn</code> 只装面板与 CDN 能力（引擎核心反代 + 缓存 + NextPanel + 智能CDN 主从同步），不装 MySQL / php-fpm / phpMyAdmin，适合纯 CDN 用户。</p>
 </article>
 <article class="feature-card">
 <div class="feature-icon" aria-hidden="true">
@@ -372,8 +372,8 @@
 <div class="cdn-col keep">
 <h4>保留（面板与 CDN 在线）</h4>
 <ul>
-<li>Kangle 主服务（80 / 443 反代 + 缓存，CDN 本体）</li>
-<li>easypanel / kangle / hostcdn 管理界面、CDN 主从同步</li>
+<li>引擎核心主服务（80 / 443 反代 + 缓存，智能CDN 本体）</li>
+<li>NextPanel / 引擎核心 / hostcdn 管理界面、智能CDN 主从同步</li>
 <li>面板运行时 php74-cgi、pure-ftpd、acme.sh、memcached、crond</li>
 </ul>
 </div>
@@ -392,7 +392,7 @@
 <section class="systems" id="systems">
 <div class="section-head">
 <h2 class="section-title">支持系统</h2>
-<p class="section-desc">以下发行版已验证可用于 EasyPanel Heavy 部署。</p>
+<p class="section-desc">以下发行版已验证可用于 NextPanel Heavy 部署。</p>
 </div>
 <div class="sys-group">
 <h4 class="sys-group-title">Debian</h4>
@@ -464,7 +464,7 @@
 <td>全自动模式：随机生成密码，不安装额外 PHP 版本，无需交互。</td>
 </tr>
 <tr>
-<td><code>--kangle-pass=XXX</code></td>
+<td><code>--nextpanel-pass=XXX</code></td>
 <td>指定面板管理员密码（替换 XXX）。</td>
 </tr>
 <tr>
@@ -544,7 +544,7 @@
 <div class="changelog-group">
 <p class="changelog-period">2026-07-23 · 安装与稳定性</p>
 <ul class="changelog-list">
-<li>修复安装脚本（密码注入、local 关键字、网络名称固定为 kangle_net、卸载清理同步）。</li>
+<li>修复安装脚本（密码注入、local 关键字、网络名称固定为 nextpanel_net、卸载清理同步）。</li>
 <li>修复十余处后台/用户面板 HTTP 500 与死链导航，清理前端残留的 Smarty 标签。</li>
 </ul>
 </div>
@@ -553,12 +553,12 @@
 </main>
 <footer class="footer">
 <div class="footer-inner">
-<div class="footer-brand">EasyPanel Heavy</div>
+<div class="footer-brand">NextPanel Heavy</div>
 <p class="footer-license">本项目<strong>自开发的新增脚本与配置（install.sh、uninstall.sh、upgrade.sh、add_php.sh 及配套配置）均遵循 MIT 许可证开源</strong>；底层 Kangle / EasyPanel 等组件版权归各自原作者，遵循其原有许可证。</p>
-<p class="footer-disclaimer">免责声明：EasyPanel Heavy 基于开源组件构建，底层组件版权归各自原作者所有。</p>
+<p class="footer-disclaimer">免责声明：NextPanel Heavy 基于开源组件构建，底层组件版权归各自原作者所有。</p>
 <p class="footer-thanks">特别鸣谢：本项目参考 <a href="https://github.com/funnycups/kangle" target="_blank" rel="noopener">funnycups/kangle</a>。</p>
 <p class="footer-notice">声明：本项目并非 Kangle / EasyPanel 官方产品，仅供学习、讨论与互相交流使用；如涉及侵权，请联系后下架。</p>
-<a class="footer-github" href="https://github.com/kanglesoft/EasyPanel" target="_blank" rel="noopener">GitHub 仓库</a>
+<a class="footer-github" href="https://github.com/siruibot/NextPanel" target="_blank" rel="noopener">GitHub 仓库</a>
 </div>
 </footer>
 <script defer src="assets/js/main.js?v=20261205"></script>

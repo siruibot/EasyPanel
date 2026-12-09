@@ -31,15 +31,15 @@ require_cmd() {
 static_check() {
   info "1/4 shell 语法"
   local f
-  for f in install.sh upgrade.sh uninstall.sh add_php.sh mirror.sh dns.sh cdn.sh ep.sh security.sh auto-update.sh lib/*.sh tools/*.sh mysql/init/*.sh kangle/entrypoint.sh kangle/healthcheck.sh; do
+  for f in install.sh upgrade.sh uninstall.sh add_php.sh mirror.sh dns.sh cdn.sh np.sh security.sh np-auto-update.sh lib/*.sh tools/*.sh mysql/init/*.sh kangle/entrypoint.sh kangle/healthcheck.sh; do
     if bash -n "$f" 2>/dev/null; then ok "bash -n $f"; else bad "bash -n $f"; fi
   done
 
   info "2/4 shellcheck（error 级）"
-  if [[ -x auto-update.sh ]]; then ok "auto-update.sh 可执行"; else bad "auto-update.sh 不可执行"; fi
+  if [[ -x np-auto-update.sh ]]; then ok "np-auto-update.sh 可执行"; else bad "np-auto-update.sh 不可执行"; fi
   if command -v shellcheck >/dev/null 2>&1; then
     if shellcheck -x -S error install.sh upgrade.sh uninstall.sh add_php.sh \
-        mirror.sh dns.sh cdn.sh ep.sh security.sh auto-update.sh lib/*.sh tools/*.sh mysql/init/*.sh kangle/entrypoint.sh kangle/healthcheck.sh; then
+        mirror.sh dns.sh cdn.sh np.sh security.sh np-auto-update.sh lib/*.sh tools/*.sh mysql/init/*.sh kangle/entrypoint.sh kangle/healthcheck.sh; then
       ok "shellcheck"
     else
       bad "shellcheck"
@@ -106,7 +106,7 @@ integration_check() {
   if curl -sS -m 5 -o /dev/null http://127.0.0.1:3312/; then ok "3312 easypanel 后台"; else bad "3312"; fi
 
   info "SQLite 主库"
-  if docker exec kangle sh -c 'test -s /vhs/kangle/etc/vhs.db'; then ok "vhs.db 存在且非空"; else bad "vhs.db 缺失/为空"; fi
+  if docker exec nextpanel sh -c 'test -s /vhs/kangle/etc/vhs.db'; then ok "vhs.db 存在且非空"; else bad "vhs.db 缺失/为空"; fi
 
   info "MySQL 就绪"
   local mysql_pass

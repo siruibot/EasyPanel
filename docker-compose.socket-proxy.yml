@@ -13,8 +13,8 @@
 #      操作依赖该能力）。真正的边界仍是后台管理员鉴权 + 审计。
 #   2) 基础编排里的 /var/run/docker.sock 直挂不会因本 overlay 自动移除（Compose
 #      对 volumes 是合并语义）。若要做到“完全只有代理可达”，请删除
-#      docker-compose.yml 中 kangle.volumes 的 socket 行，再启用本文件。
-#   3) 需要 Compose v2；代理端口不映射到宿主机，仅 kangle_net 内可达。
+#      docker-compose.yml 中 nextpanel.volumes 的 socket 行，再启用本文件。
+#   3) 需要 Compose v2；代理端口不映射到宿主机，仅 nextpanel_net 内可达。
 services:
   socket-proxy:
     # 固定版本，避免上游标签漂移
@@ -47,11 +47,11 @@ services:
         max-size: "20m"
         max-file: "3"
     networks:
-      - kangle_net
+      - nextpanel_net
     labels:
-      - "com.kangle.role=infra"
+      - "com.nextpanel.role=infra"
 
-  kangle:
+  nextpanel:
     environment:
       # 让容器内 docker CLI（面板容器管理 / add_php 相关调用）走代理
       DOCKER_HOST: tcp://socket-proxy:2375

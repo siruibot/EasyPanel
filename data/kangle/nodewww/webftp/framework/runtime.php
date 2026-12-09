@@ -2791,7 +2791,7 @@ register_shutdown_function(function () {
 	}
 });
 
-define('NEXPANEL_VERSION', '3.2.0');
+define('NEXPANEL_VERSION', '3.3.0');
 /* 品牌标识：英文短名 / 中文短名 / 英文全称。模板与 PHP 文案统一引用，
  * 避免版本更名后再次散落硬编码。 */
 define('EP_BRAND_NAME', 'NextPanel');

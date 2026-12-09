@@ -6,7 +6,7 @@
 #   - BBR 内核比较 / 队列选择 / 内存自适应 / 配置渲染
 #   - 安全基线 sysctl 内容（宽松 rp_filter、syncookies、资源保护）
 #   - security.sh --check --json 结构合法且为只读
-#   - install.sh / ep.sh / Makefile 接线
+#   - install.sh / np.sh / Makefile 接线
 #
 # shellcheck shell=bash
 set -uo pipefail
@@ -160,8 +160,8 @@ fi
 has install.sh 'bbr_detect' && ok "install.sh 使用 BBR 自动检测" || bad "install.sh 未接入 BBR 检测"
 has install.sh 'bbr_optimize' && ok "install.sh 使用 BBR 自动优化" || bad "install.sh 未接入 BBR 优化"
 has install.sh 'security_apply' && ok "install.sh 支持安全基线" || bad "install.sh 未接入安全基线"
-has ep.sh 'security)' && ok "ep.sh 提供 security 子命令" || bad "ep.sh 缺少 security 子命令"
-has ep.sh 'security.json' && ok "ep.sh status 聚合安全状态" || bad "ep.sh 未聚合安全状态"
+has np.sh 'security)' && ok "np.sh 提供 security 子命令" || bad "np.sh 缺少 security 子命令"
+has np.sh 'security.json' && ok "np.sh status 聚合安全状态" || bad "np.sh 未聚合安全状态"
 has Makefile 'security-apply' && ok "Makefile 提供安全目标" || bad "Makefile 缺少安全目标"
 grep -Fq 'BBR 优化失败（内核支持但写入未生效）' "$ROOT/lib/security.sh" \
   && ok "security --apply 内核支持但 BBR 写入失败计入失败项" \

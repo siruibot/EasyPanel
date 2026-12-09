@@ -1,6 +1,6 @@
 # 架构总览
 
-本文档描述 NextPanel（下一代智能面板）当前（3.2.x）的部署架构、请求链路、数据流向与安全边界，
+本文档描述 NextPanel（下一代智能面板）当前（3.3.x）的部署架构、请求链路、数据流向与安全边界，
 其中 CDN 模块称为「下一代智能CDN」、DNS 模块称为「下一代智能DNS」、
 网站引擎（原 Kangle）称为「下一代智能引擎核心」、Docker 容器层称为
 「下一代智能虚拟化容器」；PHP、MySQL、phpMyAdmin 保持通用基础设施命名。
@@ -20,8 +20,8 @@ flowchart TB
         SOCK[/var/run/docker.sock/]
     end
 
-    subgraph Net["kangle_net"]
-        K[kangle 容器<br/>CentOS 7 + kangle + 面板]
+    subgraph Net["nextpanel_net"]
+        K[NextPanel 主容器<br/>引擎核心 + 面板]
         M[(mysql8)]
         P[php-fpm 容器<br/>按版本生成]
     end
@@ -71,7 +71,7 @@ sequenceDiagram
 
 - 升级基线提交与回滚逻辑在 `upgrade.sh`；备份产物在 `backups/`。
 - 健康判定：优先 `docker inspect` 的 healthcheck，旧镜像回退端口探测（`lib/compose.sh::wait_healthy`）。
-- 自动更新：`auto-update.sh` 每日由 systemd timer（无 systemd 时用 cron）触发，只做
+- 自动更新：`np-auto-update.sh` 每日由 systemd timer（无 systemd 时用 cron）触发，只做
   fast-forward 检查；发现新提交后复用 `upgrade.sh --yes` 完成备份、重建、健康检查与回滚。
   工作区脏、分叉、远端不可达、同版本上次失败时均跳过。互斥由 `flock`
   （`auto-update.lock` + `upgrade.lock`）保证，状态写入 `$STATE_DIR/auto-update.status`。
@@ -112,21 +112,21 @@ admin/view/default + vhost/view/default
   └─ style/js/ep-chart.js 轻量 SVG 图表（替代 Highcharts）
 ```
 
-**平台控制面（宿主 `ep.sh`）**
+**平台控制面（宿主 `np.sh`）**
 ```
-./ep.sh status [--json]
+./np.sh status [--json]
   ├─ 宿主：docker 容器状态/健康、80/443/3311/3312、磁盘、auto-update 状态
   ├─ 容器：platform_ctl.php（站点/CDN 节点/证书任务/cron/DNS 记录/日志/磁盘）
   ├─ CDN：cdn.sh status --json（节点总数/失败数/最近同步）
   ├─ DNS：dns.sh --status --json（nameserver/锁定/守护/双栈/管理器）
   └─ 安全：security.sh --check --json（BBR/fail2ban/防火墙/基线/SSH 风险）
-./ep.sh reconcile
+./np.sh reconcile
   ├─ cronresync.php（重建 /etc/cron.d）
-  ├─ auto-update.sh --install-schedule（幂等）
+  ├─ np-auto-update.sh --install-schedule（幂等）
   ├─ DNS 守护只读检查
   └─ platform_ctl health（DB/目录/cron/CDN 失败计数）
-./ep.sh security [args] → security.sh（安全体检 / 一键加固 / BBR 优化与回滚）
-./ep.sh autoupdate on|off|status → auto-update.sh（写 .env + 立即装/卸 systemd timer / cron）
+./np.sh security [args] → security.sh（安全体检 / 一键加固 / BBR 优化与回滚）
+./np.sh autoupdate on|off|status → np-auto-update.sh（写 .env + 立即装/卸 systemd timer / cron）
 ```
 
 **容器健康**

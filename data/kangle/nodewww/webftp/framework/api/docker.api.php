@@ -3,7 +3,7 @@
  * DockerApi — 容器管理（列表 / 启动 / 停止）
  *
  * 仅面向“业务容器”：通过 label 过滤掉基础设施容器（kangle / mysql / php-fpm 等，
- * 均带 com.kangle.role=infra），并额外排除面板自身容器，避免误操作导致面板失联。
+ * 均带 com.nextpanel.role=infra），并额外排除面板自身容器，避免误操作导致面板失联。
  *
  * 前置：kangle 容器需挂载宿主 /var/run/docker.sock（只读即可），且镜像内已安装
  * docker CLI（见 kangle/Dockerfile）。所有命令经 docker CLI 直连宿主 Docker 守护进程。
@@ -11,7 +11,7 @@
 class DockerApi extends API
 {
 	private $docker_bin = '/usr/bin/docker';
-	private $infra_label = 'com.kangle.role=infra';
+	private $infra_label = 'com.nextpanel.role=infra';
 
 	/**
 	 * 取得当前面板所在容器 ID（用于二次排除自身）。
@@ -61,8 +61,8 @@ class DockerApi extends API
 	{
 		$self = $this->selfId();
 		// 注意：Docker CLI 的 --filter 不接受 JSON 过滤串（如 {"label":["!x"]}），
-		// 且 label 值含 "=" 时（com.kangle.role=infra）CLI 原生否定语法
-		// label!=com.kangle.role=infra 会被按首个 "=" 切错而报 invalid filter。
+		// 且 label 值含 "=" 时（com.nextpanel.role=infra）CLI 原生否定语法
+		// label!=com.nextpanel.role=infra 会被按首个 "=" 切错而报 invalid filter。
 		// 因此这里去掉 --filter，直接列出全部容器后在 PHP 侧按 label 排除基础设施容器，
 		// 该做法跨 Docker 版本均可靠。
 		$format = escapeshellarg('{{.ID}}\t{{.Names}}\t{{.Image}}\t{{.Status}}\t{{.State}}\t{{.CreatedAt}}\t{{.Labels}}');
@@ -83,7 +83,7 @@ class DockerApi extends API
 				continue;
 			}
 			$id = $f[0];
-			// 排除基础设施容器（带 com.kangle.role=infra 标签）
+			// 排除基础设施容器（带 com.nextpanel.role=infra 标签）
 			$labels = isset($f[6]) ? $f[6] : '';
 			if (stripos($labels, $this->infra_label) !== false) {
 				continue;

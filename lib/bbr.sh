@@ -13,10 +13,10 @@
 # shellcheck shell=bash
 
 # 允许测试或调用方覆盖路径（默认系统路径）
-BBR_SYSCTL_FILE="${BBR_SYSCTL_FILE:-/etc/sysctl.d/99-easypanel-bbr.conf}"
-BBR_MODULE_FILE="${BBR_MODULE_FILE:-/etc/modules-load.d/easypanel-bbr.conf}"
-BBR_PREV_FILE="${BBR_PREV_FILE:-${STATE_DIR:-/var/lib/kangle-net}/bbr.prev}"
-BBR_STATUS_FILE="${BBR_STATUS_FILE:-${STATE_DIR:-/var/lib/kangle-net}/bbr.status}"
+BBR_SYSCTL_FILE="${BBR_SYSCTL_FILE:-/etc/sysctl.d/99-nextpanel-bbr.conf}"
+BBR_MODULE_FILE="${BBR_MODULE_FILE:-/etc/modules-load.d/nextpanel-bbr.conf}"
+BBR_PREV_FILE="${BBR_PREV_FILE:-${STATE_DIR:-/var/lib/nextpanel}/bbr.prev}"
+BBR_STATUS_FILE="${BBR_STATUS_FILE:-${STATE_DIR:-/var/lib/nextpanel}/bbr.status}"
 
 # 比较内核版本：bbr_kernel_ge <release> <major> <minor>
 bbr_kernel_ge() {

@@ -25,14 +25,14 @@ ACME_URL="https://codeload.github.com/acmesh-official/acme.sh/tar.gz/${ACME_VERS
 
 # 是否已安装（PATH 未包含 /root/.acme.sh 时按绝对路径兜底）
 acme_installed() {
-  local container="${1:-kangle}"
+  local container="${1:-nextpanel}"
   docker exec "$container" sh -c \
     'command -v acme.sh >/dev/null 2>&1 || [ -x /root/.acme.sh/acme.sh ]' 2>/dev/null
 }
 
 # 安装 acme.sh 到容器（幂等）。返回 0=可用，1=安装失败。
 acme_install() {
-  local container="${1:-kangle}"
+  local container="${1:-nextpanel}"
   if acme_installed "$container"; then
     ok "acme.sh 已存在，跳过安装"
     return 0
@@ -91,7 +91,7 @@ ACME_INSTALL_EOF
 # 写入后必须回读：容器内 crontab 写失败时旧实现仍打印「已就绪」，
 # 证书到期前没有任何告警可查（续期任务根本不存在）。
 acme_register_cron() {
-  local container="${1:-kangle}" rc=0
+  local container="${1:-nextpanel}" rc=0
   docker exec "$container" sh -c '
     if ! command -v acme.sh >/dev/null 2>&1 && [ ! -x /root/.acme.sh/acme.sh ]; then
       exit 3
@@ -117,7 +117,7 @@ acme_register_cron() {
 
 # 输出版本号（acme.sh 3.x 首行是仓库 URL，版本号在后续行）
 acme_report_version() {
-  local container="${1:-kangle}" av
+  local container="${1:-nextpanel}" av
   av="$(docker exec "$container" /root/.acme.sh/acme.sh --version 2>/dev/null \
     | grep -oE '^v?[0-9]+\.[0-9]+\.[0-9]+' | head -1 || true)"
   [[ -n "$av" ]] && ok "acme.sh: $av"

@@ -6,7 +6,7 @@
 #   - 源与目标都可配置，默认发布仓库 official-web/；
 #   - 发布前完整备份，失败自动回滚；
 #   - 默认保留 .well-known（ACME HTTP 校验）与 .git；
-#   - 单实例锁，可与 auto-update.sh 串联，也可手动/定时执行。
+#   - 单实例锁，可与 np-auto-update.sh 串联，也可手动/定时执行。
 #
 # 用法：
 #   ./site-sync.sh                          # 按 .env 配置发布
@@ -41,7 +41,7 @@ else
   help_header() { awk 'NR>2 { if ($0 ~ /^set -euo pipefail/) exit; sub(/^# ?/, ""); print }' "${1:-$0}"; }
 fi
 
-STATE_DIR="${STATE_DIR:-/var/lib/kangle-net}"
+STATE_DIR="${STATE_DIR:-/var/lib/nextpanel}"
 # 回落到项目内 .state 时必须真正创建：否则后面 exec 9> 打不开锁文件，
 # set -e 会让脚本静默退出，表现为「执行了却什么都没发布」。
 if ! { mkdir -p "$STATE_DIR" 2>/dev/null && [[ -w "$STATE_DIR" ]]; }; then
@@ -74,7 +74,7 @@ done
 say() { [[ "$QUIET" -eq 1 ]] || log "$*"; }
 
 write_status() {   # $1=state $2=message
-  # 原子写：监控 / ep.sh status 可能并发读取，直接覆盖会读到半截内容。
+  # 原子写：监控 / np.sh status 可能并发读取，直接覆盖会读到半截内容。
   local tmp="$STATUS_FILE.tmp.$$"
   {
     echo "TIME=$(date -Is 2>/dev/null || date '+%Y-%m-%dT%H:%M:%S%z')"

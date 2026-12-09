@@ -96,12 +96,12 @@ backup: ## 离线一致性备份（短暂停机 + 完整性校验）
 lint: shellcheck php-lint php8-audit sql-audit exec-audit compose-config ## 全量静态校验
 
 shellcheck: ## Shell 语法与静态检查（仅 error 级阻断）
-	@for f in install.sh upgrade.sh uninstall.sh add_php.sh mirror.sh dns.sh cdn.sh ep.sh security.sh auto-update.sh site-sync.sh lib/*.sh tools/*.sh tests/*.sh mysql/init/*.sh kangle/entrypoint.sh kangle/healthcheck.sh; do \
+	@for f in install.sh upgrade.sh uninstall.sh add_php.sh mirror.sh dns.sh cdn.sh np.sh security.sh np-auto-update.sh site-sync.sh lib/*.sh tools/*.sh tests/*.sh mysql/init/*.sh kangle/entrypoint.sh kangle/healthcheck.sh; do \
 		bash -n "$$f" || exit 1; \
 	done
 	@if command -v shellcheck >/dev/null 2>&1; then \
 		shellcheck -x -S error install.sh upgrade.sh uninstall.sh add_php.sh \
-			mirror.sh dns.sh cdn.sh ep.sh security.sh auto-update.sh site-sync.sh lib/*.sh tools/*.sh tests/*.sh mysql/init/*.sh kangle/entrypoint.sh kangle/healthcheck.sh; \
+			mirror.sh dns.sh cdn.sh np.sh security.sh np-auto-update.sh site-sync.sh lib/*.sh tools/*.sh tests/*.sh mysql/init/*.sh kangle/entrypoint.sh kangle/healthcheck.sh; \
 	else echo "shellcheck 未安装，已跳过（bash -n 已通过）"; fi
 
 php-lint: ## 面板 PHP 语法检查
@@ -164,10 +164,10 @@ bbr-revert: ## 回滚 BBR（恢复首次优化前参数）
 	@./security.sh --bbr --revert
 
 status: ## 平台聚合状态（人类可读）
-	@./ep.sh status
+	@./np.sh status
 
 reconcile: ## 幂等收敛 cron / 自动更新 / 健康
-	@./ep.sh reconcile
+	@./np.sh reconcile
 
 cdn: ## CDN 运维（make cdn ARGS="status --json"）
 	@./cdn.sh $(ARGS)
@@ -182,16 +182,16 @@ doctor: ## 只读部署体检（容器 / 端口 / 磁盘 / 备份）
 	@tools/doctor.sh
 
 auto-update: ## 立即检查并同步 origin 最新代码
-	@./auto-update.sh
+	@./np-auto-update.sh
 
 auto-update-check: ## 只检查是否有更新
-	@./auto-update.sh --check
+	@./np-auto-update.sh --check
 
 auto-update-status: ## 查看自动更新调度与最近结果
-	@./auto-update.sh --status
+	@./np-auto-update.sh --status
 
 auto-update-schedule: ## 安装 / 更新每日定时任务
-	@./auto-update.sh --install-schedule
+	@./np-auto-update.sh --install-schedule
 
 site-sync: ## 发布官网静态页到 SITE_SYNC_TARGET（make site-sync ARGS="--check"）
 	@./site-sync.sh $(ARGS)

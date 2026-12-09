@@ -12,9 +12,9 @@
 #
 # shellcheck shell=bash
 
-SECURITY_SYSCTL_FILE="${SECURITY_SYSCTL_FILE:-/etc/sysctl.d/99-easypanel-security.conf}"
+SECURITY_SYSCTL_FILE="${SECURITY_SYSCTL_FILE:-/etc/sysctl.d/99-nextpanel-security.conf}"
 SECURITY_FAIL2BAN_FILE="${SECURITY_FAIL2BAN_FILE:-/etc/fail2ban/jail.d/easypanel.local}"
-SECURITY_STATUS_FILE="${SECURITY_STATUS_FILE:-${STATE_DIR:-/var/lib/kangle-net}/security.status}"
+SECURITY_STATUS_FILE="${SECURITY_STATUS_FILE:-${STATE_DIR:-/var/lib/nextpanel}/security.status}"
 
 # 网络安全基线（保守值：rp_filter=2 为宽松模式，避免多线 / CDN 非对称路由被误杀）
 # $1=1 时追加严格模式项（生产部署默认启用，仍不涉及 SSH / 转发等易锁死项）

@@ -1437,19 +1437,19 @@ grep -Fq 'AU_OFF="${au_off:-0}"' "$ROOT/upgrade.sh" \
   && ok "升级时 AUTO_UPDATE 未配置默认关闭（仅显式 =1 才补装定时任务）" || bad "升级仍会在未配置时默认开启自动更新"
 has upgrade.sh '容器停止失败，继续升级' \
   && ok "停机失败时明确提示备份为热拷贝" || bad "停机失败被静默忽略"
-has auto-update.sh 'MAX_FAILED_RETRIES' \
+has np-auto-update.sh 'MAX_FAILED_RETRIES' \
   && ok "自动更新有失败重试上限" || bad "自动更新缺少失败重试上限"
-grep -Fq 'attempts=$((FAILED_ATTEMPTS + 1))' "$ROOT/auto-update.sh" \
+grep -Fq 'attempts=$((FAILED_ATTEMPTS + 1))' "$ROOT/np-auto-update.sh" \
   && ok "自动更新记录同一提交失败次数" || bad "自动更新未记录失败次数"
-grep -Fq '"${PROJECT_DIR}/auto-update.sh" >/dev/null' "$ROOT/auto-update.sh" \
+grep -Fq '"${PROJECT_DIR}/np-auto-update.sh" >/dev/null' "$ROOT/np-auto-update.sh" \
   && ok "cron 路径带引号（支持含空格项目路径）" || bad "cron 路径未加引号"
-grep -Fq 'GIT_TERMINAL_PROMPT=0' "$ROOT/auto-update.sh" \
+grep -Fq 'GIT_TERMINAL_PROMPT=0' "$ROOT/np-auto-update.sh" \
   && ok "定时拉取禁用交互式凭据提示" || bad "定时拉取可能卡在凭据输入"
 # 修改执行时间后，已在运行的 systemd timer 必须 restart 才会加载新 OnCalendar
-grep -Fq 'systemctl restart "${UNIT_NAME}.timer"' "$ROOT/auto-update.sh" \
+grep -Fq 'systemctl restart "${UNIT_NAME}.timer"' "$ROOT/np-auto-update.sh" \
   && ok "自动更新时间变更后重启 timer 生效" || bad "timer 时间变更不会生效"
 # 关闭自动更新时安装流程要移除旧定时任务，保证重复安装可收敛
-grep -Fq './auto-update.sh --remove-schedule' "$ROOT/install.sh" \
+grep -Fq './np-auto-update.sh --remove-schedule' "$ROOT/install.sh" \
   && ok "关闭自动更新时移除既有定时任务" || bad "关闭自动更新后旧定时任务仍存在"
 
 # ── PHP 8 数组参数兜底 + 自动更新默认关闭 ──
@@ -1468,8 +1468,8 @@ else
 fi
 grep -Fq 'AUTO_UPDATE_ON=0' "$ROOT/install.sh" \
   && grep -Fq -- '--auto-update) AUTO_UPDATE_ON=1' "$ROOT/install.sh" \
-  && grep -Fq 'AUTO_UPDATE="$(env_get AUTO_UPDATE 0)"' "$ROOT/auto-update.sh" \
-  && grep -Fq 'dotenv_get AUTO_UPDATE)" == "1"' "$ROOT/ep.sh" \
+  && grep -Fq 'AUTO_UPDATE="$(env_get AUTO_UPDATE 0)"' "$ROOT/np-auto-update.sh" \
+  && grep -Fq 'dotenv_get AUTO_UPDATE)" == "1"' "$ROOT/np.sh" \
   && ok "自动更新默认关闭（--auto-update 开启，install/upgrade/reconcile 口径一致）" \
   || bad "自动更新默认关闭未收敛"
 # --auto 应真正全自动：自动启用安全基线与 BBR（可用 --no-* 关闭）
@@ -1570,16 +1570,16 @@ if [[ -n "$_bp" ]]; then
 fi
 
 # ── 平台状态 / 重装 .env / 站点发布属主 ─────────────────
-if grep -Fq 'not in ("running", "absent"):' "$ROOT/ep.sh" \
-   && ! grep -Fq 'not in ("running", "absent"):' -A1 "$ROOT/ep.sh" | grep -qx '    pass'; then
-  ok "ep.sh 将 MySQL 停机计入 critical"
+if grep -Fq 'not in ("running", "absent"):' "$ROOT/np.sh" \
+   && ! grep -Fq 'not in ("running", "absent"):' -A1 "$ROOT/np.sh" | grep -qx '    pass'; then
+  ok "np.sh 将 MySQL 停机计入 critical"
 else
-  bad "ep.sh MySQL 停机未计为严重故障"
+  bad "np.sh MySQL 停机未计为严重故障"
 fi
-grep -Fq 'critical.append("MySQL 未运行' "$ROOT/ep.sh" \
-  && ok "ep.sh 输出 MySQL 故障原因" || bad "ep.sh 缺少 MySQL 故障提示"
-grep -Fq 'MySQL 健康检查未通过' "$ROOT/ep.sh" \
-  && ok "ep.sh 将 MySQL running 但 unhealthy 计入 critical" \
+grep -Fq 'critical.append("MySQL 未运行' "$ROOT/np.sh" \
+  && ok "np.sh 输出 MySQL 故障原因" || bad "np.sh 缺少 MySQL 故障提示"
+grep -Fq 'MySQL 健康检查未通过' "$ROOT/np.sh" \
+  && ok "np.sh 将 MySQL running 但 unhealthy 计入 critical" \
   || bad "MySQL 容器 running/unhealthy 被判定健康，面板连库失败无人告警"
 
 has install.sh 'ENV_BACKUP="$PROJECT_DIR/.env.bak.' \
@@ -1667,13 +1667,13 @@ grep -Fq 'test -x /usr/bin/php74 || test -x /usr/bin/php' "$ROOT/tools/doctor.sh
 # ── 容器内 PHP 解释器解析（镜像只有 php74，没有 php 命令）──
 has lib/common.sh 'container_php_bin' \
   && ok "common.sh 提供容器 PHP 探测" || bad "缺少容器 PHP 探测函数"
-has ep.sh 'ensure_php_bin' \
-  && ok "ep.sh 使用容器 PHP 探测" || bad "ep.sh 仍固定使用 php"
-if grep -Fq 'PHP_BIN="${KANGLE_PHP_BIN:-php}"' "$ROOT/ep.sh" \
+has np.sh 'ensure_php_bin' \
+  && ok "np.sh 使用容器 PHP 探测" || bad "np.sh 仍固定使用 php"
+if grep -Fq 'PHP_BIN="${KANGLE_PHP_BIN:-php}"' "$ROOT/np.sh" \
    || grep -Fq 'PHP_BIN="${KANGLE_PHP_BIN:-php}"' "$ROOT/cdn.sh"; then
-  bad "ep.sh / cdn.sh 仍把 php 写死"
+  bad "np.sh / cdn.sh 仍把 php 写死"
 else
-  ok "ep.sh / cdn.sh 不再写死 php"
+  ok "np.sh / cdn.sh 不再写死 php"
 fi
 has cdn.sh 'container_php_bin "$CONTAINER"' \
   && ok "cdn.sh 使用容器 PHP 探测" || bad "cdn.sh 仍固定使用 php"
@@ -1935,7 +1935,7 @@ grep -Fq 'dns_render_guard "$VALID" "$mode" "$GUARD_LOG" "$SEARCH_DOMAINS"' "$RO
 grep -Fq 'echo "search \$SEARCH"' "$ROOT/lib/dns.sh" \
   && ok "DNS 守护还原写回 search 域" || bad "DNS 守护还原会丢失 search 域"
 
-# platform_ctl health：cron / CDN 失败必须反映到退出码，供 ep.sh reconcile 判定
+# platform_ctl health：cron / CDN 失败必须反映到退出码，供 np.sh reconcile 判定
 _health_body="$(awk '/^function platform_health\(\)/,/^}/' "$ROOT/data/kangle/nodewww/webftp/crontab/platform_ctl.php")"
 if grep -Fq "status['cron']['failed']" <<<"$_health_body" && grep -Fq '$ok = false;' <<<"$_health_body"; then
   ok "platform health 把 cron/CDN 失败计入整体健康"
@@ -2017,12 +2017,12 @@ has dns.sh '--ensure-guard' \
   && ok "dns.sh 提供守护自愈入口" || bad "dns.sh 缺少 --ensure-guard"
 grep -Fq "printf 'SEARCH=\"%s\"\\n'" "$ROOT/dns.sh" \
   && ok "DNS 状态保存 search 域" || bad "DNS 状态未保存 search，自愈会丢失"
-has ep.sh 'dns.sh --ensure-guard' \
+has np.sh 'dns.sh --ensure-guard' \
   && ok "reconcile 自动执行 DNS 守护自愈" || bad "reconcile 未接入 DNS 守护自愈"
-has ep.sh 'exec "$ROOT/cdn.sh"' \
-  && ok "ep.sh 提供 cdn 一键入口" || bad "ep.sh 缺少 cdn 入口"
-has ep.sh 'exec "$ROOT/dns.sh"' \
-  && ok "ep.sh 提供 dns 一键入口" || bad "ep.sh 缺少 dns 入口"
+has np.sh 'exec "$ROOT/cdn.sh"' \
+  && ok "np.sh 提供 cdn 一键入口" || bad "np.sh 缺少 cdn 入口"
+has np.sh 'exec "$ROOT/dns.sh"' \
+  && ok "np.sh 提供 dns 一键入口" || bad "np.sh 缺少 dns 入口"
 
 # geo 全量库转换器：MaxMind Country CSV → kangle mark_geo 文本库（真实执行）
 if command -v php >/dev/null 2>&1; then
@@ -3648,7 +3648,7 @@ grep -Fq 'EP_ACME_TIMEOUT' "$ROOT/data/kangle/nodewww/webftp/admin/control/acmes
 PHPSET_CTL="$ROOT/data/kangle/nodewww/webftp/vhost/control/phpset.ctl.php"
 grep -Fq 'private function isPhpFpmContainer' "$PHPSET_CTL" \
   && grep -Fq 'com.docker.compose.service' "$PHPSET_CTL" \
-  && grep -Fq 'com.kangle.role' "$PHPSET_CTL" \
+  && grep -Fq 'com.nextpanel.role' "$PHPSET_CTL" \
   && ok "fpm 容器重启前核对 compose 服务名与 infra 标签" \
   || bad "fpm 容器重启仍只做名称格式校验"
 

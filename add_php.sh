@@ -3,7 +3,7 @@
 # add_php.sh — 为 easypanel 动态接入一个额外的 PHP 版本
 #
 # 原理：
-#   启动一个独立的 phpX.X-fpm 容器（与 kangle 同网络 kangle_net、共享 /vhs/kangle 配置和 /home/ftp 站点目录），
+#   启动一个独立的 phpX.X-fpm 容器（与 kangle 同网络 nextpanel_net、共享 /vhs/kangle 配置和 /home/ftp 站点目录），
 #   并在 kangle 的 ext/ 下生成 tpl_phpXX/config.xml，注册一个指向该容器的 FastCGI server；
 #   easypanel 后台“默认PHP版本”下拉即可选择该版本。
 #
@@ -14,7 +14,7 @@
 # 说明：
 #   - 主容器已内置 php7.4，故 7.4 被排除。
 #   - 额外 PHP 仅提供 web(FastCGI) 运行；CLI 仍为内置 php7.4。
-#   - 容器不暴露宿主机端口，仅 kangle_net 内部可达。
+#   - 容器不暴露宿主机端口，仅 nextpanel_net 内部可达。
 #   - 配置与容器均写入 compose override，便于 docker compose up 复现。
 #   - 本脚本独占生成/重写 docker-compose.override.yml：文件内只允许出现
 #     由 ext/tpl_phpXX 目录推导出的 fpm 服务；每次执行按 ext 现状全量重建，
@@ -162,15 +162,15 @@ EOF
     pids_limit: 4096
     # 标记基础设施容器，宿主容器管理功能自动隐藏，避免误操作
     labels:
-      - "com.kangle.role=infra"
-    # 仅 kangle_net 内部可达，不暴露宿主机端口
+      - "com.nextpanel.role=infra"
+    # 仅 nextpanel_net 内部可达，不暴露宿主机端口
     volumes:
       - ./data/kangle:/vhs/kangle:rw
       - ./data/homeftp:/home/ftp:rw
       # 面板 PHP 扩展开关落点（按版本子目录，只读）；镜像内 PHP_INI_SCAN_DIR 已包含该目录
       - ./data/kangle/etc/php-fpm-ini/${key}:${FPM_INI_CONTAINER_PATH}:ro
     networks:
-      - kangle_net
+      - nextpanel_net
 EOF
     found=1
   done
@@ -231,17 +231,17 @@ fi
 # 4. 重载 kangle 使其加载新 ext 配置
 # 镜像不保证有 pgrep，也不保证写入 /var/run/kangle.pid；取不到 pid 就退化为
 # 重启容器（会短暂中断站点），因此优先直接扫 /proc 取 kangle 主进程。
-KANGLE_PID="$(docker exec kangle sh -c '
+KANGLE_PID="$(docker exec nextpanel sh -c '
   for f in /proc/[0-9]*/comm; do
     [ "$(cat "$f" 2>/dev/null)" = kangle ] && { p=${f#/proc/}; echo "${p%/comm}"; break; }
   done' 2>/dev/null || true)"
-if [[ -n "$KANGLE_PID" ]] && docker exec kangle kill -HUP "$KANGLE_PID" 2>/dev/null; then
+if [[ -n "$KANGLE_PID" ]] && docker exec nextpanel kill -HUP "$KANGLE_PID" 2>/dev/null; then
   echo "    已发送 HUP 重载 kangle（pid=$KANGLE_PID）"
 else
   echo "    HUP 失败，尝试重启 kangle 容器..."
   # 重启也失败时不能继续打印「已接入」：新 ext 配置从未被 kangle 加载，
   # 后台下拉里能看到 phpXX，切过去却仍是旧版本 / 502。
-  if ! docker restart kangle >/dev/null; then
+  if ! docker restart nextpanel >/dev/null; then
     echo "错误: 重启 kangle 容器失败，PHP ${VERSION} 配置未生效（请手动重启后重试）" >&2
     exit 1
   fi

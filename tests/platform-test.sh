@@ -3,7 +3,7 @@
 # tests/platform-test.sh — 平台控制面回归（离线）
 #
 # 覆盖：
-#   - ep.sh 语法 / 子命令接线
+#   - np.sh 语法 / 子命令接线
 #   - status --json 输出可解析，且包含 kangle/panel/cdn/dns/auto_update
 #   - 无 Docker 环境下优雅降级（不崩溃，关键项标记 critical）
 #   - common.sh 的 json_escape / atomic_write / dotenv_get
@@ -20,15 +20,15 @@ bad() { printf '\033[1;31m[FAIL]\033[0m %s\n' "$*"; FAIL=$((FAIL + 1)); }
 has() { grep -q -- "$2" "$ROOT/$1"; }
 has_fixed() { grep -qF -- "$2" "$ROOT/$1"; }
 
-if bash -n "$ROOT/ep.sh" 2>/dev/null; then ok "ep.sh 语法通过"; else bad "ep.sh 语法错误"; fi
+if bash -n "$ROOT/np.sh" 2>/dev/null; then ok "np.sh 语法通过"; else bad "np.sh 语法错误"; fi
 
 for pat in 'status)' 'reconcile)' 'doctor)' 'version)'; do
-  has ep.sh "$pat" && ok "ep.sh 子命令: $pat" || bad "ep.sh 缺子命令: $pat"
+  has np.sh "$pat" && ok "np.sh 子命令: $pat" || bad "np.sh 缺子命令: $pat"
 done
 
 has data/kangle/nodewww/webftp/crontab/platform_ctl.php 'function platform_status' \
   && ok "platform_ctl 提供 status 聚合" || bad "platform_ctl 缺 status"
-has ep.sh 'platform_ctl.php' && ok "ep.sh 复用容器内 platform_ctl" || bad "ep.sh 未接线 platform_ctl"
+has np.sh 'platform_ctl.php' && ok "np.sh 复用容器内 platform_ctl" || bad "np.sh 未接线 platform_ctl"
 has lib/common.sh 'atomic_write' && ok "common 提供 atomic_write" || bad "common 缺 atomic_write"
 has lib/common.sh 'dotenv_get' && ok "common 提供 dotenv_get" || bad "common 缺 dotenv_get"
 
@@ -63,30 +63,30 @@ printf 'A=1\nAUTO_UPDATE=1\nB=2\n' > "$tmpd/env"
 ) && ok "dotenv_set 更新键、去重并保持 0600" || bad "dotenv_set 更新/去重/权限异常"
 rm -rf "$tmpd"
 
-has ep.sh 'autoupdate|auto-update)' && ok "ep.sh 提供 autoupdate 子命令" || bad "ep.sh 缺 autoupdate 子命令"
-has ep.sh 'dotenv_set AUTO_UPDATE 1' && ok "autoupdate on 持久化开关" || bad "autoupdate on 未写 .env"
-has ep.sh 'dotenv_set AUTO_UPDATE 0' && ok "autoupdate off 持久化开关" || bad "autoupdate off 未写 .env"
-has ep.sh 'AUTO_UPDATE=0，自动更新调度已移除' \
+has np.sh 'autoupdate|auto-update)' && ok "np.sh 提供 autoupdate 子命令" || bad "np.sh 缺 autoupdate 子命令"
+has np.sh 'dotenv_set AUTO_UPDATE 1' && ok "autoupdate on 持久化开关" || bad "autoupdate on 未写 .env"
+has np.sh 'dotenv_set AUTO_UPDATE 0' && ok "autoupdate off 持久化开关" || bad "autoupdate off 未写 .env"
+has np.sh 'AUTO_UPDATE=0，自动更新调度已移除' \
   && ok "reconcile 关闭时移除调度" || bad "reconcile 关闭后仍保留调度"
-has auto-update.sh 'mkdir -p /etc/cron.d' \
+has np-auto-update.sh 'mkdir -p /etc/cron.d' \
   && ok "cron.d 目录缺失时自动补齐" || bad "cron.d 缺失会安装失败"
-has auto-update.sh '自动更新已开启但未安装调度' \
+has np-auto-update.sh '自动更新已开启但未安装调度' \
   && ok "自动更新状态校验调度真实性" || bad "状态只读 .env 会误报已启用"
-has ep.sh 'reconcile_failed' \
+has np.sh 'reconcile_failed' \
   && ok "status 读取 reconcile 最近结果" || bad "reconcile 结果只写不读"
 grep -Fq 'read -r -p "$1 [y/N]: " ans || true' "$ROOT/upgrade.sh" \
   && ok "非交互取消升级不会因 unbound variable 崩溃" || bad "upgrade confirm 未兜底 read 失败"
 grep -Fq 'STATE_DIR="$PROJECT_DIR/.state"' "$ROOT/site-sync.sh" \
   && ok "site-sync 状态目录回落并创建" || bad "site-sync 回落目录未创建"
-grep -Fq 'STATE_DIR="$PROJECT_DIR/.state"' "$ROOT/auto-update.sh" \
+grep -Fq 'STATE_DIR="$PROJECT_DIR/.state"' "$ROOT/np-auto-update.sh" \
   && ok "auto-update 状态目录回落并创建" || bad "auto-update 回落目录未创建"
-has ep.sh '"reconcile": {' \
+has np.sh '"reconcile": {' \
   && ok "status --json 暴露 reconcile 状态" || bad "status JSON 缺 reconcile"
-grep -Fq 'STATE_DIR="$ROOT/.state"' "$ROOT/ep.sh" \
+grep -Fq 'STATE_DIR="$ROOT/.state"' "$ROOT/np.sh" \
   && ok "非 root 时状态目录回落到项目内" || bad "非 root 时锁/状态写入会误报"
 has lib/common.sh 'prune_backups()' && ok "common 提供备份保留原语" || bad "common 缺 prune_backups"
 has lib/common.sh 'git_fetch_timeout()' && ok "common 提供带超时 git fetch" || bad "common 缺 git_fetch_timeout"
-has auto-update.sh 'git_fetch_timeout --prune' && ok "auto-update 限制 fetch 时长" || bad "auto-update fetch 无超时"
+has np-auto-update.sh 'git_fetch_timeout --prune' && ok "auto-update 限制 fetch 时长" || bad "auto-update fetch 无超时"
 has upgrade.sh 'git_fetch_timeout origin' && ok "upgrade 限制 fetch 时长" || bad "upgrade fetch 无超时"
 has install.sh '--backup-keep' && ok "install.sh 支持 --backup-keep" || bad "install.sh 缺备份保留参数"
 has upgrade.sh 'prune_backups "backups"' && ok "upgrade.sh 接入备份保留" || bad "upgrade.sh 未清理旧备份"
@@ -99,8 +99,8 @@ has kangle/entrypoint.sh 'geo seed data write failed' && ok "geo 种子写失败
 has lib/mysql.sh 'stop mysql ' && ok "MySQL 重置按 compose 服务名停机" || bad "MySQL 重置仍用容器名停机"
 has lib/mysql.sh 'mysql_resume_resident' \
   && ok "MySQL 重置失败会恢复常驻容器" || bad "重置失败后数据库可能一直停机"
-grep -Fq '^(kangle-)?easypanel-' "$ROOT/uninstall.sh" \
-  && ok "卸载清理匹配 compose 默认镜像名" || bad "卸载会漏删 easypanel-kangle/mysql 镜像"
+grep -Fq '^${_proj}-(nextpanel|kangle|mysql):' "$ROOT/uninstall.sh" \
+  && ok "卸载清理匹配 compose 默认镜像名" || bad "卸载会漏删 nextpanel / 旧 easypanel 镜像"
 grep -Fq 'config --images' "$ROOT/uninstall.sh" \
   && ok "卸载 --purge-images 只删本项目引用的基础镜像" || bad "卸载会误删同机其它项目的 mysql/php 镜像"
 grep -Fq "KANGLE_MODE=\"cdn\" 或 'cdn'" "$ROOT/tools/doctor.sh" \
@@ -111,7 +111,7 @@ has tools/doctor.sh 'https://127.0.0.1:443/' \
   && ok "doctor 443 使用 TLS 探活" || bad "doctor 443 仍先发明文 HTTP"
 has tools/doctor.sh 'ERR_COUNT=0' \
   && ok "doctor 错误计数只保留纯数字" || bad "grep -c 的 0+退出码 1 会让错误计数失真"
-has auto-update.sh '定时任务文件未能完全删除' \
+has np-auto-update.sh '定时任务文件未能完全删除' \
   && ok "移除调度后回读确认真实删除" || bad "删除失败仍报「已移除」"
 grep -Fq 'compgen -G "$STATE_DIR/sources.list.bak.*"' "$ROOT/mirror.sh" \
   && ok "mirror --restore 先确认备份存在" || bad "mirror --restore 会虚报已还原"
@@ -138,18 +138,18 @@ grep -Fq '已中止换源（仓库配置未改动）' "$ROOT/mirror.sh" \
   && ok "mirror 无法备份 yum 仓库目录时中止" \
   || bad "备份失败仍注释 mirrorlist，--restore 无原始内容可还原"
 grep -Fq '脚本缺失、仓库被改坏或' "$ROOT/uninstall.sh" \
-  && ok "卸载无条件清理自动更新调度" || bad "auto-update.sh 异常时调度会残留"
+  && ok "卸载无条件清理自动更新调度" || bad "np-auto-update.sh 异常时调度会残留"
 grep -Fq '[[ "$SITE_SYNC_SOURCE" == /* ]] && _site_src="$SITE_SYNC_SOURCE"' "$ROOT/install.sh" \
   && ok "install 支持绝对路径 site-sync-source" || bad "install 误判绝对路径源目录"
-grep -Fq '但未检测到 cron/crond' "$ROOT/auto-update.sh" \
+grep -Fq '但未检测到 cron/crond' "$ROOT/np-auto-update.sh" \
   && ok "cron 缺失时自动更新不再报已安装" || bad "cron 缺失仍报调度安装成功"
-grep -Fq '容器未运行时端口必然不可达' "$ROOT/ep.sh" \
+grep -Fq '容器未运行时端口必然不可达' "$ROOT/np.sh" \
   && ok "status 在容器停机时跳过端口探测" || bad "容器停机时 status 仍逐个超时探测"
 has lib/bbr.sh 'MTU_PROBING=%s' \
   && ok "BBR 记录 mtu_probing 等附加键" || bad "BBR 回滚会残留优化参数"
 has lib/bbr.sh 'net.ipv4.tcp_slow_start_after_idle=$prev_ss' \
   && ok "BBR 回滚恢复 slow_start_after_idle" || bad "BBR 回滚未恢复 slow_start_after_idle"
-grep -Fq 'docker-compose.cdn.yml && -f install.sh && -f ep.sh' "$ROOT/install.sh" \
+grep -Fq 'docker-compose.cdn.yml && -f install.sh && -f np.sh' "$ROOT/install.sh" \
   && ok "一键自举仅识别本仓库" || bad "自举会在其它项目目录误执行 install.sh"
 has mysql/init/01-init.sh 'MYSQL_ROOT_PASSWORD 未设置' \
   && ok "MySQL 初始化不再回落弱口令" || bad "MySQL 初始化仍会写入弱口令 kangle"
@@ -167,9 +167,9 @@ has lib/common.sh '读取既有配置必须 fail-closed' \
   && ok "daemon.json 语法错误时不清空原配置" || bad "daemon.json 非法时仍可能被覆盖"
 has lib/common.sh '前导零必须四个字节一起拒绝' \
   && ok "IPv4 四段统一拒绝前导零" || bad "IPv4 仅首段拒绝前导零"
-has auto-update.sh '未检测到 cron/crond（任务不会执行）' \
+has np-auto-update.sh '未检测到 cron/crond（任务不会执行）' \
   && ok "自动更新状态区分 cron 未生效" || bad "自动更新状态会误报 cron 已计划"
-has ep.sh '先写 .env 再落实系统调度' \
+has np.sh '先写 .env 再落实系统调度' \
   && ok "autoupdate 开关先写 .env 再改调度（reconcile 不会反向改回）" || bad "autoupdate 开关可能被 reconcile 反向恢复"
 grep -Fq "cat .install_mode 2>/dev/null | tr -d" "$ROOT/Makefile" \
   && ok "make backup 正确识别 CDN 模式标记" || bad "make backup 会因换行误判安装模式"
@@ -200,10 +200,10 @@ has mirror.sh '无需推导 centos 路径' \
   && ok "mirror --check 区分 deb 系源推导" || bad "deb 系会显示 centos 推导假故障"
 grep -Fq 'EP_SESSION_IDLE=7200' "$ROOT/install.sh" \
   && ok "生成的 .env 覆盖模板全部变量" || bad "全新安装会持续提示缺少 EP_SESSION_IDLE"
-grep -Fq "(^|_)kangle_net\$" "$ROOT/uninstall.sh" \
+grep -Fq "(^|_)nextpanel_net\$" "$ROOT/uninstall.sh" \
   && ok "卸载清理任意项目前缀的网络" || bad "改目录名后网络会残留"
-has install.sh '已按 kangle 密码统一' \
-  && ok "非交互下覆盖 easypanel 密码会提示" || bad "显式 --easypanel-pass 会被静默覆盖"
+has install.sh '已按引擎核心密码统一' \
+  && ok "非交互下覆盖面板密码会提示" || bad "显式 --panel-pass 会被静默覆盖"
 grep -Fq '仅支持 X.Y 两位标识' "$ROOT/install.sh" \
   && ok "安装期即拒绝三位 PHP 版本" || bad "8.10 会装到一半才失败"
 grep -Fq 'restore_mode_marker()' "$ROOT/install.sh" \
@@ -221,10 +221,10 @@ has uninstall.sh '未完全卸载' \
 grep -Fq "tr '[:upper:]' '[:lower:]'" "$ROOT/lib/common.sh" \
   && ok "安装模式标记大小写不敏感" || bad "CDN 大写标记会回落 full 并拉起 MySQL"
 
-# 监控契约：ep.sh status --json 必须是合法 JSON（退出码可为 1，表示存在 critical）
+# 监控契约：np.sh status --json 必须是合法 JSON（退出码可为 1，表示存在 critical）
 if command -v python3 >/dev/null 2>&1; then
-  # 先落变量再解析：本脚本启用了 pipefail，ep.sh 返回 1 会让管道整体判失败
-  ep_json="$("$ROOT/ep.sh" status --json 2>/dev/null || true)"
+  # 先落变量再解析：本脚本启用了 pipefail，np.sh 返回 1 会让管道整体判失败
+  ep_json="$("$ROOT/np.sh" status --json 2>/dev/null || true)"
   if printf '%s' "$ep_json" | python3 -m json.tool >/dev/null 2>&1; then
     ok "ep status --json 输出可被 JSON 解析"
   else
@@ -233,7 +233,7 @@ if command -v python3 >/dev/null 2>&1; then
 fi
 
 # ── prune_backups：仅保留最近 N 份并清理 .sha256 ──
-has ep.sh '非 root 跳过调度安装' \
+has np.sh '非 root 跳过调度安装' \
   && ok "reconcile 非 root 不再把调度安装失败计入失败项" \
   || bad "非 root reconcile 仍恒定报调度安装失败"
 has Makefile '避免生成不一致快照' \
@@ -263,16 +263,16 @@ has upgrade.sh 'BACKUP_TARGETS+=(".install_mode")' \
 has lib/compose.sh 'dev/tcp/127.0.0.1/' \
   && ok "wait_port 无 curl 时回退 /dev/tcp" \
   || bad "无 curl 时端口探测空等并误触发回滚"
-has ep.sh 'docker-down' \
+has np.sh 'docker-down' \
   && ok "ep status 区分 Docker 停机与容器缺失" \
   || bad "Docker 守护进程停机被报成容器不存在"
-has ep.sh 'Docker 守护进程未运行（无法判定容器与端口状态）' \
+has np.sh 'Docker 守护进程未运行（无法判定容器与端口状态）' \
   && ok "ep status 指明 Docker 停机为根因" \
   || bad "Docker 停机时仍堆出容器/端口故障，误导排查"
-has ep.sh '缺 Python 的主机上永远收到 0' \
+has np.sh '缺 Python 的主机上永远收到 0' \
   && ok "ep status 文本降级退出码与 JSON 一致" \
   || bad "缺 Python 时状态永远返回 0，故障被判成健康"
-has auto-update.sh 'UPGRADE_LOCK_HELD=1' \
+has np-auto-update.sh 'UPGRADE_LOCK_HELD=1' \
   && ok "自动更新持锁执行升级（消除探测后释放的竞态）" \
   || bad "探测后立即释放锁，并发升级会被误计为失败"
 has upgrade.sh 'UPGRADE_LOCK_HELD' \
@@ -306,25 +306,25 @@ has site-sync.sh 'rc <= 1' \
 has site-sync.sh '无法创建 .well-known 暂存目录' \
   && ok "site-sync 暂存 .well-known 失败时中止发布" \
   || bad "暂存失败仍清空目标，丢失 ACME 校验文件"
-has auto-update.sh 'printf -v hh' \
+has np-auto-update.sh 'printf -v hh' \
   && ok "auto-update 安装调度时把时间补零为 HH:MM" \
   || bad "auto-update 未规范化时间，4:30 会安装失败"
-has_fixed auto-update.sh '([0-9]|1[0-9]|2[0-3])' \
+has_fixed np-auto-update.sh '([0-9]|1[0-9]|2[0-3])' \
   && ok "auto-update 接受单数字小时" \
   || bad "auto-update 仍拒绝 4:30 这类时间写法"
 has install.sh 'printf -v _au_hh' \
   && ok "install 规范化自动更新时间到 .env" \
   || bad "install 未规范化时间，一键安装后调度装不上"
-has ep.sh 'atomic_write "$STATE_DIR/reconcile.status"' \
+has np.sh 'atomic_write "$STATE_DIR/reconcile.status"' \
   && ok "reconcile.status 原子写入" \
   || bad "reconcile.status 非原子写入，监控可能读到半截"
-has auto-update.sh '同一天按两个时间各升级一次' \
+has np-auto-update.sh '同一天按两个时间各升级一次' \
   && ok "auto-update 回退 cron 前清理残留 systemd 单元" \
   || bad "自动更新可能同时被 timer 与 cron 调度，一天升级两次"
 has lib/compose.sh '缺少 CDN 模式编排文件' \
   && ok "CDN 模式缺少 cdn 编排时拒绝回落全量" \
   || bad "docker-compose.cdn.yml 缺失时静默回落到全量，会意外拉起 MySQL/php-fpm"
-has auto-update.sh '自动回滚可能未完成' \
+has np-auto-update.sh '自动回滚可能未完成' \
   && ok "auto-update 升级失败后按 HEAD 判定回滚是否完成" \
   || bad "auto-update 无条件宣称已回滚，回滚失败时状态/告警失真"
 has_fixed install.sh "INSTALL_MODE=\"\$(printf '%s' \"\$INSTALL_MODE\" | tr '[:upper:]' '[:lower:]')\"" \
@@ -355,7 +355,7 @@ rm -rf "$bt"
 if command -v python3 >/dev/null 2>&1; then
   out="$(mktemp 2>/dev/null)"
   err="$(mktemp 2>/dev/null)"
-  "$ROOT/ep.sh" status --json >"$out" 2>"$err"
+  "$ROOT/np.sh" status --json >"$out" 2>"$err"
   rc=$?
 
   if python3 - "$out" <<'PY'
@@ -388,7 +388,7 @@ fi
 has lib/common.sh 'help_header()' && ok "common 提供统一 help_header" || bad "common 缺 help_header"
 has lib/common.sh 'atomic_write "$MODE_FILE"' && ok "mode_write 原子写" || bad "mode_write 非原子"
 has lib/common.sh 'atomic_write "$DAEMON_JSON"' && ok "daemon.json 原子写" || bad "daemon.json 非原子"
-for f in upgrade.sh uninstall.sh auto-update.sh; do
+for f in upgrade.sh uninstall.sh np-auto-update.sh; do
   has "$f" 'LOG_TAG=' && ok "$f 复用 common 日志" || bad "$f 未设置 LOG_TAG"
   has "$f" 'help_header "$0"' && ok "$f 统一 help" || bad "$f 未统一 help"
 done
@@ -414,7 +414,7 @@ if grep -Fq -- '-p${MYSQL_ROOT_PASSWORD}' "$ROOT/docker-compose.yml"; then
 else
   has docker-compose.yml 'MYSQL_PWD' && ok "MySQL 健康检查口令经环境变量" || bad "MySQL 健康检查口令链路未加固"
 fi
-if grep -Fq 'chmod 600 "$LOG_FILE"' "$ROOT/auto-update.sh"; then
+if grep -Fq 'chmod 600 "$LOG_FILE"' "$ROOT/np-auto-update.sh"; then
   ok "自动更新日志权限 0600"
 else
   bad "自动更新日志权限未收紧"
@@ -422,11 +422,11 @@ fi
 
 # ── site-sync：官网发布接线 / 发布 / 备份 / 保留 .well-known ──
 if bash -n "$ROOT/site-sync.sh" 2>/dev/null; then ok "site-sync.sh 语法通过"; else bad "site-sync.sh 语法错误"; fi
-has ep.sh 'site-sync|sitesync)' && ok "ep.sh 提供 site-sync 子命令" || bad "ep.sh 缺 site-sync 子命令"
-has auto-update.sh 'site-sync.sh --quiet' && ok "auto-update 串联官网发布" || bad "auto-update 未串联官网发布"
-has auto-update.sh 'STATUS_FILE.tmp' && ok "自动更新状态文件原子写入" || bad "自动更新状态文件非原子写入"
+has np.sh 'site-sync|sitesync)' && ok "np.sh 提供 site-sync 子命令" || bad "np.sh 缺 site-sync 子命令"
+has np-auto-update.sh 'site-sync.sh --quiet' && ok "auto-update 串联官网发布" || bad "auto-update 未串联官网发布"
+has np-auto-update.sh 'STATUS_FILE.tmp' && ok "自动更新状态文件原子写入" || bad "自动更新状态文件非原子写入"
 has site-sync.sh 'STATUS_FILE.tmp' && ok "站点发布状态文件原子写入" || bad "站点发布状态文件非原子写入"
-if [[ "$(grep -c 'sync_site' "$ROOT/auto-update.sh")" -ge 3 ]]; then
+if [[ "$(grep -c 'sync_site' "$ROOT/np-auto-update.sh")" -ge 3 ]]; then
   ok "自动更新已最新时仍重试官网发布"
 else
   bad "自动更新未在已最新时重试官网发布"
@@ -519,7 +519,7 @@ grep -Fq '已跳过写入以避免无法还原原配置' "$ROOT/lib/common.sh" \
 grep -Fq '源目录不能是项目根目录（会把 .env 等敏感文件发布到公网）' "$ROOT/site-sync.sh" \
   && ok "site-sync 拒绝把项目根（含 .env）发布到站点" \
   || bad "site-sync 允许以项目根为源，.env 等敏感文件可能被发布"
-grep -Fq 'upgrade.lock 被占用' "$ROOT/ep.sh" \
+grep -Fq 'upgrade.lock 被占用' "$ROOT/np.sh" \
   && ok "reconcile 探测升级锁，避免升级中误报健康失败" \
   || bad "reconcile 与 upgrade 使用不同锁文件，可能在容器重建期间误判故障"
 
@@ -534,7 +534,7 @@ grep -Fq '已恢复原有 registry-mirrors' "$ROOT/mirror.sh" \
   && ok "mirror --restore 恢复用户原有 registry-mirrors" \
   || bad "--restore 直接删键，用户私有加速站配置被抹掉"
 
-grep -Fq '未能删除残留 cron 调度' "$ROOT/auto-update.sh" \
+grep -Fq '未能删除残留 cron 调度' "$ROOT/np-auto-update.sh" \
   && ok "auto-update 切换 systemd 时回读残留 cron" \
   || bad "systemd 与残留 cron 双跑同一天升级两次"
 grep -Fq '未能删除 $_mf' "$ROOT/uninstall.sh" \
@@ -550,7 +550,7 @@ grep -Fq 'acme.sh 续期任务注册失败' "$ROOT/lib/acme.sh" \
 grep -Fq '常驻 MySQL 容器未能恢复运行' "$ROOT/lib/mysql.sh" \
   && ok "MySQL 恢复常驻容器按真实状态上报" \
   || bad "恢复失败仍宣称已恢复常驻容器"
-grep -Fq '文本降级不能只检查 kangle' "$ROOT/ep.sh" \
+grep -Fq '文本降级不能只检查 kangle' "$ROOT/np.sh" \
   && ok "缺 Python 时文本降级退出码含 MySQL 故障" \
   || bad "文本降级只看 kangle，MySQL 宕机仍返回 0"
 grep -Fq 'openssl rand -hex 16' "$ROOT/lib/panel.sh" \
@@ -599,13 +599,13 @@ grep -Fq 'MODE_MARKER_PREV_EFFECTIVE=' "$ROOT/install.sh" \
   || bad "失败后 .env 已覆盖却删标记，升级可能误用另一套编排"
 for sub in status reconcile; do
   arg="--jsn"; [[ "$sub" == "reconcile" ]] && arg="--dcn"
-  if "$ROOT/ep.sh" "$sub" "$arg" >/dev/null 2>&1; then
-    bad "ep.sh $sub 未知参数被静默忽略"
+  if "$ROOT/np.sh" "$sub" "$arg" >/dev/null 2>&1; then
+    bad "np.sh $sub 未知参数被静默忽略"
   else
-    ok "ep.sh $sub 拒绝未知参数"
+    ok "np.sh $sub 拒绝未知参数"
   fi
 done
-grep -Fq 'systemd timer 存在却未运行' "$ROOT/auto-update.sh" \
+grep -Fq 'systemd timer 存在却未运行' "$ROOT/np-auto-update.sh" \
   && ok "auto-update 状态对未运行的 timer 明确告警" \
   || bad "timer 存在但未运行不告警，自动更新静默失效"
 
@@ -629,25 +629,25 @@ grep -Fq '删除外部镜像失败' "$ROOT/uninstall.sh" \
 grep -Fq '未能完全清理 Smarty 编译缓存' "$ROOT/upgrade.sh" \
   && ok "upgrade 清理模板缓存失败时不再虚报已清理" \
   || bad "模板缓存清理失败仍报已清理，升级后页面可能不更新"
-grep -Fq '无 curl 时无法取得 HTTP 状态码' "$ROOT/ep.sh" \
-  && ok "ep.sh 无 curl 时将端口标记为未探测而非 000" \
+grep -Fq '无 curl 时无法取得 HTTP 状态码' "$ROOT/np.sh" \
+  && ok "np.sh 无 curl 时将端口标记为未探测而非 000" \
   || bad "无 curl 时健康面板被判 000 不可达，监控持续误告警"
-grep -Fq '不支持额外参数' "$ROOT/ep.sh" \
-  && ok "ep.sh version 拒绝多余参数" \
-  || bad "ep.sh version 静默忽略参数，自动化拿到文本而非预期格式"
+grep -Fq '不支持额外参数' "$ROOT/np.sh" \
+  && ok "np.sh version 拒绝多余参数" \
+  || bad "np.sh version 静默忽略参数，自动化拿到文本而非预期格式"
 grep -Fq '写入 BBR 状态文件失败' "$ROOT/lib/bbr.sh" \
   && ok "BBR 状态文件写入失败有告警" \
   || bad "BBR 状态写失败被静默忽略，监控读到陈旧状态"
-grep -Fq 'systemctl is-active --quiet easypanel-auto-update.timer' "$ROOT/uninstall.sh" \
+grep -Fq 'systemctl is-active --quiet "${_unit}.timer"' "$ROOT/uninstall.sh" \
   && ok "卸载回读自动更新 timer 是否仍在运行" \
   || bad "timer 未停但文件已删时仍报已移除自动更新"
 grep -Fq '未发现可备份内容（未生成备份）' "$ROOT/Makefile" \
   && ok "make backup 无可备份内容时返回失败" \
   || bad "未生成备份却返回成功，自动化误判备份完成"
-grep -Fq 'systemctl is-active --quiet "${UNIT_NAME}.timer"' "$ROOT/auto-update.sh" \
+grep -Fq 'systemctl is-active --quiet "${UNIT_NAME}.timer"' "$ROOT/np-auto-update.sh" \
   && ok "移除调度回读 timer 是否仍在运行" \
   || bad "disable 未生效仍报已移除自动更新"
-grep -Fq 'rm -f "$CRON_FILE" 2>/dev/null || true' "$ROOT/auto-update.sh" \
+grep -Fq 'rm -f "$CRON_FILE" 2>/dev/null || true' "$ROOT/np-auto-update.sh" \
   && ok "移除调度时 rm 失败不再触发 set -e 中止" \
   || bad "只读 /etc 下 rm 失败会中止脚本，回读告警分支执行不到"
 grep -Fq "未知安装模式" "$ROOT/install.sh" \
@@ -656,7 +656,7 @@ grep -Fq "未知安装模式" "$ROOT/install.sh" \
 grep -Fq "未知镜像站" "$ROOT/mirror.sh" \
   && ok "mirror 拒绝未知 --mirror 值" \
   || bad "mirror 静默回落官方源，用户以为已换源"
-grep -Fq '本地与远端已分叉，自动更新已停止' "$ROOT/auto-update.sh" \
+grep -Fq '本地与远端已分叉，自动更新已停止' "$ROOT/np-auto-update.sh" \
   && ok "自动更新分叉时返回非 0" \
   || bad "仓库分叉后自动更新仍以 0 结束，失败状态不可见"
 grep -Fq 'PHP 语法检查失败（见上方错误）' "$ROOT/Makefile" \
@@ -672,6 +672,23 @@ grep -Fq '无法读取磁盘余量（df 不可用或输出异常）' "$ROOT/tool
 grep -Fq '无法读取备份修改时间（find 失败）' "$ROOT/tools/doctor.sh" \
   && ok "doctor find 失败时不再把陈旧备份当成很新" \
   || bad "find 失败输出为空被当作备份新鲜，陈旧备份无人处理"
+
+# ── 3.3.0 品牌化命名：仓库 / 命令 / 容器 / 网络 / 标签 ──
+[[ -f "$ROOT/np.sh" && -L "$ROOT/ep.sh" ]] \
+  && ok "一键命令 np.sh 存在且保留 ep.sh 兼容软链" || bad "np.sh / ep.sh 兼容软链缺失"
+[[ -f "$ROOT/np-auto-update.sh" && -L "$ROOT/auto-update.sh" ]] \
+  && ok "自动更新脚本 np-auto-update.sh 与兼容软链齐全" || bad "自动更新脚本改名不完整"
+grep -Fq 'container_name: nextpanel' "$ROOT/docker-compose.yml" \
+  && grep -Fq 'name: nextpanel_net' "$ROOT/docker-compose.yml" \
+  && grep -q '^  nextpanel:' "$ROOT/docker-compose.yml" \
+  && ok "Compose 服务 / 容器 / 网络均为 nextpanel" || bad "Compose 命名未完成重构"
+grep -Fq 'com.nextpanel.role=infra' "$ROOT/docker-compose.yml" \
+  && ! grep -rq 'com.kangle.role' "$ROOT/docker-compose.yml" "$ROOT/add_php.sh" "$ROOT/data/kangle/nodewww/webftp/framework/api/docker.api.php" \
+  && ok "基础设施标签统一为 com.nextpanel.role" || bad "旧容器标签残留"
+grep -Fq -- '--nextpanel-pass=*|--kangle-pass=*' "$ROOT/install.sh" \
+  && ok "安装参数更名并保留旧别名" || bad "安装参数未提供 nextpanel 主名"
+grep -Fq 'REPO_URL="https://github.com/siruibot/NextPanel.git"' "$ROOT/install.sh" \
+  && ok "自举仓库地址指向 NextPanel" || bad "仓库地址未更新"
 
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"

@@ -94,34 +94,43 @@ DATA_PATHS=(
 
 # ───────────────────────── 0) 移除自动更新任务 ─────────────────────────
 # 必须先移除，否则卸载后定时器仍会拉取代码并尝试重建容器
-if [[ -x ./auto-update.sh ]]; then
-  ./auto-update.sh --remove-schedule >/dev/null 2>&1 || true
+if [[ -x ./np-auto-update.sh ]]; then
+  ./np-auto-update.sh --remove-schedule >/dev/null 2>&1 || true
 fi
-# 兜底清理不依赖 auto-update.sh 是否可执行 / 执行成功：脚本缺失、仓库被改坏或
+# 兜底清理不依赖 np-auto-update.sh 是否可执行 / 执行成功：脚本缺失、仓库被改坏或
 # 非 root 时，systemd timer / cron 仍会残留并在卸载后继续拉代码、尝试重建容器。
 if command -v systemctl >/dev/null 2>&1; then
-  systemctl disable --now easypanel-auto-update.timer >/dev/null 2>&1 || true
+  # 同时清理新名与旧名，保证从 3.2.x 升级后卸载不残留 timer
+  for _unit in nextpanel-auto-update easypanel-auto-update; do
+    systemctl disable --now "${_unit}.timer" >/dev/null 2>&1 || true
+  done
   # /etc 只读时 rm 会失败：必须用 || true 兜底，否则 set -e 会直接中断整个卸载，
   # 下面「回读并告警」的分支根本执行不到。
-  rm -f /etc/systemd/system/easypanel-auto-update.timer /etc/systemd/system/easypanel-auto-update.service 2>/dev/null || true
+  rm -f /etc/systemd/system/nextpanel-auto-update.timer /etc/systemd/system/nextpanel-auto-update.service \
+        /etc/systemd/system/easypanel-auto-update.timer /etc/systemd/system/easypanel-auto-update.service 2>/dev/null || true
   systemctl daemon-reload >/dev/null 2>&1 || true
 fi
-rm -f /etc/cron.d/easypanel-auto-update 2>/dev/null || true
+rm -f /etc/cron.d/nextpanel-auto-update /etc/cron.d/easypanel-auto-update 2>/dev/null || true
 # 回读调度文件删除结果：/etc/systemd 只读或权限异常时 rm 会静默失败，
 # 卸载后残留 timer / cron 仍会拉代码并尝试重建容器，而用户已看到「已移除自动更新」。
 UPDATE_SCHED_LEFT=0
-for _uf in /etc/systemd/system/easypanel-auto-update.timer \
+for _uf in /etc/systemd/system/nextpanel-auto-update.timer \
+           /etc/systemd/system/nextpanel-auto-update.service \
+           /etc/cron.d/nextpanel-auto-update \
+           /etc/systemd/system/easypanel-auto-update.timer \
            /etc/systemd/system/easypanel-auto-update.service \
            /etc/cron.d/easypanel-auto-update; do
   [[ -e "$_uf" ]] && UPDATE_SCHED_LEFT=1
 done
 # 回读 timer 是否仍在运行：disable --now 失败且 daemon-reload 未生效时，内存中的
 # timer 仍会按旧计划触发升级，即使文件已删除也挡不住本机在重启前继续自动更新。
-if command -v systemctl >/dev/null 2>&1 && systemctl is-active --quiet easypanel-auto-update.timer 2>/dev/null; then
-  UPDATE_SCHED_LEFT=1
-fi
+for _unit in nextpanel-auto-update easypanel-auto-update; do
+  if command -v systemctl >/dev/null 2>&1 && systemctl is-active --quiet "${_unit}.timer" 2>/dev/null; then
+    UPDATE_SCHED_LEFT=1
+  fi
+done
 if [[ "$UPDATE_SCHED_LEFT" -eq 1 ]]; then
-  warn "自动更新调度文件未能完全删除（或 timer 仍在运行），卸载后仍可能触发升级；请手动执行 systemctl disable --now easypanel-auto-update.timer 并删除 easypanel-auto-update.* 与 /etc/cron.d/easypanel-auto-update"
+  warn "自动更新调度文件未能完全删除（或 timer 仍在运行），卸载后仍可能触发升级；请手动执行 systemctl disable --now nextpanel-auto-update.timer 并删除 nextpanel-auto-update.* 与 /etc/cron.d/nextpanel-auto-update"
 else
   ok "已移除自动更新定时任务"
 fi
@@ -198,17 +207,17 @@ if [[ -n "$DC" && "$DOCKER_DOWN" -eq 0 ]]; then
   fi
 
   # 清理可能残留的旧网络名（项目前缀）
-  # compose 项目名取自目录名，可能是任意前缀（如 mypanel_kangle_net）；
+  # compose 项目名取自目录名，可能是任意前缀（如 mypanel_nextpanel_net）；
   # 原正则只匹配 kangle/easypanel 前缀，克隆目录改名后网络会残留。
   # 不用管道 while：子 shell 中的删除失败无法回传给下面的汇总。
   for net in $(docker network ls --format '{{.Name}}' 2>/dev/null \
-               | grep -E '(^|_)kangle_net$' || true); do
+               | grep -E '(^|_)nextpanel_net$' || true); do
     docker network rm "$net" >/dev/null 2>&1 && ok "移除网络: $net" || true
   done
   # 删除结果必须回读：网络仍被其它容器占用时 rm 会失败；且项目名可能带前缀
-  # （<目录名>_kangle_net），只 inspect 字面量 kangle_net 会漏报并虚报「已移除」。
+  # （<目录名>_nextpanel_net），只 inspect 字面量 nextpanel_net 会漏报并虚报「已移除」。
   _net_left="$(docker network ls --format '{{.Name}}' 2>/dev/null \
-    | grep -E '(^|_)kangle_net$' || true)"
+    | grep -E '(^|_)nextpanel_net$' || true)"
   if [[ -n "$_net_left" ]]; then
     warn "项目网络仍存在（可能被其它容器占用）: $(printf '%s' "$_net_left" | tr '\n' ' ')"
     warn "请手动检查: docker network rm <名称>"
@@ -225,14 +234,13 @@ if [[ -n "$DC" && "$DOCKER_DOWN" -eq 0 ]]; then
       $DC -f docker-compose.yml down --rmi local >/dev/null 2>&1 || true
     fi
     # 兜底：显式按项目前缀清除本地构建镜像（不受 compose 状态 / override 缺失影响）。
-    # compose 默认项目名取自目录名（如 EasyPanel -> easypanel），构建镜像名为
-    # easypanel-kangle / easypanel-mysql；旧实现只匹配 kangle-easypanel-，
-    # 在标准目录名部署下永远匹配不到，卸载后仍残留本地镜像。
+    # compose 默认项目名取自目录名（如 NextPanel -> nextpanel），构建镜像名为
+    # nextpanel-nextpanel / nextpanel-mysql；同时兼容旧版 easypanel-kangle 镜像。
     _proj="$(basename "$PROJECT_DIR" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9_-]//g')"
     # 先收集再逐个删除：管道里的 while 在子 shell 中执行，失败状态无法回传，
     # 历史实现即使 rmi 全失败也照样打印「本地构建镜像已删除」。
     _local_imgs="$(docker images --format '{{.Repository}}:{{.Tag}}' 2>/dev/null \
-      | grep -E "^(kangle-)?easypanel-|^${_proj}-(kangle|mysql):" || true)"
+      | grep -E "^(kangle-)?easypanel-|^easypanel-|^${_proj}-(nextpanel|kangle|mysql):" || true)"
     _img_fail=0
     while IFS= read -r img; do
       [[ -n "$img" ]] || continue

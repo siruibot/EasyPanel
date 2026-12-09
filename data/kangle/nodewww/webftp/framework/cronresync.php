@@ -55,7 +55,7 @@ if ($action !== 'resync') {
 }
 
 // ── resync ──
-// 任一单元重建失败都要反映到退出码：entrypoint 只做告警，但 ep.sh reconcile
+// 任一单元重建失败都要反映到退出码：entrypoint 只做告警，但 np.sh reconcile
 // 依赖退出码判定「cron 重建失败」，历史实现末尾固定 exit(0) 会把失败吞掉。
 $problems = 0;
 

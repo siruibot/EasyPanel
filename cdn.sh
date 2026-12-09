@@ -11,7 +11,7 @@
 #   ./cdn.sh autosync [on|off|status]   每 10 分钟自动把主节点配置推送到辅节点
 #   ./cdn.sh version
 #
-# 容器名 / PHP 路径可用环境变量覆盖：KANGLE_CONTAINER、KANGLE_PHP_BIN。
+# 容器名 / PHP 路径可用环境变量覆盖：NEXPANEL_CONTAINER、KANGLE_PHP_BIN。
 #
 # shellcheck shell=bash
 set -uo pipefail
@@ -23,8 +23,8 @@ LOG_TAG="cdn"
 # shellcheck source=lib/common.sh
 . "$ROOT/lib/common.sh"
 
-CONTAINER="${KANGLE_CONTAINER:-kangle}"
-PHP_BIN="${KANGLE_PHP_BIN:-}"
+CONTAINER="${NEXPANEL_CONTAINER:-${KANGLE_CONTAINER:-nextpanel}}"
+PHP_BIN="${NEXPANEL_PHP_BIN:-${KANGLE_PHP_BIN:-}}"
 CTL_SCRIPT="/vhs/kangle/nodewww/webftp/crontab/cdn_ctl.php"
 
 usage() {
@@ -40,7 +40,7 @@ usage() {
   version            面板版本与 CDN 节点标识
 
 环境变量:
-  KANGLE_CONTAINER   容器名（默认 kangle）
+  NEXPANEL_CONTAINER   容器名（默认 kangle）
   KANGLE_PHP_BIN     容器内 PHP 可执行文件（默认自动探测 /usr/bin/php74）
 EOF
 }

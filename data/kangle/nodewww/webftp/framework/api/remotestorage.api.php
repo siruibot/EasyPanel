@@ -621,7 +621,7 @@ class FtpStorage extends RemoteStorage
  *
  * 为什么不用镜像里的 lftp（远端容器实测结论）：
  *   1. lftp 的 sftp 后端 = `ssh` 隧道，而 kangle 镜像 **没有 openssh 客户端**
- *      （docker exec kangle which ssh → 空；/usr/bin 全量 grep 无 ssh/scp/sftp）；
+ *      （docker exec nextpanel which ssh → 空；/usr/bin 全量 grep 无 ssh/scp/sftp）；
  *   2. 即使补装 ssh，CGI 无 TTY 时 ssh 的密码认证不可用（实测 "Permission denied"），
  *      还得再补 sshpass —— 两个额外包只为一个测试按钮不值当；
  *   3. curl+libssh2 密码/公钥认证全部原生可用（atmoz/sftp 靶实测 upload/download/

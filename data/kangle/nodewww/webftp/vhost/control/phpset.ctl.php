@@ -464,7 +464,7 @@ class PhpsetControl extends Control
 			return false;
 		}
 
-		$fmt = '{{index .Config.Labels "com.kangle.role"}}|{{index .Config.Labels "com.docker.compose.service"}}|{{.Config.Image}}';
+		$fmt = '{{index .Config.Labels "com.nextpanel.role"}}|{{index .Config.Labels "com.docker.compose.service"}}|{{.Config.Image}}';
 		$out = [];
 		$code = 1;
 		exec('timeout 10 '.escapeshellarg($this->docker_bin).' inspect --format '.escapeshellarg($fmt)

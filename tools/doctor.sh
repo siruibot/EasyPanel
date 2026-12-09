@@ -133,17 +133,17 @@ fi
 
 # ───────────────────────── 面板运行时 ─────────────────────────
 sec "面板运行时"
-if [[ "$DAEMON_OK" -eq 1 ]] && docker inspect kangle >/dev/null 2>&1 \
+if [[ "$DAEMON_OK" -eq 1 ]] && docker inspect nextpanel >/dev/null 2>&1 \
    && [[ "$(docker inspect --format '{{.State.Running}}' kangle 2>/dev/null)" == "true" ]]; then
   # 镜像内置 PHP 可能是 /usr/bin/php74 或 /usr/bin/php（历史镜像 / 自定义构建），
   # 与 entrypoint、healthcheck 的探测口径保持一致，避免误报。
-  if docker exec kangle sh -c 'test -x /usr/bin/php74 || test -x /usr/bin/php' >/dev/null 2>&1; then
+  if docker exec nextpanel sh -c 'test -x /usr/bin/php74 || test -x /usr/bin/php' >/dev/null 2>&1; then
     ok "容器内 PHP 运行时存在"
   else
     bad "容器内未找到 PHP 运行时（/usr/bin/php74 或 /usr/bin/php）"
   fi
 
-  INTEG="$(docker exec kangle sqlite3 /vhs/kangle/etc/vhs.db 'PRAGMA integrity_check;' 2>/dev/null | head -1 || true)"
+  INTEG="$(docker exec nextpanel sqlite3 /vhs/kangle/etc/vhs.db 'PRAGMA integrity_check;' 2>/dev/null | head -1 || true)"
   if [[ "$INTEG" == "ok" ]]; then
     ok "vhs.db integrity_check=ok"
   elif [[ -n "$INTEG" ]]; then
@@ -152,7 +152,7 @@ if [[ "$DAEMON_OK" -eq 1 ]] && docker inspect kangle >/dev/null 2>&1 \
     warn "无法执行 vhs.db integrity_check（sqlite3 缺失或数据库被占用）"
   fi
 
-  ERR_COUNT="$(docker exec kangle sh -c \
+  ERR_COUNT="$(docker exec nextpanel sh -c \
     'tail -n 500 /vhs/kangle/var/log/php-error.log 2>/dev/null | grep -cE "FATAL|UNCAUGHT"' 2>/dev/null || true)"
   # grep -c 无匹配时本身会打印 0 但退出码为 1；原先再 `|| echo 0` 会得到 "0\n0"，
   # 正则校验失败后静默走「无 fatal」分支，数值也失去意义。这里只保留纯数字。
@@ -163,7 +163,7 @@ if [[ "$DAEMON_OK" -eq 1 ]] && docker inspect kangle >/dev/null 2>&1 \
     ok "面板错误日志无近期 fatal（或尚未产生日志）"
   fi
 
-  if docker exec kangle sh -c 'test -w /vhs/kangle/nodewww/tmp && test -w /vhs/kangle/var/log' >/dev/null 2>&1; then
+  if docker exec nextpanel sh -c 'test -w /vhs/kangle/nodewww/tmp && test -w /vhs/kangle/var/log' >/dev/null 2>&1; then
     ok "会话/日志目录可写"
   else
     bad "会话或日志目录不可写"

@@ -233,7 +233,7 @@ grep -Fq 'DNS 守护文件未能完全移除' "$ROOT/dns.sh" \
   && ok "dns --restore 回读守护文件删除结果（残留不再报还原完成）" \
   || bad "守护文件删不掉仍报「还原完成」，残留 cron 会把 DNS 改回托管值"
 
-# ── 监控契约：--status --json 必须是合法 JSON（ep.sh / 外部监控直接消费）──
+# ── 监控契约：--status --json 必须是合法 JSON（np.sh / 外部监控直接消费）──
 if command -v python3 >/dev/null 2>&1; then
   if "$ROOT/dns.sh" --status --json 2>/dev/null | python3 -m json.tool >/dev/null 2>&1; then
     ok "status --json 输出可被 JSON 解析"

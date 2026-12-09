@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# upgrade.sh — EasyPanel Heavy 数据安全升级脚本
+# upgrade.sh — NextPanel Heavy 数据安全升级脚本
 #
 # 职责（阶段顺序经过安全设计，任何失败路径都不会让服务"停在半路"）：
 #   阶段一（不停机）：
@@ -445,7 +445,7 @@ if [[ -d data/kangle/nodewww/webftp/framework/templates_c ]]; then
 fi
 
 # ───────────────────── 自动更新调度（仅显式开启时补装）─────────────────────
-if [[ -x ./auto-update.sh && "$EUID" -eq 0 ]]; then
+if [[ -x ./np-auto-update.sh && "$EUID" -eq 0 ]]; then
   # 用 dotenv_get 解析，统一处理引号与 CRLF；旧实现手写 sed，Windows 编辑过的
   # .env（AUTO_UPDATE=0\r）会被判为「未关闭」而重新装上定时任务。
   # 注意：dotenv_get 第二个参数是「文件路径」而不是默认值；历史实现误传 1，
@@ -457,12 +457,14 @@ if [[ -x ./auto-update.sh && "$EUID" -eq 0 ]]; then
   fi
   AU_OFF="${au_off:-0}"
   if [[ "$AU_OFF" == "1" ]]; then
-    if ! systemctl is-enabled --quiet easypanel-auto-update.timer 2>/dev/null \
+    if ! systemctl is-enabled --quiet nextpanel-auto-update.timer 2>/dev/null \
+       && [[ ! -f /etc/cron.d/nextpanel-auto-update ]] \
+       && ! systemctl is-enabled --quiet easypanel-auto-update.timer 2>/dev/null \
        && [[ ! -f /etc/cron.d/easypanel-auto-update ]]; then
-      if ./auto-update.sh --install-schedule >/dev/null 2>&1; then
+      if ./np-auto-update.sh --install-schedule >/dev/null 2>&1; then
         ok "已启用每日自动更新（.env 中 AUTO_UPDATE=0 可关闭）"
       else
-        warn "自动更新定时任务安装失败，可手动运行: ./auto-update.sh --install-schedule"
+        warn "自动更新定时任务安装失败，可手动运行: ./np-auto-update.sh --install-schedule"
       fi
     fi
   fi
