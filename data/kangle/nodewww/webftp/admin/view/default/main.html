@@ -112,14 +112,14 @@
     <div class="ep-card">
       <div class="ep-card-header">
         <h3><i data-lucide="monitor"></i> {{$lang.main_system_resources|default:'System Resources'}}</h3>
-        <a href='{{$kangle_console_url}}' target="_blank" class="btn btn-sm btn-secondary"><i data-lucide="external-link"></i> {{$lang.main_kangle_console|default:'Kangle Console'}}</a>
+        <a href='{{$kangle_console_url}}' target="_blank" class="btn btn-sm btn-secondary"><i data-lucide="external-link"></i> {{$lang.main_kangle_console|default:'Engine Core Console'}}</a>
       </div>
       <div class="ep-card-body">
         <div class="ep-table-responsive">
         <table class="table ep-table-plain">
           <tbody>
             <tr><td class="ep-muted">{{$lang.main_server_ip|default:'Server IP'}}</td><td>{{gethostbyname($smarty.server.SERVER_NAME)}}</td></tr>
-            <tr><td class="ep-muted">{{$lang.main_kangle_version|default:'Kangle Version'}}</td><td>{{$kangle_type}} {{$kangle_version}}</td></tr>
+            <tr><td class="ep-muted">{{$lang.main_kangle_version|default:'Engine Core Version'}}</td><td>{{$kangle_type}} {{$kangle_version}}</td></tr>
             <tr><td class="ep-muted">{{$lang.main_memory|default:'Memory'}}</td><td id="mem"><span class="skeleton" style="display:inline-block;width:200px;height:14px;"></span></td></tr>
             <tr><td class="ep-muted">{{$lang.main_memory_usage|default:'Memory Usage'}}</td><td>
               <div class="progress-bar" id="mem-progress"><div class="progress-fill {{if $memPct>80}}is-danger{{elseif $memPct>60}}is-warning{{else}}is-success{{/if}}" style="width:{{$memPct}}%"></div></div>

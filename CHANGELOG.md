@@ -23,6 +23,12 @@
   `AUTO_UPDATE` 改为 `0`，避免示例配置静默开启夜间升级。
 - `add_php.sh` 与 `tools/doctor.sh` 补齐 `--help`，`doctor.sh` 未知参数直接报错。
 - `Makefile` 中 `test` 目标的帮助说明修正为「完整回归」。
+- 后台模板/脚本中残留的旧品牌与示例域名：节点授权说明、端口标签、同步帮助、
+  通知请求头示例、缓存刷新确认文案与重写示例统一为 NextPanel / `example.com`。
+- `.env.example` 与 `install.sh` 补齐 `EP_API_REQUIRE_HTTPS`（默认 0），
+  重复安装时沿用旧值，避免无文档的 compose 变量在重装后被重置。
+- 架构文档中 Docker Socket 代理 overlay 的文件名补全为
+  `docker-compose.socket-proxy.yml`。
 
 ## [3.3.0] - 2026-12-09
 

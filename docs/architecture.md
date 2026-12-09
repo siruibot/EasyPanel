@@ -186,7 +186,7 @@ docker HEALTHCHECK → kangle/healthcheck.sh
 | SQL | DAO `daddslashes`、`safeOrder` 白名单、`FIELD_TYPE_INT` 强转 | `framework/dao.php` |
 | 文件 | `guardRead/guardWrite`、ROOT 边界、软链与受保护目录校验、zip-slip 校验 | `filemanager.api.php` |
 | 命令 | `escapeshellarg` + 参数白名单 | 各 `*.api.php` |
-| 宿主 | docker.sock 只读挂载；可选 API 代理 | `docker-compose.yml` / `.socket-proxy.yml` |
+| 宿主 | docker.sock 只读挂载；可选 API 代理 | `docker-compose.yml` / `docker-compose.socket-proxy.yml` |
 
 注意：持有 docker.sock 仍等价宿主 root，后台管理员账号本身就是最高权限边界。
 

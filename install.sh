@@ -187,6 +187,7 @@ AUTO_UPDATE_ON=0     # 1 = 安装每日自动更新任务（默认关闭，需 -
 AUTO_UPDATE_TIME="04:30"
 AUTO_UPDATE_DONE=0   # 1 = 本次已成功安装调度（摘要据此如实反映，避免虚报已启用）
 BACKUP_KEEP=5        # 升级前备份保留份数（0=不自动清理）
+API_REQUIRE_HTTPS=0  # 机器对机器 API 是否强制 HTTPS（1 强制 / 0 兼容内网 HTTP）
 SITE_SYNC_TARGET=""  # 官网发布目标目录；留空 = 不自动发布
 SITE_SYNC_SOURCE="official-web"  # 仓库内存放官网静态页的目录
 SITE_SYNC_KEEP=3     # 站点发布备份保留份数
@@ -312,6 +313,10 @@ if [[ -f "$PROJECT_DIR/.env" ]] && declare -F dotenv_get >/dev/null 2>&1; then
   if [[ "$BACKUP_KEEP_SET" -eq 0 ]]; then
     _reuse_v="$(dotenv_get BACKUP_KEEP "$ENV_EXISTING" 2>/dev/null || true)"
     [[ "$_reuse_v" =~ ^[0-9]+$ ]] && BACKUP_KEEP="$_reuse_v"
+  fi
+  _reuse_v="$(dotenv_get EP_API_REQUIRE_HTTPS "$ENV_EXISTING" 2>/dev/null || true)"
+  if [[ "$_reuse_v" == "0" || "$_reuse_v" == "1" ]]; then
+    API_REQUIRE_HTTPS="$_reuse_v"
   fi
   if [[ "$SITE_SYNC_TARGET_SET" -eq 0 ]]; then
     _reuse_v="$(dotenv_get SITE_SYNC_TARGET "$ENV_EXISTING" 2>/dev/null || true)"
@@ -765,6 +770,9 @@ EP_DB_HOST="mysql"
 EP_DB_USER="root"
 EP_DB_PASS="$MYSQL_PASS"
 EP_WHM_PORT="3311"
+
+# 机器对机器 API 是否强制 HTTPS（1 强制 / 0 兼容内网 HTTP）
+EP_API_REQUIRE_HTTPS="$API_REQUIRE_HTTPS"
 
 # ── 系统适配 / 自动更新 ──
 # 安装模式：full（含网站环境）/ cdn（仅 CDN，不装 MySQL / php-fpm / phpMyAdmin）

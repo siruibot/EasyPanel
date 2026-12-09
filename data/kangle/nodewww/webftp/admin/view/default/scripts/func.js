@@ -22,7 +22,7 @@ function reset_cron() {
 function del_cache()
 {
 	//close_piao('msg');
-	if (confirm("当easypanel升级后或出现foot被重复执行的提示时可运行?") == false) {
+	if (confirm("当NextPanel升级后或出现foot被重复执行的提示时可运行?") == false) {
 		return;
 	}
 	var dlog = art.dialog({id:'id22', icon: 'face-smile',left:'50%',top:'20%',background:'#FF6347'});
