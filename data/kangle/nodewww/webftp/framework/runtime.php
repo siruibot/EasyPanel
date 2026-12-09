@@ -1161,6 +1161,105 @@ function ep_request_host()
 	return $host;
 }
 
+/**
+ * 解析主机名为全部 IP（A + AAAA），IP 字面量归一后原样返回。
+ *
+ * 为什么不用 gethostbyname()：解析失败时它会把输入原样返回，IPv6 字面量、
+ * AAAA-only 域名和多 IP 主机都会被误判成「解析到了别的地址」。这里统一返回
+ * 集合，调用方用 ep_host_ips_match() 求交，而不是拿单个字符串比相等。
+ *
+ * 入参允许 Host 头形式（`[::1]:8080` / `example.com:80`），先剥方括号与端口。
+ *
+ * @param mixed $host
+ * @return array 解析成功返回 IP 列表；失败返回空数组
+ */
+function ep_resolve_host_ips($host)
+{
+	$host = is_scalar($host) ? trim(strval($host)) : '';
+
+	if ($host === '') {
+		return array();
+	}
+
+	if (strncmp($host, '[', 1) === 0) {
+		$end = strpos($host, ']');
+
+		if ($end !== false) {
+			$host = substr($host, 1, $end - 1);
+		}
+	}
+	elseif (preg_match('/^([^:]+):[0-9]{1,5}$/', $host, $m)) {
+		$host = $m[1];
+	}
+
+	if ($host === '') {
+		return array();
+	}
+
+	if (filter_var($host, FILTER_VALIDATE_IP)) {
+		return array($host);
+	}
+
+	$ips = array();
+	$resolved = @gethostbynamel($host);
+
+	if (is_array($resolved)) {
+		$ips = $resolved;
+	}
+
+	if (function_exists('dns_get_record')) {
+		$aaaa = @dns_get_record($host, DNS_AAAA);
+
+		if (is_array($aaaa)) {
+			foreach ($aaaa as $record) {
+				if (is_array($record) && isset($record['ipv6']) && $record['ipv6'] !== '') {
+					$ips[] = $record['ipv6'];
+				}
+			}
+		}
+	}
+
+	return array_values(array_unique($ips));
+}
+
+/**
+ * 判断两个主机（域名 / IP / Host 头）是否解析到至少一个相同 IP。
+ *
+ * 用于「域名是否解析到本节点」校验：IPv6 节点、AAAA-only 域名、多 IP 节点
+ * 都必须能匹配上，不能用 gethostbyname() 的单值相等比较。
+ *
+ * @param mixed $a
+ * @param mixed $b
+ * @return bool
+ */
+function ep_host_ips_match($a, $b)
+{
+	$ips_a = ep_resolve_host_ips($a);
+	$ips_b = ep_resolve_host_ips($b);
+
+	if (empty($ips_a) || empty($ips_b)) {
+		return false;
+	}
+
+	$norm = array();
+
+	foreach ($ips_a as $ip) {
+		$bin = @inet_pton($ip);
+		$norm[$bin === false ? strtolower($ip) : bin2hex($bin)] = true;
+	}
+
+	foreach ($ips_b as $ip) {
+		$bin = @inet_pton($ip);
+		$key = $bin === false ? strtolower($ip) : bin2hex($bin);
+
+		if (isset($norm[$key])) {
+			return true;
+		}
+	}
+
+	return false;
+}
+
 /* ==========================================================================
  * 安全内核（T01）：CSRF 防护 / 审计日志 / 凭据读取
  *

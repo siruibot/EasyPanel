@@ -23,11 +23,16 @@ class DomainControl extends Control
 			$domain_note = 'CNAME解析到：' . str_replace('*', isset($user['name']) ? $user['name'] : '', $cname_host);
 		}
 		else {
-			// Host 头不可信：非 IP 结果（解析失败会原样返回输入）不写入页面
+			// Host 头不可信：不能解析时回退为提示文案，而不是把原始 Host
+			// 直接写进页面。统一按 A + AAAA 解析，IPv6 字面量/方括号 Host
+			// 也能显示成真实 IP（gethostbyname('[::1]') 只会原样返回）。
 			$request_host = ep_request_host();
-			$resolve_ip = $request_host === '' ? '' : gethostbyname($request_host);
+			$resolve_ips = ep_resolve_host_ips($request_host);
 
-			if (!filter_var($resolve_ip, FILTER_VALIDATE_IP)) {
+			if (!empty($resolve_ips)) {
+				$resolve_ip = implode(', ', $resolve_ips);
+			}
+			else {
 				$resolve_ip = $request_host === '' ? '服务器IP' : $request_host;
 			}
 

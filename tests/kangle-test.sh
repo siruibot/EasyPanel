@@ -1141,6 +1141,36 @@ grep -Fq 'if ($result && $result->getCode() == 201) {' "$WEBAPP_CTL" \
 grep -Fq "ep_request_str('appid')" "$WEBAPP_CTL" \
   && ok "应用安装/查询参数走请求层，数组入参不再告警" || bad "appid 仍直接 strval(\$_REQUEST)"
 
+# 应用安装的「域名是否解析到本节点」校验：IPv6 节点、AAAA-only 域名、多 IP 节点
+# 都不能用 gethostbyname() 的单值相等来判定（失败时它会原样返回输入）。
+RUNTIME_PHP="$ROOT/data/kangle/nodewww/webftp/framework/runtime.php"
+grep -Fq 'function ep_resolve_host_ips' "$RUNTIME_PHP" \
+  && grep -Fq 'function ep_host_ips_match' "$RUNTIME_PHP" \
+  && grep -Fq 'DNS_AAAA' "$RUNTIME_PHP" \
+  && grep -Fq 'inet_pton($ip)' "$RUNTIME_PHP" \
+  && ok "runtime 提供 A+AAAA 解析集合与 IP 求交" || bad "缺少域名/IP 集合解析辅助"
+grep -Fq 'ep_host_ips_match($node_host, $domain)' "$WEBAPP_CTL" \
+  && ! grep -Fq 'gethostbyname($domain) != $node_ip' "$WEBAPP_CTL" \
+  && ok "应用安装域名校验按 IP 集合求交（IPv6/多 IP 不误判）" || bad "webapp 仍用 gethostbyname 单值比较"
+grep -Fq 'ep_resolve_host_ips($request_host)' "$ROOT/data/kangle/nodewww/webftp/vhost/control/domain.ctl.php" \
+  && ok "域名页服务器 IP 提示支持 IPv6/方括号 Host" || bad "domain 页仍把 Host 原样当 IP 展示"
+if command -v php >/dev/null 2>&1; then
+  out=$(php -r '
+    define("SYS_ROOT", $argv[1] . "/framework");
+    define("EASYPANEL_VERSION", "1.0.0");
+    $_SERVER["SERVER_NAME"] = "localhost";
+    require $argv[1] . "/framework/runtime.php";
+    $ok = ep_host_ips_match("::1", "[::1]:443")
+      && ep_host_ips_match("127.0.0.1", "localhost:80")
+      && !ep_host_ips_match("127.0.0.2", "localhost")
+      && ep_resolve_host_ips("[::1]:8080") === array("::1");
+    echo $ok ? "ok" : "no";
+  ' "$ROOT/data/kangle/nodewww/webftp" 2>/dev/null)
+  [ "$out" = ok ] \
+    && ok "IP 集合求交实测：IPv6 字面量/端口归一/不误判" \
+    || bad "ep_host_ips_match 实测结果不符（得到: ${out:-空}）"
+fi
+
 # 节点操作：makeWhm() 缺配置返回 false，不得直接 ->call()；call() 失败不得 ->getAll()
 NODES_API="$ROOT/data/kangle/nodewww/webftp/framework/api/nodes.api.php"
 grep -Fq '重启请求变 500' "$NODES_API" \

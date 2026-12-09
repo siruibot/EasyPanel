@@ -107,21 +107,14 @@ class WebappControl extends Control
 			$this->_tpl->assign('domain', $domain);
 
 			if ($force == 0) {
-				if ($node['host'] == 'localhost') {
-					$request_host = ep_request_host();
-					$node_ip = $request_host === '' ? '' : gethostbyname($request_host);
+				/* 节点地址可能是 IPv6 字面量或多 IP 主机，gethostbyname() 在
+				 * 解析失败时原样返回输入，拿单个值跟域名比较会把「域名确实
+				 * 解析到本节点」误判成 wrongdomain。这里按 A + AAAA 集合求交。 */
+				$node_host = $node['host'] == 'localhost' ? ep_request_host() : $node['host'];
+				$node_ips = ep_resolve_host_ips($node_host);
+				$this->_tpl->assign('node_ip', empty($node_ips) ? strval($node_host) : implode(', ', $node_ips));
 
-					if (!filter_var($node_ip, FILTER_VALIDATE_IP)) {
-						$node_ip = $request_host;
-					}
-				}
-				else {
-					$node_ip = gethostbyname($node['host']);
-				}
-
-				$this->_tpl->assign('node_ip', $node_ip);
-
-				if (gethostbyname($domain) != $node_ip) {
+				if (!ep_host_ips_match($node_host, $domain)) {
 					return $this->_tpl->fetch('webapp/wrongdomain.html');
 				}
 			}

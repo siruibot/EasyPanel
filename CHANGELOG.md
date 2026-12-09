@@ -22,6 +22,9 @@
   惰性 `ALTER TABLE` 自愈，避免未执行 `upgrade.sql` 的环境因缺列整页 500。
 
 ### Tests
+- 新增 3 条静态断言 + 1 条实测：应用安装域名校验必须按 A/AAAA 集合求交、
+  域名页 IP 提示必须解析方括号 Host，并实测 IPv6 字面量/端口归一/不误判。
+
 - `tests/php/url_test.php` 新增 16 条用例：NAT64 / IPv4-compatible / 6to4
   内嵌私网 IPv4 拒绝，内嵌公网 IPv4 放行，本地 NAT64 与 Teredo 整体拒绝；
   并新增 1 条静态断言锁定内嵌前缀解析逻辑。
@@ -498,6 +501,13 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- **应用安装的域名解析校验误判 IPv6 / 多 IP 节点**：`webapp.ctl.php` 用
+  `gethostbyname($domain) != $node_ip` 判断域名是否解析到节点。该函数失败时
+  原样返回输入，且只返回单个 A 记录，导致 IPv6 节点、AAAA-only 域名和多 IP
+  节点的域名即使正确解析也被判为 `wrongdomain`。新增
+  `ep_resolve_host_ips()`（A + AAAA，剥方括号/端口）与 `ep_host_ips_match()`
+  （`inet_pton()` 归一求交），应用安装与域名页的服务器 IP 提示统一改用。
+
 - **IPv6 过渡前缀内嵌私网 IPv4 绕过 SSRF 校验**：PHP 的
   `FILTER_FLAG_NO_PRIV_RANGE|NO_RES_RANGE` 只看 IPv6 字面量，不解析内嵌
   IPv4。实测 `[64:ff9b::a00:1]`（NAT64 → 10.0.0.1）、`[::7f00:1]`
