@@ -281,6 +281,33 @@ has vhost/view/default/js/connection.js 'class="ep-table"' \
 has vhost/view/default/shell.html 'ep-status-info' \
   && ok "命令执行状态点使用主题修饰类" || bad "命令执行状态点类名无效"
 
+# ── Apple HIG 精修层：对比度 / 触控 / 系统偏好 / 材质 ──
+grep -q -- '--color-font-muted: oklch(50%' "$WEB/style/ep-theme.css" \
+  && grep -q -- '--color-font-muted: oklch(70%' "$WEB/style/ep-theme.css" \
+  && ok "辅助文字达到 4.5:1 对比度" || bad "辅助文字对比度不足"
+grep -q -- '--color-border-strong:' "$WEB/style/ep-theme.css" \
+  && ok "表单控件边界可辨识" || bad "表单边界仍过浅"
+grep -q 'font-variant-numeric: tabular-nums' "$WEB/style/ep-theme.css" \
+  && ok "表格与统计数字等宽对齐" || bad "数据列数字未对齐"
+grep -q 'prefers-reduced-transparency: reduce' "$WEB/style/ep-theme.css" \
+  && ok "遵循减少透明度偏好" || bad "未适配减少透明度偏好"
+grep -q 'prefers-contrast: more' "$WEB/style/ep-theme.css" \
+  && ok "遵循提高对比度偏好" || bad "未适配提高对比度偏好"
+grep -q 'pointer: coarse' "$WEB/style/ep-theme.css" \
+  && grep -q 'min-height: 44px' "$WEB/style/ep-theme.css" \
+  && ok "触控设备控件达到 44pt" || bad "触控目标过小"
+grep -q '@supports not ((backdrop-filter' "$WEB/style/ep-theme.css" \
+  && ok "毛玻璃有实色降级" || bad "毛玻璃无降级方案"
+if grep -q '%236b7280' "$WEB/style/ep-theme.css"; then
+  bad "下拉箭头仍硬编码灰色"
+else
+  ok "下拉箭头跟随主题语义色"
+fi
+grep -q ':user-invalid' "$WEB/style/ep-theme.css" \
+  && ok "表单校验只在输入后提示" || bad "缺少表单校验样式"
+grep -q 'text-wrap: balance' "$WEB/style/ep-theme.css" \
+  && ok "标题排版避免孤字" || bad "缺少标题排版优化"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

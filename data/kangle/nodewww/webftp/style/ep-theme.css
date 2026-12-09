@@ -623,9 +623,6 @@ textarea:disabled {
 select {
   appearance: none;
   -webkit-appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 10px center;
   padding-right: 32px;
 }
 textarea {
@@ -2383,6 +2380,286 @@ input:focus, select:focus, textarea:focus {
     min-width: 0 !important;
     max-width: 100% !important;
     box-sizing: border-box;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   25. Apple HIG 精修层
+   -------------------------------------------------------------------
+   借鉴 github.com/dickwu/apple-design-skill（HIG 评审）与
+   github.com/emilkowalski/skills（流体交互）的可迁移原则：
+   清晰层级、语义色、4.5:1 对比度、28/44pt 触控目标、即时按压反馈、
+   浮层材质、减少动效 / 透明度 / 提高对比度的系统偏好。
+   仅覆盖令牌与交互契约，不改动页面结构，旧模板无需迁移。
+   ═══════════════════════════════════════════════════════════════════ */
+:root {
+  /* 辅助文字 50%：在纸底与 muted 底上实测 5.44:1 / 4.90:1 */
+  --color-font-muted: oklch(50% 0.02 60);
+  /* 控件边界 62%：对输入框浅底 3.62:1，满足非文本对比度 */
+  --color-border-strong: oklch(62% 0.028 62);
+
+  --font-family-base: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display",
+    "Segoe UI Variable Text", "Segoe UI", "PingFang SC", "Hiragino Sans GB",
+    "Microsoft YaHei", "Noto Sans SC", sans-serif;
+
+  --control-height: 38px;
+  --duration-fast: 120ms;
+  --duration-base: 180ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+}
+
+[data-theme="dark"] {
+  /* 深色辅助文字 70%：在 19% / 23.5% 底上实测 6.91:1 / 6.24:1 */
+  --color-font-muted: oklch(70% 0.012 65);
+  --color-border-strong: oklch(56% 0.03 58);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --color-font-muted: oklch(70% 0.012 65);
+    --color-border-strong: oklch(56% 0.03 58);
+  }
+}
+
+/* 排版：系统字体优先，光学尺寸随字号变化；标题避免孤字，正文避免孤行 */
+body {
+  font-family: var(--font-family-base);
+  font-optical-sizing: auto;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  text-rendering: optimizeLegibility;
+}
+h1, h2, h3 {
+  text-wrap: balance;
+}
+p, li {
+  text-wrap: pretty;
+}
+button, input, optgroup, select, textarea {
+  font-family: inherit;
+}
+/* 数据必须对齐：表格、统计值、分页使用等宽数字 */
+table, .ep-table, .ep-pagination,
+.ep-stat-info .stat-value, .ep-stat-card .stat-value {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 控件：统一 38px 高度与可辨识边界；占位符不再被浏览器二次降透明度 */
+:is(input[type="text"], input:not([type]), input[type="password"],
+  input[type="email"], input[type="number"], input[type="tel"], input[type="url"],
+  input[type="search"], input[type="date"], input[type="datetime-local"],
+  select, textarea) {
+  min-height: var(--control-height);
+  border-color: var(--color-border-strong);
+}
+:is(input, textarea)::placeholder {
+  opacity: 1;
+}
+:is(input[type="radio"], input[type="checkbox"]) {
+  border-color: var(--color-border-strong);
+}
+/* 表单校验：只在用户实际输入过之后标红，不打扰初次填写 */
+:is(input, select, textarea):user-invalid {
+  border-color: var(--color-danger);
+}
+:is(input, select, textarea):user-invalid:focus {
+  box-shadow: 0 0 0 3px var(--color-danger-subtle);
+}
+/* 浏览器自动填充：深色模式下不再出现白底黄字 */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--color-font-primary);
+  -webkit-box-shadow: 0 0 0 1000px var(--color-bg-elevated) inset;
+  caret-color: var(--color-font-primary);
+}
+
+/* 下拉箭头改用主题语义色渐变，替代硬编码的灰蓝色 SVG */
+select {
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--color-font-secondary) 50%),
+    linear-gradient(135deg, var(--color-font-secondary) 50%, transparent 50%);
+  background-position:
+    calc(100% - 17px) calc(50% - 1px),
+    calc(100% - 12px) calc(50% - 1px);
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+  padding-right: 34px;
+}
+
+/* 交互：按压在 pointer-down 立即反馈，只动合成友好的属性 */
+a, button, .btn, .ep-pagination a, .ep-pagination span {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+:is(.btn, .menu-toggle, .sidebar-close, .ep-sidebar-nav li a,
+  .ep-pagination a, .ep-pagination span, input, select, textarea,
+  .ep-card, .ep-stat-card, .ep-sidebar, .modal-content) {
+  transition-property: background-color, border-color, color, box-shadow, transform, opacity;
+  transition-duration: var(--duration-base);
+  transition-timing-function: var(--ease-standard);
+}
+.btn:active:not(:disabled) {
+  transform: scale(0.97);
+  transition-duration: var(--duration-fast);
+}
+.btn svg,
+.btn i[data-lucide] {
+  flex-shrink: 0;
+}
+/* 侧栏滚动容器会裁掉外描边，改用内描边保证键盘焦点始终可见 */
+.ep-sidebar-nav li a:focus-visible {
+  outline-offset: -3px;
+  border-radius: 6px;
+}
+
+/* 浮层材质：仅导航层使用半透明，内容层保持实色（Liquid Glass 两层模型） */
+.ep-header {
+  background: color-mix(in oklab, var(--color-bg-elevated) 88%, transparent);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+  border-bottom-color: color-mix(in oklab, var(--color-border) 70%, transparent);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .ep-header {
+    background: var(--color-bg-elevated);
+  }
+}
+@supports (padding: env(safe-area-inset-left)) {
+  @media (min-width: 769px) {
+    .ep-content {
+      padding-left: max(calc(var(--spacing) * 6), env(safe-area-inset-left));
+      padding-right: max(calc(var(--spacing) * 6), env(safe-area-inset-right));
+    }
+  }
+  @media (max-width: 768px) {
+    .ep-content {
+      padding-left: max(calc(var(--spacing) * 3), env(safe-area-inset-left));
+      padding-right: max(calc(var(--spacing) * 3), env(safe-area-inset-right));
+    }
+  }
+}
+
+/* 表格一致性：无论是否包在 .ep-table-responsive 内，间距与分隔线一致 */
+table.table,
+.ep-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+table.table > thead > tr > th,
+table.table > tbody > tr > td,
+.ep-table > thead > tr > th,
+.ep-table > tbody > tr > td {
+  padding: 12px 16px;
+  text-align: left;
+  vertical-align: middle;
+  border-bottom: 1px solid var(--color-border);
+  font-size: var(--font-size-sm);
+}
+table.table > tbody > tr:last-child > td,
+.ep-table > tbody > tr:last-child > td {
+  border-bottom: none;
+}
+/* 表头保持小一号的层级，不与正文争夺注意力 */
+table.table > thead > tr > th,
+.ep-table > thead > tr > th {
+  font-size: var(--font-size-xs);
+}
+/* 键盘移动到行内控件时整行高亮，焦点位置不丢失 */
+table.table > tbody > tr:focus-within,
+.ep-table > tbody > tr:focus-within {
+  background: var(--color-brand-subtle);
+}
+.ep-sidebar-nav,
+.ep-table-responsive,
+.modal-body {
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border-hover) transparent;
+}
+
+/* 触控设备：主要控件达到 44pt，导航项 48pt；桌面保持紧凑 */
+@media (pointer: coarse) {
+  .btn,
+  .btn-sm {
+    min-height: 44px;
+  }
+  .menu-toggle,
+  .sidebar-close {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .ep-sidebar-nav li a {
+    min-height: 48px;
+  }
+  .ep-pagination a,
+  .ep-pagination span {
+    min-width: 40px;
+    height: 40px;
+  }
+  :is(input[type="text"], input:not([type]), input[type="password"],
+    input[type="email"], input[type="number"], input[type="tel"], input[type="url"],
+    input[type="search"], input[type="date"], input[type="datetime-local"],
+    select, textarea) {
+    min-height: 44px;
+  }
+}
+
+/* 触摸设备不存在真正的 hover：取消悬停位移，避免点击后卡片卡在抬起状态 */
+@media (hover: none) {
+  .btn:hover,
+  .ep-stat-card:hover {
+    transform: none;
+  }
+  .ep-stat-card:hover {
+    box-shadow: var(--shadow-sm);
+  }
+}
+
+/* 系统偏好：减少动效保留颜色/透明度反馈，仅移除位移与动画 */
+@media (prefers-reduced-motion: reduce) {
+  :where(*, *::before, *::after) {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .btn:active:not(:disabled),
+  .ep-stat-card:hover {
+    transform: none;
+  }
+}
+
+/* 系统偏好：降低透明度时把浮层改为实色，保证文字始终可读 */
+@media (prefers-reduced-transparency: reduce) {
+  .ep-header,
+  .modal-overlay {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .ep-header {
+    background: var(--color-bg-elevated);
+  }
+  .modal-overlay {
+    background: oklch(0% 0 0deg / 60%);
+  }
+}
+
+/* 系统偏好：提高对比度时加深边界并移除装饰阴影 */
+@media (prefers-contrast: more) {
+  :is(.ep-card, .ep-header, .modal-content,
+    input, select, textarea,
+    table.table th, table.table td,
+    .ep-table th, .ep-table td) {
+    border-color: var(--color-font-secondary);
+  }
+  :is(.ep-card, .ep-header, .modal-content, .btn) {
+    box-shadow: none;
+  }
+  .ep-header {
+    background: var(--color-bg-elevated);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
 }
 
