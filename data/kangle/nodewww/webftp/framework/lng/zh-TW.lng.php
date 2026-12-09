@@ -15,7 +15,7 @@ $GLOBALS['lang']['zh-TW'] = array(
 	'nav_database' => '資料庫',
 	'nav_security' => '安全與加速',
 	'nav_cache' => '快取與最佳化',
-	'nav_rewrite' => '重寫與規則',
+	'nav_rules' => '重寫與規則',
 	'nav_tools' => '工具',
 
 	/* 後台選單 */

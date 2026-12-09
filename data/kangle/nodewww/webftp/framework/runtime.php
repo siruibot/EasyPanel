@@ -104,13 +104,21 @@ function ep_locale()
 			$locale = $want;
 
 			if (!headers_sent()) {
-				setcookie('ep_lang', $want, array(
-					'expires' => time() + 31536000,
-					'path' => '/',
-					'httponly' => true,
-					'samesite' => 'Lax',
-					'secure' => function_exists('is_https') && is_https(),
-				));
+				$secure = function_exists('is_https') && is_https();
+
+				if (PHP_VERSION_ID >= 70300) {
+					setcookie('ep_lang', $want, array(
+						'expires' => time() + 31536000,
+						'path' => '/',
+						'httponly' => true,
+						'samesite' => 'Lax',
+						'secure' => $secure,
+					));
+				}
+				else {
+					/* PHP 5.x / 7.0-7.2 不支持数组式选项，退回经典签名。 */
+					setcookie('ep_lang', $want, time() + 31536000, '/', '', $secure, true);
+				}
 			}
 
 			return $locale;
@@ -125,7 +133,8 @@ function ep_locale()
 		}
 	}
 
-	/* Accept-Language 按出现顺序取第一个受支持的语言（忽略 q 权重近似值）。 */
+	/* Accept-Language 只自动匹配英文与中文（简/繁）：默认始终落在英文或中文，
+	 * 其余语言由顶栏菜单或 ?lang= 显式选择，避免部分翻译的语言被静默启用。 */
 	$accept = isset($_SERVER['HTTP_ACCEPT_LANGUAGE']) ? strval($_SERVER['HTTP_ACCEPT_LANGUAGE']) : '';
 
 	if ($accept !== '') {
@@ -139,7 +148,7 @@ function ep_locale()
 
 			$want = ep_locale_normalize($part);
 
-			if ($want !== '' && isset($registry[$want])) {
+			if ($want !== '' && isset($registry[$want]) && ($want === 'en' || strpos($want, 'zh') === 0)) {
 				return $locale = $want;
 			}
 		}

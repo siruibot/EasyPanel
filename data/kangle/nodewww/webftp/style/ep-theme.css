@@ -3834,7 +3834,7 @@ tr.ep-expired td {
   --sidebar-border: rgba(255, 255, 255, 0.08);
   --sidebar-text: #b9bfd4;
   --sidebar-text-strong: #f6f4ec;
-  --sidebar-muted: #7c849c;
+  --sidebar-muted: #8b93a9;
   --sidebar-hover: rgba(255, 255, 255, 0.06);
   --sidebar-active-bg: linear-gradient(120deg, rgba(122, 111, 240, 0.3), rgba(217, 184, 119, 0.14));
   --sidebar-active-text: #fbf8ee;
@@ -4028,7 +4028,6 @@ h1, h2, h3, h4,
 
 /* ---- 29.4 顶栏：玻璃纸带 + 金色收边 ---- */
 .ep-header {
-  position: relative;
   background: color-mix(in oklab, var(--color-bg-elevated) 72%, transparent);
   -webkit-backdrop-filter: saturate(180%) blur(24px);
   backdrop-filter: saturate(180%) blur(24px);
@@ -4203,6 +4202,7 @@ table.table > tbody > tr:hover > td,
     var(--color-bg);
 }
 .login-card {
+  position: relative;
   border-radius: 26px;
   border: 1px solid color-mix(in oklab, var(--color-border) 68%, transparent);
   box-shadow: var(--shadow-lg);
@@ -4358,4 +4358,22 @@ table.table > tbody > tr:hover > td,
   .ep-card,
   .ep-stat-card { border-radius: 18px; }
   .ep-lang-panel { width: 198px; }
+}
+
+/* ---- 29.12 可访问性与细节收口 ---- */
+::-webkit-scrollbar-thumb {
+  background: color-mix(in oklab, var(--color-border-hover) 72%, transparent);
+}
+::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in oklab, var(--color-brand) 42%, var(--color-border-hover));
+}
+.ep-sidebar :focus-visible {
+  outline: 2px solid #d9b877;
+  outline-offset: 2px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .stat-icon-box {
+    background: linear-gradient(150deg, color-mix(in oklab, var(--np-indigo) 42%, transparent), color-mix(in oklab, var(--np-gold) 22%, transparent));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 8px 20px -14px #000;
+  }
 }

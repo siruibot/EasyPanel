@@ -14,7 +14,7 @@ $GLOBALS['lang']['ko'] = array(
 	'nav_database' => '데이터베이스',
 	'nav_security' => '보안 및 가속',
 	'nav_cache' => '캐시 및 최적화',
-	'nav_rewrite' => '리라이트 및 규칙',
+	'nav_rules' => '리라이트 및 규칙',
 	'nav_tools' => '도구',
 
 	'nav_server_info' => '서버 정보',

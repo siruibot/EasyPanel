@@ -15,7 +15,7 @@ $GLOBALS['lang']['en'] = array(
 	'nav_database' => 'Database',
 	'nav_security' => 'Security & Acceleration',
 	'nav_cache' => 'Cache & Optimization',
-	'nav_rewrite' => 'Rewrite & Rules',
+	'nav_rules' => 'Rewrite & Rules',
 	'nav_tools' => 'Tools',
 
 	/* Admin menu */

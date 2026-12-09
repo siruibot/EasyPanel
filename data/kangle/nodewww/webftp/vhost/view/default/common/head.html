@@ -10,8 +10,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="theme-color" content="#f6f7f9" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#14161a" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f7f5f0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d1019" media="(prefers-color-scheme: dark)">
 <title>{{$title|escape|default:'NextPanel User Center'}}</title>
 {{if $ep_theme_url}}<link rel="stylesheet" href="{{$ep_theme_url}}">{{/if}}
 <script>
@@ -241,7 +241,7 @@ document.addEventListener('DOMContentLoaded', function(){
         {{* Gzip 压缩：本构建无对应控制器（?c=gzip 点击必崩），已从导航移除 *}}
       </ul>
 
-      <div class="nav-section-title">{{$lang.nav_rewrite|default:'Rewrite & Rules'}}</div>
+      <div class="nav-section-title">{{$lang.nav_rules|default:'Rewrite & Rules'}}</div>
       <ul>
         <li><a href="?c=rewrite&amp;a=rewriteFrom" class="{{if $smarty.get.c=='rewrite'}}active{{/if}}"><i data-lucide="file-code"></i> {{$lang.nav_rewrite|default:'URL Rewrite'}}</a></li>
         <li><a href="?c=mime&amp;a=mimefrom" class="{{if $smarty.get.c=='mime'}}active{{/if}}"><i data-lucide="clipboard-list"></i> {{$lang.nav_mime|default:'MIME Types'}}</a></li>

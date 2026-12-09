@@ -2,7 +2,7 @@
 
 基于 NextPanel（下一代智能面板）的网站管理面板部署方案。项目将下一代智能引擎核心（原 Kangle Web 服务器）、NextPanel 管理后台、MySQL 数据库以及多个 PHP-FPM 版本封装为下一代智能虚拟化容器（Docker Compose）编排，并提供统一的宿主控制面、下一代智能CDN 主从同步、下一代智能DNS 双栈管理与轻量化的 Atelier 后台界面。PHP、MySQL、phpMyAdmin 作为通用基础设施，不做品牌化。
 
-当前面板版本以 `data/kangle/nodewww/webftp/framework/runtime.php` 中的 `NEXPANEL_VERSION` 为准（当前 `3.3.0`）。界面内置英文、简体中文、繁體中文、日本語、한국어、Español、Français、Deutsch、Português、Русский 十种语言包；默认英文，浏览器为中文时自动切换，也可通过顶栏语言菜单或 `?lang=` 手动切换（`zh` / `zh-TW` / `ja` / `ko` / `es` / `fr` / `de` / `pt` / `ru` / `en`）。
+当前面板版本以 `data/kangle/nodewww/webftp/framework/runtime.php` 中的 `NEXPANEL_VERSION` 为准（当前 `3.3.0`）。界面内置英文、简体中文、繁體中文、日本語、한국어、Español、Français、Deutsch、Português、Русский 十种语言包；默认英文，浏览器语言为中文（简/繁）时自动匹配中文，其他语言可通过顶栏语言菜单或 `?lang=` 手动切换（`zh` / `zh-TW` / `ja` / `ko` / `es` / `fr` / `de` / `pt` / `ru` / `en`）。
 
 ## 主要特性
 

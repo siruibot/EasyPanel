@@ -14,7 +14,7 @@ $GLOBALS['lang']['es'] = array(
 	'nav_database' => 'Base de datos',
 	'nav_security' => 'Seguridad y aceleración',
 	'nav_cache' => 'Caché y optimización',
-	'nav_rewrite' => 'Reescritura y reglas',
+	'nav_rules' => 'Reescritura y reglas',
 	'nav_tools' => 'Herramientas',
 
 	'nav_server_info' => 'Información del servidor',

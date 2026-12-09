@@ -14,7 +14,7 @@ $GLOBALS['lang']['ja'] = array(
 	'nav_database' => 'データベース',
 	'nav_security' => 'セキュリティと高速化',
 	'nav_cache' => 'キャッシュと最適化',
-	'nav_rewrite' => 'リライトとルール',
+	'nav_rules' => 'リライトとルール',
 	'nav_tools' => 'ツール',
 
 	'nav_server_info' => 'サーバー情報',

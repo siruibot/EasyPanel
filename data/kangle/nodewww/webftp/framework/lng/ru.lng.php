@@ -14,7 +14,7 @@ $GLOBALS['lang']['ru'] = array(
 	'nav_database' => 'База данных',
 	'nav_security' => 'Безопасность и ускорение',
 	'nav_cache' => 'Кэш и оптимизация',
-	'nav_rewrite' => 'Перезапись и правила',
+	'nav_rules' => 'Перезапись и правила',
 	'nav_tools' => 'Инструменты',
 
 	'nav_server_info' => 'Информация о сервере',
