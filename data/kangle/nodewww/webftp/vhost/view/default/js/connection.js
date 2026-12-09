@@ -6,6 +6,17 @@
 	{
 		return document.getElementById(id);
 	}
+	/* 连接列表来自 kangle，请求 URI / referer 由任意访客控制；
+	   直接拼进 innerHTML 会让 "?x=<img onerror=...>" 在面板内执行。 */
+	function epEsc(v)
+	{
+		return String(v == null ? '' : v)
+			.replace(/&/g, '&amp;')
+			.replace(/</g, '&lt;')
+			.replace(/>/g, '&gt;')
+			.replace(/"/g, '&quot;')
+			.replace(/'/g, '&#39;');
+	}
 	function showRequest()
 	{
 		var s = '<div class="ep-table-responsive"><table class="ep-table"><thead>';
@@ -24,9 +35,9 @@
 			s +='<tr>';
 			for(var j=1;j<rqs[i].length;j++){
 				if (j==1) {
-					s += '<td >'+rqs[i][j]+'<a href=javascript:banip("'+rqs[i][j]+'");>&nbsp;禁止</a></td>';
+					s += '<td>'+epEsc(rqs[i][j])+'<a href="javascript:void(0)" data-ip="'+epEsc(rqs[i][j])+'" onclick="banip(this.getAttribute(\'data-ip\'))">&nbsp;禁止</a></td>';
 				}else{
-					s += '<td >'+rqs[i][j]+'</td>';
+					s += '<td>'+epEsc(rqs[i][j])+'</td>';
 				}
 			}
 			s += '</tr>';

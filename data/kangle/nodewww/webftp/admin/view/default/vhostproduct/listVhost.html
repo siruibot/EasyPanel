@@ -92,7 +92,7 @@
               <td>{{if $row.module}}{{$row.module|escape}}{{else}}{{$row.templete|escape}}{{if $row.subtemplete!=""}}:{{$row.subtemplete|escape}}{{/if}}{{/if}}</td>
               <td title="{{date('Y-m-d H:i:s',$row.create_time)}}">{{date("Y-m-d",$row.create_time)}}</td>
               <td title="{{if $row.expire_time2 > 0}}{{date('Y-m-d H:i:s',$row.expire_time2)}}{{else}}不限{{/if}}">{{if $row.expire_time2 > 0}}{{date("Y-m-d",$row.expire_time2)}}{{else}}不限{{/if}}</td>
-              <td>{{if $row.product_id == '0' || $row.product_id==0}}自由类型{{else}}{{$product[$row.product_id]['product_name']}}{{/if}}</td>
+              <td>{{if $row.product_id == '0' || $row.product_id==0}}自由类型{{else}}{{$product[$row.product_id]['product_name']|escape}}{{/if}}</td>
               <td>
                 <select id='{{$row.uid}}' onChange="javascript:setStatus('{{$row.name|escape:'javascript'}}',this.value)" style="width:auto;">
                   {{for $i=0; $i<4; $i++}}

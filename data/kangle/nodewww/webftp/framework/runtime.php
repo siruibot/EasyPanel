@@ -1649,6 +1649,29 @@ function csrf_field()
 }
 
 /**
+ * 把数组编码成可安全内联进 <script> 的 JSON（模板修饰器）。
+ *
+ * json_encode() 默认不转义 `<`，字符串里的 `</script>` 会提前闭合脚本块，
+ * 使 AJAX 返回的凭据标签、证书域名等成为存储型 XSS。这里强制 HEX 标记，
+ * 把 < > & ' " 全部编码成 \uXXXX，JSON 语义不变但无法跳出脚本上下文。
+ *
+ * @param mixed $value
+ * @return string
+ */
+function ep_json_for_script($value)
+{
+	$flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT;
+
+	if (defined('JSON_INVALID_UTF8_SUBSTITUTE')) {
+		$flags |= JSON_INVALID_UTF8_SUBSTITUTE;
+	}
+
+	$json = json_encode($value, $flags);
+
+	return $json === false ? 'null' : $json;
+}
+
+/**
  * 从当前请求中提取客户端提交的 token
  *
  * 只接受 POST 字段与请求头，**不接受 GET 查询串**：

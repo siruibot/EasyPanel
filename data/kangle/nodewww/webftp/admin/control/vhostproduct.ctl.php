@@ -170,7 +170,10 @@ class VhostproductControl extends Control
 		if (ep_request_str('error') !== '') {
 			// 新增失败时若 apicall 未写 last_error，上面的会话键就不会存在；
 			// 直接读取在 PHP 8 告警，表单顶部还会显示一条空错误。
-			$this->_tpl->assign('error', isset($_SESSION['last_error']) ? $_SESSION['last_error'] : '保存失败');
+			// 错误文案会经 art.dialog 当 HTML 渲染，先做实体编码，避免其中
+			// 混入产品名等用户输入时被当作标签执行。
+			$msg = isset($_SESSION['last_error']) ? $_SESSION['last_error'] : '保存失败';
+			$this->_tpl->assign('error', htmlspecialchars($msg, ENT_QUOTES, 'UTF-8'));
 		}
 
 		return $this->_tpl->display('vhostproduct/addProduct.html');

@@ -55,7 +55,7 @@
             </a>
           </div>
           {{if $current_value}}
-          <p class="help-text">当前生效头值：{{$current_value}}</p>
+          <p class="help-text">当前生效头值：{{$current_value|escape}}</p>
           {{/if}}
         </div>
       </div>

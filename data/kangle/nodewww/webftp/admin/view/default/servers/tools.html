@@ -25,7 +25,7 @@
     <div class="controls">
     <select name='node'>
     {{foreach from=$nodes item=s}}
-    <option value='{{$s}}' {{if $s==$node}} selected {{/if}}>{{$s}}</option>
+    <option value='{{$s|escape}}' {{if $s==$node}} selected {{/if}}>{{$s|escape}}</option>
     {{/foreach}}
     </select>
   </div>
@@ -40,7 +40,7 @@
         <div class="form-group" style="grid-column:1/-1;">
           <label>查询结果</label>
     <div class="controls">
-            <pre style="background:var(--color-bg-muted);padding:12px;border-radius:8px;overflow:auto;">{{$dig}}</pre>
+            <pre style="background:var(--color-bg-muted);padding:12px;border-radius:8px;overflow:auto;">{{$dig|escape}}</pre>
           </div>
   </div>
         {{/if}}

@@ -1,32 +1,6 @@
 {{include file='common/head.html'}}
-<style>
-.zip{
-	position:fixed;
-	left:50%;
-	top:50%;
-	transform:translate(-50%,-50%);
-	width:min(340px,92vw);
-	max-height:86vh;
-	z-index:9000;
-	background-color:var(--color-bg-elevated);
-	border:1px solid var(--color-border);
-	box-shadow:var(--shadow-lg);
-	border-radius: 12px;
-}
-.zip_div {
-	margin:16px;
-	max-height:calc(86vh - 32px);
-	background-color:var(--color-bg-muted);
-	color:var(--color-font-primary);
-	overflow:auto;
-	border-radius: 8px;
-	text-align:left;
-	padding:12px 20px;
-	box-sizing:border-box;
-}
-</style>
 <script type='text/javascript'>
-var dir = '{{$dir}}';
+var dir = '{{$dir|escape:'javascript'}}';
 function show_vhost()
 {
 	if (confirm("恢复单个网站必需是已经存在的账号，并且有数据库需创建好数据库")=== false) {
@@ -82,7 +56,7 @@ function close_zip()
           <tbody>
             {{for $i=0;$i < count($listdir);$i++}}
             <tr>
-              <td><a href='?c=backup&a=restore&dir={{$listdir[$i]}}'>{{$listdir[$i]}}</a></td>
+              <td><a href='?c=backup&a=restore&dir={{$listdir[$i]|escape:'url'}}'>{{$listdir[$i]|escape}}</a></td>
               <td>{{substr($listdir[$i],0,4)}}-{{substr($listdir[$i],4,2)}}-{{substr($listdir[$i],6,2)}}
                 {{if substr($listdir[$i],-1)!='f'}}.{{intval(substr($listdir[$i],9))}}H{{/if}}</td>
               <td>{{if substr($listdir[$i],-1)=='f'}}全备份{{else}}增量备份{{/if}}</td>
@@ -98,7 +72,7 @@ function close_zip()
         {{if $backup_save_place == 'r'}}
         <p>当前设置为远程备份，请检查 FTP 配置是否正确。</p>
         {{else}}
-        <p>备份目录 <code>{{$backup_dir}}</code> 下没有找到备份文件。</p>
+        <p>备份目录 <code>{{$backup_dir|escape}}</code> 下没有找到备份文件。</p>
         {{/if}}
       </div>
       {{/if}}

@@ -164,7 +164,7 @@ function check_db(status)
     <div class="controls">
       <label class="ep-radio-label"><input name='module' type='radio' value='' {{if $vhost.name && $vhost.module==""}}checked{{/if}} onClick="change_module('');"/>无(旧格式)</label>
       {{foreach from=$modules item=module}}
-      <label class="ep-radio-label"><input name='module' type='radio' value='{{$module}}' {{if !$vhost.name || $vhost.module==$module}}checked{{/if}} onClick="change_module('{{$module}}');"/>{{$module}}</label>
+      <label class="ep-radio-label"><input name='module' type='radio' value='{{$module|escape}}' {{if !$vhost.name || $vhost.module==$module}}checked{{/if}} onClick="change_module('{{$module|escape:'javascript'}}');"/>{{$module|escape}}</label>
       {{/foreach}}
     </div>
   </div>

@@ -52,11 +52,11 @@
     </div>
   </div>
 
-  <!-- 已设置关键词：保留 {{$key}} 原文输出 -->
+  <!-- 已设置关键词（模板按实体编码输出，避免关键词里的标签被执行） -->
   <div class="ep-card">
     <div class="ep-card-header"><h3>已设置关键词</h3></div>
     <div class="ep-card-body">
-      <div>{{$key}}</div>
+      <div>{{$key|escape}}</div>
     </div>
   </div>
 </div>

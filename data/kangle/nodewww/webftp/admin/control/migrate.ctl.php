@@ -62,10 +62,9 @@ class MigrateControl extends Control
 
 	public function addFrom()
 	{
-		/* addfrom.html 直接输出 {{$scr}} 并 foreach $vhs；未配置迁移主机或
-		 * 连接失败时两者都不会赋值，PHP 8 会告警。先给空值兜底。 */
+		/* addfrom.html 直接 foreach $vhs；未配置迁移主机或连接失败时
+		 * $vhs 不会赋值，PHP 8 会告警。先给空数组兜底。 */
 		$this->_tpl->assign('vhs', array());
-		$this->_tpl->assign('scr', '');
 
 		if ($this->migrate_host != '' && $this->migrate_skey != '') {
 			$result = $this->callWhm('list_vhost');

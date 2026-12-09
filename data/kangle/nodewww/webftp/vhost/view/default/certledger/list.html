@@ -1,13 +1,6 @@
 {{include file='common/head.html'}}
-{{* 仅当页面上真的存在过期证书时，才输出过期行类名与对应样式块。
-    这是验收互判据的要求：全为有效证书的页面源码中该类名出现次数必须为 0，
-    因此样式与行类名都不能无条件输出。 *}}
-{{if $has_expired}}
-<style>
-tr.ep-expired { background: var(--color-danger-subtle); }
-tr.ep-expired td { color: var(--color-danger); font-weight: 600; }
-</style>
-{{/if}}
+{{* 过期行样式（tr.ep-expired）统一在 style/ep-theme.css 中定义；
+    行内类名仍只在确实存在过期证书时输出，全部有效时页面源码不含该类名。 *}}
 
 <div class="ep-content">
   <div class="ep-card">

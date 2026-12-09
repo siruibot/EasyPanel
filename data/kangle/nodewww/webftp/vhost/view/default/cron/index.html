@@ -19,8 +19,8 @@
           {{foreach from=$crons item=cron}}
           <tr>
             <td>[<a href='javascript:if(confirm("确定删除该计划任务？")){epPost("?c=cron&a=del&id={{$cron.id}}");}'>删除</a>]</td>
-            <td>{{$cron.min}} {{$cron.hour}} {{$cron.day}} {{$cron.month}} {{$cron.mday}}</td>
-            <td>{{$cron.cmd}}</td>
+            <td>{{$cron.min|escape}} {{$cron.hour|escape}} {{$cron.day|escape}} {{$cron.month|escape}} {{$cron.mday|escape}}</td>
+            <td>{{$cron.cmd|escape}}</td>
           </tr>
           {{/foreach}}
         </tbody>

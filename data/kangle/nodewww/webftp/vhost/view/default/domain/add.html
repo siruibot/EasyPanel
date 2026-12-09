@@ -12,7 +12,7 @@
         {{if $subdir_flag}}
         <div class="form-group">
           <label>子目录</label>
-    <div class="controls"><input type='text' name='subdir' id='subdir' value="{{$default_subdir}}"></div>
+    <div class="controls"><input type='text' name='subdir' id='subdir' value="{{$default_subdir|escape}}"></div>
   </div>
         {{/if}}
         <div class="form-group">

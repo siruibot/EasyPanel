@@ -1,6 +1,6 @@
 {{include file='common/head.html'}}
 <script type="text/javascript">
-var vhosts = {{$vhosts|json_encode}};
+var vhosts = {{$vhosts|ep_json_for_script}};
 function updateDomainHint(){
 	var sel = document.getElementById('vhostSelect');
 	var hint = document.getElementById('domainHint');
@@ -9,7 +9,7 @@ function updateDomainHint(){
 	for (var i=0;i<vhosts.length;i++){
 		if (vhosts[i].name == name){
 			if (vhosts[i].domains && vhosts[i].domains.length > 0){
-				hint.innerHTML = '该网站已绑定域名：' + vhosts[i].domains.join('， ');
+				hint.textContent = '该网站已绑定域名：' + vhosts[i].domains.join('， ');
 			}else{
 				hint.innerHTML = '<span style="color:var(--color-danger);">该网站尚未绑定域名，请先绑定域名。</span>';
 			}

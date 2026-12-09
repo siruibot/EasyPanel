@@ -10,7 +10,7 @@
     <div class="controls">
     <div class="ep-flex ep-flex-wrap ep-gap-2">
     {{foreach from=$listdir item=row}}
-    <label><input type="checkbox" name='dir' value="{{$row}}">{{$row}}&nbsp;&nbsp;{{if substr($row,-1)=='f'}}全备份{{else}}增量备份{{/if}}</label>
+    <label><input type="checkbox" name='dir' value="{{$row|escape}}">{{$row|escape}}&nbsp;&nbsp;{{if substr($row,-1)=='f'}}全备份{{else}}增量备份{{/if}}</label>
     {{/foreach}}
   </div>
           </div>

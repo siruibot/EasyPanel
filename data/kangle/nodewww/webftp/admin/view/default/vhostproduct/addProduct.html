@@ -1,6 +1,6 @@
 {{include file='common/head.html'}}
 <script type="text/javascript">
-var error = '{{$error}}';
+var error = '{{$error|escape:'javascript'}}';
 jQuery(document).ready(function(){
 	if (error != '') {
 		 art.dialog({id:'id22',content:error ,icon: 'error',left:'50%',top:'20%'});

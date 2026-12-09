@@ -4681,10 +4681,11 @@ grep -Fq "\$this->_tpl->assign('local_cdn_name', '');" "$WEBROOT/admin/control/m
   && ok "主节点名称页两个入口都赋值 local_cdn_name" \
   || bad "主节点名称页仍可能读取未定义的 local_cdn_name"
 
-# 数据迁移选站页：未配置迁移主机时 $vhs/$scr 未赋值。
+# 数据迁移选站页：未配置迁移主机时 $vhs 未赋值；$scr 已无输出点一并删除。
 grep -Fq "\$this->_tpl->assign('vhs', array());" "$WEBROOT/admin/control/migrate.ctl.php" \
-  && grep -Fq "\$this->_tpl->assign('scr', '');" "$WEBROOT/admin/control/migrate.ctl.php" \
-  && ok "数据迁移选站页预置 vhs/scr" \
+  && ! grep -Fq '{{$scr}}' "$WEBROOT/admin/view/default/migrate/addfrom.html" \
+  && ! grep -Fq "\$this->_tpl->assign('scr', '');" "$WEBROOT/admin/control/migrate.ctl.php" \
+  && ok "数据迁移选站页预置 vhs 且清理 scr" \
   || bad "数据迁移选站页仍可能读取未定义的 vhs/scr"
 
 # 管理员查站页：showVhost.html 无条件 {{if $msg}} / {{if $row}}。

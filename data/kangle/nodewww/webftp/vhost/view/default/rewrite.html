@@ -10,19 +10,19 @@
         <div class="form-group">
           <label>网站目录</label>
     <div class="controls"><select name='id' id='dir'>
-            {{foreach from=$paths key=id item=row}}<option value="{{$id}}" {{if $id==$pathid}}selected{{/if}}>{{$row}}</option>{{/foreach}}
+            {{foreach from=$paths key=id item=row}}<option value="{{$id}}" {{if $id==$pathid}}selected{{/if}}>{{$row|escape}}</option>{{/foreach}}
           </select></div>
   </div>
         <div class="form-group">
           <label>规则选择</label>
     <div class="controls"><select id='rule'>
             <option value="0">0.当前</option>
-            {{foreach from=$rules item=row}}<option value="{{$row}}">{{$row}}</option>{{/foreach}}
+            {{foreach from=$rules item=row}}<option value="{{$row|escape}}">{{$row|escape}}</option>{{/foreach}}
           </select></div>
   </div>
         <div class="form-group">
           <label>规则内容</label>
-    <div class="controls"><textarea name='content' id='content' cols='80' rows='15' class="span7" placeholder="">{{$content}}</textarea>
+    <div class="controls"><textarea name='content' id='content' cols='80' rows='15' class="span7" placeholder="">{{$content|escape}}</textarea>
           <p class="help-text ep-text-danger">支持<b>Apache</b>的伪静态规则</p></div>
   </div>
         <div class="form-group">

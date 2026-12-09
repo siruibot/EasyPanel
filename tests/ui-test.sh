@@ -179,7 +179,8 @@ has admin/view/default/login.html 'autocomplete="username"' \
   && ok "登录表单支持浏览器自动填充" || bad "登录表单缺少 autocomplete"
 grep -q '\[data-theme="dark"\] \.aui_dialog' "$WEB/style/ep-theme.css" \
   && ok "artDialog 适配深色主题" || bad "artDialog 深色下仍白底"
-has admin/view/default/backup/restore.html 'max-height:86vh' \
+grep -q '^\.zip {' "$WEB/style/ep-theme.css" \
+  && grep -A8 '^\.zip {' "$WEB/style/ep-theme.css" | grep -q 'max-height: 86vh' \
   && ok "备份恢复浮层居中自适应" || bad "备份恢复浮层会超出移动端视口"
 has admin/view/default/admincron/list.html 'class="modal-overlay" id="logModal"' \
   && ok "任务日志弹层使用统一组件" || bad "任务日志弹层仍是内联浮层"
@@ -446,6 +447,100 @@ for f in admin/view/default/common/head.html vhost/view/default/common/head.html
     bad "$f 登录页缺少交互脚本"
   fi
 done
+
+# ── XSS 收口：用户/访客可控数据输出必须转义 ─────────────────
+hasf() { grep -Fq -- "$2" "$WEB/$1"; }
+hasf vhost/view/default/cron/index.html '{{$cron.cmd|escape}}' \
+  && ok "计划任务命令输出已转义" || bad "计划任务命令仍原样输出"
+hasf vhost/view/default/anticc/anticcfrom.html '{{$whiteurl|escape}}' \
+  && ok "防 CC 白名单 URL 已转义" || bad "防 CC 白名单 URL 仍原样输出"
+hasf vhost/view/default/anticc/anticcfrom.html '{{$whiteip|escape}}' \
+  && ok "防 CC 白名单 IP 已转义" || bad "防 CC 白名单 IP 仍原样输出"
+hasf vhost/view/default/anticc/anticcfrom.html '{{$whiteext|escape}}' \
+  && ok "防 CC 白名单后缀已转义" || bad "防 CC 白名单后缀仍原样输出"
+hasf admin/view/default/filter/filter.html '{{$key|escape}}' \
+  && ok "内容过滤关键词输出已转义" || bad "内容过滤关键词仍原样输出"
+hasf admin/view/default/servers/tools.html '{{$dig|escape}}' \
+  && ok "dig 调试输出已转义" || bad "dig 调试输出仍原样输出"
+hasf admin/view/default/backup/restore.html "\$dir|escape:'javascript'" \
+  && ok "备份目录写入 JS 前已转义" || bad "备份目录仍直接拼进 JS 字符串"
+hasf admin/view/default/backup/restore.html '{{$listdir[$i]|escape}}' \
+  && ok "备份文件名输出已转义" || bad "备份文件名仍原样输出"
+hasf admin/view/default/security/ssl.html '{{$crt|escape}}' \
+  && ok "SSL 证书文本域已转义" || bad "SSL 证书文本域仍原样输出"
+hasf admin/view/default/security/ssl.html '{{$key|escape}}' \
+  && ok "SSL 私钥文本域已转义" || bad "SSL 私钥文本域仍原样输出"
+hasf admin/view/default/acmessl/view.html '{{$certificate|escape}}' \
+  && ok "ACME 证书详情已转义" || bad "ACME 证书详情仍原样输出"
+hasf vhost/view/default/domainSsl.html '{{$certificate_key|escape}}' \
+  && ok "域名 SSL 私钥文本域已转义" || bad "域名 SSL 私钥文本域仍原样输出"
+hasf admin/view/default/common/product.html "\$module|escape:'javascript'" \
+  && ok "产品模块名写入 onclick 前已转义" || bad "产品模块名仍直接拼进 onclick"
+hasf admin/view/default/vhostproduct/addProduct.html "\$error|escape:'javascript'" \
+  && ok "新增产品错误写入 JS 前已转义" || bad "新增产品错误仍直接拼进 JS"
+hasf vhost/view/default/rewrite.html '{{$content|escape}}' \
+  && ok "伪静态规则内容输出已转义" || bad "伪静态规则内容仍原样输出"
+hasf vhost/view/default/rewrite.html '{{$row|escape}}' \
+  && ok "伪静态规则列表输出已转义" || bad "伪静态规则列表仍原样输出"
+hasf vhost/view/default/hsts/form.html '{{$current_value|escape}}' \
+  && ok "HSTS 当前头值输出已转义" || bad "HSTS 当前头值仍原样输出"
+hasf vhost/view/default/domain/add.html '{{$default_subdir|escape}}' \
+  && ok "域名绑定目录回显已转义" || bad "域名绑定目录回显仍原样输出"
+
+# 安全 JSON：数组内联进 <script> 必须 HEX 转义，避免 </script> 逃逸
+hasf framework/runtime.php 'function ep_json_for_script' \
+  && ok "运行时提供安全 JSON 编码器" || bad "缺少 ep_json_for_script"
+hasf framework/runtime.php 'JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT' \
+  && ok "安全 JSON 启用 HEX 标记" || bad "安全 JSON 未启用 HEX 标记"
+for f in admin/view/default/acmessl/dnsconfig.html \
+         admin/view/default/acmessl/apply.html \
+         admin/view/default/acmessl/dns.html; do
+  hasf "$f" '|ep_json_for_script' \
+    && ok "$f 使用安全 JSON" || bad "$f 仍使用裸 json_encode"
+done
+if grep -rq '|json_encode' "$WEB/admin/view" "$WEB/vhost/view" 2>/dev/null; then
+  bad "模板仍用裸 json_encode 内联数据"
+else
+  ok "模板已无裸 json_encode 内联"
+fi
+
+# JS 端渲染：访客可控的请求信息必须转义
+hasf vhost/view/default/js/connection.js 'function epEsc' \
+  && ok "连接列表提供 HTML 转义函数" || bad "连接列表缺少转义函数"
+hasf vhost/view/default/js/connection.js 'epEsc(rqs[i][j])' \
+  && ok "连接列表单元格已转义" || bad "连接列表仍拼接原始字段"
+if grep -Fq "s += '<td >'+rqs[i][j]" "$WEB/vhost/view/default/js/connection.js"; then
+  bad "连接列表仍直接拼接 rqs 原始值"
+else
+  ok "连接列表不再直接拼接 rqs"
+fi
+hasf admin/view/default/acmessl/dnsconfig.html 'epHtml(r.msg)' \
+  && ok "DNS 凭据保存结果已转义" || bad "DNS 凭据保存结果仍原样输出"
+hasf admin/view/default/admincron/from.html "cron_preview').textContent" \
+  && ok "任务预览使用 textContent" || bad "任务预览仍用 innerHTML"
+
+# 死代码 / 样式收敛
+! grep -Fq '{{$scr}}' "$WEB/admin/view/default/migrate/addfrom.html" \
+  && ok "数据迁移页已移除空的 scr 占位" || bad "数据迁移页仍输出空的 scr"
+if grep -q "assign('scr'" "$WEB/admin/control/migrate.ctl.php"; then
+  bad "migrate 控制器仍赋值未使用的 scr"
+else
+  ok "migrate 控制器已清理未使用的 scr"
+fi
+grep -q '^\.zip {' "$WEB/style/ep-theme.css" \
+  && ok "备份恢复浮层样式已收敛主题" || bad "备份恢复浮层样式仍在页面内联"
+grep -q '^tr\.ep-expired {' "$WEB/style/ep-theme.css" \
+  && ok "证书过期行样式已收敛主题" || bad "证书过期行样式仍在页面内联"
+if grep -Fq '<style>' "$WEB/admin/view/default/backup/restore.html"; then
+  bad "备份恢复页仍有内联样式块"
+else
+  ok "备份恢复页已无内联样式块"
+fi
+if grep -Fq '<style>' "$WEB/vhost/view/default/certledger/list.html"; then
+  bad "证书台账页仍有内联样式块"
+else
+  ok "证书台账页已无内联样式块"
+fi
 
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"

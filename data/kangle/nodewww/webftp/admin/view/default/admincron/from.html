@@ -166,8 +166,10 @@ function buildCron(){
     desc = '自定义表达式（保存时服务端逐字段校验）';
   }
   pEl('cron').value = cron;
-  pEl('cron_preview').innerHTML = cron;
-  pEl('cron_desc').innerHTML = desc;
+  // 预览内容含自定义表达式（可人工输入），用 textContent 而非 innerHTML，
+  // 避免 `* * * * *<img onerror=...>` 之类的表达式被执行。
+  pEl('cron_preview').textContent = cron;
+  pEl('cron_desc').textContent = desc;
 }
 
 function parseCron(cron){

@@ -1,7 +1,7 @@
 {{include file='common/head.html'}}
 <script type="text/javascript">
-var epProviders = {{$providers|json_encode}};
-var epCreds = {{$creds|json_encode}};
+var epProviders = {{$providers|ep_json_for_script}};
+var epCreds = {{$creds|ep_json_for_script}};
 var epEditingId = 0;
 
 function epShowProviderFields() {
@@ -63,7 +63,7 @@ function epSaveCred(btn) {
   $.post('?c=acmessl&a=dnsconfigSave', data, function (r) {
     btn.disabled = false;
     if (typeof r === 'string') { try { r = JSON.parse(r); } catch (e) { r = {code: 1, msg: '返回解析失败'}; } }
-    msg.innerHTML = '<span style="color:' + (r.code == 0 ? 'var(--color-success, #16a34a)' : 'var(--color-danger, #dc2626)') + '">' + r.msg + '</span>';
+    msg.innerHTML = '<span style="color:' + (r.code == 0 ? 'var(--color-success, #16a34a)' : 'var(--color-danger, #dc2626)') + '">' + epHtml(r.msg) + '</span>';
     if (r.code == 0) setTimeout(function () { location.reload(); }, 600);
   }, 'json').fail(function () { btn.disabled = false; msg.innerHTML = '<span style="color:var(--color-danger,#dc2626)">请求失败</span>'; });
 }

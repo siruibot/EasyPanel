@@ -17,7 +17,7 @@
   </div>
         <div class="form-group">
           <label>FTP目录</label>
-    <div class="controls"><input name="ftp_subdir" type='text' placeholder="默认为根目录" value="{{$user.ftp_subdir}}">
+    <div class="controls"><input name="ftp_subdir" type='text' placeholder="默认为根目录" value="{{$user.ftp_subdir|escape}}">
           <p class="help-text">多级目录格式如: admin/view/default</p></div>
   </div>
         <div class="form-group">

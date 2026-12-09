@@ -3731,3 +3731,38 @@ label.ep-switch,
     padding-right: max(18px, env(safe-area-inset-right, 0px));
   }
 }
+
+/* 证书台账：过期行整行标红（原先内联在 certledger/list.html） */
+tr.ep-expired {
+  background: var(--color-danger-subtle);
+}
+tr.ep-expired td {
+  color: var(--color-danger);
+  font-weight: 600;
+}
+
+/* 备份恢复向导：单站恢复浮层（原先内联在 backup/restore.html） */
+.zip {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(340px, 92vw);
+  max-height: 86vh;
+  z-index: 9000;
+  background-color: var(--color-bg-elevated);
+  border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-lg);
+  border-radius: 12px;
+}
+.zip_div {
+  margin: 16px;
+  max-height: calc(86vh - 32px);
+  background-color: var(--color-bg-muted);
+  color: var(--color-font-primary);
+  overflow: auto;
+  border-radius: 8px;
+  text-align: left;
+  padding: 12px 20px;
+  box-sizing: border-box;
+}

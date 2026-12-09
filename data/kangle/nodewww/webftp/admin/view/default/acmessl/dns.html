@@ -1,6 +1,6 @@
 {{include file='common/head.html'}}
 <script type="text/javascript">
-var epCreds = {{$creds|json_encode}};
+var epCreds = {{$creds|ep_json_for_script}};
 
 function epHtml(s) {
   return $('<div>').text(String(s == null ? '' : s)).html();

@@ -29,7 +29,7 @@
 
       <form name='nodeform' action="javascript:domain_add();" method="post" class="ep-form">
         <div class="ep-alert ep-alert-warning ep-mb-4">
-          增加域名绑定，在添加绑定之前请先解析域名：<strong>{{$domain_note}}</strong>
+          增加域名绑定，在添加绑定之前请先解析域名：<strong>{{$domain_note|escape}}</strong>
         </div>
         <div class="form-group">
           <label>域名</label>
@@ -38,7 +38,7 @@
         {{if $subdir_flag}}
         <div class="form-group">
           <label>{{if $user.cdn}}源站IP{{else}}目录{{/if}}</label>
-    <div class="controls"><input type='text' name='subdir' id='subdir' value="{{$default_subdir}}" /></div>
+    <div class="controls"><input type='text' name='subdir' id='subdir' value="{{$default_subdir|escape}}" /></div>
   </div>
         {{if $user.cdn}}
         <div class="form-group">
