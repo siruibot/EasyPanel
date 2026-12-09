@@ -393,6 +393,16 @@ grep -q 'label.ep-switch,' "$WEB/style/ep-theme.css" \
 grep -q 'apple-mobile-web-app-capable' "$WEB/admin/view/default/common/head.html" \
   && grep -q 'apple-mobile-web-app-capable' "$WEB/vhost/view/default/common/head.html" \
   && ok "可添加到主屏幕并以独立窗口运行" || bad "缺少主屏幕应用声明"
+has style/public.js 'startProgress' \
+  && grep -q '^\.ep-progress {' "$WEB/style/ep-theme.css" \
+  && ok "同源整页跳转有顶部进度反馈" || bad "页面跳转无即时反馈"
+has style/public.js 'window.innerWidth <= 1024' \
+  && ok "平板抽屉展开后 Tab 焦点锁在抽屉内" || bad "平板抽屉焦点会落到遮罩后"
+if grep -rq "target=['\"]main['\"]" "$WEB/admin/view/default" "$WEB/vhost/view/default"; then
+  bad "仍有旧 iframe 的 target=main 链接"
+else
+  ok "旧 iframe 导航已清理，链接在当前页打开"
+fi
 grep -q '\.ep-header-actions .theme-label' "$WEB/style/ep-theme.css" \
   && grep -q '\.ep-header-actions > a\.btn-secondary' "$WEB/style/ep-theme.css" \
   && ok "窄屏保留主题切换、收起重复入口" || bad "窄屏主题切换被一并隐藏"

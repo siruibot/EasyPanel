@@ -3608,7 +3608,39 @@ label.ep-switch,
   }
 }
 
-/* ---- 28.4 安全区：登录页与表单底部避开 Home 指示条 ---- */
+/* ---- 28.4 导航进度：同源整页跳转的顶部细条反馈 ---- */
+.ep-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  z-index: 10001;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.15s var(--ease-standard);
+}
+.ep-progress.is-active {
+  opacity: 1;
+}
+.ep-progress.is-done {
+  opacity: 0;
+  transition: opacity 0.2s ease 0.06s;
+}
+.ep-progress > span {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: linear-gradient(
+    90deg,
+    var(--color-brand),
+    color-mix(in oklab, var(--color-brand) 55%, var(--color-info))
+  );
+  box-shadow: 0 0 8px color-mix(in oklab, var(--color-brand) 55%, transparent);
+  transition: width 0.18s var(--ease-standard);
+}
+
+/* ---- 28.5 安全区：登录页与表单底部避开 Home 指示条 ---- */
 @supports (padding: env(safe-area-inset-bottom)) {
   .login-page {
     padding-bottom: env(safe-area-inset-bottom);

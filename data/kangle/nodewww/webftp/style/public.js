@@ -206,6 +206,7 @@ function close_piao(id)
 			return;
 		}
 		form.setAttribute('data-ep-busy', '1');
+		startProgress();
 		var btn = activeSubmitButton(form, event);
 		if (btn) {
 			btn.className += ' is-loading';
@@ -387,6 +388,26 @@ function close_piao(id)
 	document.addEventListener('keydown', function (event) {
 		var modal = visibleModal();
 		if (!modal) {
+			// 平板 / 手机抽屉展开时，Tab 不应落到遮罩后的页面
+			var sidebar = document.getElementById('epSidebar');
+			if (event.key === 'Tab' && sidebar && sidebar.classList.contains('is-open') &&
+				window.innerWidth <= 1024) {
+				var sidebarList = focusables(sidebar);
+				if (sidebarList.length) {
+					var sFirst = sidebarList[0];
+					var sLast = sidebarList[sidebarList.length - 1];
+					if (!sidebar.contains(document.activeElement)) {
+						event.preventDefault();
+						(event.shiftKey ? sLast : sFirst).focus();
+					} else if (event.shiftKey && document.activeElement === sFirst) {
+						event.preventDefault();
+						sLast.focus();
+					} else if (!event.shiftKey && document.activeElement === sLast) {
+						event.preventDefault();
+						sFirst.focus();
+					}
+				}
+			}
 			return;
 		}
 		if (event.key === 'Escape') {
@@ -455,6 +476,104 @@ function close_piao(id)
 	window.addEventListener('resize', scheduleTableScan);
 	window.addEventListener('orientationchange', scheduleTableScan);
 	window.addEventListener('load', scanTables);
+
+	/* ---- 导航进度：原生应用式的顶部加载反馈 ---- */
+	var progressEl = null;
+	var progressTimer = null;
+	var progressFallback = null;
+	var progressValue = 0;
+
+	function startProgress() {
+		if (!document.body || document.hidden) {
+			return;
+		}
+		if (!progressEl || !document.body.contains(progressEl)) {
+			progressEl = document.createElement('div');
+			progressEl.className = 'ep-progress';
+			progressEl.setAttribute('aria-hidden', 'true');
+			progressEl.appendChild(document.createElement('span'));
+			document.body.appendChild(progressEl);
+		}
+		var bar = progressEl.firstChild;
+		progressEl.classList.add('is-active');
+		progressEl.classList.remove('is-done');
+		progressValue = 8;
+		bar.style.width = progressValue + '%';
+		if (progressTimer) {
+			window.clearInterval(progressTimer);
+		}
+		progressTimer = window.setInterval(function () {
+			progressValue += (88 - progressValue) * 0.12;
+			bar.style.width = progressValue + '%';
+		}, 180);
+		// 下载等不跳页的场景 10 秒后自动收尾，避免进度条卡住
+		if (progressFallback) {
+			window.clearTimeout(progressFallback);
+		}
+		progressFallback = window.setTimeout(finishProgress, 10000);
+	}
+
+	function finishProgress() {
+		if (progressTimer) {
+			window.clearInterval(progressTimer);
+			progressTimer = null;
+		}
+		if (progressFallback) {
+			window.clearTimeout(progressFallback);
+			progressFallback = null;
+		}
+		if (!progressEl || !progressEl.parentNode) {
+			return;
+		}
+		var el = progressEl;
+		var bar = el.firstChild;
+		el.classList.add('is-done');
+		bar.style.width = '100%';
+		window.setTimeout(function () {
+			el.classList.remove('is-active');
+			el.classList.remove('is-done');
+			bar.style.width = '0';
+		}, 240);
+	}
+	window.addEventListener('pageshow', finishProgress);
+	window.addEventListener('pagehide', finishProgress);
+
+	// 同源整页跳转时提前给出顶部进度；AJAX / 新窗口 / 下载不触发
+	document.addEventListener('click', function (event) {
+		if (event.defaultPrevented || event.button !== 0 ||
+			event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+			return;
+		}
+		var link = event.target;
+		while (link && link.nodeName !== 'A') {
+			link = link.parentNode;
+		}
+		if (!link || !link.getAttribute) {
+			return;
+		}
+		var href = link.getAttribute('href') || '';
+		if (!href || href.charAt(0) === '#' || /^javascript:/i.test(href)) {
+			return;
+		}
+		var target = link.getAttribute('target');
+		if ((target && target !== '_self') || link.hasAttribute('download') ||
+			link.hasAttribute('data-ep-no-progress')) {
+			return;
+		}
+		var url;
+		try {
+			url = new URL(link.href, window.location.href);
+		} catch (e) {
+			return;
+		}
+		if (url.origin !== window.location.origin) {
+			return;
+		}
+		if (url.pathname === window.location.pathname && url.search === window.location.search) {
+			return;
+		}
+		startProgress();
+	}, false);
 
 	/* ---- 无障碍：跳到主内容 / 侧栏当前项定位 ---- */
 	function initA11y() {
