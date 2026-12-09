@@ -370,6 +370,100 @@ function ep_cmd_timeout($cmd, $seconds, $env = '')
 }
 
 /**
+ * 页面标题：根据路由控制器返回中文标题，供全站统一的大标题层级使用。
+ *
+ * 仅作为模板的兜底文案；控制器显式 assign('breadcrumb', ...) 时优先使用
+ * 更具体的文案（如「编辑通知渠道」）。未知控制器回退为「控制面板」。
+ *
+ * @param string $c 控制器名
+ * @param string $a 动作名（保留，便于未来按动作细分）
+ * @return string
+ */
+function ep_page_title($c, $a = '')
+{
+	static $titles = array(
+		'access' => '访问控制',
+		'acmessl' => 'SSL 证书',
+		'admincron' => '计划任务',
+		'anticc' => 'CC 防护',
+		'antisql' => 'SQL 防护',
+		'antiupload' => '上传防护',
+		'backup' => '备份恢复',
+		'backupremote' => '远程备份',
+		'banip' => 'IP 封禁',
+		'bind' => 'DNS 解析',
+		'cache' => '缓存设置',
+		'cacheclean' => '缓存清理',
+		'capability' => '功能开关',
+		'cdn' => 'CDN 设置',
+		'certdeploy' => '证书分发',
+		'certledger' => '证书台账',
+		'connection' => '连接信息',
+		'cron' => '计划任务',
+		'dns' => 'DNS 解析',
+		'dnsdomain' => '域名解析',
+		'docker' => '容器管理',
+		'domain' => '域名管理',
+		'filemanager' => '文件管理',
+		'filter' => '内容过滤',
+		'flow' => '流量统计',
+		'func' => '功能设置',
+		'geoip' => '地区封禁',
+		'health' => '健康探测',
+		'host' => '主机安全',
+		'hostcdn' => '节点 CDN',
+		'hsts' => 'HSTS 设置',
+		'http3' => 'HTTP/3',
+		'httpauth' => '目录保护',
+		'index' => '服务器概览',
+		'indexfile' => '默认首页',
+		'info' => '站点信息',
+		'install' => '安装向导',
+		'manynode' => '多节点设置',
+		'migrate' => '数据迁移',
+		'mime' => 'MIME 类型',
+		'nodes' => '服务器设置',
+		'notify' => '通知渠道',
+		'phpset' => 'PHP 设置',
+		'product' => '新增网站',
+		'protection' => '防护设置',
+		'realip' => '真实 IP',
+		'record' => '操作记录',
+		'response' => '响应设置',
+		'restore' => '备份恢复',
+		'rewrite' => '伪静态',
+		'rewrites' => '伪静态',
+		'security' => '安全设置',
+		'servers' => '服务器列表',
+		'session' => '账号信息',
+		'setting' => '系统设置',
+		'shell' => '命令行',
+		'slave' => '辅节点',
+		'speed' => '速度优化',
+		'ssi' => 'SSI 设置',
+		'ssl' => 'SSL 设置',
+		'sso' => '单点登录',
+		'tplenv' => '模板环境',
+		'vhost' => '网站管理',
+		'vhostproduct' => '产品列表',
+		'views' => '视图',
+		'webalizer' => '访问统计',
+		'webapp' => '应用市场',
+		'webftp' => '文件管理',
+		'webwaf' => 'Web 防火墙',
+		'whitelist' => '白名单',
+	);
+
+	$c = strtolower(trim(is_scalar($c) ? strval($c) : ''));
+
+	if ($c === '') {
+		return '服务器概览';
+	}
+
+	return isset($titles[$c]) ? $titles[$c] : '控制面板';
+}
+
+/**
  * 面板 CLI PHP 路径：优先内置 php74，缺失时回退到 php。
  *
  * 兼容性：旧实现把 /usr/bin/php74 写死在 cron 与 shell 命令里，升级到

@@ -255,4 +255,17 @@ document.addEventListener('DOMContentLoaded', function(){
         <a href="?c=session&amp;a=logout" class="btn btn-sm btn-danger"><i data-lucide="log-out"></i> 退出</a>
       </div>
     </header>
+    {{assign var='__ep_c' value=$smarty.get.c|default:'index'}}
+    {{if !$hide_page_header && $__ep_c != 'index'}}
+    <div class="ep-page-head-wrap">
+      <header class="ep-page-header">
+        <div class="ep-page-header-text">
+          <span class="ep-eyebrow">EasyPanel</span>
+          <h1>{{if $breadcrumb}}{{$breadcrumb|escape}}{{else}}{{ep_page_title($__ep_c)}}{{/if}}</h1>
+          {{if $page_subtitle}}<p>{{$page_subtitle|escape}}</p>{{/if}}
+        </div>
+        {{if $page_actions}}<div class="ep-page-header-actions">{{$page_actions}}</div>{{/if}}
+      </header>
+    </div>
+    {{/if}}
 {{/if}}

@@ -325,6 +325,18 @@ grep -q 'prefers-reduced-transparency: reduce' "$WEB/style/ep-theme.css" \
   && grep -q '^  \.ep-sidebar,$' "$WEB/style/ep-theme.css" \
   && ok "侧栏玻璃支持减少透明度降级" || bad "侧栏玻璃无降级"
 
+# ── 全站统一大标题：路由标题兜底 + 共享外壳落地 ──
+grep -q 'function ep_page_title' "$WEB/framework/runtime.php" \
+  && grep -q "'webwaf' => 'Web 防火墙'" "$WEB/framework/runtime.php" \
+  && ok "路由标题兜底覆盖全部控制器" || bad "缺少路由标题兜底"
+grep -q 'ep-page-head-wrap' "$WEB/admin/view/default/common/head.html" \
+  && grep -q 'ep-page-head-wrap' "$WEB/vhost/view/default/common/head.html" \
+  && grep -q 'ep_page_title($__ep_c)' "$WEB/admin/view/default/common/head.html" \
+  && ok "管理端与用户端外壳统一输出大标题" || bad "外壳未统一大标题"
+grep -q '^\.ep-page-head-wrap {' "$WEB/style/ep-theme.css" \
+  && grep -q 'padding: 24px 28px 28px' "$WEB/style/ep-theme.css" \
+  && ok "大标题容器与内容区对齐" || bad "大标题容器未对齐内容区"
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1

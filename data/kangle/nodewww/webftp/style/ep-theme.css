@@ -2845,8 +2845,17 @@ h1 { line-height: 1.16; }
   gap: 8px;
   flex-wrap: wrap;
 }
+/* 共享外壳的大标题容器：与 .ep-content 对齐，所有页面自动获得统一层级 */
+.ep-page-head-wrap {
+  width: 100%;
+  max-width: var(--content-max-width);
+  margin: 0 auto;
+  padding: 28px 28px 0;
+  box-sizing: border-box;
+}
+.ep-page-head-wrap .ep-page-header { margin: 0; }
 
-.ep-content { padding: 28px; max-width: var(--content-max-width); }
+.ep-content { padding: 24px 28px 28px; max-width: var(--content-max-width); }
 
 /* ---- 26.3 外壳：玻璃侧栏 + 玻璃顶栏 ---- */
 .ep-sidebar {
@@ -3172,6 +3181,7 @@ table.table > tbody > tr > td,
 }
 @media (max-width: 768px) {
   .ep-content { padding: 18px; }
+  .ep-page-head-wrap { padding: 18px 18px 0; }
   .ep-page-header { align-items: flex-start; }
   .ep-page-header h1 { font-size: 1.45rem; }
   .ep-card-body { padding: 18px; }
