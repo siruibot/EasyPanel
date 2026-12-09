@@ -3383,11 +3383,20 @@ body.ep-modal-open {
   .ep-card-header .actions {
     gap: 6px;
   }
+  /* artDialog 宽度由调用方内联指定，窄屏下收进视口，避免横向裁切 */
+  .aui_dialog {
+    max-width: calc(100vw - 24px) !important;
+  }
+  .aui_content {
+    overflow-wrap: anywhere;
+  }
+}
+/* 平板与手机：可横向滚动的宽表冻结首列，普通表格不触发。
+   只作用于直接子表，避免嵌套表也被冻结。 */
+@media (max-width: 1024px) {
   .ep-table-responsive {
     -webkit-overflow-scrolling: touch;
   }
-  /* 可横向滚动的宽表冻结首列：滚动时仍能看到行标识 / 操作入口。
-     只作用于直接子表，避免嵌套表也被冻结。 */
   .ep-table-responsive.is-scrollable > table > thead > tr > th:first-child,
   .ep-table-responsive.is-scrollable > table > tbody > tr > td:first-child {
     position: sticky;
@@ -3402,13 +3411,6 @@ body.ep-modal-open {
   }
   .ep-table-responsive.is-scrollable > table > tbody > tr:hover > td:first-child {
     background: color-mix(in oklab, var(--color-brand) 6%, var(--color-bg-elevated));
-  }
-  /* artDialog 宽度由调用方内联指定，窄屏下收进视口，避免横向裁切 */
-  .aui_dialog {
-    max-width: calc(100vw - 24px) !important;
-  }
-  .aui_content {
-    overflow-wrap: anywhere;
   }
 }
 @media (max-width: 480px) {
@@ -3554,10 +3556,15 @@ html {
 @media (max-width: 1024px) {
   .ep-sidebar {
     transform: translateX(-100%);
+    /* 收起时移出无障碍树，Tab 不会聚焦到屏幕外的导航 */
+    visibility: hidden;
+    transition: transform 0.25s ease, visibility 0s linear 0.25s;
   }
   .ep-sidebar.is-open {
     transform: translateX(0);
+    visibility: visible;
     box-shadow: var(--shadow-lg);
+    transition: transform 0.25s ease;
   }
   .ep-main {
     margin-left: 0;
@@ -3600,6 +3607,9 @@ label.ep-switch,
   }
 }
 @media (pointer: coarse) {
+  .ep-header-actions .btn {
+    min-width: 44px;
+  }
   :is(input[type="text"], input:not([type]), input[type="password"],
     input[type="email"], input[type="number"], input[type="tel"],
     input[type="url"], input[type="search"], input[type="date"],
@@ -3647,5 +3657,77 @@ label.ep-switch,
   }
   .login-form-wrap {
     padding-bottom: calc(clamp(28px, 5vw, 64px) + env(safe-area-inset-bottom));
+  }
+}
+
+/* ---- 28.6 平板栅格：2 列统计卡比单列更充分利用横向空间 ---- */
+@media (min-width: 520px) and (max-width: 768px) {
+  .ep-stats-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* ---- 28.7 横屏安全区：刘海不压住正文、表单与侧栏 ---- */
+@supports (padding: env(safe-area-inset-left)) {
+  .ep-sidebar {
+    padding-left: env(safe-area-inset-left);
+  }
+  .ep-content,
+  .ep-page-head-wrap {
+    padding-left: max(28px, env(safe-area-inset-left));
+    padding-right: max(28px, env(safe-area-inset-right));
+  }
+  .login-hero {
+    padding-left: max(clamp(38px, 6vw, 86px), env(safe-area-inset-left));
+    padding-right: max(clamp(38px, 6vw, 86px), env(safe-area-inset-right));
+  }
+  @media (max-width: 900px) {
+    .login-hero {
+      padding-left: max(28px, env(safe-area-inset-left));
+      padding-right: max(28px, env(safe-area-inset-right));
+    }
+    .login-form-wrap {
+      padding-left: max(20px, env(safe-area-inset-left));
+      padding-right: max(20px, env(safe-area-inset-right));
+    }
+  }
+  @media (max-width: 768px) {
+    .ep-content,
+    .ep-page-head-wrap {
+      padding-left: max(18px, env(safe-area-inset-left));
+      padding-right: max(18px, env(safe-area-inset-right));
+    }
+  }
+  @media (max-width: 480px) {
+    .ep-content,
+    .ep-page-head-wrap {
+      padding-left: max(16px, env(safe-area-inset-left));
+      padding-right: max(16px, env(safe-area-inset-right));
+    }
+  }
+}
+
+/* ---- 28.8 横屏手机：登录页让位给表单，先保证能快速登录 ---- */
+@media (max-width: 1024px) and (max-height: 520px) {
+  .login-hero {
+    min-height: 0;
+    padding-top: 18px;
+    padding-bottom: 8px;
+  }
+  .login-hero-copy {
+    display: none;
+  }
+  .login-form-wrap {
+    padding-top: 16px;
+  }
+}
+
+/* 横屏手机（宽 >768 但高度很小）：减小左右留白，把空间还给内容 */
+@media (min-width: 769px) and (max-width: 1024px) and (max-height: 520px) {
+  .ep-header,
+  .ep-content,
+  .ep-page-head-wrap {
+    padding-left: max(18px, env(safe-area-inset-left, 0px));
+    padding-right: max(18px, env(safe-area-inset-right, 0px));
   }
 }

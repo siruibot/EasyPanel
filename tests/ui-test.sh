@@ -403,6 +403,15 @@ if grep -rq "target=['\"]main['\"]" "$WEB/admin/view/default" "$WEB/vhost/view/d
 else
   ok "旧 iframe 导航已清理，链接在当前页打开"
 fi
+grep -q '28.7 横屏安全区' "$WEB/style/ep-theme.css" \
+  && grep -q 'padding-left: max(28px, env(safe-area-inset-left))' "$WEB/style/ep-theme.css" \
+  && ok "横屏刘海不遮挡正文与侧栏" || bad "横屏内容仍可能被刘海遮挡"
+grep -q '收起时移出无障碍树' "$WEB/style/ep-theme.css" \
+  && ok "收起抽屉离开无障碍树" || bad "收起抽屉仍可被 Tab 聚焦"
+grep -q 'min-width: 520px) and (max-width: 768px)' "$WEB/style/ep-theme.css" \
+  && ok "平板统计卡使用两列布局" || bad "平板统计卡仍被压成单列"
+grep -q 'max-height: 520px' "$WEB/style/ep-theme.css" \
+  && ok "横屏手机登录页优先展示表单" || bad "横屏登录页首屏看不到表单"
 grep -q '\.ep-header-actions .theme-label' "$WEB/style/ep-theme.css" \
   && grep -q '\.ep-header-actions > a\.btn-secondary' "$WEB/style/ep-theme.css" \
   && ok "窄屏保留主题切换、收起重复入口" || bad "窄屏主题切换被一并隐藏"
