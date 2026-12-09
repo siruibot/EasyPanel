@@ -14,7 +14,8 @@
  *   ?c=cert&a=remove     删除 acme.sh 证书记录（--remove，并清节流 guard 行）
  *   ?c=cert&a=test       通道自检（版本/时间/acme.sh 可用性）
  *
- * 鉴权：api/index.php:2-21 verificationSkey()（s = md5(a + skey + r)）统一完成，
+ * 鉴权：api/index.php:2-21 verificationSkey()（v2 = HMAC-SHA256，覆盖
+ * 控制器、动作与全部业务参数；v1 仅在兼容窗口内接受）统一完成，
  * 本文件不重复验签；csrf_guard 对 api 入口放行（runtime.php:1239-1245）。
  * 前提：setting 表存在 skey 行（admin → 多节点/通信安全码页保存），否则一切 403。
  *

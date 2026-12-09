@@ -22,8 +22,8 @@ class HttpauthControl extends Control
 
 		/* 用户名会按 `user:hash` 写进 htpasswd：若含 ':' 会被解析成另一个用户名，
 		 * 含 '#' 则整行被当注释；这里按单段可见字符收敛，密码另有长度上限。 */
-		if (!$this->validUser($user) || $passwd === '' || 128 < strlen($passwd)) {
-			exit('用户名或密码不合法');
+		if (!$this->validUser($user) || strlen($passwd) < 8 || 128 < strlen($passwd)) {
+			exit('用户名或密码不合法（密码至少 8 位）');
 		}
 
 		apicall('httpauth', 'add', array(getRole('vhost'), $user, $passwd));
@@ -49,8 +49,8 @@ class HttpauthControl extends Control
 		$user = filterParam(isset($_REQUEST['httpuser']) ? $_REQUEST['httpuser'] : '');
 		$passwd = filterParam(isset($_REQUEST['passwd']) ? $_REQUEST['passwd'] : '');
 
-		if (!$this->validUser($user) || $passwd === '' || 128 < strlen($passwd)) {
-			exit('用户名或密码不合法');
+		if (!$this->validUser($user) || strlen($passwd) < 8 || 128 < strlen($passwd)) {
+			exit('用户名或密码不合法（密码至少 8 位）');
 		}
 
 		apicall('httpauth', 'changePassword', array(getRole('vhost'), $user, $passwd));

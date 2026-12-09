@@ -59,6 +59,40 @@ class WhmCall
 		$s = md5($src);
 		$url = $this->package . '?a=' . $this->callName . '&r=' . $r . '&s=' . $s;
 
+		/* v2 签名：把控制器与全部业务参数纳入 HMAC。旧节点会忽略 s2、继续校验 s，
+		 * 因此滚动升级期间新主控可以同时兼容新旧节点。 */
+		$c = 'whm';
+		$sig_params = $this->params;
+
+		if (isset($sig_params['c'])) {
+			$c = strval($sig_params['c']);
+			unset($sig_params['c']);
+		}
+		elseif ($this->multi_param && $this->url !== '') {
+			$extra = array();
+			parse_str($this->url, $extra);
+
+			if (isset($extra['c'])) {
+				$c = strval($extra['c']);
+				unset($extra['c']);
+			}
+
+			foreach ($extra as $k => $v) {
+				if (is_scalar($v)) {
+					$sig_params[$k] = strval($v);
+				}
+			}
+		}
+
+		if (function_exists('ep_api_sig2')) {
+			$method = defined('WHM_CALL_METHOD') ? WHM_CALL_METHOD : 'POST';
+			$s2 = ep_api_sig2($skey, $this->callName, $c, $r, $method, $sig_params);
+
+			if ($s2 !== '') {
+				$url .= '&s2=' . $s2;
+			}
+		}
+
 		if (!$this->c) {
 			$url .= '&c=whm';
 		}

@@ -710,6 +710,12 @@ class CdnAPI extends API
 		$r = time() . random_int(100000, 999999);
 		$s = md5('list_vh' . $skey . $r);
 		$url .= '&r=' . $r . '&s=' . $s;
+		/* 手工拼接的 API 请求同样要带 v2 签名：新节点默认只接受 v2。 */
+		$s2 = function_exists('ep_api_sig2') ? ep_api_sig2($skey, 'list_vh', 'cdn', $r, 'GET', array()) : '';
+
+		if ($s2 !== '') {
+			$url .= '&s2=' . $s2;
+		}
 		$msg = @file_get_contents($url, false, stream_context_create($opts));
 
 		if (strstr($msg, '<!--configfileisok-->') === false) {

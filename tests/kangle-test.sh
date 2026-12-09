@@ -3609,6 +3609,45 @@ grep -Fq 'function ep_api_nonce_db_consume' "$RT" \
   && grep -Fq 'INSERT INTO ep_api_nonce (nonce_hash, created_at) VALUES (?, ?)' "$RT" \
   && ok "API 防重放判重写入共享业务库（多机部署同样生效）" \
   || bad "API 防重放仍只存在本机"
+
+# ── API 签名 v2：参数级 HMAC + 滚动升级兼容窗口 ──
+grep -Fq 'function ep_api_sig2_payload' "$RT" \
+  && grep -Fq 'EPAPI2' "$RT" \
+  && grep -Fq 'hash_hmac' "$RT" \
+  && ok "API v2 签名覆盖方法/控制器/动作/参数" || bad "API 仍只签动作"
+grep -Fq '$s2 = ep_request_str' "$ROOT/data/kangle/nodewww/webftp/api/index.php" \
+  && grep -Fq 'ep_api_legacy_sig_allowed()' "$ROOT/data/kangle/nodewww/webftp/api/index.php" \
+  && grep -Fq "array('a', 'c', 'r', 's', 's2')" "$ROOT/data/kangle/nodewww/webftp/api/index.php" \
+  && ok "API 服务端优先校验 v2，v1 默认拒绝" || bad "API 服务端仍无条件接受 v1"
+grep -Fq 'ep_api_sig2($skey, $this->callName' "$ROOT/data/kangle/nodewww/webftp/framework/lib/whm.lib.php" \
+  && grep -Fq "ep_api_sig2(\$skey, 'list_vh'" "$ROOT/data/kangle/nodewww/webftp/framework/api/cdn.api.php" \
+  && grep -Fq "ep_api_sig2(\$skey, 'getflow'" "$ROOT/data/kangle/nodewww/webftp/framework/api/shell.api.php" \
+  && ok "主控与手工 API 调用均携带 v2 签名" || bad "仍有调用方只发 v1"
+grep -Fq 'EP_API_ALLOW_LEGACY_SIG' "$RT" \
+  && ok "滚动升级兼容窗口可显式开启" || bad "缺少 v1 兼容开关"
+
+# ── HTTP 认证：站点名/用户名白名单 + 原子写 + 弱口令拦截 ──
+HA="$ROOT/data/kangle/nodewww/webftp/framework/api/httpauth.api.php"
+grep -Fq 'private function validVhost' "$HA" \
+  && grep -Fq 'private function validUser' "$HA" \
+  && grep -Fq 'private function validPassword' "$HA" \
+  && ok "HTTP 认证入口校验站点名/用户名/口令长度" || bad "HTTP 认证仍接受任意站点名"
+grep -Fq '$tmp = $filename' "$HA" \
+  && grep -Fq 'rename($tmp, $filename)' "$HA" \
+  && ok "HTTP 认证文件原子替换" || bad "HTTP 认证文件仍先截断再写"
+grep -Fq 'strlen($passwd) < 8' "$ROOT/data/kangle/nodewww/webftp/vhost/control/httpauth.ctl.php" \
+  && grep -Fq 'minlength="8"' "$ROOT/data/kangle/nodewww/webftp/vhost/view/default/httpauth/index.html" \
+  && ok "HTTP 认证密码至少 8 位（前后端一致）" || bad "HTTP 认证密码长度未约束"
+grep -Fq "crypt_type' => 'smd5'" "$ROOT/data/kangle/nodewww/webftp/framework/lib/webftp.lib.php" \
+  && ok "HTTP 认证哈希格式与 Kangle 模块一致（smd5）" || bad "HTTP 认证哈希格式与模块不一致"
+
+# ── 外部命令超时：备份锁 / ACME worker ──
+grep -Fq 'private function withTimeout' "$ROOT/data/kangle/nodewww/webftp/framework/api/backup.api.php" \
+  && grep -Fq 'exec($this->withTimeout(' "$ROOT/data/kangle/nodewww/webftp/framework/api/backup.api.php" \
+  && ok "备份外部命令有 OS 级超时" || bad "备份命令挂起会长期占用备份锁"
+grep -Fq 'EP_ACME_TIMEOUT' "$ROOT/data/kangle/nodewww/webftp/admin/control/acmessl.ctl.php" \
+  && grep -Fq 'acme.sh 执行超时' "$ROOT/data/kangle/nodewww/webftp/admin/control/acmessl.ctl.php" \
+  && ok "ACME 外部命令有超时兜底" || bad "ACME 挂起会占用 FPM worker"
 PHPSET_CTL="$ROOT/data/kangle/nodewww/webftp/vhost/control/phpset.ctl.php"
 grep -Fq 'private function isPhpFpmContainer' "$PHPSET_CTL" \
   && grep -Fq 'com.docker.compose.service' "$PHPSET_CTL" \

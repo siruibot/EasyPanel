@@ -22,6 +22,10 @@
   惰性 `ALTER TABLE` 自愈，避免未执行 `upgrade.sql` 的环境因缺列整页 500。
 
 ### Tests
+- 新增 10 条 API v2 / HTTP 认证 / 超时断言：参数级 HMAC、v1 默认拒绝与兼容
+  开关、三处调用方携带 v2、站点名/用户名白名单、认证文件原子替换、密码最小
+  长度、smd5 格式一致、备份与 ACME 外部命令超时（kangle-test 1187 条全绿）。
+
 - 新增 10 条 Apple HIG 断言：辅助文字/控件边界对比度、等宽数字、触控 44pt、
   减少透明度、提高对比度、毛玻璃降级、主题色下拉箭头、表单校验与标题排版
   （ui-test 142 条全绿）。
@@ -443,6 +447,19 @@
   PHP 版本取值判空、PHP 模板路径判空。
 
 ### Security
+- **API 签名 v2（第八轮）**：`s2 = HMAC-SHA256(方法 + 控制器 + 动作 + r +
+  排序后的全部业务参数)`，截获请求后改控制器或参数都会失效；服务端优先校验
+  v2，v1 默认拒绝，仅在 `EP_API_ALLOW_LEGACY_SIG=1` /
+  `setting.api_allow_legacy_sig=1` 的滚动升级窗口内接受。主控、CDN `list_vh`、
+  节点 `getflow` 三处调用已全部携带 v2。
+- **HTTP 认证入口加固（第八轮）**：站点名/用户名白名单，拦截 `/`、`..` 与
+  换行注入；`.txt` 改为临时文件 + 完整写入校验 + rename 原子替换；密码限制
+  8–128 位（前后端一致）。哈希仍为 Kangle 模块要求的 `smd5`
+  （`md5(pass.salt).salt`），不做破坏兼容的 bcrypt 迁移。
+- **备份 / ACME 超时（第八轮）**：7z、mysqldump、acme.sh 在 Linux 下统一用
+  coreutils `timeout` 包裹（备份默认 2 小时、ACME 15 分钟，可用
+  `EP_BACKUP_TIMEOUT` / `EP_ACME_TIMEOUT` 覆盖），避免外部命令挂起时长期
+  占用备份锁或 FPM worker。
 - 通知通道（Webhook / SMTP）不再关闭 TLS 证书校验：推送正文含告警详情、Webhook
   token，SMTP 会话含邮箱口令，关闭校验会让中间人可读取或篡改。自签证书的接收端
   应导入受信 CA。`healthprobe` 仍保留关闭校验，因为其目标是用户自填的任意监控

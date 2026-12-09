@@ -4,8 +4,15 @@ function verificationSkey()
 	$r = ep_request_str('r', '', null, false);
 	$a = ep_request_str('a', '', null, false);
 	$s = ep_request_str('s', '', null, false);
+	$s2 = ep_request_str('s2', '', null, false);
+	$c = ep_request_str('c', '', null, false);
 
-	if ($r === '' || $a === '' || $s === '') {
+	// 与客户端 buildEpanelUrl() 的默认值保持一致。
+	if ($c === '') {
+		$c = 'whm';
+	}
+
+	if ($r === '' || $a === '' || ($s === '' && $s2 === '')) {
 		return false;
 	}
 
@@ -32,11 +39,43 @@ function verificationSkey()
 		return false;
 	}
 
-	$urls = $a . strval($skey) . $r;
+	if ($s2 !== '') {
+		/* v2：HMAC-SHA256 覆盖方法 / 控制器 / 动作 / 请求 ID / 全部业务参数，
+		 * 截获后改 c、改参数都会导致签名失效。 */
+		$params = array();
 
-	/* 恒定时间比较，避免 == 的逐字节短路与 0e 魔术哈希类型混淆。 */
-	if (!hash_equals(md5($urls), $s)) {
-		return false;
+		foreach ($_REQUEST as $k => $v) {
+			if (in_array($k, array('a', 'c', 'r', 's', 's2'), true)) {
+				continue;
+			}
+
+			if (!is_scalar($v)) {
+				return false;
+			}
+
+			$params[$k] = strval($v);
+		}
+
+		$method = isset($_SERVER['REQUEST_METHOD']) ? strtoupper(strval($_SERVER['REQUEST_METHOD'])) : 'POST';
+		$expect = ep_api_sig2($skey, $a, $c, $r, $method, $params);
+
+		if ($expect === '' || !hash_equals($expect, $s2)) {
+			return false;
+		}
+	}
+	else {
+		/* v1 仅作为滚动升级兼容窗口：默认拒绝。先升级主控再升级节点时，
+		 * 新主控会同时发送 v1 + v2，旧节点仍可用 v1 校验。 */
+		if (!ep_api_legacy_sig_allowed()) {
+			return false;
+		}
+
+		$urls = $a . strval($skey) . $r;
+
+		/* 恒定时间比较，避免 == 的逐字节短路与 0e 魔术哈希类型混淆。 */
+		if (!hash_equals(md5($urls), $s)) {
+			return false;
+		}
 	}
 
 	// 同一请求 ID 在窗口内只能成功一次，挡掉「截获后原样重发」。

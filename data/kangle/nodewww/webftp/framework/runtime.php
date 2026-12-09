@@ -1035,6 +1035,99 @@ function ep_api_is_https()
 }
 
 /**
+ * API 签名 v2 的规范化载荷。
+ *
+ * v1（legacy）只签 `a + skey + r`，控制器 `c` 与全部业务参数都不在签名内，
+ * 截获一条合法请求后即可改参重放。v2 用 HMAC-SHA256 覆盖请求方法、控制器、
+ * 动作、请求 ID 与排序后的全部参数：
+ *   - 参数按键名排序，值经 rawurlencode，避免拼接歧义；
+ *   - 数组/对象参数直接返回空载荷，调用方据此拒绝；
+ *   - 不含 `s` / `s2`，签名自身不能参与签名。
+ *
+ * @param string $a      动作
+ * @param string $c      控制器
+ * @param string $r      请求 ID（时间戳 + 随机串）
+ * @param string $method HTTP 方法
+ * @param array  $params 业务参数
+ * @return string 规范化载荷；参数非法时为空串
+ */
+function ep_api_sig2_payload($a, $c, $r, $method, $params)
+{
+	if (!is_array($params)) {
+		return '';
+	}
+
+	ksort($params, SORT_STRING);
+	$pairs = array();
+
+	foreach ($params as $k => $v) {
+		if (!is_scalar($v)) {
+			return '';
+		}
+
+		$pairs[] = rawurlencode(strval($k)) . '=' . rawurlencode(strval($v));
+	}
+
+	return "EPAPI2\n" . strtoupper(strval($method)) . "\n"
+		. strval($a) . "\n" . strval($c) . "\n" . strval($r) . "\n"
+		. implode('&', $pairs);
+}
+
+/**
+ * 生成 API 签名 v2（HMAC-SHA256）。
+ *
+ * @return string 小写十六进制签名；参数非法时为空串
+ */
+function ep_api_sig2($skey, $a, $c, $r, $method, $params)
+{
+	$payload = ep_api_sig2_payload($a, $c, $r, $method, $params);
+
+	if ($payload === '') {
+		return '';
+	}
+
+	return hash_hmac('sha256', $payload, strval($skey));
+}
+
+/**
+ * 是否允许仍使用 v1 签名（仅用于滚动升级的兼容窗口）。
+ *
+ * 默认关闭：新节点只接受 v2，截获旧请求改参的路径被关闭。集群滚动升级时
+ * 先升级主控、再升级节点，新主控会同时携带 v1 + v2，旧节点仍能校验通过；
+ * 若必须先升级节点，可在新节点设置 EP_API_ALLOW_LEGACY_SIG=1（或
+ * setting.api_allow_legacy_sig=1）临时放行，完成后立即关闭。
+ *
+ * @return bool
+ */
+function ep_api_legacy_sig_allowed()
+{
+	static $allowed = null;
+
+	if ($allowed !== null) {
+		return $allowed;
+	}
+
+	$v = getenv('EP_API_ALLOW_LEGACY_SIG');
+
+	if ($v === false && isset($_SERVER['EP_API_ALLOW_LEGACY_SIG'])) {
+		$v = $_SERVER['EP_API_ALLOW_LEGACY_SIG'];
+	}
+
+	if ($v === false && isset($_ENV['EP_API_ALLOW_LEGACY_SIG'])) {
+		$v = $_ENV['EP_API_ALLOW_LEGACY_SIG'];
+	}
+
+	if ($v === false) {
+		$dbv = daocall('setting', 'get', array('api_allow_legacy_sig'));
+		$v = is_scalar($dbv) ? strval($dbv) : '0';
+	}
+
+	$allowed = ($v === '1' || strtolower(strval($v)) === 'true');
+
+	return $allowed;
+}
+
+/**
  * API 请求防重放：把请求 ID 写入共享业务库，返回消费结果。
  *
  * 为什么需要数据库这一层：文件缓存只在单机内有效。多台面板共用同一套数据
@@ -2013,8 +2106,11 @@ function csrf_guard()
 	/*
 	 * 3) 机器对机器通道（webftp/api/index.php、webftp/api/da.php）跳过。
 	 *
-	 * 为什么：这两个入口在 dispatch 之前就由 verificationSkey() 做了
-	 * md5(action + skey + r) 签名校验（共享密钥 HMAC 的等价物），
+	 * 为什么：api/index.php 在 dispatch 之前由 verificationSkey() 完成签名校验：
+	 * v2 用 HMAC-SHA256 覆盖方法 / 控制器 / 动作 / 请求 ID / 全部业务参数；
+	 * v1（md5(action + skey + r)）仅在显式兼容窗口内接受，默认关闭。
+	 * api/da.php 不签 skey，但每个动作进入后都会由 checkAuth() 或站点
+	 * Basic 凭据校验，未鉴权动作无法到达业务逻辑。
 	 * r 内嵌 10 位时间戳并做 5 分钟窗口 + 一次性判重（防重放），
 	 * 其认证强度高于浏览器 CSRF token；它们是 kangle ↔ 面板的服务端通道，
 	 * 既没有浏览器环境，也不存在可被第三方页面借用的会话凭据。

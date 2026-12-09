@@ -3,6 +3,11 @@ class HttpauthAPI extends API
 {
 	public function add($vhost, $user, $passwd)
 	{
+		if (!$this->validVhost($vhost) || !$this->validUser($user) || !$this->validPassword($passwd)) {
+			$GLOBALS['last_error'] = 'HTTP 认证用户名或密码不合法';
+			return false;
+		}
+
 		if (daocall('httpauth', 'add', array($vhost, $user, $passwd))) {
 			return $this->sync($vhost);
 		}
@@ -12,6 +17,11 @@ class HttpauthAPI extends API
 
 	public function del($vhost, $user)
 	{
+		if (!$this->validVhost($vhost) || !$this->validUser($user)) {
+			$GLOBALS['last_error'] = 'HTTP 认证用户名不合法';
+			return false;
+		}
+
 		if (daocall('httpauth', 'del', array($vhost, $user))) {
 			return $this->sync($vhost);
 		}
@@ -21,6 +31,11 @@ class HttpauthAPI extends API
 
 	public function changePassword($vhost, $user, $passwd)
 	{
+		if (!$this->validVhost($vhost) || !$this->validUser($user) || !$this->validPassword($passwd)) {
+			$GLOBALS['last_error'] = 'HTTP 认证用户名或密码不合法';
+			return false;
+		}
+
 		if (daocall('httpauth', 'changePassword', array($vhost, $user, $passwd))) {
 			return $this->sync($vhost);
 		}
@@ -30,18 +45,26 @@ class HttpauthAPI extends API
 
 	public function delAll($vhost)
 	{
+		if (!$this->validVhost($vhost)) {
+			$GLOBALS['last_error'] = 'HTTP 认证站点名不合法';
+			return false;
+		}
+
 		// 数据库删除失败 / 文件删不掉时都必须如实返回失败：残留的 .txt 会让
 		// 已删除站点的认证继续生效，残留的数据库行会在同名站点重建后复活。
 		$db_ok = daocall('httpauth', 'delAll', array($vhost));
 		$filename = $this->getFileName($vhost);
 		$file_ok = true;
 
-		if (file_exists($filename) || is_link($filename)) {
+		if ($filename === false) {
+			$file_ok = false;
+		}
+		elseif (file_exists($filename) || is_link($filename)) {
 			$file_ok = @unlink($filename);
 		}
 
 		if ($db_ok === false || !$file_ok) {
-			$GLOBALS['last_error'] = '删除 HTTP 认证用户失败：' . $filename;
+			$GLOBALS['last_error'] = '删除 HTTP 认证用户失败：' . strval($filename);
 			return false;
 		}
 
@@ -50,6 +73,11 @@ class HttpauthAPI extends API
 
 	public function sync($vhost)
 	{
+		if (!$this->validVhost($vhost)) {
+			$GLOBALS['last_error'] = 'HTTP 认证站点名不合法';
+			return false;
+		}
+
 		$users = daocall('httpauth', 'getAll', array($vhost));
 
 		// 查询失败返回 false：若继续写成空文件，会把该站点全部认证用户清空。
@@ -61,28 +89,57 @@ class HttpauthAPI extends API
 		$str = '';
 
 		foreach ($users as $user) {
+			/* 用户名/哈希由本文件写入时已校验；这里再挡一次换行，避免历史脏数据
+			 * 把一行拆成两个账号。 */
+			if (strpos(strval($user['user']), "\n") !== false || strpos(strval($user['user']), "\r") !== false) {
+				continue;
+			}
+
 			$str .= $user['user'] . ':' . $user['passwd'] . "\r\n";
 		}
 
 		$filename = $this->getFileName($vhost);
-		$fp = @fopen($filename, 'wb');
 
-		if ($fp === false) {
-			mkdir($GLOBALS['safe_dir'] . 'httpauth');
-			$fp = @fopen($filename, 'wb');
-		}
-
-		if ($fp === false) {
+		if ($filename === false) {
+			$GLOBALS['last_error'] = 'HTTP 认证站点名不合法';
 			return false;
 		}
 
-		// 磁盘满时 fwrite 会短写但不会返回 false，截断的 .htpasswd 会让部分
-		// 用户被锁在站点外，而面板仍显示保存成功；现校验完整写入。
+		$dir = dirname($filename);
+
+		if (!is_dir($dir) && !@mkdir($dir, 0755, true) && !is_dir($dir)) {
+			$GLOBALS['last_error'] = '无法创建 HTTP 认证目录';
+			return false;
+		}
+
+		/* 临时文件 + rename：直接 fopen('wb') 会先截断旧文件，写入中途失败
+		 * （磁盘满 / 进程被杀）会让该站点全部认证用户被锁在门外。 */
+		$tmp = $filename . '.tmp.' . getmypid();
+		$fp = @fopen($tmp, 'wb');
+
+		if ($fp === false) {
+			$GLOBALS['last_error'] = '无法写入 ' . $filename;
+			return false;
+		}
+
 		$written = @fwrite($fp, $str);
+		$flushed = @fflush($fp);
 		$closed = @fclose($fp);
 
-		if ($written !== strlen($str) || !$closed) {
+		// 磁盘满时 fwrite 会短写但不会返回 false；必须校验完整写入。
+		if ($written !== strlen($str) || !$flushed || !$closed) {
+			@unlink($tmp);
 			$GLOBALS['last_error'] = '写入 ' . $filename . ' 不完整';
+			return false;
+		}
+
+		/* 0644 与 Kangle 模块的读取权限保持一致；不收紧为 0600，避免
+		 * worker 以非 root 身份运行时读不到认证文件。 */
+		@chmod($tmp, 0644);
+
+		if (!@rename($tmp, $filename)) {
+			@unlink($tmp);
+			$GLOBALS['last_error'] = '替换 ' . $filename . ' 失败';
 			return false;
 		}
 
@@ -91,7 +148,45 @@ class HttpauthAPI extends API
 
 	public function getFileName($vhost)
 	{
+		if (!$this->validVhost($vhost)) {
+			return false;
+		}
+
 		return $GLOBALS['safe_dir'] . 'httpauth/' . $vhost . '.txt';
+	}
+
+	/**
+	 * 站点名白名单：允许 CDN 前缀 `@`，禁止路径分隔符与 `..`。
+	 */
+	private function validVhost($vhost)
+	{
+		$vhost = is_scalar($vhost) ? strval($vhost) : '';
+
+		if ($vhost === '' || strlen($vhost) > 100 || strpos($vhost, '..') !== false) {
+			return false;
+		}
+
+		return preg_match('/^[\p{L}\p{N}@][\p{L}\p{N}@._-]*$/u', $vhost) === 1;
+	}
+
+	/**
+	 * 用户名白名单：与 vhost/control/httpauth.ctl.php 的 validUser() 一致。
+	 */
+	private function validUser($user)
+	{
+		return is_string($user)
+			&& preg_match('/^[\p{L}\p{N}_.@\-]{1,32}$/u', $user) === 1;
+	}
+
+	/**
+	 * 弱口令约束：至少 8 位、至多 128 位。
+	 *
+	 * 存储格式由外部 Kangle 模块决定，无法改用 password_hash；提高口令熵
+	 * 是当前兼容前提下最有效的缓解。
+	 */
+	private function validPassword($passwd)
+	{
+		return is_string($passwd) && strlen($passwd) >= 8 && strlen($passwd) <= 128;
 	}
 }
 

@@ -453,7 +453,7 @@ class BackupAPI extends API
 		$this->showCmd("backupweb cmd=\n");
 		$this->showCmd($cmd);
 		$this->showCmd("\n");
-		exec($cmd, $out, $status);
+		exec($this->withTimeout($cmd), $out, $status);
 		if ($status != 0 && $status != 0 - 1) {
 			print_r($out);
 			$this->showMsg('backup ' . $vh['name'] . " not successfuly\n");
@@ -767,7 +767,7 @@ class BackupAPI extends API
 		$this->showMsg("backupmysqlinc cmd=\n");
 		$this->showCmd($cmd);
 		$this->showMsg("\n");
-		exec($cmd, $out, $status);
+		exec($this->withTimeout($cmd), $out, $status);
 		if ($status != 0 && $status != 0 - 1) {
 			$this->showMsg("backup mysqlinc falied\n");
 			return false;
@@ -876,7 +876,7 @@ class BackupAPI extends API
 		// 管道原来的退出码只代表 7z；mysqldump 失败时 7z 仍可能以 0 退出，
 		// 从而把空包/半包当成功。Linux 下用 bash pipefail 保留任一阶段失败。
 		$exec_cmd = $this->os == 'win' ? $cmd : 'bash -o pipefail -c ' . escapeshellarg($cmd);
-		exec($exec_cmd, $out, $status);
+		exec($this->withTimeout($exec_cmd), $out, $status);
 		if ($status != 0 && $status != 0 - 1) {
 			$this->showMsg('backupmysqlfull failed status=.' . $status . "\n");
 			return false;
@@ -1376,7 +1376,7 @@ class BackupAPI extends API
 			return false;
 		}
 
-		exec($cmd, $out, $status);
+		exec($this->withTimeout($cmd), $out, $status);
 		if ($status != 0 && $status != 0 - 1) {
 			print_r($out);
 			$this->showMsg("backup etc failed\n");
@@ -1442,6 +1442,33 @@ class BackupAPI extends API
 		if ($this->os == 'win') {
 			// Windows 分支没有 MYSQL_PWD，口令直接进 argv；至少做 shell 转义。
 			$cmd .= ' -p' . escapeshellarg($this->db_passwd);
+		}
+
+		return $cmd;
+	}
+
+	/**
+	 * 给外部命令加 OS 级超时，避免 7z / mysqldump 挂起时长期占用备份锁。
+	 *
+	 * 仅在能找到 coreutils timeout 时生效（Linux）；Windows / macOS 未安装
+	 * timeout 时保持原命令，不改变既有行为。可用 EP_BACKUP_TIMEOUT 覆盖秒数。
+	 */
+	private function withTimeout($cmd, $seconds = 7200)
+	{
+		if ($this->os == 'win') {
+			return $cmd;
+		}
+
+		$env = getenv('EP_BACKUP_TIMEOUT');
+
+		if ($env !== false && intval($env) > 0) {
+			$seconds = intval($env);
+		}
+
+		foreach (array('/usr/bin/timeout', '/bin/timeout') as $bin) {
+			if (is_executable($bin)) {
+				return escapeshellarg($bin) . ' ' . intval($seconds) . ' ' . $cmd;
+			}
 		}
 
 		return $cmd;
@@ -1915,7 +1942,7 @@ class BackupAPI extends API
 			/* 7z -si 流名同样转义，避免库名含空格时参数被 shell 拆分。 */
 			$cmd .= ' -si' . escapeshellarg($databasename . '.sql');
 			$exec_cmd = $this->os == 'win' ? $cmd : 'bash -o pipefail -c ' . escapeshellarg($cmd);
-			exec($exec_cmd, $msg, $status);
+			exec($this->withTimeout($exec_cmd), $msg, $status);
 			if ($status != 0 && $status != 0 - 1) {
 				print_r($msg);
 				++$failed;

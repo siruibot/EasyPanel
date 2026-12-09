@@ -66,8 +66,25 @@ class AcmesslControl extends control
 		}
 		$cmd = 'HOME=' . escapeshellarg($this->acmeHome) . ' ' . $envstr
 			. escapeshellcmd($this->acmeBin) . ' ' . $args . ' 2>&1';
+
+		/* DNS / CA 网络异常时 acme.sh 可能无限等待；用 coreutils timeout 兜底，
+		 * 避免长期占用一个 FPM worker。未安装 timeout 时保持原行为。 */
+		$secs = intval(getenv('EP_ACME_TIMEOUT')) > 0 ? intval(getenv('EP_ACME_TIMEOUT')) : 900;
+
+		foreach (array('/usr/bin/timeout', '/bin/timeout') as $bin) {
+			if (is_executable($bin)) {
+				$cmd = escapeshellarg($bin) . ' ' . $secs . ' ' . $cmd;
+				break;
+			}
+		}
+
 		@set_time_limit(3600);
 		exec($cmd, $output, $code);
+
+		if ($code === 124) {
+			$output[] = 'acme.sh 执行超时（' . $secs . ' 秒）';
+		}
+
 		return array('code' => $code, 'output' => implode("\n", $output));
 	}
 

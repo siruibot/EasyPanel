@@ -48,6 +48,10 @@ class HttpauthDAO extends DAO
 
 	private function getPassword($passwd)
 	{
+		/* 存储格式由外部 Kangle httpauth 模块解析：md5(password . salt) . salt。
+		 * 不能直接换成 password_hash()/bcrypt，否则模块无法校验、既有站点会
+		 * 全部认证失败；盐由 getRandPasswd() 的 CSPRNG 生成，弱口令在 API 层
+		 * 以「至少 8 位」拦截。升级哈希算法需先确认模块支持并做协议版本化。 */
 		$salt = getRandPasswd(8);
 		$src = $passwd . $salt;
 		return md5($src) . $salt;

@@ -341,6 +341,14 @@ class ShellAPI extends API
 		$r = time() . (function_exists('random_int') ? random_int(100000, 999999) : rand());
 		$s = md5('getflow' . $skey . $r);
 		$url .= '&r=' . $r . '&s=' . $s;
+		/* 新节点默认只接受 v2：手工拼接的 URL 也要签上参数。 */
+		$s2 = function_exists('ep_api_sig2')
+			? ep_api_sig2($skey, 'getflow', 'cdn', $r, 'GET', array('nodename' => strval($nodename)))
+			: '';
+
+		if ($s2 !== '') {
+			$url .= '&s2=' . $s2;
+		}
 		echo 'url=';
 		echo $url . "\r\n";
 		$result = @file_get_contents($url, false, stream_context_create($opts));

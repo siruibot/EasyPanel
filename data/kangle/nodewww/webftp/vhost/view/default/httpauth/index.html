@@ -18,7 +18,8 @@
             <div class="form-group ep-mb-0">
               <label for="passwd">输入新密码:</label>
               <div class="controls">
-                <input name='passwd' id='passwd' type="password" autocomplete="new-password">
+                <input name='passwd' id='passwd' type="password" minlength="8" maxlength="128" autocomplete="new-password" required>
+                <span class="help-text">至少 8 位；密码只以加盐哈希写入认证文件。</span>
               </div>
             </div>
           </div>
@@ -50,15 +51,16 @@
 
       <form action='?c=httpauth&a=add' method='post' class="ep-form">
         <div class="form-group">
-          <label>用户名:</label>
+          <label for="httpuser_add">用户名:</label>
           <div class="controls">
-            <input name='httpuser' class="span3">
+            <input name='httpuser' id='httpuser_add' class="span3" maxlength="32" autocomplete="username" required>
           </div>
         </div>
         <div class="form-group">
-          <label>密码:</label>
+          <label for="passwd_add">密码:</label>
           <div class="controls">
-            <input name='passwd' class="span3">
+            <input name='passwd' id='passwd_add' type="password" class="span3" minlength="8" maxlength="128" autocomplete="new-password" required>
+            <span class="help-text">至少 8 位。</span>
           </div>
         </div>
         <div class="ep-flex ep-gap-2 ep-mt-4">
