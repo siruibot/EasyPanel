@@ -62,7 +62,7 @@ sequenceDiagram
     else 升级
         I->>I: 磁盘预检 + 停容器 + 离线备份(tar+sha256)
         I->>D: git 更新后 up -d --build
-        I->>D: 等 kangle healthcheck healthy
+        I->>D: 等引擎核心 healthcheck healthy
         alt 健康失败
             I->>D: 回滚到原镜像/提交
         end
@@ -92,7 +92,7 @@ sequenceDiagram
 访客 → kangle(80/443) → 站点目录或 php-fpm(9000) → MySQL(3306)
 ```
 
-**管理面（3311 kangle 原生）** 与面板相互独立，健康检查以 3311 为准。
+**管理面（3311 引擎核心原生）** 与面板相互独立，健康检查以 3311 为准。
 
 **运行时内核**
 ```
@@ -108,7 +108,7 @@ PHP 请求 → runtime.php
 admin/view/default + vhost/view/default
   ├─ common/head.html   静态 <link> 主题（mtime 版本）+ 侧栏 / 顶栏
   ├─ login.html         左右分栏登录页（品牌叙事 + 表单）
-  ├─ style/ep-theme.css 唯一主题来源（纸感 / 墨色 / 朱砂，深色暖炭灰，admin/vhost 共用）
+  ├─ style/ep-theme.css 唯一主题来源（Signature 2026：纸感 / 深空墨蓝 / 香槟金，深色墨夜，admin/vhost 共用）
   └─ style/js/ep-chart.js 轻量 SVG 图表（替代 Highcharts）
 ```
 

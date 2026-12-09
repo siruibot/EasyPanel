@@ -1,6 +1,6 @@
 # 可选：Docker Socket 代理（安全加固，非默认）
 #
-# 背景：kangle 容器挂载宿主 /var/run/docker.sock 等价于持有宿主 root 能力。
+# 背景：主容器挂载宿主 /var/run/docker.sock 等价于持有宿主 root 能力。
 # 本 overlay 在面板与宿主 Docker 守护进程之间加一层 API 代理，只放行面板实际
 # 用到的端点（容器 / 镜像 / 网络 / 卷 / exec / 信息），并对 POST 做统一入口，
 # 从而把「面板侧代码只经 docker CLI 访问」的调用面收敛到白名单。

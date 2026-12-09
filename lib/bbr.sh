@@ -129,7 +129,7 @@ bbr_sysctl_body() {
   esac
   bytes=$(( max_kb * 1024 ))
   cat <<EOF
-# 由 EasyPanel security.sh / bbr.sh 自动生成（可删除后执行 --bbr --revert）
+# 由 NextPanel security.sh / bbr.sh 自动生成（可删除后执行 --bbr --revert）
 # 实测内核: $(uname -r)
 net.core.default_qdisc = ${qdisc}
 net.ipv4.tcp_congestion_control = bbr

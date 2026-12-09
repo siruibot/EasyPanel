@@ -165,7 +165,7 @@ dns_current_search() {
 
 dns_render_resolv() {
   local servers="$1" search="${2:-}" s
-  echo "# 由 EasyPanel dns.sh 管理（$(date '+%Y-%m-%d %H:%M:%S')）"
+  echo "# 由 NextPanel dns.sh 管理（$(date '+%Y-%m-%d %H:%M:%S')）"
   echo "# 修改前请先解锁： ./dns.sh --unlock"
   for s in $servers; do echo "nameserver $s"; done
   [[ -n "$search" ]] && echo "search $search"
@@ -182,7 +182,7 @@ dns_supports_dot() {
 # $1=servers $2=dot(no|opportunistic|yes)
 dns_render_resolved() {
   local servers="$1" dot="${2:-opportunistic}" s
-  echo "# 由 EasyPanel dns.sh 生成（$(date '+%Y-%m-%d %H:%M:%S')）"
+  echo "# 由 NextPanel dns.sh 生成（$(date '+%Y-%m-%d %H:%M:%S')）"
   echo "[Resolve]"
   printf 'DNS='
   for s in $servers; do printf '%s ' "$s"; done

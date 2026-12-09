@@ -125,6 +125,10 @@ if [[ "$f2b_body" == *"port = ssh"* ]]; then
 else
   ok "fail2ban jail 不再写死 ssh 服务名"
 fi
+has lib/security.sh 'jail.d/nextpanel.local' \
+  && ok "fail2ban 默认 jail 使用 nextpanel.local" || bad "fail2ban 默认 jail 仍为旧品牌路径"
+has lib/security.sh 'legacy_jail="/etc/fail2ban/jail.d/easypanel.local"' \
+  && ok "fail2ban 升级时清理旧 jail" || bad "缺少旧 fail2ban jail 清理逻辑"
 
 # ── status 只读 & JSON 结构 ───────────────────────────────
 out="$("$ROOT/security.sh" --check --json 2>/dev/null)"

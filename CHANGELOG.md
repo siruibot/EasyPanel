@@ -13,6 +13,17 @@
   Deutsch、Português、Русский、English；新增语言注册表与标签归一化，
   未翻译词条自动回退英文，后台顶栏与登录页提供多语言下拉切换。
 
+### Fixed
+- 修正文档与脚本中残留的旧容器名/旧品牌：`install.sh` / `upgrade.sh` /
+  `uninstall.sh` / `add_php.sh` 帮助、`tests/smoke.sh` 健康检查、安全 / DNS /
+  BBR 生成注释、官网 404 页与 compose 注释统一为 NextPanel / nextpanel。
+- `security.sh` 的 fail2ban jail 默认文件改为 `/etc/fail2ban/jail.d/nextpanel.local`；
+  升级执行 `--apply` 时自动清理旧 `easypanel.local`，避免重复 `[sshd]` 段。
+- README 的自动更新默认值说明与实现对齐（默认关闭）；`.env.example` 的
+  `AUTO_UPDATE` 改为 `0`，避免示例配置静默开启夜间升级。
+- `add_php.sh` 与 `tools/doctor.sh` 补齐 `--help`，`doctor.sh` 未知参数直接报错。
+- `Makefile` 中 `test` 目标的帮助说明修正为「完整回归」。
+
 ## [3.3.0] - 2026-12-09
 
 ### Changed

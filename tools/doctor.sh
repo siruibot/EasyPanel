@@ -14,6 +14,13 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT" || exit 1
 
+case "${1:-}" in
+  -h|--help|help)
+    sed -n '2,/^set -uo pipefail/p' "$0" | sed '$d; s/^# \{0,1\}//'
+    exit 0 ;;
+esac
+[[ "$#" -eq 0 ]] || { echo "未知参数: $*（用法: ./tools/doctor.sh）" >&2; exit 2; }
+
 PASS=0
 WARN=0
 FAIL=0

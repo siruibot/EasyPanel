@@ -79,7 +79,7 @@ kangle 为闭源二进制，依赖 CentOS 7 的 glibc / libstdc++ / OpenSSL 组�
 
 ### 3.1 目标
 用 **Compose profiles** 合并为一份主文件：
-- 基础服务：`kangle`、网络、公共卷。
+- 基础服务：`nextpanel`、网络、公共卷。
 - `full` profile：`mysql`。
 - 站点 PHP 由 `add_php.sh` 生成的 override 保持现状。
 

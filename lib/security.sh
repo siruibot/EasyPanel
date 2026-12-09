@@ -13,7 +13,7 @@
 # shellcheck shell=bash
 
 SECURITY_SYSCTL_FILE="${SECURITY_SYSCTL_FILE:-/etc/sysctl.d/99-nextpanel-security.conf}"
-SECURITY_FAIL2BAN_FILE="${SECURITY_FAIL2BAN_FILE:-/etc/fail2ban/jail.d/easypanel.local}"
+SECURITY_FAIL2BAN_FILE="${SECURITY_FAIL2BAN_FILE:-/etc/fail2ban/jail.d/nextpanel.local}"
 SECURITY_STATUS_FILE="${SECURITY_STATUS_FILE:-${STATE_DIR:-/var/lib/nextpanel}/security.status}"
 
 # 网络安全基线（保守值：rp_filter=2 为宽松模式，避免多线 / CDN 非对称路由被误杀）
@@ -21,7 +21,7 @@ SECURITY_STATUS_FILE="${SECURITY_STATUS_FILE:-${STATE_DIR:-/var/lib/nextpanel}/s
 security_sysctl_body() {
   local strict="${1:-0}"
   cat <<'EOF'
-# 由 EasyPanel security.sh 生成；删除本文件并执行 sysctl --system 即可还原
+# 由 NextPanel security.sh 生成；删除本文件并执行 sysctl --system 即可还原
 # 说明：rp_filter 使用 2（宽松），兼顾多线 / CDN 非对称路由
 net.ipv4.tcp_syncookies = 1
 net.ipv4.conf.all.rp_filter = 2
@@ -168,11 +168,12 @@ security_fail2ban_state() {
 
 # 生成 sshd jail 配置。port 必须是 SSH 实际监听端口：写死 `port = ssh` 时，
 # 自定义端口的服务器会被 fail2ban 封禁 22 端口，真正的 SSH 端口完全不受保护。
-# $1=端口（默认读取 sshd 有效配置）
+# $1=端口（默认读取 sshd 有效配置；测试会显式传入自定义端口）
+# shellcheck disable=SC2120
 security_fail2ban_body() {
   local port="${1:-$(security_ssh_port)}"
   cat <<EOF
-# 由 EasyPanel security.sh 生成
+# 由 NextPanel security.sh 生成
 [sshd]
 enabled = true
 port = ${port:-22}
@@ -198,6 +199,13 @@ security_fail2ban_apply() {
     warn "写入 fail2ban jail 失败"
     return 1
   }
+
+  # 旧版本把 jail 写在 easypanel.local；升级后若与新文件同时存在，fail2ban 会
+  # 因重复的 [sshd] 段产生冲突。仅在仍使用默认新路径时清理旧文件。
+  local legacy_jail="/etc/fail2ban/jail.d/easypanel.local"
+  if [[ "$SECURITY_FAIL2BAN_FILE" == "/etc/fail2ban/jail.d/nextpanel.local" && -f "$legacy_jail" ]]; then
+    rm -f "$legacy_jail" && info "已移除旧版 fail2ban jail：$legacy_jail"
+  fi
 
   if command -v systemctl >/dev/null 2>&1; then
     systemctl enable fail2ban >/dev/null 2>&1 || true
@@ -434,7 +442,7 @@ security_status() {
   ssh_pw="$(security_ssh_value passwordauthentication)"
   ssh_root="$(security_ssh_value permitrootlogin)"
 
-  echo "EasyPanel 服务器安全体检"
+  echo "NextPanel 服务器安全体检"
   echo "  运行环境     : ${SEC_ENV_PROFILE}（虚拟化=${SEC_ENV_VIRT} 云厂商=${SEC_ENV_CLOUD} 已部署=${SEC_ENV_DEPLOYED}）严格模式=$strict"
   echo "  网络安全基线 : $(security_sysctl_applied && echo 已启用 || echo 未启用)  ($SECURITY_SYSCTL_FILE)"
   echo "  BBR          : $(bbr_effective && echo 已生效 || echo 未启用)  ${bbr_note}"

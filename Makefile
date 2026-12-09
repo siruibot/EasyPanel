@@ -136,7 +136,7 @@ os-test: ## 发行版识别与版本门禁夹具测试
 dns-test: ## DNS 预设/校验/渲染夹具测试（不修改系统）
 	@tests/dns-test.sh
 
-kangle-test: ## Kangle 入口/健康检查/凭据注入回归（离线）
+kangle-test: ## 引擎核心入口/健康检查/凭据注入回归（离线）
 	@tests/kangle-test.sh
 
 platform-test: ## 平台聚合状态/控制面回归（离线）
@@ -202,4 +202,4 @@ site-sync-check: ## 只检查官网与目标目录差异（不改动文件）
 site-sync-status: ## 查看最近一次官网发布结果
 	@./site-sync.sh --status
 
-test: lint php-test os-test dns-test kangle-test platform-test ui-test security-test smoke ## 兼容别名
+test: lint php-test os-test dns-test kangle-test platform-test ui-test security-test smoke ## 完整回归（lint + 全部离线测试 + 静态冒烟）

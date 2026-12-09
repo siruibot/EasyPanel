@@ -1,4 +1,4 @@
-# EasyPanel Heavy 官网：安全响应头 / 传输加密 / 压缩与缓存
+# NextPanel 官网：安全响应头 / 传输加密 / 压缩与缓存
 # 若站点尚未配置 HTTPS 证书，请删除下方 “强制 HTTPS” 段落，否则访问会跳转失败。
 
 AddDefaultCharset UTF-8

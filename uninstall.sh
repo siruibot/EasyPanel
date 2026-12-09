@@ -3,9 +3,9 @@
 # uninstall.sh — NextPanel Heavy 干净卸载脚本
 #
 # 行为：
-#   - 停止并移除所有相关容器（kangle / mysql / 各 phpX.X-fpm）
+#   - 停止并移除所有相关容器（nextpanel / mysql / 各 phpX.X-fpm）
 #   - 移除自定义网络（compose 项目网络）
-#   - 删除由本项目构建的镜像（kangle / mysql / phpXX，即 compose 本地构建镜像）
+#   - 删除由本项目构建的镜像（nextpanel / mysql / phpXX，即 compose 本地构建镜像）
 #   - 卸载前默认备份全部业务数据（./data/kangle、./data/mysql、./data/homeftp、./data/acme）
 #   - 删除 bind 挂载数据卷为“高危”操作，须显式 --delete-data 并二次确认
 #   - 外部基础镜像（mysql:8 / php:X.X-fpm）默认保留；--purge-images 才删除

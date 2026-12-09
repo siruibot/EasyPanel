@@ -1,15 +1,15 @@
 # docker-compose.yml
 # 干净的三容器编排：
-#   kangle  (主)  引擎核心 + NextPanel，主容器内置 php7.4（local cmd:php74）
+#   nextpanel (主)  引擎核心 + NextPanel，主容器内置 php7.4（local cmd:php74）
 #   mysql    (mysql8) 数据库，root 与 easypanel 用户均用 mysql_native_password
 #   额外 PHP 版本通过项目根 add_php.sh 动态启动独立 phpX.X-fpm 容器接入
 #
 # ───────────────────────── 统一路径规范（所有容器必须遵守）─────────────────────────
 #   宿主机路径                  容器路径            用途/挂载方
-#   ./data/kangle            -> /vhs/kangle       kangle 程序+配置+站点（kangle、phpXX 共享）
-#   ./data/homeftp           -> /home/ftp         站点家目录（kangle、phpXX 共享）
+#   ./data/kangle            -> /vhs/kangle       kangle 程序+配置+站点（主容器、phpXX 共享）
+#   ./data/homeftp           -> /home/ftp         站点家目录（主容器、phpXX 共享）
 #   ./data/mysql             -> /var/lib/mysql    MySQL 数据目录（仅 mysql）
-#   网络：nextpanel_net（固定名称，见文末 networks.name）— kangle / mysql / phpXX 唯一互通平面
+#   网络：nextpanel_net（固定名称，见文末 networks.name）— nextpanel / mysql / phpXX 唯一互通平面
 #   约定：
 #     - 任何需要访问站点 docroot 或 kangle 配置的容器，统一挂载 ./data/kangle -> /vhs/kangle
 #     - 额外 phpXX 容器不暴露宿主机端口，仅 nextpanel_net 内部 phpXX:9000 可达
@@ -81,7 +81,7 @@ services:
       # MySQL 数据目录（只读）：backup.api.php 的增量备份路径（backupMysqlInc /
       # backupMysqlSingleInc）在 SHOW VARIABLES 取到 datadir=/var/lib/mysql 后，
       # 需要 chdir 进去用 mysqlbinlog 逐个归档 binlog —— 拆分容器部署里该路径
-      # 原本只存在于 mysql 容器，kangle 内不存在 → inc 必然失败。挂只读副本即可
+      # 原本只存在于 mysql 容器，主容器内不存在 → inc 必然失败。挂只读副本即可
       # 满足读取；写清单文件的兼容性见 backup.api.php 注释（不再写 datadir）。
       - ./data/mysql:/var/lib/mysql:ro
       - /etc/localtime:/etc/localtime:ro
@@ -108,10 +108,10 @@ services:
     # 标记为基础设施工具容器，宿主容器管理功能将自动隐藏此类容器，防止误操作。
     labels:
       - "com.nextpanel.role=infra"
-    # 说明：kangle 容器保持常规权限，仅挂载宿主 docker.sock（只读）。容器管理与宿主级
+    # 说明：主容器保持常规权限，仅挂载宿主 docker.sock（只读）。容器管理与宿主级
     # 操作（SSH 端口 / root 密码 / 服务启停）均经 docker.sock 调宿主 Docker 守护进程完成：
     # 宿主操作通过一次性特权子容器（busybox + nsenter）进入宿主命名空间执行，避免让
-    # kangle 常驻特权或共享宿主 PID 命名空间，从而不影响容器内原有功能。
+    # 主容器常驻特权或共享宿主 PID 命名空间，从而不影响容器内原有功能。
     # 注意：持有 docker.sock 即约等于宿主 root，务必配合后台管理员鉴权与审计。
     # 密码仅来自 .env（由 install.sh 生成强口令），不再设置静默弱口令兜底，
     # 防止 .env 变量缺失时容器自动回落到默认弱口令 'kangle'。

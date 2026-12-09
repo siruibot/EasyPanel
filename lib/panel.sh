@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 #
-# lib/panel.sh — EasyPanel 面板侧安装步骤（口令生成 / 初始化 / 凭据落盘）
+# lib/panel.sh — NextPanel 面板侧安装步骤（口令生成 / 初始化 / 凭据落盘）
 #
 # 从 install.sh 下沉的「面板自身」能力：
 #   - genpass                    —— 生成 16 位字母数字随机口令
 #   - panel_vendor_check         —— phpMyAdmin vendor cache 自愈
-#   - panel_login_check          —— 首次登录 easypanel，校验后台会话与 CSRF
+#   - panel_login_check          —— 首次登录 NextPanel，校验后台会话与 CSRF
 #   - panel_persist_credentials  —— 安全写回 config.xml / node.cfg.php 并软重载
 #
 # 设计约束：

@@ -13,14 +13,14 @@
 #
 # ───────────────── 本模式保留 / 不安装 的组件边界 ─────────────────
 # 保留（面板与 CDN 能力全部在线）：
-#   kangle 主服务（80/443 反代 + 缓存，CDN 的本体就是这个反向代理）
-#   easypanel 后台 3312 / WHM 3311 / hostcdn 管理界面 / CDN 主从同步 / CDN 节点管理
+#   NextPanel 主服务（引擎核心 80/443 反代 + 缓存，CDN 的本体就是这个反向代理）
+#   NextPanel 后台 3312 / WHM 3311 / hostcdn 管理界面 / CDN 主从同步 / CDN 节点管理
 #   面板运行所需的 php74-cgi（注意：这是**面板自身**的运行时，不是站点 PHP）
 #   pure-ftpd + webftp（文件管理）、acme.sh 证书、memcached、crond
 # 不安装（网站环境）：
 #   MySQL 容器、额外 phpXX-fpm 容器、phpMyAdmin（3313）
 #
-# 可行性依据（静态代码核实）：easypanel 自身数据层是 sqlite
+# 可行性依据（静态代码核实）：NextPanel 自身数据层是 sqlite
 #   （webftp/config.php: $GLOBALS['node_db']='sqlite'；db_cfg['default']='sqlite:.../vhs.db'），
 #   FTP 认证同样查 sqlite；framework/lib/mysqlDbProduct.lib.php 的 connect() 有 try/catch，
 #   无库时降级而非致命。故移除 MySQL 不影响面板与 CDN 功能。

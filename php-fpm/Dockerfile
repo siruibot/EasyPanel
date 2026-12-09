@@ -1,8 +1,8 @@
 # 参数化 PHP-FPM 镜像：用于 add_php.sh 动态接入额外 PHP 版本
 # 构建（远端低内存主机务必 -j2，-j$(nproc) 会 OOM）：
-#   docker build -f php-fpm/Dockerfile --build-arg PHP_VERSION=8.3 -t easypanel-php83 .
+#   docker build -f php-fpm/Dockerfile --build-arg PHP_VERSION=8.3 -t nextpanel-php83 .
 # 实际部署由 add_php.sh 经 compose 触发；容器名 = phpfpm-<phpXX>，
-# compose 服务名保留 <phpXX>（如 php83），kangle ext/tpl_<phpXX>/config.xml 的
+# compose 服务名保留 <phpXX>（如 php83），引擎核心 ext/tpl_<phpXX>/config.xml 的
 # fastcgi host 指向服务名别名，因此面板/验收既可用 `docker exec phpfpm-php83`
 # 也可用 `docker compose restart php83` 操作同一容器。
 ARG PHP_VERSION=8.2
@@ -65,7 +65,7 @@ RUN { \
     echo 'pm.min_spare_servers = 1'; \
     echo 'pm.max_spare_servers = 3'; \
     echo 'pm.max_requests = 500'; \
-} > /usr/local/etc/php-fpm.d/zz-easypanel.conf
+} > /usr/local/etc/php-fpm.d/zz-nextpanel.conf
 
 # ── 性能与安全基线（容器级，不覆盖站点自定义 ini）─────────────────────────
 # OPcache 是 PHP-FPM 场景收益最大的优化项：编译后的 opcode 常驻共享内存，
@@ -94,7 +94,7 @@ RUN { \
     echo 'session.cookie_httponly = 1'; \
     echo 'session.cookie_samesite = Lax'; \
     echo 'session.upload_progress.enabled = Off'; \
-  } > /usr/local/etc/php/conf.d/zz-easypanel-perf.ini
+  } > /usr/local/etc/php/conf.d/zz-nextpanel-perf.ini
 
 # php-fpm 默认监听 0.0.0.0:9000(tcp)，仅容器网络内可达，不暴露宿主机端口
 EXPOSE 9000

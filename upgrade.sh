@@ -24,7 +24,7 @@
 #   - .env.example / docker-compose.override.yml / templates_c 不存在时自动跳过。
 #   - 显式 fetch origin + ff-only merge，不依赖分支上游跟踪配置。
 #   - 拒绝 detached HEAD 与进行中的 merge / rebase，避免升级脚本破坏仓库状态。
-#   - 容器名（kangle / mysql8）与端口（80 / 3311 / 3312）自首个版本起未变，直接依赖。
+#   - 容器名（nextpanel / mysql8）与端口（80 / 3311 / 3312）自首个版本起未变，直接依赖。
 #
 # 用法：
 #   ./upgrade.sh                      # 交互式升级（本地有未提交改动时询问处理方式）
@@ -489,5 +489,5 @@ echo "  数据: ./data 全程未改动（bind 挂载），.env 密码保持不�
 echo
 echo "  面板访问："
 echo "    引擎核心管理:   http://<服务器IP>:3311/"
-echo "    easypanel 后台: http://<服务器IP>:3312/admin/"
+echo "    NextPanel 后台: http://<服务器IP>:3312/admin/"
 echo "=================================================================="

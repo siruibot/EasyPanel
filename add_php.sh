@@ -3,8 +3,8 @@
 # add_php.sh — 为 NextPanel 动态接入一个额外的 PHP 版本
 #
 # 原理：
-#   启动一个独立的 phpX.X-fpm 容器（与 kangle 同网络 nextpanel_net、共享 /vhs/kangle 配置和 /home/ftp 站点目录），
-#   并在 kangle 的 ext/ 下生成 tpl_phpXX/config.xml，注册一个指向该容器的 FastCGI server；
+#   启动一个独立的 phpX.X-fpm 容器（与 NextPanel 主容器同网络 nextpanel_net、共享 /vhs/kangle 配置和 /home/ftp 站点目录），
+#   并在引擎核心的 ext/ 下生成 tpl_phpXX/config.xml，注册一个指向该容器的 FastCGI server；
 #   NextPanel 后台“默认PHP版本”下拉即可选择该版本。
 #
 # 用法：
@@ -20,7 +20,7 @@
 #     由 ext/tpl_phpXX 目录推导出的 fpm 服务；每次执行按 ext 现状全量重建，
 #     因此对历史版本（旧 override 缺 zz-panel 挂载 / 旧容器名）是幂等升级。
 #   - 面板 PHP 扩展开关（vhost/control/phpset.ctl.php）落盘在
-#     ./data/kangle/etc/php-fpm-ini/<phpXX>/（kangle 容器内即
+#     ./data/kangle/etc/php-fpm-ini/<phpXX>/（主容器内即
 #     /vhs/kangle/etc/php-fpm-ini/<phpXX>/），各版本子目录以只读绑定进对应
 #     fpm 容器的 /usr/local/etc/php/conf.d/zz-panel，容器重启后 enable-*.ini
 #     即生效——所以这里必须 mkdir 并按版本挂载。
@@ -58,6 +58,12 @@ if [[ -f "$PROJECT_DIR/lib/compose.sh" ]]; then
   # shellcheck source=lib/compose.sh
   . "$PROJECT_DIR/lib/compose.sh"
 fi
+case "${1:-}" in
+  -h|--help|help)
+    sed -n '2,/^set -euo pipefail/p' "$0" | sed '$d; s/^# \{0,1\}//'
+    exit 0 ;;
+esac
+
 compose_detect || { echo "错误: 未检测到 docker compose，请先安装并启动 Docker。" >&2; exit 1; }
 
 usage() { echo "用法: $0 <php版本, 如 8.2>"; exit 1; }

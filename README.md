@@ -1,6 +1,6 @@
 # NextPanel Heavy · 下一代智能面板
 
-基于 NextPanel（下一代智能面板）的网站管理面板部署方案。项目将下一代智能引擎核心（原 Kangle Web 服务器）、NextPanel 管理后台、MySQL 数据库以及多个 PHP-FPM 版本封装为下一代智能虚拟化容器（Docker Compose）编排，并提供统一的宿主控制面、下一代智能CDN 主从同步、下一代智能DNS 双栈管理与轻量化的 Atelier 后台界面。PHP、MySQL、phpMyAdmin 作为通用基础设施，不做品牌化。
+基于 NextPanel（下一代智能面板）的网站管理面板部署方案。项目将下一代智能引擎核心（原 Kangle Web 服务器）、NextPanel 管理后台、MySQL 数据库以及多个 PHP-FPM 版本封装为下一代智能虚拟化容器（Docker Compose）编排，并提供统一的宿主控制面、下一代智能CDN 主从同步、下一代智能DNS 双栈管理与轻量化的 NextPanel Signature 后台界面。PHP、MySQL、phpMyAdmin 作为通用基础设施，不做品牌化。
 
 当前面板版本以 `data/kangle/nodewww/webftp/framework/runtime.php` 中的 `NEXPANEL_VERSION` 为准（当前 `3.3.0`）。界面内置英文、简体中文、繁體中文、日本語、한국어、Español、Français、Deutsch、Português、Русский 十种语言包；默认英文，浏览器语言为中文（简/繁）时自动匹配中文，其他语言可通过顶栏语言菜单或 `?lang=` 手动切换（`zh` / `zh-TW` / `ja` / `ko` / `es` / `fr` / `de` / `pt` / `ru` / `en`）。
 
@@ -11,13 +11,13 @@
 - 自动安装 Docker：在支持的 Linux 发行版上，安装脚本会自动检测并安装 Docker Engine 与 Compose 插件。
 - SSL 支持：集成 acme.sh，可在容器内申请与自动续期 Let's Encrypt 证书。
 - 数据持久化：所有业务数据通过 bind 挂载保存在 `./data` 目录，容器重建不丢失。
-- 自动更新：安装后默认每日检查 `origin` 并快进同步，失败自动回滚；可用 `AUTO_UPDATE=0` 关闭。
+- 自动更新：默认关闭；安装时加 `--auto-update` 或设置 `AUTO_UPDATE=1` 后，每日检查 `origin` 并快进同步，失败自动回滚。
 - 官网自动发布：`official-web/` 与代码同仓，配置 `SITE_SYNC_TARGET` 后随自动更新发布到站点，发布前备份、失败回滚、保留 `.well-known`。
 - 平台控制面：`np.sh status` 聚合 引擎核心 / 面板 / MySQL / 智能CDN / 智能DNS / 自动更新 / 安全状态，`reconcile` 幂等收敛系统状态。
 - 智能CDN 运维：`cdn.sh` + 容器内 `cdn_ctl.php` 提供节点状态、全量/单节点同步、缓存清理与连通性探测；主从同步已做结果聚合与载荷校验。
 - 智能DNS 双栈：`dns.sh` 支持 IPv4/IPv6、DoT、多网络管理器适配、`chattr`/守护锁定、一键还原，且**默认不改**系统 DNS。
 - 安全与 BBR：`security.sh` 一键网络安全基线、fail2ban、可选已有防火墙；BBR 自动检测内核 / 模块 / 虚拟化，按内存自适应队列与缓冲区，支持一键回滚。
-- 轻量界面：全站 Atelier 主题、静态主题缓存、`?v=` 资源版本号、自研 7KB SVG 图表；登录页跳过约 500KB 非必要脚本。
+- 轻量界面：全站 NextPanel Signature 视觉层、静态主题缓存、`?v=` 资源版本号、自研轻量 SVG 图表；登录页跳过约 500KB 非必要脚本。
 
 ### 近期升级
 
@@ -33,7 +33,7 @@
 - **运维安全**：升级 / 卸载备份创建即 `0600`（含 `.env` 与数据库文件）、`backups/` 目录 `700`；`config.xml` / `node.cfg.php` / `vhs.db` 启动后 `0600`，SQLite 启用 `secure_delete` 与 WAL；引擎核心 / MySQL / PHP-FPM 容器设置 `pids_limit` 防 fork 炸弹；MySQL 健康检查口令经 `MYSQL_PWD` 传递；`daemon.json` 与安装模式原子写；自动更新日志 `0600`；DNS 凭据主密钥 `0600` 且并发安全；远程备份 WebDAV 默认校验 TLS 证书，自签证书需显式开启；文件管理写入拒绝符号链接目标，面板临时缓存统一落在 `safe_dir/.ep-cache`（0700）；ACME / 上传 / 面板级证书私钥统一 `0600`；引擎核心会话目录改 `1777`（sticky）；各入口脚本统一日志与 `--help`，未知参数直接报错。
 - **运行时硬化**：模块加载增加名称白名单、会话目录自动兜底、错误日志 `0600`；升级检查与 MySQL 初始化改走 `MYSQL_PWD`，初始化 SQL 对单引号口令做转义；备份 / 恢复的数据库口令改由环境变量传递，请求结束即清理并还原进程工作目录，命令日志自动打码；额外 PHP-FPM 工作进程每 500 请求回收，连续崩溃自动重启，重载/停止平滑收尾。
 - **进一步轻量**：移除 phpMyAdmin 的 `doc/`、`js/src/` 与全部 source map，约减少 7MB 静态体积。
-- **界面与轻量化**：Atelier 主题、左右分栏登录页、artDialog 换肤；主题单一来源 `style/ep-theme.css`；移除 Highcharts/Bootstrap/旧模板图片等约 2.3MB 静态资源。
+- **界面与轻量化**：NextPanel Signature 视觉层、左右分栏登录页、artDialog 换肤；主题单一来源 `style/ep-theme.css`；移除 Highcharts/Bootstrap/旧模板图片等约 2.3MB 静态资源。
 
 ### 系统适配能力
 
@@ -295,7 +295,7 @@ make site-sync                 # Makefile 封装
 
 ### 界面与主题
 
-- 管理端与用户端共用一套 “Atelier” 主题：暖纸底、墨色侧栏、朱砂强调色与衬线标题，避免默认 SaaS 的机械感；深色模式为暖炭灰而非纯黑。
+- 管理端与用户端共用一套「NextPanel Signature 2026」视觉层（Atelier 纸感基础）：暖纸底、深空墨蓝侧栏、香槟金细节与衬线标题，避免默认 SaaS 的机械感；深色模式为墨夜深蓝而非纯黑。
 - 登录页为左右分栏：左侧品牌叙事与手绘弧线，右侧表单；移动端自动收成单列。
 - `ep-theme.css` 收敛为唯一来源 `style/ep-theme.css`，管理端/用户端共用；改为静态 `<link>` + mtime 版本号，浏览器可缓存，不再把约 50KB CSS 内联到每个响应。
 - 头部 JS/CSS 统一追加 `?v=` 资源版本号，配合 1 年静态缓存，升级后不会继续命中旧文件。
@@ -504,7 +504,7 @@ make upgrade ARGS="--yes" # 等同 ./upgrade.sh --yes
 make add-php PHP=8.2      # 等同 ./add_php.sh 8.2
 make backup               # 离线一致性备份（短暂停机，含 tar 校验 + sha256）
 make lint                 # bash -n + shellcheck + php -l + PHP8/SQL/exec 审计 + compose config
-make test                 # lint + os/dns/kangle/platform/ui/security 回归 + 静态冒烟
+make test                 # lint + php/os/dns/kangle/platform/ui/security 回归 + 静态冒烟
 make os-test              # 发行版识别与包管理器矩阵
 make dns-test             # DNS 预设 / 校验 / 渲染 / 守护
 make kangle-test          # 容器入口、凭据注入、compose 接线

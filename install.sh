@@ -4,10 +4,10 @@
 #
 # 职责：
 #   1) 检测 Linux 发行版并自动安装 Docker Engine + Compose 插件（如未安装）。
-#   2) 设置密码 —— 引擎核心 / NextPanel 后台管理员（两者共用同一 kangle WHM 凭证）、
+#   2) 设置密码 —— 引擎核心 / NextPanel 后台管理员（两者共用同一引擎核心 WHM 凭证）、
 #      MySQL root。任意一项留空则自动生成 16 位随机强密码。
 #   3) 生成 .env（KANGLE_ADMIN_PASSWORD / MYSQL_ROOT_PASSWORD / MIRROR_BASE / KANGLE_MODE）。
-#   4) 构建并启动 docker compose 编排（kangle + mysql + 可选 phpX.X-fpm）。
+#   4) 构建并启动 docker compose 编排（nextpanel + mysql + 可选 phpX.X-fpm）。
 #   5) 首次启动自动初始化 NextPanel（写入 node 配置 + 建库 + install.lock）。
 #   6) 可选 BBR 自动优化（自动检测内核/模块/虚拟化，自适应队列与缓冲区）。
 #   7) 可选服务器安全基线（sysctl 网络加固 + fail2ban + 可选已有防火墙）。

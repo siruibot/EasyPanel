@@ -90,19 +90,19 @@ integration_check() {
   info "构建并启动（首次构建耗时较长）"
   "${COMPOSE[@]}" up -d --build
 
-  info "等待 kangle 健康状态"
+  info "等待 NextPanel 健康状态"
   local i status
   for i in $(seq 1 90); do
-    status="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' kangle 2>/dev/null || echo missing)"
+    status="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' nextpanel 2>/dev/null || echo missing)"
     [[ "$status" == "healthy" ]] && break
     [[ "$status" == "unhealthy" ]] && break
     sleep 2
   done
-  [[ "$status" == "healthy" ]] && ok "kangle healthy" || bad "kangle 健康状态: $status"
+  [[ "$status" == "healthy" ]] && ok "NextPanel healthy" || bad "NextPanel 健康状态: $status"
 
   info "HTTP 探活"
   # 不使用 -f：面板登录页可能返回 302/401，只要 HTTP 栈有响应即视为存活
-  if curl -sS -m 5 -o /dev/null http://127.0.0.1:3311/; then ok "3311 kangle 管理端口"; else bad "3311"; fi
+  if curl -sS -m 5 -o /dev/null http://127.0.0.1:3311/; then ok "3311 引擎核心管理端口"; else bad "3311"; fi
   if curl -sS -m 5 -o /dev/null http://127.0.0.1:3312/; then ok "3312 NextPanel 后台"; else bad "3312"; fi
 
   info "SQLite 主库"
