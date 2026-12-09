@@ -1,8 +1,13 @@
 {{include file='common/head.html'}}
 <style>
 .zip{
-	position:absolute;
-	z-index: 50;
+	position:fixed;
+	left:50%;
+	top:50%;
+	transform:translate(-50%,-50%);
+	width:min(340px,92vw);
+	max-height:86vh;
+	z-index:9000;
 	background-color:var(--color-bg-elevated);
 	border:1px solid var(--color-border);
 	box-shadow:var(--shadow-lg);
@@ -10,6 +15,7 @@
 }
 .zip_div {
 	margin:16px;
+	max-height:calc(86vh - 32px);
 	background-color:var(--color-bg-muted);
 	color:var(--color-font-primary);
 	overflow:auto;
@@ -39,16 +45,6 @@ function show_vhost()
 					return alert('id=zip的div不存在');
 				}
 				$("#zip_div").html("");
-				var height = 50 + (ret['count'])* 25;
-				if (height > 540) {
-					height = 540;
-				}
-				z.style.height = height + 60 + 'px';
-				zd.style.height = height + 'px';
-				z.style.width = 300+'px';
-				var wid = parseInt(z.style.width);
-				z.style.left = 300 + 'px';
-				z.style.top = 60;
 				var zstr = '';
 				zstr += "<p style='color:var(--color-danger);'><a href='javascript:close_zip();'>关闭</a>";
 				zstr += "<p></p>";

@@ -98,7 +98,7 @@
                   <a href="?c=certdeploy&amp;a=log&amp;id={{$row.id}}" class="btn btn-sm btn-secondary"><i data-lucide="list"></i> 日志</a>
                   <form action="?c=certdeploy&amp;a=del" method="post" style="display:inline;" data-ep-reauth-title="安全确认 · 删除分发任务" data-ep-reauth="确定删除任务 #{{$row.id}}（{{$row.vhost|escape}} → {{$row.node|escape}}）及其日志？请输入面板管理员密码以确认。">
                     <input type="hidden" name="id" value="{{$row.id}}" />
-                    <button type="submit" class="btn btn-sm btn-danger"><i data-lucide="trash"></i></button>
+                    <button type="submit" class="btn btn-sm btn-danger" aria-label="删除" title="删除"><i data-lucide="trash"></i></button>
                   </form>
                 </div>
               </td>

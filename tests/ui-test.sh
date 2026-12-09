@@ -159,6 +159,20 @@ has admin/view/default/common/reauth.js 'var(--color-bg-elevated,#fff)' \
   && ok "二次确认弹层适配深色主题" || bad "二次确认弹层仍硬编码白底"
 has admin/view/default/slave/pagelist.html 'max-height:86vh' \
   && ok "辅节点新增弹层可滚动" || bad "辅节点新增弹层仍固定高度裁切"
+
+# 表格 / 移动端 / 第三方弹层
+grep -q '^\.ep-table-responsive > table\.table {' "$WEB/style/ep-theme.css" \
+  && ok "响应式表格样式只作用于主表" || bad "嵌套表格会被强制撑宽"
+grep -q 'width: 100% !important' "$WEB/style/ep-theme.css" \
+  && ok "移动端表单控件自适应宽度" || bad "移动端固定宽度输入框会溢出"
+grep -q '\[data-theme="dark"\] \.aui_dialog' "$WEB/style/ep-theme.css" \
+  && ok "artDialog 适配深色主题" || bad "artDialog 深色下仍白底"
+has admin/view/default/backup/restore.html 'max-height:86vh' \
+  && ok "备份恢复浮层居中自适应" || bad "备份恢复浮层会超出移动端视口"
+has admin/view/default/admincron/list.html 'class="modal-overlay" id="logModal"' \
+  && ok "任务日志弹层使用统一组件" || bad "任务日志弹层仍是内联浮层"
+has admin/view/default/admincron/list.html "e.key === 'Escape'" \
+  && ok "任务日志弹层支持 Esc 关闭" || bad "任务日志弹层无法用 Esc 关闭"
 grep -q ':focus-visible' "$WEB/style/ep-theme.css" \
   && ok "键盘焦点可见" || bad "缺少 :focus-visible 焦点样式"
 grep -q 'epSkeleton' "$WEB/style/ep-theme.css" \

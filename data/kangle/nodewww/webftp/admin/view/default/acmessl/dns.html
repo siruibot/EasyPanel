@@ -28,7 +28,7 @@ function epLoad() {
     for (var i = 0; i < r.rows.length; i++) {
       var x = r.rows[i];
       var isAcme = String(x.name).indexOf('_acme-challenge') === 0;
-      html += '<tr' + (isAcme ? ' style="background:rgba(59,130,246,.08);"' : '') + '>'
+      html += '<tr' + (isAcme ? ' style="background:var(--color-brand-subtle);"' : '') + '>'
         + '<td><code>' + epHtml(x.name) + '</code>' + (isAcme ? ' <span class="badge">ACME</span>' : '') + '</td>'
         + '<td>' + epHtml(x.type) + '</td>'
         + '<td style="word-break:break-all;">' + epHtml(x.value) + '</td>'
