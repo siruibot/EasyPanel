@@ -38,21 +38,26 @@
 	function build(opts, onConfirm, onClose) {
 		var overlay = document.createElement('div');
 		overlay.setAttribute('data-ep-reauth', '1');
+		overlay.setAttribute('role', 'dialog');
+		overlay.setAttribute('aria-modal', 'true');
+		overlay.setAttribute('aria-labelledby', 'epReauthTitle');
 		overlay.style.cssText = 'position:fixed;left:0;top:0;right:0;bottom:0;'
 			+ 'background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;'
-			+ 'z-index:100000;';
+			+ 'z-index:100000;padding:16px;';
 
 		var card = document.createElement('div');
-		card.style.cssText = 'width:420px;max-width:92vw;background:#fff;border-radius:10px;'
-			+ 'box-shadow:0 18px 48px rgba(15,23,42,.24);overflow:hidden;'
-			+ 'font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;';
+		card.style.cssText = 'width:420px;max-width:92vw;background:var(--color-bg-elevated,#fff);'
+			+ 'color:var(--color-font-primary,#0f172a);border:1px solid var(--color-border,#e2e8f0);'
+			+ 'border-radius:12px;box-shadow:0 18px 48px rgba(15,23,42,.24);overflow:hidden;'
+			+ 'font-family:var(--font-family-base,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif);';
 
 		var header = document.createElement('div');
-		header.style.cssText = 'padding:16px 20px 0;font-size:16px;font-weight:600;color:#0f172a;';
+		header.id = 'epReauthTitle';
+		header.style.cssText = 'padding:16px 20px 0;font-size:16px;font-weight:600;color:var(--color-font-primary,#0f172a);';
 		header.appendChild(document.createTextNode(opts.title || '安全确认'));
 
 		var body = document.createElement('div');
-		body.style.cssText = 'padding:10px 20px 16px;font-size:13px;line-height:1.7;color:#475569;';
+		body.style.cssText = 'padding:10px 20px 16px;font-size:13px;line-height:1.7;color:var(--color-font-secondary,#475569);';
 		body.appendChild(document.createTextNode(opts.message || ''));
 
 		var input = document.createElement('input');
@@ -60,11 +65,12 @@
 		input.autocomplete = 'off';
 		input.placeholder = '请输入面板管理员密码';
 		input.style.cssText = 'width:100%;box-sizing:border-box;margin-top:12px;padding:9px 12px;'
-			+ 'border:1px solid #cbd5e1;border-radius:6px;font-size:14px;outline:none;';
+			+ 'color:var(--color-font-primary,#0f172a);background:var(--color-bg,#fff);'
+			+ 'border:1px solid var(--color-border-hover,#cbd5e1);border-radius:6px;font-size:14px;outline:none;';
 		body.appendChild(input);
 
 		var err = document.createElement('div');
-		err.style.cssText = 'display:none;margin-top:8px;font-size:12px;color:#dc2626;';
+		err.style.cssText = 'display:none;margin-top:8px;font-size:12px;color:var(--color-danger,#dc2626);';
 		body.appendChild(err);
 
 		var footer = document.createElement('div');
@@ -73,13 +79,14 @@
 		var cancel = document.createElement('button');
 		cancel.type = 'button';
 		cancel.appendChild(document.createTextNode('取消'));
-		cancel.style.cssText = 'padding:8px 16px;border:1px solid #cbd5e1;background:#fff;'
-			+ 'color:#334155;border-radius:6px;font-size:13px;cursor:pointer;';
+		cancel.style.cssText = 'padding:8px 16px;border:1px solid var(--color-border,#cbd5e1);'
+			+ 'background:var(--color-bg-elevated,#fff);color:var(--color-font-secondary,#334155);'
+			+ 'border-radius:6px;font-size:13px;cursor:pointer;';
 
 		var ok = document.createElement('button');
 		ok.type = 'button';
 		ok.appendChild(document.createTextNode('确认'));
-		ok.style.cssText = 'padding:8px 16px;border:none;background:#dc2626;color:#fff;'
+		ok.style.cssText = 'padding:8px 16px;border:none;background:var(--color-danger,#dc2626);color:#fff;'
 			+ 'border-radius:6px;font-size:13px;cursor:pointer;';
 
 		footer.appendChild(cancel);

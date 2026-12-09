@@ -64,21 +64,28 @@ function slave_del(s,sl)
 	padding-top:3px;
 }
 .piao_submit {
-	padding-top:5px;
-	padding-left:50px;
+	display:flex;
+	gap:8px;
+	padding-top:12px;
 }
 .piao_slave{
-	position:absolute;
-	left:300px;
-	top:60px;
-	width:400px;
-	height:140px;
-	background-color:#104E8B;
-	text-align:center;
-	color:#FFFFFF;
-	font-size:16;
-	margin:15px;
-	padding:12px;
+	position:fixed;
+	left:50%;
+	top:50%;
+	transform:translate(-50%,-50%);
+	z-index:9000;
+	width:min(420px,92vw);
+	max-height:86vh;
+	overflow-y:auto;
+	background:var(--color-bg-elevated);
+	color:var(--color-font-primary);
+	border:1px solid var(--color-border);
+	border-radius:var(--radius-lg);
+	box-shadow:var(--shadow-lg);
+	margin:0;
+	padding:20px 22px;
+	text-align:left;
+	font-size:var(--font-size-base);
 }
 </style>
 <div id='msg' class='piao_slave' style='display:none'></div>

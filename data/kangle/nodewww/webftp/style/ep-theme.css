@@ -5,6 +5,8 @@
 
 /* ---------- 1. Design Tokens ---------- */
 :root {
+  /* 让原生控件（下拉面板 / 日期选择 / 滚动条）跟随主题明暗 */
+  color-scheme: light;
   /* 品牌色 */
   --color-brand: oklch(55% 0.2 280);
   --color-brand-hover: oklch(48% 0.22 280);
@@ -20,6 +22,11 @@
   --color-warning-subtle: oklch(96% 0.03 85);
   --color-info: oklch(60% 0.12 245);
   --color-info-subtle: oklch(94% 0.03 245);
+  /* 语义色文字：用于 subtle 背景上的徽标 / 提示，浅色主题取深一档 */
+  --color-success-text: oklch(35% 0.12 145);
+  --color-danger-text: oklch(35% 0.14 25);
+  --color-warning-text: oklch(35% 0.12 85);
+  --color-info-text: oklch(35% 0.1 245);
 
   /* 中性色 */
   --color-bg: oklch(98% 0.005 280);
@@ -859,19 +866,19 @@ input[type="file"]:hover {
 }
 .ep-alert-success {
   background: var(--color-success-subtle);
-  color: oklch(35% 0.12 145);
+  color: var(--color-success-text);
 }
 .ep-alert-danger {
   background: var(--color-danger-subtle);
-  color: oklch(35% 0.14 25);
+  color: var(--color-danger-text);
 }
 .ep-alert-warning {
   background: var(--color-warning-subtle);
-  color: oklch(35% 0.12 85);
+  color: var(--color-warning-text);
 }
 .ep-alert-info {
   background: var(--color-info-subtle);
-  color: oklch(35% 0.1 245);
+  color: var(--color-info-text);
 }
 
 /* ---------- 12. Empty States ---------- */
@@ -980,10 +987,10 @@ input[type="file"]:hover {
   background: var(--color-bg-muted);
   color: var(--color-font-secondary);
 }
-.badge-success { background: var(--color-success-subtle); color: oklch(35% 0.12 145); }
-.badge-danger { background: var(--color-danger-subtle); color: oklch(35% 0.14 25); }
-.badge-warning { background: var(--color-warning-subtle); color: oklch(35% 0.12 85); }
-.badge-info { background: var(--color-info-subtle); color: oklch(35% 0.1 245); }
+.badge-success { background: var(--color-success-subtle); color: var(--color-success-text); }
+.badge-danger { background: var(--color-danger-subtle); color: var(--color-danger-text); }
+.badge-warning { background: var(--color-warning-subtle); color: var(--color-warning-text); }
+.badge-info { background: var(--color-info-subtle); color: var(--color-info-text); }
 
 /* ---------- 16. Login Page ---------- */
 .login-page {
@@ -1126,7 +1133,7 @@ input[type="file"]:hover {
 .ep-switch.is-on {
   background: var(--color-success-subtle);
   border-color: var(--color-success);
-  color: oklch(35% 0.12 145);
+  color: var(--color-success-text);
 }
 .ep-switch.is-on .track {
   background: var(--color-success);
@@ -1312,6 +1319,7 @@ table.table {
 
 /* ---------- 21. Dark Mode ---------- */
 [data-theme="dark"] {
+  color-scheme: dark;
   --color-brand: oklch(65% 0.18 280);
   --color-brand-hover: oklch(72% 0.2 280);
   --color-brand-subtle: oklch(30% 0.06 280);
@@ -1323,6 +1331,10 @@ table.table {
   --color-warning-subtle: oklch(25% 0.03 85);
   --color-info: oklch(70% 0.11 245);
   --color-info-subtle: oklch(25% 0.03 245);
+  --color-success-text: oklch(82% 0.1 145);
+  --color-danger-text: oklch(82% 0.12 25);
+  --color-warning-text: oklch(86% 0.1 85);
+  --color-info-text: oklch(82% 0.08 245);
 
   --color-bg: oklch(18% 0.02 280);
   --color-bg-elevated: oklch(24% 0.02 280);
@@ -1341,6 +1353,7 @@ table.table {
 /* Auto dark mode when system prefers dark */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
+    color-scheme: dark;
     --color-brand: oklch(65% 0.18 280);
     --color-brand-hover: oklch(72% 0.2 280);
     --color-brand-subtle: oklch(30% 0.06 280);
@@ -1352,6 +1365,10 @@ table.table {
     --color-warning-subtle: oklch(25% 0.03 85);
     --color-info: oklch(70% 0.11 245);
     --color-info-subtle: oklch(25% 0.03 245);
+    --color-success-text: oklch(82% 0.1 145);
+    --color-danger-text: oklch(82% 0.12 25);
+    --color-warning-text: oklch(86% 0.1 85);
+    --color-info-text: oklch(82% 0.08 245);
 
     --color-bg: oklch(18% 0.02 280);
     --color-bg-elevated: oklch(24% 0.02 280);

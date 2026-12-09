@@ -168,7 +168,7 @@
 	function upload() 
 	{
 		var msg = '<div id="upload" style="padding:4px 0;">';
-		msg += "<p style='margin-bottom:10px;color:#6c757d;'><i>可以上传压缩包文件后解压，当前支持格式为<b>.7z</b>和<b>.zip</b></i></p>";
+		msg += "<p style='margin-bottom:10px;color:var(--color-font-muted);'><i>可以上传压缩包文件后解压，当前支持格式为<b>.7z</b>和<b>.zip</b></i></p>";
 		// 未选择文件时拦截提交，避免后端返回“成功上传文件数:0”
 		msg += '<form name="upform" enctype="multipart/form-data" action="?c=webftp&a=upsave" method="post" onsubmit="if(!this.myfile.value){alert(\'请先选择要上传的文件\');return false;}return true;">';
 		msg += '<div style="margin-bottom:8px;display:flex;align-items:center;gap:8px;">';

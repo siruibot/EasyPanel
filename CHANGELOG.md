@@ -22,6 +22,9 @@
   惰性 `ALTER TABLE` 自愈，避免未执行 `upgrade.sql` 的环境因缺列整页 500。
 
 ### Tests
+- 新增 10 条 UI 断言：语义文字色 token、color-scheme、徽标不再硬编码深色
+  文字、二次确认弹层主题化、辅节点弹层可滚动（ui-test 117 条全绿）。
+
 - 新增 UI 回归断言：主题必须定义 dialog/muted 组件、模板不得引用未定义
   色值变量、主机安全开关类名与 change 事件联动、改密弹层使用统一组件
   （ui-test 109 条 + kangle-test 4 条）。
@@ -514,6 +517,15 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- **深色模式可读性与原生控件主题化（第二轮 UI 梳理）**：新增
+  `--color-success-text` 等语义文字色并在暗色主题切换为高对比值，修复
+  徽标/提示条/开关在暗色下浅色文字叠浅色背景不可读；为主题声明
+  `color-scheme`，使下拉面板、日期选择器、滚动条跟随明暗；二次密码确认
+  弹层改用主题变量并补充 `role=dialog/aria-modal`；备份恢复的网站选择浮层
+  由深蓝/小麦色改为主题表面色；辅节点「新增辅助服务器」弹层改为居中、可
+  滚动、自适应宽度，修复固定 140px 高度导致表单被裁切；HSTS 表格接入统一
+  表格样式，上传提示改用主题弱化色。
+
 - **UI 组件缺失与主题变量断链（全站整体梳理）**：补齐主题此前缺失的
   `.modal-overlay/.modal-content/.modal-header/.modal-body/.modal-footer`
   对话框样式与 `.text-muted` 辅助色，修复证书详情、HTTP 认证改密弹层无

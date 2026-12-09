@@ -142,6 +142,23 @@ has admin/view/default/common/head.html "dispatchEvent(new Event('change'" \
   && ok "开关点击补发 change 事件" || bad "开关点击不触发 change"
 has vhost/view/default/httpauth/index.html 'class="modal-overlay" id="changePassword"' \
   && ok "HTTP 认证改密弹层使用统一组件" || bad "HTTP 认证改密弹层仍未接入主题"
+
+# 深色模式：语义色文字必须可读，原生控件跟随主题明暗
+for t in success danger warning info; do
+  grep -q "^  --color-${t}-text:" "$WEB/style/ep-theme.css" \
+    && ok "语义文字色 --color-${t}-text 已定义" || bad "缺少 --color-${t}-text"
+done
+grep -q 'color-scheme: dark' "$WEB/style/ep-theme.css" \
+  && ok "原生控件跟随深色主题" || bad "深色模式未声明 color-scheme"
+if grep -q 'color: oklch(35% 0.12 145)' "$WEB/style/ep-theme.css"; then
+  bad "徽标仍硬编码深色文字（暗色下不可读）"
+else
+  ok "徽标 / 提示文字使用主题语义色"
+fi
+has admin/view/default/common/reauth.js 'var(--color-bg-elevated,#fff)' \
+  && ok "二次确认弹层适配深色主题" || bad "二次确认弹层仍硬编码白底"
+has admin/view/default/slave/pagelist.html 'max-height:86vh' \
+  && ok "辅节点新增弹层可滚动" || bad "辅节点新增弹层仍固定高度裁切"
 grep -q ':focus-visible' "$WEB/style/ep-theme.css" \
   && ok "键盘焦点可见" || bad "缺少 :focus-visible 焦点样式"
 grep -q 'epSkeleton' "$WEB/style/ep-theme.css" \
