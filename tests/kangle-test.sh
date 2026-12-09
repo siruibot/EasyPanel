@@ -4197,6 +4197,12 @@ grep -Fq "is_array(\$vhs) ? \$vhs : array()" "$WEBROOT/framework/api/shell.api.p
   && grep -Fq "isset(\$setting['local_cdn_name'])" "$WEBROOT/framework/api/shell.api.php" \
   && ok "Shell 节点 API 失败分支判空" \
   || bad "shell.api 仍有未判空的 false/缺键消费"
+# 主节点拉取辅节点流量：IPv6 节点必须补方括号，节点名需 URL 编码。
+grep -Fq "filter_var(\$host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)" "$WEBROOT/framework/api/shell.api.php" \
+  && grep -Fq "\$host = '[' . \$host . ']'" "$WEBROOT/framework/api/shell.api.php" \
+  && grep -Fq "urlencode(strval(\$nodename))" "$WEBROOT/framework/api/shell.api.php" \
+  && ok "Shell 流量同步对 IPv6 节点补方括号并编码节点名" \
+  || bad "sync_host_flow 仍拼出非法 IPv6 URL / 未编码节点名"
 # 数组型请求参数（如 status[]=1）进入 trim(strval())/strval()：PHP 8.5 下
 # strval(array) 告警且退化成 "Array"，直接 trim(array) 抛 TypeError 500。
 # 控制器取标量字符串统一走 ep_request_str()（内置 isset + is_scalar 守卫）。

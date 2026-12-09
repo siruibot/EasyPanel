@@ -316,7 +316,15 @@ class ShellAPI extends API
 	array('synctime' => time(), 'syncstatus' => 0)
 	));
 		$scheme = (function_exists('ep_api_https_required') && ep_api_https_required()) ? 'https' : 'http';
-		$url = $scheme . '://' . $node['host'] . ':'.$node['port'].'/api/?c=cdn&a=getflow';
+		/* IPv6 节点必须包成 [addr]，否则 http://2001:db8::1:3312/ 无法解析，
+		 * 整轮流量同步会静默失败（与 makeEpanelWhm() 同口径）。 */
+		$host = isset($node['host']) ? strval($node['host']) : '';
+
+		if (filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
+			$host = '[' . $host . ']';
+		}
+
+		$url = $scheme . '://' . $host . ':' . intval(isset($node['port']) ? $node['port'] : 0) . '/api/?c=cdn&a=getflow';
 		$setting = daocall('setting', 'getAll', array());
 		$skey = $node['skey'];
 
@@ -328,7 +336,8 @@ class ShellAPI extends API
 
 		// getAll 只含已配置键，local_cdn_name 未配置时 PHP 8 报缺键告警。
 		$nodename = isset($setting['local_cdn_name']) ? $setting['local_cdn_name'] : '';
-		$url .= '&nodename=' . $nodename;
+		// 节点名可能含空格/&/#，不编码会截断查询串或改变参数。
+		$url .= '&nodename=' . urlencode(strval($nodename));
 		$r = time() . (function_exists('random_int') ? random_int(100000, 999999) : rand());
 		$s = md5('getflow' . $skey . $r);
 		$url .= '&r=' . $r . '&s=' . $s;

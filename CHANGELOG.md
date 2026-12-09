@@ -22,6 +22,9 @@
   惰性 `ALTER TABLE` 自愈，避免未执行 `upgrade.sql` 的环境因缺列整页 500。
 
 ### Tests
+- 新增 1 条静态断言：主节点拉取辅节点流量的 URL 必须为 IPv6 补方括号，
+  并对 `local_cdn_name` 做 URL 编码。
+
 - 新增 1 条静态断言：二级域名绑定前的泛域名占用检查必须只替换最左标签，
   禁止全局 `str_replace()`（a.a.com 会算成 *.*.com）。
 
@@ -507,6 +510,12 @@
   `product_name` → `name`，`vhostProduct.lib.php::getInfo()` 同步改用 product DAO。
 
 ### Fixed
+- **主节点拉取辅节点流量时 IPv6 节点恒失败**：`shell.api.php::sync_host_flow()`
+  直接把 `$node['host']` 拼进 `http://host:port/...`，IPv6 节点会得到
+  `http://2001:db8::1:3312/` 这类无法解析的地址，整轮流量同步静默失败。
+  现对 IPv6 补方括号（与 `makeEpanelWhm()` 同口径），并对 `local_cdn_name`
+  做 `urlencode()`，避免空格/& 截断查询串。
+
 - **泛域名占用校验可被重复首段绕过**：`domain.ctl.php` 绑定 `a.a.com` 时用
   `str_replace()` 把首段全局替换为 `*`，得到 `*.*.com` 而非 `*.a.com`，于是
   `*.a.com` 已被他人占用也能继续绑定（`www.www.com` 同理）。改为
