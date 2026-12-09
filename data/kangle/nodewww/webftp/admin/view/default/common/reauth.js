@@ -36,6 +36,8 @@
 	 * @returns {HTMLElement} 遮罩层元素
 	 */
 	function build(opts, onConfirm, onClose) {
+		// 打开前的焦点位置：关闭后归还，键盘用户不会丢失上下文
+		var returnFocus = document.activeElement;
 		var overlay = document.createElement('div');
 		overlay.setAttribute('data-ep-reauth', '1');
 		overlay.setAttribute('role', 'dialog');
@@ -107,6 +109,21 @@
 			if (overlay.parentNode) {
 				overlay.parentNode.removeChild(overlay);
 			}
+			// 解除背景锁定（若同时还有页面弹层，public.js 会重新加回）
+			if (typeof window.epSyncModalLock === 'function') {
+				window.epSyncModalLock();
+			} else {
+				document.body.classList.remove('ep-modal-open');
+			}
+			// 焦点归还到触发二次确认的按钮
+			if (returnFocus && typeof returnFocus.focus === 'function' &&
+				document.documentElement.contains(returnFocus) && returnFocus.getClientRects().length) {
+				try {
+					returnFocus.focus({ preventScroll: true });
+				} catch (e) {
+					returnFocus.focus();
+				}
+			}
 			if (typeof onClose === 'function') {
 				onClose(confirmed);
 			}
@@ -139,6 +156,27 @@
 				event.stopPropagation();
 				event.preventDefault();
 				submit();
+			} else if (event.key === 'Tab') {
+				// 焦点锁在弹层内，Tab / Shift+Tab 不落到背后的页面
+				var list = overlay.querySelectorAll(
+					'a[href], button:not([disabled]), input:not([disabled]), ' +
+					'select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+				);
+				if (!list.length) {
+					return;
+				}
+				var first = list[0];
+				var last = list[list.length - 1];
+				if (!overlay.contains(document.activeElement)) {
+					event.preventDefault();
+					first.focus();
+				} else if (event.shiftKey && document.activeElement === first) {
+					event.preventDefault();
+					last.focus();
+				} else if (!event.shiftKey && document.activeElement === last) {
+					event.preventDefault();
+					first.focus();
+				}
 			}
 		}
 
@@ -179,6 +217,13 @@
 		});
 
 		(document.body || document.documentElement).appendChild(overlay);
+
+		// 与页面弹层共用背景锁定；关闭时由 close() 统一解除
+		if (typeof window.epSyncModalLock === 'function') {
+			window.epSyncModalLock();
+		} else {
+			document.body.classList.add('ep-modal-open');
+		}
 
 		var input = overlay.getElementsByTagName('input')[0];
 

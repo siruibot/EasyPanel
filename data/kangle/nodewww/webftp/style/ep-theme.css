@@ -3386,6 +3386,23 @@ body.ep-modal-open {
   .ep-table-responsive {
     -webkit-overflow-scrolling: touch;
   }
+  /* 可横向滚动的宽表冻结首列：滚动时仍能看到行标识 / 操作入口。
+     只作用于直接子表，避免嵌套表也被冻结。 */
+  .ep-table-responsive.is-scrollable > table > thead > tr > th:first-child,
+  .ep-table-responsive.is-scrollable > table > tbody > tr > td:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    background: var(--color-bg-elevated);
+    box-shadow: 1px 0 0 color-mix(in oklab, var(--color-border) 82%, transparent);
+  }
+  .ep-table-responsive.is-scrollable > table > thead > tr > th:first-child {
+    z-index: 3;
+    background: color-mix(in oklab, var(--color-bg-muted) 55%, var(--color-bg-elevated));
+  }
+  .ep-table-responsive.is-scrollable > table > tbody > tr:hover > td:first-child {
+    background: color-mix(in oklab, var(--color-brand) 6%, var(--color-bg-elevated));
+  }
   /* artDialog 宽度由调用方内联指定，窄屏下收进视口，避免横向裁切 */
   .aui_dialog {
     max-width: calc(100vw - 24px) !important;
@@ -3460,6 +3477,14 @@ body.ep-modal-open {
 }
 .ep-content:focus {
   outline: none;
+}
+
+/* 原生校验失败：同步 aria-invalid 后与 :user-invalid 同一套视觉 */
+:is(input, select, textarea).is-invalid {
+  border-color: var(--color-danger);
+}
+:is(input, select, textarea).is-invalid:focus {
+  box-shadow: 0 0 0 3px var(--color-danger-subtle);
 }
 
 /* ---- 27.7 系统偏好降级 ---- */

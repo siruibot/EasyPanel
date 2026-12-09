@@ -367,6 +367,19 @@ grep -q '^\.ep-skip-link {' "$WEB/style/ep-theme.css" \
 grep -q 'format-detection' "$WEB/admin/view/default/common/head.html" \
   && grep -q 'format-detection' "$WEB/vhost/view/default/common/head.html" \
   && ok "移动端不再把 IP / 端口识别为电话号码" || bad "移动端数字串会被误识别"
+has style/public.js 'is-scrollable' \
+  && grep -q '\.ep-table-responsive\.is-scrollable > table > thead > tr > th:first-child' "$WEB/style/ep-theme.css" \
+  && ok "宽表横向滚动时冻结首列" || bad "宽表首列未冻结"
+has admin/view/default/common/reauth.js 'epSyncModalLock' \
+  && has style/public.js 'window.epSyncModalLock = syncModalLock' \
+  && ok "二次确认弹层共用背景锁定" || bad "二次确认弹层未锁定背景"
+has admin/view/default/common/reauth.js "event.key === 'Tab'" \
+  && ok "二次确认弹层焦点锁定在层内" || bad "二次确认弹层焦点会逃逸"
+has style/public.js 'aria-invalid' \
+  && grep -q '^:is(input, select, textarea)\.is-invalid {' "$WEB/style/ep-theme.css" \
+  && ok "原生校验同步 aria-invalid 并标红" || bad "原生校验无读屏提示"
+grep -q '^:is(input, select, textarea)\.is-invalid:focus {' "$WEB/style/ep-theme.css" \
+  && ok "失效字段聚焦有语义提示" || bad "失效字段缺少聚焦提示"
 grep -q '\.ep-header-actions .theme-label' "$WEB/style/ep-theme.css" \
   && grep -q '\.ep-header-actions > a\.btn-secondary' "$WEB/style/ep-theme.css" \
   && ok "窄屏保留主题切换、收起重复入口" || bad "窄屏主题切换被一并隐藏"

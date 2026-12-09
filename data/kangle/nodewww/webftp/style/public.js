@@ -223,6 +223,29 @@ function close_piao(id)
 	});
 	window.addEventListener('pageshow', resetAllBusy);
 
+	/* ---- 原生校验：同步 aria-invalid，修正后立即恢复 ---- */
+	document.addEventListener('invalid', function (event) {
+		var field = event.target;
+		if (field && field.setAttribute) {
+			field.setAttribute('aria-invalid', 'true');
+			field.classList.add('is-invalid');
+		}
+	}, true);
+
+	function clearInvalid(field) {
+		if (field && field.getAttribute && field.getAttribute('aria-invalid') === 'true' &&
+			typeof field.checkValidity === 'function' && field.checkValidity()) {
+			field.removeAttribute('aria-invalid');
+			field.classList.remove('is-invalid');
+		}
+	}
+	document.addEventListener('input', function (event) {
+		clearInvalid(event.target);
+	});
+	document.addEventListener('change', function (event) {
+		clearInvalid(event.target);
+	});
+
 	/* ---- 弹层：可见性 / 焦点 / Esc / 遮罩点击 ---- */
 	var FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -258,12 +281,15 @@ function close_piao(id)
 		if (!document.body) {
 			return;
 		}
-		if (visibleModal()) {
+		// 二次确认弹层（reauth.js）也是模态层，一并计入锁定判断
+		var blocking = visibleModal() || document.querySelector('[data-ep-reauth="1"]');
+		if (blocking) {
 			document.body.classList.add('ep-modal-open');
 		} else {
 			document.body.classList.remove('ep-modal-open');
 		}
 	}
+	window.epSyncModalLock = syncModalLock;
 
 	function onModalShown(modal) {
 		modal.__epReturnFocus = document.activeElement;
@@ -395,7 +421,14 @@ function close_piao(id)
 	/* ---- 宽表：可键盘聚焦后横向滚动 ---- */
 	function scanTables() {
 		each(document.querySelectorAll('.ep-table-responsive'), function (box) {
-			if (box.scrollWidth > box.clientWidth + 2) {
+			var scrollable = box.scrollWidth > box.clientWidth + 2;
+			// 仅在真正需要横向滚动时冻结首列，普通表格不产生多余描边
+			if (scrollable) {
+				box.classList.add('is-scrollable');
+			} else {
+				box.classList.remove('is-scrollable');
+			}
+			if (scrollable) {
 				if (!box.__epTableA11y) {
 					box.__epTableA11y = true;
 					box.setAttribute('tabindex', '0');
