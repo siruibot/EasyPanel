@@ -351,7 +351,10 @@ class VhostProduct extends Product
 
 	protected function changeProduct($susername, $product)
 	{
-		return daocall('vhost', 'changeProduct', array($susername, $product['id'], $product['templete']));
+		/* vhost DAO 并无 changeProduct 方法：原实现的 daocall 会命中不存在的方法，
+		 * 被 BaseCall 静默吞成 false——看似调用成功，实则未改任何数据。此方法当前
+		 * 无调用方，先显式返回 false 去掉这个假调用，避免日后接入时误判成功。 */
+		return false;
 	}
 
 	protected function resync($username, $suser, $oproduct, $nproduct = null)

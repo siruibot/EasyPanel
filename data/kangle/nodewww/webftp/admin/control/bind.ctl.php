@@ -49,8 +49,14 @@ class BindControl extends Control
 	public function bindInstall()
 	{
 		$this->require_post();
-		// 原实现执行后不检查退出码、也不输出结果，安装失败时前端只能看到空白，
-		// 用户误以为已开始安装；这里等脚本结束并明确返回成败。
+		// 本仓库/容器未随附 bind_install.sh（BIND 属可选子系统，需在容器内自行安装）。
+		// 原实现无条件 exec 该路径：文件不存在时退出码 127，前端只看到莫名的「安装失败」。
+		$script = '/vhs/kangle/bind_install.sh';
+
+		if (!is_file($script)) {
+			exit('未提供 bind 安装脚本（' . $script . '）。如需域名解析功能，请在容器内自行安装 BIND 后重试。');
+		}
+
 		$out = array();
 		$code = 1;
 		@exec('/vhs/kangle/bind_install.sh 2>&1', $out, $code);

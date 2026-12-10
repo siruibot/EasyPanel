@@ -3018,7 +3018,7 @@ session_save_path($__ep_session_dir . '/');
 @ini_set('session.use_strict_mode', '1');
 @ini_set('session.use_only_cookies', '1');
 @ini_set('session.use_trans_sid', '0');
-/* 服务端空闲超时：默认 2 小时，可用 EP_SESSION_IDLE 覆盖（秒，0=关闭）。
+/* 服务端空闲超时：默认 2 小时，可用 EP_SESSION_IDLE 覆盖（秒；<=0 或未设置时回落到默认 2 小时，并不会关闭超时）。
  * 超时后清空会话并轮换 id，下一次受保护请求会自然回到登录页。 */
 $__ep_idle = intval(getenv('EP_SESSION_IDLE'));
 
