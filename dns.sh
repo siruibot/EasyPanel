@@ -600,7 +600,10 @@ if [[ -n "$SET_NAME" ]]; then
     [[ -n "$SERVERS" ]] || die "--set=custom 需要同时提供 --servers="
     CANDIDATES="$(printf '%s' "$SERVERS" | tr ',' ' ')"
   else
-    dns_preset_names | tr ' ' '\n' | grep -qx "$SET_NAME" \
+    # 先取全量再 grep：set -o pipefail 下 `dns_preset_names | tr | grep -qx`
+    # 命中后 grep 提前退出会让上游收到 SIGPIPE → 整条管道返回 141 → || die 被误触发。
+    _presets="$(dns_preset_names | tr ' ' '\n')"
+    grep -qx "$SET_NAME" <<< "$_presets" \
       || die "未知的 --set 值: $SET_NAME（用 --list 查看）"
     CANDIDATES="$(dns_preset_servers "$SET_NAME" "$FAMILY")"
   fi
