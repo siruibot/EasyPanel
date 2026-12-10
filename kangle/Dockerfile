@@ -176,8 +176,27 @@ RUN sed -i 's|^extension=memcached\.so|;extension=memcached.so ; 已停用：ven
 #   ⚠️ 升级 Docker CLI 版本时必须同步重算 sha256，否则构建会在此处中断。
 #      这是有意的 fail-closed：宁可构建失败，也不要静默装入未校验的二进制。
 #      若确因上游重新打包导致哈希变化，请先人工核验新包来源再更新本值。
-RUN curl -fsSL https://download.docker.com/linux/static/stable/x86_64/docker-27.3.1.tgz -o /tmp/docker.tgz \
-    && echo '9b4f6fe406e50f9085ee474c451e2bb5adb119a03591f467922d3b4e2ddf31d3  /tmp/docker.tgz' | sha256sum -c - \
+# 下载源：按 MIRROR_BASE 选择对应的国内 docker-ce 镜像（实测 2026-12 均可直接取到
+# static 包），失败自动回退官方 download.docker.com；最终仍以 sha256 为准。
+RUN set -eux; \
+    dbase=""; \
+    case "${MIRROR_BASE}" in \
+      *mirrors.aliyun.com*)           dbase="https://mirrors.aliyun.com/docker-ce" ;; \
+      *mirrors.cloud.tencent.com*)    dbase="https://mirrors.cloud.tencent.com/docker-ce" ;; \
+      *mirrors.huaweicloud.com*)      dbase="https://mirrors.huaweicloud.com/docker-ce" ;; \
+      *mirrors.tuna.tsinghua.edu.cn*) dbase="https://mirrors.tuna.tsinghua.edu.cn/docker-ce" ;; \
+    esac; \
+    urls="https://download.docker.com/linux/static/stable/x86_64"; \
+    if [ -n "$dbase" ]; then urls="${dbase}/linux/static/stable/x86_64 ${urls}"; fi; \
+    ok=0; \
+    for u in $urls; do \
+      if curl -fsSL --connect-timeout 10 -m 300 "$u/docker-27.3.1.tgz" -o /tmp/docker.tgz \
+         && echo '9b4f6fe406e50f9085ee474c451e2bb5adb119a03591f467922d3b4e2ddf31d3  /tmp/docker.tgz' | sha256sum -c - >/dev/null 2>&1; then \
+        ok=1; break; \
+      fi; \
+    done; \
+    [ "$ok" = 1 ]; \
+    echo '9b4f6fe406e50f9085ee474c451e2bb5adb119a03591f467922d3b4e2ddf31d3  /tmp/docker.tgz' | sha256sum -c - \
     && tar xzf /tmp/docker.tgz -C /tmp \
     && install -m 0755 /tmp/docker/docker /usr/bin/docker \
     && rm -rf /tmp/docker /tmp/docker.tgz

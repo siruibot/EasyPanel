@@ -581,6 +581,50 @@ verify_docker_repo() {
   return 1
 }
 
+# ───────────────────────── Docker CE 软件源加速 ─────────────────────────
+# 官方 download.docker.com 在国内常慢/被限速。阿里 / 腾讯 / 华为 / 清华均完整镜像
+# docker-ce 目录（实测 2026-12：linux/{debian,centos,fedora}/gpg 均返回 200）。
+# 返回镜像基址（含 /docker-ce）；空 = 使用官方源。
+select_docker_ce_base() {
+  local repo="$DOCKER_REPO" base="" m u
+  case "$FAMILY" in
+    deb)
+      case " ${ID_LIKE:-} ${OS_ID:-} " in
+        *ubuntu*|*linuxmint*|*zorin*|*pop*|*elementary*) repo="ubuntu" ;;
+        *) repo="debian" ;;
+      esac
+      ;;
+    rhel)
+      repo="${repo:-centos}"
+      ;;
+    *)
+      return 0
+      ;;
+  esac
+
+  case "$MIRROR" in
+    official|keep) return 0 ;;
+    alibaba) base="https://mirrors.aliyun.com" ;;
+    tencent) base="https://mirrors.cloud.tencent.com" ;;
+    huawei)  base="https://mirrors.huaweicloud.com" ;;
+    tuna)    base="https://mirrors.tuna.tsinghua.edu.cn" ;;
+  esac
+  if [[ -n "$base" ]] && http_ok "${base}/docker-ce/linux/${repo}/gpg" 8; then
+    printf '%s' "${base}/docker-ce"
+    return 0
+  fi
+  # auto / volces（无 docker-ce 目录）/ 指定站不可用：按候选链实时探测
+  for m in \
+      "https://mirrors.aliyun.com" \
+      "https://mirrors.cloud.tencent.com" \
+      "https://mirrors.huaweicloud.com" \
+      "https://mirrors.tuna.tsinghua.edu.cn"; do
+    u="${m}/docker-ce/linux/${repo}/gpg"
+    if http_ok "$u" 8; then printf '%s' "${m}/docker-ce"; return 0; fi
+  done
+  return 0
+}
+
 # ───────────────────────── registry 加速探测 ─────────────────────────
 # ⚠️ 关键：/v2/ 端点返回 200/401 不足以判定可用。
 #    实测 dockerhub.azk8s.cn 的 /v2/ 返回 200，但 manifest 请求 404（拉不了镜像）。
@@ -629,9 +673,9 @@ probe_registry_mirror() {
   return 0
 }
 
-# 实测（2026-09）：6 家已死，2 家假可达，仅 daocloud 真正可用。
-# 因此不做长候选列表——把死站硬编码进去只会让 Docker 逐个重试，反而更慢。
-REGISTRY_CANDIDATES=( "https://docker.m.daocloud.io" )
+# 实测（2026-12）：daocloud 与 1ms.run 均通过三步验证；其余候选多为死站/假可达。
+# 保持短列表——死站硬编码进去只会让 Docker 逐个重试，反而更慢。
+REGISTRY_CANDIDATES=( "https://docker.m.daocloud.io" "https://docker.1ms.run" )
 
 select_registry_mirror() {
   if [[ -n "$REGISTRY_FORCE" ]]; then
@@ -653,6 +697,25 @@ select_registry_mirror() {
   return 1
 }
 
+# 输出全部通过三步验证的加速站（空格分隔）。
+# 写入 daemon.json 的列表后，单个站临时故障时 Docker 可继续尝试下一个，避免单点。
+select_registry_mirrors() {
+  local m out=""
+  if [[ -n "$REGISTRY_FORCE" ]]; then
+    if probe_registry_mirror "$REGISTRY_FORCE"; then printf '%s' "$REGISTRY_FORCE"; fi
+    return 0
+  fi
+  for m in "${REGISTRY_CANDIDATES[@]}"; do
+    if probe_registry_mirror "$m"; then
+      ok "registry 加速站（探测通过）: $m"
+      out="$out $m"
+    else
+      info "加速站未通过验证: $m"
+    fi
+  done
+  printf '%s' "${out# }"
+}
+
 apply_registry_mirror() {
   [[ "$REGISTRY_SKIP" -eq 1 ]] && { info "已跳过 registry 加速（--no-registry-mirror）"; return 0; }
   # 注意：registry 加速探测是**纯 HTTP** 行为（三步验证 dockerhub 可达性），并不依赖 docker 已安装。
@@ -662,19 +725,20 @@ apply_registry_mirror() {
   # 因此这里**不应**以 docker 是否存在作为前置条件。仅当 daemon.json 写入工具（jq/python）也不可用时，
   # 才由 daemon_json_set 内部 fail-closed（见 lib/common.sh）。
 
-  local m
-  m="$(select_registry_mirror || true)"
-  if [[ -z "$m" ]]; then
+  local ms m json=""
+  ms="$(select_registry_mirrors || true)"
+  if [[ -z "$ms" ]]; then
     warn "未找到可用的 registry 加速站，将使用 Docker 官方 registry（不写入 registry-mirrors）"
     # 关键：绝不能写入已失效地址，否则 Docker 会逐个重试，反而更慢
     daemon_json_del "registry-mirrors" >/dev/null 2>&1 || true
     return 0
   fi
 
-  if daemon_json_set "registry-mirrors" "$(printf '["%s"]' "$m")"; then
+  for m in $ms; do json="$json${json:+,}\"$m\""; done
+  if daemon_json_set "registry-mirrors" "[$json]"; then
     mark_restart_docker
-    REGISTRY_MIRROR="$m"
-    warn "已启用第三方镜像加速: $m"
+    REGISTRY_MIRROR="$ms"
+    warn "已启用第三方镜像加速: $ms"
     info "  风险提示：加速站可篡改 tag→digest 映射（Docker 只校验内容 digest）。"
     info "  关闭方式：mirror.sh --no-registry-mirror，或手动编辑 /etc/docker/daemon.json"
   else
@@ -833,10 +897,15 @@ fi
 MIRROR_BASE="$(mirror_base "$MIRROR")"
 [[ -z "$MIRROR_BASE" ]] && MIRROR_BASE="https://mirrors.aliyun.com"
 export MIRROR_BASE
+# Docker CE 软件源（apt/yum 安装 Docker 时使用）：国内镜像优先，lib/os.sh 仍会校验并回退官方。
+DOCKER_CE_BASE="$(select_docker_ce_base || true)"
+export DOCKER_CE_BASE
+[[ -n "$DOCKER_CE_BASE" ]] && info "Docker CE 软件源加速: $DOCKER_CE_BASE"
 {
   echo "DOCKER_REPO=$DOCKER_REPO"
   echo "DOCKER_RELEASEVER=$DOCKER_RELEASEVER"
   echo "MIRROR_BASE=$MIRROR_BASE"
+  echo "DOCKER_CE_BASE=$DOCKER_CE_BASE"
 } > "$STATE_ENV" 2>/dev/null || true
 
 # 换源结果决定退出码：apply_deb / apply_rhel 失败时只 warn 会以「完成」收尾并返回 0，

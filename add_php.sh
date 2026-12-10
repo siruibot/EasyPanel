@@ -91,6 +91,25 @@ key_to_version() {
 
 echo "==> 接入 PHP $VERSION (标识 $PHP_KEY)"
 
+# 国内构建加速：按 .env 的 MIRROR_BASE 推导 Debian 软件源镜像。
+# php:*-fpm 基础镜像是 Debian，构建扩展时 apt 走官方源在国内较慢。
+APT_MIRROR=""
+_MIRROR_BASE=""
+if declare -F dotenv_get >/dev/null 2>&1; then
+  _MIRROR_BASE="$(dotenv_get MIRROR_BASE "$PROJECT_DIR/.env" 2>/dev/null || true)"
+elif [[ -f "$PROJECT_DIR/.env" ]]; then
+  _MIRROR_BASE="$(sed -n 's/^[[:space:]]*MIRROR_BASE[[:space:]]*=[[:space:]]*//p' "$PROJECT_DIR/.env" | tail -1)"
+  _MIRROR_BASE="${_MIRROR_BASE%\"}"
+  _MIRROR_BASE="${_MIRROR_BASE#\"}"
+fi
+case "$_MIRROR_BASE" in
+  *mirrors.aliyun.com*)           APT_MIRROR="http://mirrors.aliyun.com/debian" ;;
+  *mirrors.cloud.tencent.com*)    APT_MIRROR="http://mirrors.cloud.tencent.com/debian" ;;
+  *mirrors.huaweicloud.com*)      APT_MIRROR="http://mirrors.huaweicloud.com/debian" ;;
+  *mirrors.tuna.tsinghua.edu.cn*) APT_MIRROR="http://mirrors.tuna.tsinghua.edu.cn/debian" ;;
+esac
+[[ -n "$APT_MIRROR" ]] && echo "    Debian 软件源加速: $APT_MIRROR"
+
 # 0. 面板扩展开关落点目录（版本子目录必须存在于宿主，bind 挂载才不会由
 #    docker 以 root 目录代建；重复执行无害）
 mkdir -p "$FPM_INI_ROOT/$PHP_KEY"
@@ -150,6 +169,7 @@ EOF
       context: ./php-fpm
       args:
         PHP_VERSION: "$v"
+        APT_MIRROR: "$APT_MIRROR"
     container_name: $CONTAINER_PREFIX$key
     restart: unless-stopped
     # 就绪判定：9000 端口可建立连接（仅检查端口，不触发业务请求）

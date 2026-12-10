@@ -26,7 +26,20 @@ FROM php:${PHP_VERSION}-fpm
 #   soap->libxml2（源码随 PHP 自带但链接 libxml2 头文件，缺 libxml2-dev 该步编译失败）；
 #   pdo_mysql/mysqli 走内置 mysqlnd、exif 无外部依赖，均不需要额外 -dev 包。
 #   zlib1g-dev 虽可由 libzip-dev 隐式带入，此处显式列出以防上游依赖解析变化。
-RUN apt-get update && apt-get install -y --no-install-recommends \
+# 国内构建加速：可选 Debian 软件源镜像（由 add_php.sh 按 .env 的 MIRROR_BASE 推导）。
+# 空值 = 保持基础镜像默认源；只改写 Debian 官方域名，不影响其它自定义源。
+# 使用 http 避免 slim 镜像在安装 ca-certificates 前无法校验 https 证书。
+ARG APT_MIRROR=
+RUN if [ -n "$APT_MIRROR" ]; then \
+        sec="${APT_MIRROR%/*}/debian-security"; \
+        for f in /etc/apt/sources.list /etc/apt/sources.list.d/debian.sources; do \
+            [ -f "$f" ] || continue; \
+            sed -i -E \
+                -e "s#https?://deb\.debian\.org/debian#${APT_MIRROR}#g" \
+                -e "s#https?://security\.debian\.org/debian-security#${sec}#g" "$f"; \
+        done; \
+    fi; \
+    apt-get update && apt-get install -y --no-install-recommends \
         libpng-dev libjpeg-dev libfreetype6-dev libzip-dev zlib1g-dev libonig-dev \
         libicu-dev libxml2-dev \
     && docker-php-ext-configure gd --with-freetype --with-jpeg \

@@ -239,17 +239,28 @@ install_docker_debian() {
   apt-get update
   apt-get install -y ca-certificates curl gnupg lsb-release
 
+  # Docker CE 软件源：mirror.sh 会按国内镜像站探测并写入 DOCKER_CE_BASE；
+  # 此处再校验一次，镜像不可用时回退官方源，避免一次探测后站点失效导致安装中断。
+  local docker_base="${DOCKER_CE_BASE:-https://download.docker.com}"
+  if [[ "$docker_base" != "https://download.docker.com" ]] \
+     && ! curl -fsSL -o /dev/null --connect-timeout 5 -m 10 \
+            "${docker_base}/linux/${repo}/gpg" 2>/dev/null; then
+    warn "Docker CE 镜像源不可用：${docker_base}，回退官方源"
+    docker_base="https://download.docker.com"
+  fi
+  log "Docker CE 软件源: ${docker_base}/linux/${repo}"
+
   install -m 0755 -d /etc/apt/keyrings
   # 重跑 / 断点续装时旧 keyring 已存在：`gpg --dearmor -o` 会弹出覆盖确认并读到 EOF
   # 而失败，pipefail 让整条管道判失败，最终退化成发行版仓库的旧版 Docker。先删保证幂等。
   rm -f /etc/apt/keyrings/docker.gpg
-  curl -fsSL "https://download.docker.com/linux/${repo}/gpg" \
+  curl -fsSL "${docker_base}/linux/${repo}/gpg" \
     | gpg --dearmor -o /etc/apt/keyrings/docker.gpg
   chmod a+r /etc/apt/keyrings/docker.gpg
 
   echo \
     "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.gpg] \
-    https://download.docker.com/linux/${repo} ${codename} stable" \
+    ${docker_base}/linux/${repo} ${codename} stable" \
     > /etc/apt/sources.list.d/docker.list
 
   apt-get update
@@ -274,8 +285,16 @@ install_docker_rhel() {
     repo="centos"; rel="9"
   fi
 
-  local docker_repo_url="https://download.docker.com/linux/${repo}/docker-ce.repo"
-  log "Docker 官方仓库: ${repo} (releasever=${rel})"
+  # Docker CE 软件源：mirror.sh 探测出的国内镜像优先；不可用时回退官方源。
+  local docker_base="${DOCKER_CE_BASE:-https://download.docker.com}"
+  if [[ "$docker_base" != "https://download.docker.com" ]] && command -v curl >/dev/null 2>&1 \
+     && ! curl -fsSL -o /dev/null --connect-timeout 5 -m 10 \
+            "${docker_base}/linux/${repo}/docker-ce.repo" 2>/dev/null; then
+    warn "Docker CE 镜像源不可用：${docker_base}，回退官方源"
+    docker_base="https://download.docker.com"
+  fi
+  local docker_repo_url="${docker_base}/linux/${repo}/docker-ce.repo"
+  log "Docker CE 仓库: ${repo} (releasever=${rel})"
 
   if [[ "$pkg_manager" == "yum" ]]; then
     yum install -y yum-utils

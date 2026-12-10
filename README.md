@@ -419,7 +419,14 @@ make site-sync                 # Makefile 封装
 
 ### 3. Docker registry 镜像加速
 
-由 `mirror.sh` 顺带完成（写入 `/etc/docker/daemon.json` 的 `registry-mirrors`）。采用三步探测筛选可用加速站：取该站自身的认证入口 → 换它自己的 token → 拉真实 manifest（要求 200 且响应体非空），避免只探 `/v2/` 的"假可达"站点（如 `dockerhub.azk8s.cn` 的 `/v2/` 返回 200 但拉不了镜像）。可用 `--no-registry-mirror` 关闭。
+由 `mirror.sh` 顺带完成（写入 `/etc/docker/daemon.json` 的 `registry-mirrors`）。采用三步探测筛选可用加速站：取该站自身的认证入口 → 换它自己的 token → 拉真实 manifest（要求 200 且响应体非空），避免只探 `/v2/` 的"假可达"站点（如 `dockerhub.azk8s.cn` 的 `/v2/` 返回 200 但拉不了镜像）。通过验证的加速站会全部写入列表，单个站点临时故障时 Docker 可回退下一个。可用 `--no-registry-mirror` 关闭。
+
+### 4. 安装 / 构建网络加速
+
+- **Docker CE 软件源**：`mirror.sh` 会探测阿里 / 腾讯 / 华为 / 清华的 `docker-ce` 镜像并写入 `DOCKER_CE_BASE`，`lib/os.sh` 安装 Docker 时优先使用；镜像不可用会自动回退 `download.docker.com`。
+- **主镜像构建**：`kangle/Dockerfile` 的 Docker CLI 静态包按 `MIRROR_BASE` 优先从国内镜像下载，失败回退官方源，最终仍以固定 sha256 校验。
+- **额外 PHP 构建**：`add_php.sh` 按 `.env` 的 `MIRROR_BASE` 推导 Debian 软件源镜像并注入 `php-fpm/Dockerfile` 的 `APT_MIRROR`，加速扩展编译时的 `apt-get`。
+- 以上均保持"国内镜像优先、官方源兜底"，不影响海外服务器或自定义镜像站。
 
 ## 解锁与还原命令速查
 
