@@ -76,13 +76,15 @@
 #   ./install.sh --auto-update-time=05:30     # 自定义自动更新时间（默认 04:30）
 #   ./install.sh --backup-keep=5              # 升级前备份保留份数（0=不自动清理）
 #   ./install.sh --allow-unsupported          # 允许在 UNSUPPORTED 系统上强制继续
-#   注：也可经官网一键命令 bash <(curl -fsSL https://raw.githubusercontent.com/siruibot/NextPanel/main/install.sh) 直接执行，脚本会自动克隆本仓库后再安装。
-#       国内访问 GitHub 被重置时，克隆会自动重试并尝试镜像加速，可显式指定：
+#   注：一键命令（脚本会自动克隆本仓库后再安装）：
+#         curl -fsSL https://cdn.jsdelivr.net/gh/siruibot/NextPanel@main/install.sh | sudo bash -s -- --auto
+#       国内 raw 常被重置，可用实测可达的镜像：
+#         curl -fsSL https://ghproxy.net/https://raw.githubusercontent.com/siruibot/NextPanel/main/install.sh | sudo bash -s -- --auto
+#         curl -fsSL https://gh-proxy.com/https://raw.githubusercontent.com/siruibot/NextPanel/main/install.sh | sudo bash -s -- --auto
+#       克隆阶段的镜像加速仍可显式指定：
 #         NP_GIT_MIRRORS='https://ghfast.top/'   # 覆盖镜像前缀（空格分隔，置空=只用直连）
 #         NP_REPO_URL='<镜像或内网 Git 地址>'     # 覆盖仓库地址
 #         NP_CLONE_RETRIES=3                     # 每个源的重试次数（默认 2）
-#       国内也可直接用镜像执行一键命令（raw 同样会被重置）：
-#         bash <(curl -fsSL https://ghfast.top/https://raw.githubusercontent.com/siruibot/NextPanel/main/install.sh)
 #       镜像候选链会写入 .env 的 NP_GIT_MIRRORS，供自动更新 / acme.sh 下载复用；
 #       acme.sh 下载地址另可用 NP_ACME_URL 整体覆盖（自建镜像 / 内网）。
 #
@@ -271,7 +273,7 @@ fi
 # ───────────────────────── 能力模块 ─────────────────────────
 # 发行版识别、Docker 安装、Compose 编排、面板初始化、MySQL 口令与 acme.sh
 # 全部下沉到 lib/，install.sh 只保留「流程编排」，便于其他入口脚本复用。
-for _lib in github_mirror os compose panel mysql acme bbr security; do
+for _lib in github_mirror os compose panel mysql acme bbr security netcheck; do
   if [[ -f "$PROJECT_DIR/lib/${_lib}.sh" ]]; then
     # shellcheck source=/dev/null
     . "$PROJECT_DIR/lib/${_lib}.sh"
@@ -1114,12 +1116,41 @@ fi
 # ───────────────────────── 完成摘要 ─────────────────────────
 # 走到这里说明编排已启动且关键步骤完成：放行模式标记（失败路径由 EXIT trap 恢复）。
 INSTALL_OK=1
+# 摘要里的地址必须能直接点开：尽力探测公网 IP，失败才回退占位符。
+_np_host="<服务器IP>"
+if declare -F np_public_ip >/dev/null 2>&1; then
+  _np_ip="$(np_public_ip 2 2>/dev/null || true)"
+  [[ -n "$_np_ip" ]] && _np_host="$_np_ip"
+fi
+# 新手最容易弄丢随机口令：额外落一份仅 root 可读的凭据，明确提示转存后删除。
+CRED_FILE=""
+if [[ "$(id -u)" -eq 0 ]]; then
+  CRED_FILE="/root/nextpanel-init-credentials.txt"
+  if (
+    umask 077
+    {
+      echo "# NextPanel 初始化凭据 $(date '+%F %T')"
+      echo "面板地址: http://$_np_host:3311/ 和 http://$_np_host:3312/admin/"
+      echo "管理员账号: admin"
+      echo "管理员密码: $KANGLE_PASS"
+      if [[ "$INSTALL_MODE" != "cdn" ]]; then
+        echo "MySQL root 密码: $MYSQL_PASS"
+      fi
+      echo "建议转入密码管理器后删除: rm -f $CRED_FILE"
+    } > "$CRED_FILE"
+  ) 2>/dev/null; then
+    :
+  else
+    CRED_FILE=""
+  fi
+fi
 echo
 echo "=================================================================="
 echo -e "  \033[1;32m安装完成\033[0m"
 echo "=================================================================="
 echo -e "  安装模式: \033[1;32m$INSTALL_MODE\033[0m $( [[ "$INSTALL_MODE" == "cdn" ]] && echo "（仅 CDN，不装网站环境）" || echo "（全量：面板 + 网站环境）" )"
 echo "  编排文件: $MAIN_COMPOSE"
+echo "  安装目录: $PROJECT_DIR"
 if [[ -n "$DNS_SET" ]]; then
   echo "  DNS 设置: $( [[ "$DNS_STEP_DONE" -eq 1 ]] && echo "已应用（$DNS_SET）" || echo "未完成（可运行 ./dns.sh --set=$DNS_SET 重试）" )"
 fi
@@ -1158,11 +1189,15 @@ if [[ "$INSTALL_MODE" != "cdn" ]] && [[ -f "$PROJECT_DIR/data/kangle/nodewww/dba
 fi
 echo
 echo "  访问地址："
-echo "    引擎核心管理:  http://<服务器IP>:3311/   (admin / 上述密码)"
-echo "    NextPanel 后台: http://<服务器IP>:3312/admin/  (admin / 上述密码，用户中心为 :3312/vhost/)"
+echo "    引擎核心管理:  http://$_np_host:3311/   (admin / 上述密码)"
+echo "    NextPanel 后台: http://$_np_host:3312/admin/  (admin / 上述密码，用户中心为 :3312/vhost/)"
 if [[ "$PHPMYADMIN_OK" -eq 1 ]]; then
-  echo "    phpMyAdmin:    http://<服务器IP>:3313/   (BasicAuth: 同 MySQL root)"
+  echo "    phpMyAdmin:    http://$_np_host:3313/   (BasicAuth: 同 MySQL root)"
 fi
+[[ "$_np_host" == "<服务器IP>" ]] \
+  && echo "    未能自动识别公网 IP：请把上面的 <服务器IP> 换成你的服务器公网地址。"
+echo "    打不开？请在云厂商控制台「安全组 / 防火墙」放行 3311、3312（网站另需 80/443）。"
+[[ -n "$CRED_FILE" ]] && echo "    初始凭据已保存: $CRED_FILE（仅 root 可读，建议转存后删除）"
 echo
 echo "  已安装组件："
 echo "    - 引擎核心 + NextPanel（内置 PHP 7.4，含 CDN 反向代理与缓存）"
@@ -1183,5 +1218,9 @@ echo "    ./np.sh reconcile       # 幂等收敛 cron / 自动更新 / 健康检
 echo "    ./security.sh           # 服务器安全体检（BBR / 防火墙 / fail2ban / SSH）"
 echo "    ./tools/doctor.sh       # 只读部署体检"
 echo
-echo -e "  \033[1;31m请妥善保管以上密码（尤其是随机生成时，仅此一处可见）。\033[0m"
+if [[ -n "$CRED_FILE" ]]; then
+  echo -e "  \033[1;31m请妥善保管以上密码（已保存到 $CRED_FILE，仅 root 可读）。\033[0m"
+else
+  echo -e "  \033[1;31m请妥善保管以上密码（尤其是随机生成时，仅此一处可见）。\033[0m"
+fi
 echo "=================================================================="

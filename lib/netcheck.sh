@@ -83,6 +83,25 @@ np_os_source_unreachable() {
   (( found == 1 ))
 }
 
+# 尽力探测本机公网 IPv4，仅用于安装摘要展示可直接点击的地址。
+# NP_PUBLIC_IP 可显式指定；失败返回非 0，调用方回退为占位符。
+np_public_ip() {
+  local timeout="${1:-2}" u ip=""
+  if [[ -n "${NP_PUBLIC_IP:-}" ]]; then
+    printf '%s' "$NP_PUBLIC_IP"
+    return 0
+  fi
+  for u in https://ip.3322.net https://api.ipify.org https://ifconfig.me/ip; do
+    ip="$(curl -fsS -m "$timeout" "$u" 2>/dev/null | tr -d '[:space:]' || true)"
+    [[ "$ip" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]] || continue
+    # 排除 999.1.1.1 这类格式合法但取值非法的返回（部分镜像会回显 HTML/错误页）。
+    awk -F. '{ for (i = 1; i <= 4; i++) if ($i > 255) exit 1 }' <<< "$ip" || continue
+    printf '%s' "$ip"
+    return 0
+  done
+  return 1
+}
+
 # 当前配置的软件源是否**全部**为 Debian / Ubuntu 官方域名。
 # 只有全部为官方源时才允许「较慢自动换源」：避免把第三方源（PPA / 厂商仓库）
 # 一起停用或改写，造成用户环境被意外破坏。

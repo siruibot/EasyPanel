@@ -117,6 +117,25 @@
 
 ## 快速开始
 
+**新手最简方式（一行命令，全自动）**：无需 git、无需手动克隆。脚本会自动安装缺失依赖、克隆仓库、随机生成密码并装好全部组件。
+
+```bash
+curl -fsSL https://cdn.jsdelivr.net/gh/siruibot/NextPanel@main/install.sh | sudo bash -s -- --auto
+```
+
+国内 jsDelivr 也不稳时，任选一条（均已实测可下载）：
+
+```bash
+curl -fsSL https://ghproxy.net/https://raw.githubusercontent.com/siruibot/NextPanel/main/install.sh | sudo bash -s -- --auto
+curl -fsSL https://gh-proxy.com/https://raw.githubusercontent.com/siruibot/NextPanel/main/install.sh | sudo bash -s -- --auto
+```
+
+装完终端会直接打印可访问的面板地址与随机密码，并保存一份 `/root/nextpanel-init-credentials.txt`（仅 root 可读）。若浏览器打不开，请在云厂商控制台的**安全组 / 防火墙**放行 `3311`、`3312`（网站另需 `80/443`）。
+
+> 已是 root 可去掉 `sudo`；没有 `curl` 时把 `curl -fsSL` 换成 `wget -qO-`。
+
+> 需要自定义密码、额外 PHP、CDN-only 等，用下面的手动方式或 `./install.sh --help`。
+
 1. 克隆仓库到服务器：
 
 ```bash
