@@ -23,7 +23,7 @@ alter table product add column max_subdir INTEGER NOT NULL DEFAULT 0;
 alter table vhost add column max_subdir INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE product ADD COLUMN [db_type] VARCHAR(16)  NULL;
 alter table manynode add column syncstatus INTEGER  NULL;
-alter table manynode add column synctime datatime  NULL;
+alter table manynode add column synctime datetime  NULL;
 alter table vhost add column expire_time2 INTEGER NOT NULL DEFAULT 0;
 alter table manynode add column skey TEXT NULL;
 alter table vhost add column sync_seq INTEGER NOT NULL DEFAULT 0;

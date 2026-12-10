@@ -133,7 +133,7 @@ CREATE TABLE [manynode] (
 	[skey] text  NULL,
 	[mem] text  NULL,
 	[syncstatus] INTEGER NULL,
-	[synctime] datatime NULL,
+	[synctime] datetime NULL,
 	[region] text NULL,
 	[backup_host] text NULL,
 	[version] INTEGER NOT NULL DEFAULT 0
