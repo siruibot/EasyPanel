@@ -14,6 +14,13 @@
 [[ -n "${_KANGLE_ACME_LOADED:-}" ]] && return 0
 _KANGLE_ACME_LOADED=1
 
+# GitHub 国内加速：acme.sh 的 tarball 在 codeload.github.com，直连常被重置。
+# 复用统一候选链（NP_GIT_MIRRORS 可覆盖，置空 = 仅直连），避免每处各写一套。
+if [[ -f "${BASH_SOURCE[0]%/*}/github_mirror.sh" ]]; then
+  # shellcheck source=github_mirror.sh
+  . "${BASH_SOURCE[0]%/*}/github_mirror.sh"
+fi
+
 # [Verified 2026-08-30，双来源交叉一致]
 #   版本      acme.sh 3.1.4（2026-07-17 发布，当前最新稳定版）
 #   tarball   https://codeload.github.com/acmesh-official/acme.sh/tar.gz/3.1.4
@@ -22,6 +29,22 @@ _KANGLE_ACME_LOADED=1
 ACME_VERSION="3.1.4"
 ACME_SHA256="e5f8e187bbf5251e0cd8891f2622daab9850366bd17bea9f92c2fe2ee091fd32"
 ACME_URL="https://codeload.github.com/acmesh-official/acme.sh/tar.gz/${ACME_VERSION}"
+
+# 输出下载候选源（每行一个）：默认 URL + 各镜像前缀拼接。
+# NP_ACME_URL 可整体覆盖下载地址（自建镜像 / 内网），此时不再追加镜像。
+acme_download_urls() {
+  local u m
+  if [[ -n "${NP_ACME_URL:-}" ]]; then
+    printf '%s\n' "$NP_ACME_URL"
+    return 0
+  fi
+  printf '%s\n' "$ACME_URL"
+  if declare -F np_github_mirrors >/dev/null 2>&1; then
+    for m in $(np_github_mirrors); do
+      printf '%s/%s\n' "$m" "$ACME_URL"
+    done
+  fi
+}
 
 # 是否已安装（PATH 未包含 /root/.acme.sh 时按绝对路径兜底）
 acme_installed() {
@@ -40,9 +63,15 @@ acme_install() {
 
   log "安装 acme.sh $ACME_VERSION 到 $container（用于 SSL 证书申请 / 续期）..."
   # acme.sh 主目录挂载在 ./data/acme（持久化）；官方安装器写入 /root/.acme.sh
-  if docker exec -i "$container" sh -s -- "$ACME_VERSION" "$ACME_SHA256" "$ACME_URL" <<'ACME_INSTALL_EOF'
+  # 候选源在宿主机算好再传进容器：容器内的 sh 没有镜像库，无法自行推导。
+  local urls=() u
+  while IFS= read -r u; do
+    [[ -n "$u" ]] && urls+=("$u")
+  done < <(acme_download_urls)
+
+  if docker exec -i "$container" sh -s -- "$ACME_VERSION" "$ACME_SHA256" "${urls[@]}" <<'ACME_INSTALL_EOF'
 set -e
-v="$1"; want="$2"; url="$3"
+v="$1"; want="$2"; shift 2
 # 容器内以 root 执行：临时路径必须是随机名。固定路径（/tmp/acme-<版本>.tar.gz）
 # 可被站点用户预置符号链接，curl 会跟随链接把内容写到容器内任意文件（如 config.xml）。
 work="$(mktemp -d /tmp/acme-src.XXXXXX)" || exit 1
@@ -55,15 +84,24 @@ if ! command -v sha256sum >/dev/null 2>&1; then
   exit 1
 fi
 
-echo "[acme] 下载 $url"
-curl -fsSL -o "$tmp" "$url"
-
-got="$(sha256sum "$tmp" | cut -d' ' -f1)"
+# 直连 GitHub 失败 / 校验不通过时依次尝试镜像；只有 sha256 与固定值一致才继续。
+got=""
+for url in "$@"; do
+  echo "[acme] 下载 $url"
+  if ! curl -fsSL --connect-timeout 10 --max-time 180 -o "$tmp" "$url"; then
+    echo "[acme] 下载失败，尝试下一个源" >&2
+    continue
+  fi
+  got="$(sha256sum "$tmp" | cut -d' ' -f1)"
+  if [ "$got" = "$want" ]; then
+    break
+  fi
+  echo "[acme] sha256 校验失败（got=$got），尝试下一个源" >&2
+  got=""
+done
 if [ "$got" != "$want" ]; then
-  echo "[acme] sha256 校验失败，已中止安装（绝不执行未校验的远程代码）" >&2
+  echo "[acme] 所有下载源均失败或校验不通过，已中止安装（绝不执行未校验的远程代码）" >&2
   echo "[acme]   期望: $want" >&2
-  echo "[acme]   实际: $got" >&2
-  rm -f "$tmp"
   exit 1
 fi
 echo "[acme] sha256 校验通过: $got"

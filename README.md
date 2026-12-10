@@ -124,6 +124,14 @@ git clone https://github.com/siruibot/NextPanel.git /opt/nextpanel
 cd /opt/nextpanel
 ```
 
+> 国内网络访问 GitHub 常被重置。可在地址前加镜像前缀加速克隆：
+>
+> ```bash
+> git clone https://ghfast.top/https://github.com/siruibot/NextPanel.git /opt/nextpanel
+> ```
+>
+> 安装脚本内置「直连 + 多镜像」重试（`NP_GIT_MIRRORS` 可自定义前缀），自动更新、升级与 acme.sh 下载也会复用同一候选链，无需重复配置。
+
 2. 运行安装脚本：
 
 ```bash

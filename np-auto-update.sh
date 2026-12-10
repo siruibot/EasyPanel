@@ -45,6 +45,11 @@ else
     if command -v timeout >/dev/null 2>&1; then timeout "$secs" git fetch "$@"; else git fetch "$@"; fi
   }
 fi
+# GitHub 国内加速：直连失败时用镜像临时改写 origin 再 fetch（不修改 origin 配置）。
+if [[ -f lib/github_mirror.sh ]]; then
+  # shellcheck source=lib/github_mirror.sh
+  . lib/github_mirror.sh
+fi
 STATE_DIR="${STATE_DIR:-/var/lib/nextpanel}"
 # 递归创建失败（非 root / 只读 /var/lib）时回落到项目内 .state，并确保目录存在；
 # 否则下面的锁文件重定向会因父目录缺失而失败，非 root 调用会得到无解释的退出。
@@ -334,7 +339,13 @@ check_remote() {
   fi
 
   export GIT_TERMINAL_PROMPT=0
-  if ! git_fetch_timeout --prune --quiet origin "$branch" 2>/dev/null; then
+  # 先直连 origin，失败后自动尝试 NP_GIT_MIRRORS 中的镜像前缀（国内网络兜底）。
+  if declare -F np_git_fetch >/dev/null 2>&1; then
+    if ! np_git_fetch origin "$branch"; then
+      warn "git fetch 失败（网络异常/超时或远端分支不存在），本次跳过。"
+      return 12
+    fi
+  elif ! git_fetch_timeout --prune --quiet origin "$branch" 2>/dev/null; then
     warn "git fetch 失败（网络异常/超时或远端分支不存在），本次跳过。"
     return 12
   fi

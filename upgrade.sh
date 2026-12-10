@@ -60,6 +60,11 @@ if [[ -f lib/compose.sh ]]; then
   # shellcheck source=lib/compose.sh
   . lib/compose.sh
 fi
+# GitHub 国内加速：直连失败时用镜像临时改写 origin 再 fetch（不修改 origin 配置）。
+if [[ -f lib/github_mirror.sh ]]; then
+  # shellcheck source=lib/github_mirror.sh
+  . lib/github_mirror.sh
+fi
 
 # ───────────────────────── 参数解析 ─────────────────────────
 YES=0
@@ -236,7 +241,15 @@ elif [[ "$DO_PULL" -eq 1 ]]; then
   fi
 
   log "拉取最新代码（git fetch + merge --ff-only，显式指定 origin/$BRANCH，不依赖上游配置）..."
-  if ! git_fetch_timeout origin "$BRANCH" 2>&1 | sed 's/^/[git] /'; then
+  # 先直连 origin，失败后自动尝试 NP_GIT_MIRRORS 中的镜像前缀（国内网络兜底）。
+  if declare -F np_git_fetch >/dev/null 2>&1; then
+    git_fetch_rc=0
+    np_git_fetch origin "$BRANCH" 2>&1 | sed 's/^/[git] /' || git_fetch_rc=$?
+  else
+    git_fetch_rc=0
+    git_fetch_timeout origin "$BRANCH" 2>&1 | sed 's/^/[git] /' || git_fetch_rc=$?
+  fi
+  if [[ "$git_fetch_rc" -ne 0 ]]; then
     restore_stash_on_abort
     die "git fetch 失败（网络异常/超时或远端分支 origin/$BRANCH 不存在）。服务未受影响，请检查后重试。"
   fi

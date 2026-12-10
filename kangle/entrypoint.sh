@@ -141,20 +141,50 @@ fi
 ACME_VERSION="3.1.4"
 ACME_SHA256="e5f8e187bbf5251e0cd8891f2622daab9850366bd17bea9f92c2fe2ee091fd32"
 ACME_URL="https://codeload.github.com/acmesh-official/acme.sh/tar.gz/${ACME_VERSION}"
+# 国内直连 codeload.github.com 常被重置：失败时依次尝试镜像前缀。
+# NP_GIT_MIRRORS（空格分隔；置空 = 仅直连）与 NP_ACME_URL（整体覆盖下载地址）
+# 都可经 docker-compose 的 env_file: .env 注入。
+ACME_MIRRORS="${NP_GIT_MIRRORS-https://ghfast.top/ https://ghproxy.net/ https://gh-proxy.com/}"
+if [ -n "${NP_ACME_URL:-}" ]; then
+    ACME_URL="$NP_ACME_URL"
+    ACME_MIRRORS=""
+fi
+acme_url_candidates() {
+    printf '%s\n' "$ACME_URL"
+    local m
+    for m in $ACME_MIRRORS; do
+        m="${m%/}"
+        [ -n "$m" ] || continue
+        printf '%s/%s\n' "$m" "$ACME_URL"
+    done
+}
 install_acme_verified() {
     if ! command -v sha256sum >/dev/null 2>&1; then
         echo "[entrypoint] WARN: sha256sum not found, skip acme.sh install"
         return 1
     fi
-    local tmp work got
+    local tmp work got url
     # 容器内以 root 执行：临时路径必须随机。固定名可被站点用户预置符号链接，
     # curl 会跟随链接把文件写到容器内任意位置（如 config.xml），造成配置被覆盖。
     tmp="$(mktemp /tmp/acme.XXXXXX.tar.gz)" || return 1
     work="$(mktemp -d /tmp/acme-src.XXXXXX)" || { rm -f "$tmp"; return 1; }
-    curl -fsSL -o "$tmp" "$ACME_URL" || { echo "[entrypoint] WARN: acme.sh download failed"; rm -rf "$tmp" "$work"; return 1; }
-    got="$(sha256sum "$tmp" | cut -d' ' -f1)"
+    # 直连失败 / 校验不通过时依次尝试镜像；只有 sha256 与固定值一致才继续。
+    got=""
+    for url in $(acme_url_candidates); do
+        echo "[entrypoint] downloading $url"
+        if ! curl -fsSL --connect-timeout 10 --max-time 180 -o "$tmp" "$url"; then
+            echo "[entrypoint] WARN: download failed, try next source"
+            continue
+        fi
+        got="$(sha256sum "$tmp" | cut -d' ' -f1)"
+        if [ "$got" = "$ACME_SHA256" ]; then
+            break
+        fi
+        echo "[entrypoint] WARN: sha256 mismatch (got=$got), try next source"
+        got=""
+    done
     if [ "$got" != "$ACME_SHA256" ]; then
-        echo "[entrypoint] WARN: acme.sh sha256 mismatch (got=$got), abort install"
+        echo "[entrypoint] WARN: acme.sh download/checksum failed for all sources, abort install"
         # 校验失败也要清掉已建的空工作目录，否则每次启动都会在 /tmp 残留一个目录。
         rm -rf "$work" "$tmp"
         return 1

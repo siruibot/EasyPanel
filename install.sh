@@ -81,6 +81,10 @@
 #         NP_GIT_MIRRORS='https://ghfast.top/'   # 覆盖镜像前缀（空格分隔，置空=只用直连）
 #         NP_REPO_URL='<镜像或内网 Git 地址>'     # 覆盖仓库地址
 #         NP_CLONE_RETRIES=3                     # 每个源的重试次数（默认 2）
+#       国内也可直接用镜像执行一键命令（raw 同样会被重置）：
+#         bash <(curl -fsSL https://ghfast.top/https://raw.githubusercontent.com/siruibot/NextPanel/main/install.sh)
+#       镜像候选链会写入 .env 的 NP_GIT_MIRRORS，供自动更新 / acme.sh 下载复用；
+#       acme.sh 下载地址另可用 NP_ACME_URL 整体覆盖（自建镜像 / 内网）。
 #
 set -euo pipefail
 
@@ -220,7 +224,7 @@ fi
 # ───────────────────────── 能力模块 ─────────────────────────
 # 发行版识别、Docker 安装、Compose 编排、面板初始化、MySQL 口令与 acme.sh
 # 全部下沉到 lib/，install.sh 只保留「流程编排」，便于其他入口脚本复用。
-for _lib in os compose panel mysql acme bbr security; do
+for _lib in github_mirror os compose panel mysql acme bbr security; do
   if [[ -f "$PROJECT_DIR/lib/${_lib}.sh" ]]; then
     # shellcheck source=/dev/null
     . "$PROJECT_DIR/lib/${_lib}.sh"
@@ -826,6 +830,16 @@ if [[ -f "$PROJECT_DIR/.env" ]]; then
   fi
 fi
 write_env_file_status=0
+# 记录 GitHub 镜像候选链：供自动更新 / acme.sh 下载在直连失败时回退。
+# 显式环境变量优先，其次沿用旧 .env（重装修配置不丢用户自定义），最后用内置默认链。
+if [[ -n "${NP_GIT_MIRRORS+set}" ]]; then
+  GIT_MIRRORS_SAVE="$NP_GIT_MIRRORS"
+elif [[ -f "$PROJECT_DIR/.env" ]] && declare -F dotenv_get >/dev/null 2>&1 \
+     && grep -qE '^[[:space:]]*NP_GIT_MIRRORS[[:space:]]*=' "$PROJECT_DIR/.env" 2>/dev/null; then
+  GIT_MIRRORS_SAVE="$(dotenv_get NP_GIT_MIRRORS "$PROJECT_DIR/.env" 2>/dev/null || true)"
+else
+  GIT_MIRRORS_SAVE="${NP_GITHUB_MIRROR_DEFAULT:-}"
+fi
 write_env_file <<EOF || write_env_file_status=1
 # 由 install.sh 生成 — $(date '+%Y-%m-%d %H:%M:%S')
 # 引擎核心管理员 / NextPanel 后台管理员（同一凭证）
@@ -852,6 +866,10 @@ EP_API_REQUIRE_HTTPS="$API_REQUIRE_HTTPS"
 KANGLE_MODE="$INSTALL_MODE"
 # 容器构建与 kangle/Dockerfile 的 yum 源基址（由 mirror.sh 探测得出；缺省回落阿里云）
 MIRROR_BASE="$MIRROR_BASE"
+
+# ── GitHub 国内加速 ──
+# 自动更新 / acme.sh 下载在直连 GitHub 失败时依次尝试的镜像前缀（空格分隔；置空 = 仅直连）
+NP_GIT_MIRRORS="$GIT_MIRRORS_SAVE"
 
 # ── 自动更新 ──
 # 每日检查 origin 当前分支并快进同步（1 开启 / 0 关闭）；升级动作复用 upgrade.sh
