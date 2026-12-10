@@ -421,7 +421,7 @@ reconcile_cmd() {
   fi
 
   log "2/4 校准自动更新调度"
-  if [[ "$(dotenv_get AUTO_UPDATE)" == "1" ]]; then
+  if env_truthy "$(dotenv_get AUTO_UPDATE)"; then
     if [[ "${EUID:-$(id -u)}" -ne 0 ]]; then
       # 非 root 无法写 /etc/systemd 或 /etc/cron.d；此前仍调用 --install-schedule，
       # 必然失败并计入 failed，导致只读巡检类 reconcile 恒定返回失败。

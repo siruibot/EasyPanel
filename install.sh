@@ -428,8 +428,10 @@ if [[ -f "$PROJECT_DIR/.env" ]] && declare -F dotenv_get >/dev/null 2>&1; then
     _reuse_v="$(dotenv_get AUTO_UPDATE "$ENV_EXISTING" 2>/dev/null || true)"
     # 显式开启/关闭都要沿用：默认改为关闭后，若只识别 "0"，重跑安装会把
     # 用户之前显式开启的自动更新悄悄关掉。
-    if [[ "$_reuse_v" == "0" || "$_reuse_v" == "1" ]]; then
-      AUTO_UPDATE_ON="$_reuse_v"
+    if declare -F env_truthy >/dev/null 2>&1 && env_truthy "$_reuse_v"; then
+      AUTO_UPDATE_ON=1
+    elif [[ "$_reuse_v" == "0" ]]; then
+      AUTO_UPDATE_ON=0
     fi
   fi
   if [[ "$AUTO_UPDATE_TIME_SET" -eq 0 ]]; then

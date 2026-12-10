@@ -165,6 +165,16 @@ dotenv_get() {
   printf '%s' "$line"
 }
 
+# env_truthy <value>：1/true/yes/on（不区分大小写）视为开启，其余（0/false/no/off/空）视为关闭。
+# 统一 install.sh / np.sh / np-auto-update.sh 对 AUTO_UPDATE 等开关的判定口径，
+# 避免 AUTO_UPDATE=false 在某个入口被当成「开启」。
+env_truthy() {
+  case "${1:-}" in
+    1|[Tt][Rr][Uu][Ee]|[Yy][Ee][Ss]|[Oo][Nn]) return 0 ;;
+  esac
+  return 1
+}
+
 # 原子写入 / 更新 .env 中的键（保留其它行；值按原样写入，用于 0/1、HH:MM 等简单值）
 dotenv_set() {
   local key="$1" val="$2" file="${3:-.env}" dir tmp

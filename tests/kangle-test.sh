@@ -1484,7 +1484,9 @@ fi
 grep -Fq 'AUTO_UPDATE_ON=0' "$ROOT/install.sh" \
   && grep -Fq -- '--auto-update) AUTO_UPDATE_ON=1' "$ROOT/install.sh" \
   && grep -Fq 'AUTO_UPDATE="$(env_get AUTO_UPDATE 0)"' "$ROOT/np-auto-update.sh" \
-  && grep -Fq 'dotenv_get AUTO_UPDATE)" == "1"' "$ROOT/np.sh" \
+  && grep -Fq 'env_truthy "$(dotenv_get AUTO_UPDATE)"' "$ROOT/np.sh" \
+  && grep -Fq 'AUTO_UPDATE_ON=0' "$ROOT/np-auto-update.sh" \
+  && grep -Fq 'env_truthy()' "$ROOT/lib/common.sh" \
   && ok "自动更新默认关闭（--auto-update 开启，install/upgrade/reconcile 口径一致）" \
   || bad "自动更新默认关闭未收敛"
 # --auto 应真正全自动：自动启用安全基线与 BBR（可用 --no-* 关闭）

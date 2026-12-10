@@ -99,6 +99,16 @@ env_get() {   # $1=key $2=default
 }
 
 AUTO_UPDATE="$(env_get AUTO_UPDATE 0)"
+# 统一开关口径：1/true/yes/on 才算开启；0/false/no/off 一律视为关闭，
+# 避免用户写 AUTO_UPDATE=false 时定时任务仍每天升级。
+AUTO_UPDATE_ON=0
+if declare -F env_truthy >/dev/null 2>&1; then
+  env_truthy "$AUTO_UPDATE" && AUTO_UPDATE_ON=1
+else
+  case "$AUTO_UPDATE" in
+    1|[Tt][Rr][Uu][Ee]|[Yy][Ee][Ss]|[Oo][Nn]) AUTO_UPDATE_ON=1 ;;
+  esac
+fi
 SCHED_TIME="${SCHED_TIME:-$(env_get AUTO_UPDATE_TIME 04:30)}"
 LOG_FILE="$(env_get AUTO_UPDATE_LOG /var/log/nextpanel-auto-update.log)"
 
@@ -278,13 +288,13 @@ show_status() {
     sched="systemd timer 未运行"
   fi
 
-  echo "自动更新：$([[ "$AUTO_UPDATE" == "0" ]] && echo 关闭 || echo 开启)   计划时间：$SCHED_TIME"
+  echo "自动更新：$([[ "$AUTO_UPDATE_ON" -eq 1 ]] && echo 开启 || echo 关闭)   计划时间：$SCHED_TIME"
   echo "调度器：$sched"
   if [[ "$sched" == "systemd timer 运行中" ]]; then
     systemctl list-timers "${UNIT_NAME}.timer" --no-pager 2>/dev/null | head -2 || true
   fi
   # 状态必须与实际调度一致：只读 .env 会给出「开启/关闭」的假象。
-  if [[ "$AUTO_UPDATE" != "0" ]]; then
+  if [[ "$AUTO_UPDATE_ON" -eq 1 ]]; then
     case "$sched" in
       未安装)
         warn "自动更新已开启但未安装调度，请运行 ./np-auto-update.sh --install-schedule 或 ./np.sh reconcile" ;;
@@ -293,7 +303,7 @@ show_status() {
         # 只显示「未运行」不足以让巡检发现，任务实际永远不会执行。
         warn "自动更新已开启，但 systemd timer 存在却未运行，任务不会执行；请运行 systemctl start ${UNIT_NAME}.timer" ;;
     esac
-  elif [[ "$AUTO_UPDATE" == "0" && "$sched" != "未安装" ]]; then
+  elif [[ "$AUTO_UPDATE_ON" -eq 0 && "$sched" != "未安装" ]]; then
     warn "自动更新已关闭（AUTO_UPDATE=0），但检测到残留调度：$sched"
   fi
   if [[ -f "$STATUS_FILE" ]]; then
@@ -488,7 +498,7 @@ case "$ACTION" in
     esac
     [[ "$rc" -eq 0 || "$rc" -eq 10 || "$rc" -eq 13 ]] || exit 2 ;;
   update)
-    if [[ "$AUTO_UPDATE" == "0" && "$FORCE" -eq 0 ]]; then
+    if [[ "$AUTO_UPDATE_ON" -eq 0 && "$FORCE" -eq 0 ]]; then
       log "AUTO_UPDATE=0，自动更新已关闭。"
       exit 0
     fi
