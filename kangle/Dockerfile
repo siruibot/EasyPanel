@@ -24,6 +24,20 @@
 # 将来 registry 标签策略变化带来的不可复现构建。
 FROM centos:7.9.2009
 
+# ── 架构硬约束（fail-closed）─────────────────────────────────────
+# kangle 引擎核心二进制是 x86_64 专用（ldd 校验过 NEEDED 库全为 x86_64 ELF），
+# 且 centos:7.9.2009 镜像本身也只有 amd64 变体。ARM/aarch64 上构建
+# 必然走到 yum install 才莫名报 "exec format error" —— 提前 fail 并给明确指引。
+# 需要 ARM 部署请用 x86_64 节点镜像（docker pull --platform linux/amd64）。
+RUN arch_pkg="$(uname -m)" \
+    && case "$arch_pkg" in \
+         x86_64|amd64) echo "[arch] supported: $arch_pkg" ;; \
+         *) echo "[error] NextPanel kangle 容器仅支持 x86_64/amd64 架构，当前为 $arch_pkg" >&2 \
+            && echo "        ARM 部署请在 x86_64 机器上构建，或使用 QEMU 模拟：" >&2 \
+            && echo "          docker buildx build --platform linux/amd64 ..." >&2 \
+            && exit 1 ;; \
+       esac
+
 # ── 镜像站基址（构建期可覆盖，与项目根 mirror.sh 的选站结果保持一致）──────────────
 #   覆盖方式：docker compose build --build-arg MIRROR_BASE=https://mirrors.cloud.tencent.com kangle
 #   默认值阿里云：实测（2026-09）其 centos-vault/7.9.2009 各子仓库均返回 200。

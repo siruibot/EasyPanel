@@ -121,32 +121,48 @@ if ! _in_our_repo; then
     cd "$REPO_DIR" || { echo "[error] 无法进入 $REPO_DIR" >&2; exit 1; }
   else
     _np_pkgs=""
-    command -v git >/dev/null 2>&1 || _np_pkgs="git"
+    command -v git >/dev/null 2>&1  || _np_pkgs="git"
     command -v curl >/dev/null 2>&1 || _np_pkgs="${_np_pkgs:+$_np_pkgs }curl"
+    # wget 是 kangle 软链目标（data/kangle/bin/wget → /usr/bin/wget），
+    # centos:7 基础镜像不预装；若宿主也没有，面板 cron 调用会悬空。
+    # 与 curl 同属「bin/ 软链悬空」缺陷，一起自动安装。
+    command -v wget >/dev/null 2>&1 || _np_pkgs="${_np_pkgs:+$_np_pkgs }wget"
     if [[ -n "$_np_pkgs" ]]; then
-      # 完全自动化：最小化系统常缺 git/curl；root 下先自动安装，失败再给出明确指引。
+      # 完全自动化：最小化系统常缺 git/curl/wget；root 下先自动安装，失败再给出明确指引。
       if [[ "$(id -u)" -eq 0 ]]; then
         echo "[install] 缺少 $_np_pkgs，尝试自动安装..."
+        _np_installed=0
         if command -v apt-get >/dev/null 2>&1; then
           apt-get update -qq >/dev/null 2>&1 || true
           # shellcheck disable=SC2086
-          apt-get install -y -qq $_np_pkgs >/dev/null 2>&1 || true
+          apt-get install -y -qq $_np_pkgs >/dev/null 2>&1 && _np_installed=1 || true
         elif command -v dnf >/dev/null 2>&1; then
           # shellcheck disable=SC2086
-          dnf install -y $_np_pkgs >/dev/null 2>&1 || true
+          dnf install -y $_np_pkgs >/dev/null 2>&1 && _np_installed=1 || true
         elif command -v yum >/dev/null 2>&1; then
           # shellcheck disable=SC2086
-          yum install -y $_np_pkgs >/dev/null 2>&1 || true
+          yum install -y $_np_pkgs >/dev/null 2>&1 && _np_installed=1 || true
         elif command -v zypper >/dev/null 2>&1; then
           # shellcheck disable=SC2086
-          zypper -n install $_np_pkgs >/dev/null 2>&1 || true
+          zypper -n install $_np_pkgs >/dev/null 2>&1 && _np_installed=1 || true
         elif command -v apk >/dev/null 2>&1; then
           # shellcheck disable=SC2086
-          apk add --no-cache $_np_pkgs >/dev/null 2>&1 || true
+          apk add --no-cache $_np_pkgs >/dev/null 2>&1 && _np_installed=1 || true
+        fi
+        if [[ "$_np_installed" -eq 1 ]]; then
+          echo "[install] $_np_pkgs 安装成功"
+        else
+          echo "[warn] 自动安装 $_np_pkgs 失败（网络受限或无可用包管理器），将尝试继续..."
         fi
       fi
       command -v git >/dev/null 2>&1 \
-        || { echo "[error] 未检测到 git，自动安装失败；请先安装 git 后重试。" >&2; exit 1; }
+        || { echo "[error] 未检测到 git，自动安装失败；请先安装 git 后重试。" >&2
+             echo "        Debian/Ubuntu:  apt-get update && apt-get install -y git curl wget" >&2
+             echo "        CentOS/RHEL:    yum install -y git curl wget" >&2
+             echo "        Fedora:         dnf install -y git curl wget" >&2
+             echo "        openSUSE:       zypper install -y git curl wget" >&2
+             echo "        Alpine:         apk add --no-cache git curl wget" >&2
+             exit 1; }
       command -v curl >/dev/null 2>&1 || echo "[install] 警告：curl 仍不可用，镜像探测能力将受限"
     fi
 
@@ -986,11 +1002,11 @@ compose_mode_args
 
 if [[ "$FORCE_RECREATE" -eq 1 ]]; then
   log "清理旧容器 / 网络（bind 数据卷不受影响）..."
-  $DC "${COMPOSE_ARGS[@]}" down --remove-orphans >/dev/null 2>&1 || true
+  "${DC[@]}" "${COMPOSE_ARGS[@]}" down --remove-orphans >/dev/null 2>&1 || true
 fi
 
 log "构建并启动服务（模式: $INSTALL_MODE；编排: $MAIN_COMPOSE）..."
-$DC "${COMPOSE_ARGS[@]}" up -d --build
+"${DC[@]}" "${COMPOSE_ARGS[@]}" up -d --build
 
 # ───────────────────────── 等待容器与端口就绪 ─────────────────────────
 # 先等 healthcheck，再探端口：healthcheck 覆盖进程 / 配置 / 目录，比端口更可信。

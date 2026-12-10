@@ -106,7 +106,7 @@ if [[ "$EUID" -ne 0 ]]; then
   warn "当前非 root 用户，若 Docker 权限不足请改用 root 运行。"
 fi
 
-DC=""
+DC=()
 if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
   compose_detect || true
 elif command -v docker >/dev/null 2>&1; then
@@ -114,7 +114,7 @@ elif command -v docker >/dev/null 2>&1; then
   # 报「未安装 Docker」会把排查方向引向重装，这里给出可执行的修复命令。
   die "Docker 已安装但守护进程未运行，请先执行 systemctl start docker 后重试。"
 fi
-[[ -n "$DC" ]] || die "未检测到可用的 Docker Engine 与 Compose 插件，请先安装并启动 Docker。"
+(( ${#DC[@]} > 0 )) || die "未检测到可用的 Docker Engine 与 Compose 插件，请先安装并启动 Docker。"
 [[ -f .env ]] || die "未找到 .env（compose env_file 依赖它）。请先运行 install.sh 完成安装，或从备份恢复 .env。"
 
 # 升级互斥锁：避免自动更新与手动升级同时停机 / 重建
@@ -126,7 +126,62 @@ if [[ "$INNER" -ne 1 && "${UPGRADE_LOCK_HELD:-0}" != "1" && "$EUID" -eq 0 ]] && 
   flock -n 8 || die "已有升级或自动更新正在运行，请稍后重试。"
 fi
 
-# git 状态门禁：兼容性前置（拒绝会破坏仓库状态或无法回滚的场景）
+# ───────────────────────── 中断信号处理 ─────────────────────────
+# 历史实现缺少 SIGINT/SIGTERM trap：阶段二停机后若用户 Ctrl+C，脚本退出但容器永远停着。
+# 按当前阶段决定行为：
+#   pre-pull   → 未停机，只需恢复 stash → 安全退出
+#   post-pull  → 未停机，只需恢复 stash → 安全退出
+#   post-down  → 容器已 down，必须调用 restore_service 回滚重建（可能仍失败，要给出手动指引）
+#   post-up    → 容器已 up，恢复 stash 后退出即可
+# trap 内部显式 set +e：任何失败都不能让 trap 自身中断退出码打印，
+# 也避免 restore_service 内部的非致命错误（如 stash 恢复）直接终止 trap。
+# 注意：trap 注册点必须在所有依赖变量（BASE_SHORT / COMPOSE_FILES 等）都定义好之后，
+# 否则 trap 触发时 `set -u` 下会因为变量未定义直接 exit。
+_STAGE="pre-pull"
+_INTERRUPTED=0
+cleanup_on_interrupt() {
+  local rc=$?
+  set +e
+  if [[ "$_INTERRUPTED" -eq 1 ]]; then
+    # 第二次收到信号：强制退出，避免 trap 内部超时/阻塞
+    warn "再次收到中断信号，强制退出（容器状态可能不完整）。请手动执行: ${DC[*]:-} ${COMPOSE_FILES[*]:-} up -d --build"
+    exit 130
+  fi
+  _INTERRUPTED=1
+  echo >&2
+  warn "收到中断信号（SIGINT/SIGTERM），正在按当前阶段做安全清理..."
+  case "${_STAGE:-pre-pull}" in
+    pre-pull|post-pull)
+      # 尚未停机：只恢复 stash，不需要动容器
+      restore_stash_on_abort
+      warn "升级已中止（服务未受到任何影响）。"
+      ;;
+    post-down)
+      # 容器已 down：必须回滚重建，否则服务永远停机
+      warn "阶段二已停机，正在执行回滚重建...（数据卷全程 bind 挂载，未被改动）"
+      restore_service
+      local rr=$?
+      if [[ "$rr" -eq 0 ]]; then
+        warn "已回滚到 ${BASE_SHORT:-？}，容器已重建。"
+      else
+        warn "⚠ 回滚重建未完成！请立即手动执行: git reset --hard ${BASE_SHORT:-<提交号>}; ${DC[*]:-} ${COMPOSE_FILES[*]:-} up -d --build"
+      fi
+      if [[ -n "${STASH_NAME:-}" ]]; then
+        restore_stash_on_abort
+      fi
+      ;;
+    post-up)
+      # 容器已 up：恢复 stash 后退出
+      if [[ -n "${STASH_NAME:-}" ]]; then
+        restore_stash_on_abort
+      fi
+      warn "升级已中止（容器已在新版本运行，但本地 stash 可能未恢复）。"
+      ;;
+  esac
+  exit 130
+}
+
+# ───────────────────────── git 状态门禁 ─────────────────────────
 BRANCH="$(git rev-parse --abbrev-ref HEAD)"
 if [[ "$BRANCH" == "HEAD" ]]; then
   die "当前处于 detached HEAD，无法安全升级。请先切回分支（如: git checkout main）后重试。"
@@ -152,6 +207,11 @@ compose_mode_args
 [[ -f "$MAIN_COMPOSE" ]] || die "未找到编排文件 $MAIN_COMPOSE（模式: $INSTALL_MODE），请检查仓库完整性。"
 COMPOSE_FILES=("${COMPOSE_ARGS[@]}")
 
+# ───────────────────────── 中断信号 trap 注册 ─────────────────────────
+# 必须放在 COMPOSE_FILES (行208) / BASE_SHORT (行201) / DC 全部定义好之后，
+# 否则 set -u 下 trap 触发会因变量未定义直接退出。
+trap cleanup_on_interrupt INT TERM
+
 # 恢复函数：回退到升级前提交并重建容器（数据卷全程 bind 挂载，不受影响）
 restore_service() {
   warn "正在恢复到升级前状态（$BASE_SHORT）..."
@@ -175,10 +235,10 @@ restore_service() {
     # reset 失败（index.lock 残留 / .git 只读 / 权限）时绝不宣称已恢复：
     # 此时代码仍是新版本，容器却按新代码重建，回滚等于没做。
     warn "git reset --hard $BASE_SHORT 失败（工作区可能仍停留在新版本）"
-    warn "请手动执行: git reset --hard $BASE_SHORT; $DC ${COMPOSE_FILES[*]} up -d --build"
+    warn "请手动执行: git reset --hard $BASE_SHORT; ${DC[*]} ${COMPOSE_FILES[*]} up -d --build"
     return 1
   fi
-  if $DC "${COMPOSE_FILES[@]}" up -d --build >/dev/null 2>&1; then
+  if "${DC[@]}" "${COMPOSE_FILES[@]}" up -d --build >/dev/null 2>&1; then
     ok "已恢复到 $BASE_SHORT 并重建容器（数据卷自始至终未被改动）"
     return 0
   fi
@@ -201,9 +261,9 @@ rollback() {
       warn "升级前的数据备份位于: $BK_FILE"
     fi
     if [[ "$rr" -eq 1 ]]; then
-      die "升级失败，且自动回滚未完成：代码可能仍停留在新版本，数据卷未被改动。请手动执行: git reset --hard $BASE_SHORT; $DC ${COMPOSE_FILES[*]} up -d --build"
+      die "升级失败，且自动回滚未完成：代码可能仍停留在新版本，数据卷未被改动。请手动执行: git reset --hard $BASE_SHORT; ${DC[*]} ${COMPOSE_FILES[*]} up -d --build"
     fi
-    die "升级失败，代码已回退到 $BASE_SHORT，但容器重建失败，服务可能未恢复；数据卷未被改动。请手动执行: $DC ${COMPOSE_FILES[*]} up -d --build"
+    die "升级失败，代码已回退到 $BASE_SHORT，但容器重建失败，服务可能未恢复；数据卷未被改动。请手动执行: ${DC[*]} ${COMPOSE_FILES[*]} up -d --build"
   fi
   if [[ -n "$BK_FILE" && -f "$BK_FILE" ]]; then
     warn "如需恢复数据，备份位于: $BK_FILE"
@@ -216,12 +276,17 @@ rollback() {
 
 # 中止时把阶段一弹出的 stash 恢复原状（保证"取消升级 = 一切照旧"）
 restore_stash_on_abort() {
-  if [[ -n "$STASH_NAME" ]] && git stash list 2>/dev/null | head -1 | grep -qF "$STASH_NAME"; then
+  # 先取 stash 列表再 grep：set -o pipefail 下 `... | grep -q` 命中后上游被 SIGPIPE
+  # 返回 141，整条管道被判假 → 明明有 stash 却被当成不存在、升级丢失本地改动。
+  local stash_top
+  stash_top="$(git stash list 2>/dev/null | head -1 || true)"
+  if [[ -n "$STASH_NAME" ]] && grep -qF "$STASH_NAME" <<<"$stash_top"; then
     git stash pop >/dev/null 2>&1 || true
   fi
 }
 
 # ───────────────────────── 阶段一：拉取代码（不停机）─────────────────────────
+_STAGE="post-pull"
 # 容器此时仍在运行；拉取失败直接退出，服务不受任何影响。
 if [[ "$INNER" -eq 1 ]]; then
   log "自更新模式：代码拉取已由外层完成，跳过"
@@ -295,8 +360,9 @@ if [[ "$DO_BACKUP" -eq 1 ]]; then
 fi
 
 # ───────────────────────── 阶段二：停机与备份 ─────────────────────────
+_STAGE="post-down"
 log "停止容器（bind 数据卷不受影响）..."
-if $DC "${COMPOSE_FILES[@]}" down --remove-orphans >/dev/null 2>&1; then
+if "${DC[@]}" "${COMPOSE_FILES[@]}" down --remove-orphans >/dev/null 2>&1; then
   ok "容器已停止"
 else
   # 停止失败仍继续，但必须让用户知道随后是热备份：MySQL 数据文件可能正在写入，
@@ -351,9 +417,9 @@ if [[ "$DO_BACKUP" -eq 1 ]]; then
       restore_service || _restore_rc=$?
       if [[ "$_restore_rc" -ne 0 ]]; then
         if [[ "$_restore_rc" -eq 1 ]]; then
-          die "备份失败，且自动恢复未完成：代码可能仍停留在新版本，数据卷未做任何改动。请手动执行: git reset --hard $BASE_SHORT; $DC ${COMPOSE_FILES[*]} up -d --build"
+          die "备份失败，且自动恢复未完成：代码可能仍停留在新版本，数据卷未做任何改动。请手动执行: git reset --hard $BASE_SHORT; ${DC[*]} ${COMPOSE_FILES[*]} up -d --build"
         fi
-        die "备份失败，代码已回退到 $BASE_SHORT，但容器重建失败，服务可能未恢复；数据卷未做任何改动。请手动执行: $DC ${COMPOSE_FILES[*]} up -d --build"
+        die "备份失败，代码已回退到 $BASE_SHORT，但容器重建失败，服务可能未恢复；数据卷未做任何改动。请手动执行: ${DC[*]} ${COMPOSE_FILES[*]} up -d --build"
       fi
       if [[ -n "$STASH_NAME" ]]; then
         warn "升级前的本地改动仍保留在 stash 中（$STASH_NAME，git stash list 查看后 git stash pop 恢复）。"
@@ -378,8 +444,9 @@ if [[ -f .env.example && -f .env ]]; then
 fi
 
 # ───────────────────────── 阶段三：重建与健康检查 ─────────────────────────
+_STAGE="post-up"
 log "重建镜像并启动容器（bind 数据卷不受影响）..."
-if ! $DC "${COMPOSE_FILES[@]}" up -d --build; then
+if ! "${DC[@]}" "${COMPOSE_FILES[@]}" up -d --build; then
   warn "镜像构建或容器启动失败"
   rollback
 fi
@@ -435,7 +502,9 @@ fi
 # 恢复升级前的本地改动（含自更新场景：外层 stash 的名称经环境变量传入）
 if [[ -n "$STASH_NAME" ]]; then
   log "恢复升级前的本地改动（stash: $STASH_NAME）..."
-  if git stash list 2>/dev/null | head -1 | grep -qF "$STASH_NAME"; then
+  # 先取再 grep，避免 pipefail 下 head -1 被 SIGPIPE 判假（同 restore_stash_on_abort）
+  _stash_top="$(git stash list 2>/dev/null | head -1 || true)"
+  if grep -qF "$STASH_NAME" <<<"$_stash_top"; then
     if git stash pop 2>&1 | sed 's/^/[git] /'; then
       ok "本地改动已恢复"
     else

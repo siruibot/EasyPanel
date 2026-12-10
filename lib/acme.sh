@@ -136,10 +136,13 @@ acme_register_cron() {
     fi
     # renew_ssl.sh 的每日任务内部就调用 acme.sh --cron；entrypoint 启动时已写入，
     # 这里若只认 "acme.sh" 会再插一条 03:00 任务，同一分钟重复续期、重复请求 CA。
-    if ! ( crontab -l 2>/dev/null | grep -qE "acme\.sh|renew_ssl\.sh" ); then
-      ( ( crontab -l 2>/dev/null; echo "0 3 * * * \"/root/.acme.sh/acme.sh\" --cron --home \"/root/.acme.sh\" > /dev/null 2>&1" ) | crontab - ) || exit 1
+    # 容器内 crontab 可能为空（输出 stderr），先取全量再 grep 避免管道返回非零：
+    _ct="$(crontab -l 2>/dev/null || true)"
+    if ! printf "%s\n" "$_ct" | grep -qE "acme\.sh|renew_ssl\.sh"; then
+      ( ( printf "%s\n" "$_ct"; echo "0 3 * * * \"/root/.acme.sh/acme.sh\" --cron --home \"/root/.acme.sh\" > /dev/null 2>&1" ) | crontab - ) || exit 1
     fi
-    crontab -l 2>/dev/null | grep -qE "acme\.sh|renew_ssl\.sh" || exit 1
+    _ct="$(crontab -l 2>/dev/null || true)"
+    printf "%s\n" "$_ct" | grep -qE "acme\.sh|renew_ssl\.sh" || exit 1
   ' 2>/dev/null || rc=$?
   if [[ "$rc" -eq 0 ]]; then
     ok "acme.sh 续期任务已就绪"

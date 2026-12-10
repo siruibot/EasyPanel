@@ -41,7 +41,7 @@ mysql_probe() {
 # 重置会把常驻容器先停掉；任何失败路径若不恢复，数据库会一直停机，
 # 面板 / 站点随之整体不可用——后果比「口令不一致」严重得多。
 mysql_resume_resident() {
-  $DC ${COMPOSE_ARGS[@]+"${COMPOSE_ARGS[@]}"} up -d mysql >/dev/null 2>&1 \
+  "${DC[@]+"${DC[@]}"}" "${COMPOSE_ARGS[@]+"${COMPOSE_ARGS[@]}"}" up -d mysql >/dev/null 2>&1 \
     || docker start mysql8 >/dev/null 2>&1 || true
   # 回读真实状态：调用方会根据返回值决定是否宣称「已恢复常驻容器」。
   # 数据目录被占用 / 镜像缺失时 up -d 与 docker start 都可能返回非 0，
@@ -52,7 +52,7 @@ mysql_resume_resident() {
     [[ "$st" == "true" ]] && return 0
     sleep 1
   done
-  warn "常驻 MySQL 容器未能恢复运行，请手动执行: $DC ${COMPOSE_ARGS[*]:-} up -d mysql"
+  warn "常驻 MySQL 容器未能恢复运行，请手动执行: ${DC[*]:-} ${COMPOSE_ARGS[*]:-} up -d mysql"
   return 1
 }
 
@@ -76,7 +76,7 @@ mysql_ensure_root_password() {
 
   # 停止常驻 mysql8，避免与临时实例争用同一数据目录
   # compose 服务名是 mysql（container_name=mysql8），两者都兜底一次。
-  $DC ${COMPOSE_ARGS[@]+"${COMPOSE_ARGS[@]}"} stop mysql >/dev/null 2>&1 \
+  "${DC[@]+"${DC[@]}"}" "${COMPOSE_ARGS[@]+"${COMPOSE_ARGS[@]}"}" stop mysql >/dev/null 2>&1 \
     || docker stop mysql8 >/dev/null 2>&1 || true
   docker rm -f mysql_reset_tmp >/dev/null 2>&1 || true
 
@@ -113,7 +113,7 @@ SQL
   # 重置实例必须复用本项目编排里的 MySQL 镜像：本仓库 mysql 服务是本地构建的
   # <项目>-mysql（FROM mysql:8.4）。硬编码 mysql:8 在离线 / 精简主机上并不存在，
   # docker run 直接失败，口令永远无法重置。
-  reset_image="$($DC ${COMPOSE_ARGS[@]+"${COMPOSE_ARGS[@]}"} config --images 2>/dev/null | grep -m1 'mysql' || true)"
+  reset_image="$("${DC[@]+"${DC[@]}"}" "${COMPOSE_ARGS[@]+"${COMPOSE_ARGS[@]}"}" config --images 2>/dev/null | grep -m1 'mysql' || true)"
   [[ -n "$reset_image" ]] || reset_image="mysql:8.4"
 
   # 与 compose 一致：镜像为 mysql:8.4，默认禁用 native 插件，重置实例同样需

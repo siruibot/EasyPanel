@@ -209,7 +209,7 @@ EOF
 } > "$OVERRIDE.tmp"
 # 替换前先让 compose 真正解析一遍：生成异常（磁盘满 / 挂载缺失）时若直接覆盖，
 # 原本可用的 override 会被写坏，已接入的 PHP 版本随之下线。
-if ! $DC -f "$PROJECT_DIR/docker-compose.yml" -f "$OVERRIDE.tmp" config >/dev/null 2>&1; then
+if ! "${DC[@]}" -f "$PROJECT_DIR/docker-compose.yml" -f "$OVERRIDE.tmp" config >/dev/null 2>&1; then
   rm -f "$OVERRIDE.tmp"
   echo "错误: 生成的 docker-compose.override.yml 无法被 compose 解析，已保留原配置" >&2
   exit 1
@@ -221,7 +221,8 @@ echo "    已重建 $OVERRIDE"
 #    存量升级自愈：旧镜像没有 PHP_INI_SCAN_DIR（zz-panel 不会被扫描）也没有
 #    exif/soap 基线，`up -d` 不会因 Dockerfile 变化自动重建，必须显式 build。
 COMPOSE_CMD=()
-if [[ "$DC" == "docker compose" ]]; then
+# DC 现在是数组：(docker compose) 或 (docker-compose)；用 [*] 拼接后判断
+if [[ "${DC[*]:-}" == "docker compose" ]]; then
   COMPOSE_CMD=(docker compose)
 else
   COMPOSE_CMD=(docker-compose)
@@ -230,8 +231,10 @@ COMPOSE_CMD+=(-f "$PROJECT_DIR/docker-compose.yml" -f "$OVERRIDE")
 # 逐个检查镜像是否具备面板扩展开关所需的 ini 扫描目录；缺失（包含历史版本）
 # 必须显式 build，否则仅重写 override 不会让旧容器换镜像 / 补挂载。
 for k in "${FPM_KEYS[@]}"; do
-  if ! docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "${CONTAINER_PREFIX}${k}" 2>/dev/null \
-     | grep -q '^PHP_INI_SCAN_DIR='; then
+  # 先取全量再 grep：pipefail 下 docker inspect 输出多行 env 后 grep 命中提前退出，
+  # docker inspect 收 SIGPIPE 返回 141，整条管道被判为"未命中" → 正常容器被无意义 rebuild。
+  _di_out="$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "${CONTAINER_PREFIX}${k}" 2>/dev/null || true)"
+  if ! grep -q '^PHP_INI_SCAN_DIR=' <<<"$_di_out"; then
     echo "    检测到 ${CONTAINER_PREFIX}${k} 缺失或为旧镜像（无 PHP_INI_SCAN_DIR），重建镜像..."
     "${COMPOSE_CMD[@]}" build "$k"
   fi

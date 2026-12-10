@@ -745,7 +745,7 @@ select_registry_mirror() {
 # 输出全部通过三步验证的加速站（空格分隔）。
 # 写入 daemon.json 的列表后，单个站临时故障时 Docker 可继续尝试下一个，避免单点。
 select_registry_mirrors() {
-  local m out=""
+  local m _out=""
   if [[ -n "$REGISTRY_FORCE" ]]; then
     if probe_registry_mirror "$REGISTRY_FORCE"; then printf '%s' "$REGISTRY_FORCE"; fi
     return 0
@@ -753,12 +753,12 @@ select_registry_mirrors() {
   for m in "${REGISTRY_CANDIDATES[@]}"; do
     if probe_registry_mirror "$m"; then
       ok "registry 加速站（探测通过）: $m"
-      out="$out $m"
+      _out="$_out $m"
     else
       info "加速站未通过验证: $m"
     fi
   done
-  printf '%s' "${out# }"
+  printf '%s' "${_out# }"
 }
 
 apply_registry_mirror() {
@@ -1007,10 +1007,19 @@ elif [[ "$MIRROR" == "auto" ]]; then
           MIRROR="$_np_saved_mirror"
           PREFER_DOMESTIC="$_np_saved_prefer"
         else
-          warn "未找到包含 $CODENAME 的国内镜像，保留原源"
+          warn "未找到包含 $CODENAME 的国内镜像，保留原源（可用 --mirror=alibaba|tencent|tuna|ustc 手动指定）"
         fi
       fi
     else
+      # 明确打印「为什么不切」：经验表明用户最怕"脚本悄悄做了/没做事"，
+      # 给出判定链才能让用户理解当前配置是刻意保留而非故障遗漏。
+      if [[ "$FAMILY" == "deb" ]] \
+         && declare -F np_os_sources_all_official >/dev/null 2>&1 \
+         && np_os_sources_all_official; then
+        log "判定链：全官方源 → 可达 → 速度正常（<${NP_OS_SOURCE_SLOW_SECS:-2.5}s）→ 保持官方源"
+      else
+        log "判定链：存在第三方源或非 deb 家族 → 跳过自动切换，保持当前配置"
+      fi
       ok "系统未 EOL，软件源可达且速度正常，未做改动"
     fi
   fi

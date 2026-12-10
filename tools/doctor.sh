@@ -100,8 +100,8 @@ fi
 
 # ───────────────────────── 编排解析 ─────────────────────────
 sec "编排解析"
-if [[ -n "$DC" ]] && [[ -f "$COMPOSE_FILE" ]]; then
-  if $DC -f "$COMPOSE_FILE" config >/dev/null 2>&1; then
+if (( ${#DC[@]} > 0 )) && [[ -f "$COMPOSE_FILE" ]]; then
+  if "${DC[@]}" -f "$COMPOSE_FILE" config >/dev/null 2>&1; then
     ok "$COMPOSE_FILE 可解析（$MODE 模式）"
   else
     bad "$COMPOSE_FILE 解析失败"

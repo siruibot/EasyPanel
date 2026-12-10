@@ -121,8 +121,12 @@ dns_valid_server() {
 dns_has_ipv6() {
   [[ -s /proc/net/if_inet6 ]] || return 1
   if command -v ip >/dev/null 2>&1; then
-    ip -6 route show default 2>/dev/null | grep -q 'default' || return 1
-    ip -6 addr show scope global 2>/dev/null | grep -q 'inet6' || return 1
+    # 先取全量再 grep，避免 pipefail 下 ip 命令被 SIGPIPE 判假。
+    local _ip6_route _ip6_addr
+    _ip6_route="$(ip -6 route show default 2>/dev/null || true)"
+    grep -q 'default' <<<"$_ip6_route" || return 1
+    _ip6_addr="$(ip -6 addr show scope global 2>/dev/null || true)"
+    grep -q 'inet6' <<<"$_ip6_addr" || return 1
     return 0
   fi
   return 0

@@ -71,7 +71,7 @@ confirm() {
 }
 
 # 检测 compose 命令（优先 plugin，回退独立二进制；无 Docker 时为空并跳过清理）
-DC=""
+DC=()
 compose_detect || true
 
 # ── 安装模式识别（与 upgrade.sh 同一套逻辑：决定用哪个主编排文件）──
@@ -185,25 +185,25 @@ fi
 # Docker 守护进程未运行时，down / network ls / images 全部失败但退出码被兜底吞掉；
 # 若继续按「已移除」收尾，用户会以为容器与网络已清理，实际它们仍在（只是没启动）。
 DOCKER_DOWN=0
-if [[ -n "$DC" ]] && ! docker info >/dev/null 2>&1; then
+if (( ${#DC[@]} > 0 )) && ! docker info >/dev/null 2>&1; then
   DOCKER_DOWN=1
   warn "Docker 守护进程未运行，跳过容器 / 网络 / 镜像清理（无法确认当前状态）；请启动 docker 后重试"
 fi
-if [[ -n "$DC" && "$DOCKER_DOWN" -eq 0 ]]; then
+if (( ${#DC[@]} > 0 )) && [[ "$DOCKER_DOWN" -eq 0 ]]; then
   log "停止并移除容器、网络（保留 bind 数据卷）..."
-  $DC "${COMPOSE_ARGS[@]}" down --remove-orphans >/dev/null 2>&1 \
-    || $DC down --remove-orphans >/dev/null 2>&1 \
+  "${DC[@]}" "${COMPOSE_ARGS[@]}" down --remove-orphans >/dev/null 2>&1 \
+    || "${DC[@]}" down --remove-orphans >/dev/null 2>&1 \
     || true
   # 兜底：若模式标记与实际部署不符（例如手动换过编排文件），对另一份编排也执行一次 down，
   # 避免残留容器占着 80/443 端口导致重装失败。
   if [[ "$MAIN_COMPOSE" != "docker-compose.yml" ]]; then
-    $DC -f docker-compose.yml down --remove-orphans >/dev/null 2>&1 || true
+    "${DC[@]}" -f docker-compose.yml down --remove-orphans >/dev/null 2>&1 || true
   fi
   # 停止失败不能继续：容器仍挂载着 ./data，此时若继续删数据 / 删镜像，
   # 会得到「提示卸载完成、其实站点还在跑并往已删除目录写」的诡异状态。
   # down 失败通常是 Docker 守护进程不可用（容器本就没跑），此时 ps 为空，可继续。
-  if [[ -n "$($DC "${COMPOSE_ARGS[@]}" ps -q 2>/dev/null || true)" ]]; then
-    die "容器未能停止，已中止卸载（避免在容器运行中删除数据）。请先手动执行: $DC ${COMPOSE_ARGS[*]} down --remove-orphans"
+  if [[ -n "$("${DC[@]}" "${COMPOSE_ARGS[@]}" ps -q 2>/dev/null || true)" ]]; then
+    die "容器未能停止，已中止卸载（避免在容器运行中删除数据）。请先手动执行: ${DC[*]} ${COMPOSE_ARGS[*]} down --remove-orphans"
   fi
 
   # 清理可能残留的旧网络名（项目前缀）
@@ -229,9 +229,9 @@ if [[ -n "$DC" && "$DOCKER_DOWN" -eq 0 ]]; then
   if [[ "$KEEP_IMAGES" -eq 0 ]]; then
     log "删除由本项目本地构建的镜像（nextpanel / mysql / phpXX）..."
     # --rmi local 仅删除 compose 本地构建的镜像，不影响外部拉取的 mysql:8 / php:* 基础镜像
-    $DC "${COMPOSE_ARGS[@]}" down --rmi local >/dev/null 2>&1 || true
+    "${DC[@]}" "${COMPOSE_ARGS[@]}" down --rmi local >/dev/null 2>&1 || true
     if [[ "$MAIN_COMPOSE" != "docker-compose.yml" ]]; then
-      $DC -f docker-compose.yml down --rmi local >/dev/null 2>&1 || true
+      "${DC[@]}" -f docker-compose.yml down --rmi local >/dev/null 2>&1 || true
     fi
     # 兜底：显式按项目前缀清除本地构建镜像（不受 compose 状态 / override 缺失影响）。
     # compose 默认项目名取自目录名（如 NextPanel -> nextpanel），构建镜像名为
@@ -266,12 +266,12 @@ else
 fi
 
 PURGE_IMG_SUMMARY=""
-if [[ "$PURGE_IMAGES" -eq 1 && -n "$DC" ]]; then
+if [[ "$PURGE_IMAGES" -eq 1 ]] && (( ${#DC[@]} > 0 )); then
   log "删除本项目使用的外部基础镜像（mysql / php-fpm）..."
   # 只删本编排引用的镜像。历史实现按 `mysql:8` / `php:*-fpm` 全局匹配，
   # 会把同机其它项目正在使用的同名基础镜像一并删掉（例如别的面板的 php:8.2-fpm），
   # 那些项目下次启动时才惊觉镜像没了。
-  PURGE_LIST="$($DC "${COMPOSE_ARGS[@]}" config --images 2>/dev/null || true)"
+  PURGE_LIST="$("${DC[@]}" "${COMPOSE_ARGS[@]}" config --images 2>/dev/null || true)"
   if [[ -z "$PURGE_LIST" ]]; then
     warn "无法从 compose 获取镜像清单，跳过删除外部基础镜像（避免误删其它项目）"
   else
@@ -386,7 +386,7 @@ echo "=================================================================="
 echo -e "  \033[1;32m卸载完成\033[0m"
 echo "=================================================================="
 CONTAINER_SUMMARY="已移除"
-if [[ -z "$DC" ]]; then
+if (( ${#DC[@]} == 0 )); then
   CONTAINER_SUMMARY="未清理（无 Docker）"
 elif [[ "${DOCKER_DOWN:-0}" -eq 1 ]]; then
   CONTAINER_SUMMARY="未清理（Docker 守护进程未运行）"
@@ -397,7 +397,7 @@ echo "  容器 / 网络：$CONTAINER_SUMMARY"
 IMAGE_SUMMARY="（已删除）"
 if [[ "$KEEP_IMAGES" -eq 1 ]]; then
   IMAGE_SUMMARY="（已保留）"
-elif [[ -z "$DC" ]]; then
+elif (( ${#DC[@]} == 0 )); then
   IMAGE_SUMMARY="（未清理：无 Docker）"
 elif [[ "${DOCKER_DOWN:-0}" -eq 1 ]]; then
   IMAGE_SUMMARY="（未清理：Docker 守护进程未运行）"

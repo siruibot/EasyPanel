@@ -228,9 +228,19 @@ security_fail2ban_apply() {
 security_firewall_state() {
   if command -v firewall-cmd >/dev/null 2>&1 && firewall-cmd --state >/dev/null 2>&1; then
     echo "firewalld/active"
-  elif command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -qi '^Status: active'; then
-    echo "ufw/active"
-  elif command -v firewall-cmd >/dev/null 2>&1 || command -v ufw >/dev/null 2>&1; then
+    return 0
+  fi
+  # 先存全量再 grep：pipefail 下 `ufw status | grep -qi '^Status: active'` 命中后
+  # grep 提前退出，ufw status 收 SIGPIPE 返回 141，整条管道被判为 inactive。
+  if command -v ufw >/dev/null 2>&1; then
+    local _ufw_status
+    _ufw_status="$(ufw status 2>/dev/null || true)"
+    if grep -qi '^Status: active' <<<"$_ufw_status"; then
+      echo "ufw/active"
+      return 0
+    fi
+  fi
+  if command -v firewall-cmd >/dev/null 2>&1 || command -v ufw >/dev/null 2>&1; then
     echo "installed/inactive"
   else
     echo "none"
@@ -290,7 +300,11 @@ security_firewall_apply() {
       return 1
     fi
     # ufw 可能因内核模块/容器环境启用失败；必须回读真实状态再报成功。
-    if ufw --force enable >/dev/null 2>&1 && ufw status 2>/dev/null | grep -q 'Status: active'; then
+    # 先存全量再 grep（同 security_firewall_state）：pipefail 下 ufw status 被 SIGPIPE。
+    local _ufw_out
+    if ufw --force enable >/dev/null 2>&1 \
+       && _ufw_out="$(ufw status 2>/dev/null || true)" \
+       && grep -q 'Status: active' <<<"$_ufw_out"; then
       ok "ufw 已启用并放行: ${ports// /, }/tcp"
       info "提示：Docker 发布端口走 DOCKER-USER 链，防火墙规则不替代容器端口管理"
       return 0

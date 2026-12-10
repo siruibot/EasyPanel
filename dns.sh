@@ -121,7 +121,11 @@ current_servers() {
 
 is_locked() {
   need_cmd lsattr || return 1
-  lsattr "$RESOLV" 2>/dev/null | grep -q '^[^ ]*i'
+  # 先取再 grep，避免 pipefail 下 lsattr 被 SIGPIPE 判假（is_locked 误报"未锁定"
+  # → 明明 chattr +i 生效了却被当成没锁，导致解锁/状态探测逻辑全错）。
+  local _la_out
+  _la_out="$(lsattr "$RESOLV" 2>/dev/null || true)"
+  grep -q '^[^ ]*i' <<<"$_la_out"
 }
 
 chattr_supported() {
@@ -129,8 +133,9 @@ chattr_supported() {
   need_cmd lsattr || return 1
   local t; t="$(mktemp 2>/dev/null)" || return 1
   chattr +i "$t" 2>/dev/null || { rm -f "$t"; return 1; }
-  local ok=1
-  lsattr "$t" 2>/dev/null | grep -q '^[^ ]*i' || ok=0
+  local ok=1 _la_out
+  _la_out="$(lsattr "$t" 2>/dev/null || true)"
+  grep -q '^[^ ]*i' <<<"$_la_out" || ok=0
   chattr -i "$t" 2>/dev/null || true
   rm -f "$t" 2>/dev/null || true
   [[ "$ok" -eq 1 ]]

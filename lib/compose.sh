@@ -20,16 +20,18 @@
 _KANGLE_COMPOSE_LOADED=1
 
 # ───────────────────────── Compose 命令检测 ─────────────────────────
-# 设置全局 DC（"docker compose" 或 "docker-compose"）。
+# 设置全局 DC 数组（(docker compose) 或 (docker-compose)）。
 # 返回值：0=找到可用 Compose；1=未找到
+# 设计为数组而非字符串：避免 `$DC` 依赖 word splitting + glob 展开风险，
+# 且让 shellcheck SC2086 清零。所有执行调用必须用 `"${DC[@]}"`。
 compose_detect() {
-  DC=""
+  DC=()
   if command -v docker >/dev/null 2>&1 && docker compose version >/dev/null 2>&1; then
-    DC="docker compose"
+    DC=(docker compose)
   elif command -v docker-compose >/dev/null 2>&1; then
-    DC="docker-compose"
+    DC=(docker-compose)
   fi
-  [[ -n "$DC" ]]
+  (( ${#DC[@]} > 0 ))
 }
 
 compose_require() {

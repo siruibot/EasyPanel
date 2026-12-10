@@ -127,7 +127,7 @@ np_os_sources_all_official() {
     host="${host%%/*}"
     case "$host" in
       deb.debian.org|archive.debian.org|security.debian.org|ftp.debian.org) ;;
-      archive.ubuntu.com|security.ubuntu.com|old-releases.ubuntu.com) ;;
+      archive.ubuntu.com|security.ubuntu.com|old-releases.ubuntu.com|ports.ubuntu.com) ;;
       *) return 1 ;;
     esac
   done < <(np_os_source_urls)

@@ -513,10 +513,29 @@ case "$ACTION" in
     else
       LOCK_DIR="$LOCK_FILE.d"
       if ! mkdir "$LOCK_DIR" 2>/dev/null; then
-        warn "已有自动更新实例在运行，本次跳过。"
-        exit 0
+        # mkdir 锁在进程被 kill -9 后目录会残留；5 分钟以上视为 stale 并清理重试，
+        # 避免一次 crash 让后续所有定时任务永久跳过（crontab 调起时不会有人手动清理）。
+        # 注意：此处不在函数作用域，变量用顶层作用域即可（脚本整体是 set -e）。
+        _lock_age=0
+        if [[ -d "$LOCK_DIR" ]] && command -v stat >/dev/null 2>&1; then
+          _lock_age="$(( $(date +%s) - $(stat -c %Y "$LOCK_DIR" 2>/dev/null || echo 0) ))"
+        fi
+        if (( _lock_age > 300 )); then
+          warn "发现过期锁目录（${_lock_age}s 前创建），清理后继续..."
+          rmdir "$LOCK_DIR" 2>/dev/null || rm -rf "$LOCK_DIR" 2>/dev/null || true
+          if mkdir "$LOCK_DIR" 2>/dev/null; then
+            trap 'rmdir "$LOCK_DIR" 2>/dev/null || true' EXIT
+          else
+            warn "清理过期锁后仍无法获取锁，本次跳过。"
+            exit 0
+          fi
+        else
+          warn "已有自动更新实例在运行，本次跳过。"
+          exit 0
+        fi
+      else
+        trap 'rmdir "$LOCK_DIR" 2>/dev/null || true' EXIT
       fi
-      trap 'rmdir "$LOCK_DIR" 2>/dev/null || true' EXIT
     fi
     run_update ;;
   *)
