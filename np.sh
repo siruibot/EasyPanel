@@ -451,7 +451,7 @@ reconcile_cmd() {
   log "3/4 DNS 守护自愈（按历史配置重建）"
   if [[ "${EUID:-$(id -u)}" -ne 0 ]]; then
     # 非 root 无法写 /usr/local/sbin 与系统定时器，退回只读检查
-    if ./dns.sh --status --json 2>/dev/null | grep -q '"guard":true'; then
+    if grep -q '"guard":true' <<< "$(./dns.sh --status --json 2>/dev/null)"; then
       ok "DNS 守护已安装（非 root：仅检查）"
     else
       warn "DNS 守护未安装；需 root 运行 ./np.sh reconcile 或 ./dns.sh --set=<preset>"

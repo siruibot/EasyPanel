@@ -470,9 +470,12 @@ os_preflight() {
   fi
 
   if command -v ss >/dev/null 2>&1; then
-    local p
+    local p listening
+    # 先取全量再匹配：`ss | awk | grep -q` 在 pipefail 下可能因 grep 提前退出、
+    # 上游收到 SIGPIPE 而返回非 0，导致「端口已占用」被漏报。
+    listening="$(ss -ltn 2>/dev/null | awk '{print $4}')"
     for p in 80 443 3311 3312 3313; do
-      if ss -ltn 2>/dev/null | awk '{print $4}' | grep -qE "[:.]${p}$"; then
+      if grep -qE "[:.]${p}$" <<< "$listening"; then
         warn "端口 ${p} 已被占用，安装后可能无法启动"
       fi
     done
