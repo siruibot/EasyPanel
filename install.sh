@@ -77,6 +77,10 @@
 #   ./install.sh --backup-keep=5              # 升级前备份保留份数（0=不自动清理）
 #   ./install.sh --allow-unsupported          # 允许在 UNSUPPORTED 系统上强制继续
 #   注：也可经官网一键命令 bash <(curl -fsSL https://raw.githubusercontent.com/siruibot/NextPanel/main/install.sh) 直接执行，脚本会自动克隆本仓库后再安装。
+#       国内访问 GitHub 被重置时，克隆会自动重试并尝试镜像加速，可显式指定：
+#         NP_GIT_MIRRORS='https://ghfast.top/'   # 覆盖镜像前缀（空格分隔，置空=只用直连）
+#         NP_REPO_URL='<镜像或内网 Git 地址>'     # 覆盖仓库地址
+#         NP_CLONE_RETRIES=3                     # 每个源的重试次数（默认 2）
 #
 set -euo pipefail
 
@@ -103,13 +107,82 @@ if ! _in_our_repo; then
   if [[ ! -d "$REPO_DIR/.git" && -d "$LEGACY_REPO_DIR/.git" ]]; then
     REPO_DIR="$LEGACY_REPO_DIR"
   fi
-  if [[ -d "$REPO_DIR/.git" ]]; then
+  # 「可用仓库」不能只看 .git：克隆被网络中断会留下有 .git 却没有工作树的半成品，
+  # 只看 .git 会把残骸当成可用仓库，随后 exec 一个不存在的 install.sh 而失败。
+  _repo_complete() { [[ -d "$1/.git" && -f "$1/install.sh" ]]; }
+  if _repo_complete "$REPO_DIR"; then
     echo "[install] 检测到已克隆的仓库，直接进入 $REPO_DIR"
     cd "$REPO_DIR" || { echo "[error] 无法进入 $REPO_DIR" >&2; exit 1; }
   else
     command -v git >/dev/null 2>&1 || { echo "[error] 未检测到 git，请先安装 git 后重试。" >&2; exit 1; }
-    echo "[install] 未处于仓库内，正在克隆 $REPO_URL"
-    git clone "$REPO_URL" "$REPO_DIR" || { echo "[error] 克隆仓库失败，请检查网络或手动克隆：$REPO_URL" >&2; exit 1; }
+
+    # 目标目录已存在时分级处理，绝不动用户已有数据：
+    #   空目录              -> 直接清掉（无内容可丢）
+    #   有 .git 但无任何提交 -> 判定为上次中断的残留克隆，安全删除
+    #   其它（含真实提交）  -> 不动，提示用户自行处理
+    if [[ -e "$REPO_DIR" ]]; then
+      if [[ -d "$REPO_DIR" && -z "$(ls -A "$REPO_DIR" 2>/dev/null)" ]]; then
+        rmdir "$REPO_DIR" 2>/dev/null || true
+      elif [[ -d "$REPO_DIR/.git" ]] && ! git -C "$REPO_DIR" rev-parse --verify HEAD >/dev/null 2>&1; then
+        echo "[install] 清理上次中断的残留克隆：$REPO_DIR"
+        rm -rf "$REPO_DIR"
+      else
+        echo "[error] 目录 $REPO_DIR 已存在且不是可用的本仓库，请移走后重试（如需删除：rm -rf \"$REPO_DIR\"）" >&2
+        exit 1
+      fi
+    fi
+
+    # ── 网络兜底 ────────────────────────────────────────────────────
+    # GitHub 在国内常被重置（curl 56 / Connection reset by peer）。原实现单次
+    # git clone 失败即退出，用户直接卡死。这里改为「直连 + 代理镜像」多源、
+    # 每源多次重试，并对停滞传输快速判失败后再换下一个源。
+    #   NP_REPO_URL      覆盖仓库地址（自建镜像 / 内网 Git）
+    #   NP_GIT_MIRRORS   覆盖镜像前缀（空格分隔；置空则只用直连）
+    #   NP_CLONE_RETRIES 每个源的重试次数（默认 2）
+    _np_url="${NP_REPO_URL:-$REPO_URL}"
+    _np_retries="${NP_CLONE_RETRIES:-2}"
+    _np_mirrors="${NP_GIT_MIRRORS-https://ghfast.top/ https://ghproxy.net/ https://gh-proxy.com/}"
+    # 传输停滞 30s 或速度低于 1KB/s 即判失败，避免在坏链路上长时间空等
+    _np_git_opts=(-c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30)
+    # 用空格分隔字符串拼接候选源（URL 不含空格）；不用数组迭代可避开
+    # bash 4.2 + set -u 下「展开空数组报 unbound variable」的坑。
+    _np_candidates="$_np_url"
+    _np_total=1
+    for _np_m in $_np_mirrors; do
+      case "$_np_url" in
+        https://github.com/*)
+          _np_candidates="$_np_candidates ${_np_m%/}/$_np_url"
+          _np_total=$((_np_total + 1))
+          ;;
+      esac
+    done
+
+    echo "[install] 未处于仓库内，开始克隆（失败会自动重试并尝试镜像加速）"
+    _np_cloned=0
+    _np_idx=0
+    for _np_try in $_np_candidates; do
+      _np_idx=$((_np_idx + 1))
+      _np_n=1
+      while [[ "$_np_n" -le "$_np_retries" ]]; do
+        echo "        [$_np_idx/$_np_total] git clone $_np_try（第 $_np_n/$_np_retries 次）"
+        if git "${_np_git_opts[@]}" clone "$_np_try" "$REPO_DIR"; then
+          _np_cloned=1
+          break 2
+        fi
+        if [[ -e "$REPO_DIR" ]]; then rm -rf "$REPO_DIR"; fi
+        _np_n=$((_np_n + 1))
+        sleep 2
+      done
+    done
+
+    if [[ "$_np_cloned" -ne 1 ]]; then
+      echo "[error] 克隆仓库失败：直连与所有镜像均不可用（国内访问 GitHub 常被重置）。" >&2
+      echo "        排查 / 绕过方式：" >&2
+      echo "          · 换镜像前缀重试：NP_GIT_MIRRORS='https://ghfast.top/' bash install.sh" >&2
+      echo "          · 指定可达地址：  NP_REPO_URL='<你的镜像或内网 Git 地址>' bash install.sh" >&2
+      echo "          · 或在能访问 GitHub 的机器上 git clone $REPO_URL，上传后进入目录执行 ./install.sh" >&2
+      exit 1
+    fi
     cd "$REPO_DIR" || { echo "[error] 无法进入 $REPO_DIR" >&2; exit 1; }
   fi
   exec bash "./install.sh" "$@"
