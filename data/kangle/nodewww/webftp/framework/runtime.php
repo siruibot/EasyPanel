@@ -2308,10 +2308,13 @@ function csrf_enforce_level($c, $a)
 		),
 		// admin-system-cron：计划任务写动作入强制清单
 		'admincron' => array(
-			'save'      => CSRF_REAUTH_NONE,
+			/* NP-07：save/run 可写入并执行任意 shell 命令（容器内 root），
+			 * 与 changeRootPassword/docker.restart 同为最高危操作，必须二次密码；
+			 * 否则会话劫持/CSRF 可绕过 reauth 防线直接 RCE。 */
+			'save'      => CSRF_REAUTH_STRICT, // 创建/修改任务（可写 shell 命令）
 			'del'       => CSRF_REAUTH_STRICT, // 不可逆删除任务+日志
 			'toggle'    => CSRF_REAUTH_NONE,
-			'run'       => CSRF_REAUTH_NONE,
+			'run'       => CSRF_REAUTH_STRICT, // 立即执行任意命令
 			'sync'      => CSRF_REAUTH_NONE,
 			'clearLog'  => CSRF_REAUTH_NONE,
 		),

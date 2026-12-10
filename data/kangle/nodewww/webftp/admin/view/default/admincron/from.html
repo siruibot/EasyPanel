@@ -6,7 +6,7 @@
       {{if $msg}}
       <div class="ep-alert ep-alert-danger ep-mb-4">{{$msg|escape}}</div>
       {{/if}}
-      <form id="cronform" action="?c=admincron&amp;a=save" method="post" class="ep-form">
+      <form id="cronform" action="?c=admincron&amp;a=save" method="post" class="ep-form" data-ep-reauth-title="安全确认 · 保存计划任务" data-ep-reauth="计划任务可以容器内 root 身份执行任意 Shell 命令，属于高危操作。请输入面板管理员密码以确认保存。">
         <input type="hidden" name="id" id="task_id" value="{{$task.id|default:0}}">
         <input type="hidden" name="cron" id="cron" value="">
 

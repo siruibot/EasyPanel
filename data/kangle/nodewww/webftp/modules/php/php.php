@@ -71,6 +71,33 @@ function php_postcreate($params)
 		if ($doc_root && is_dir($doc_root)) {
 			@chmod($doc_root, 0750);
 		}
+
+		/* NP-05：站点创建即写入强制 open_basedir = doc_root:/tmp（per-site ini），
+		 * 消灭「创建后、entrypoint 迁移前、未打开设置页」的隔离空窗。
+		 * 已有 ini 时仅刷新 open_basedir 行，保留站点其他自定义配置；
+		 * doc_root/站名异常时跳过（不设错路径导致整站 500）。 */
+		$name = isset($params['name']) ? strval($params['name']) : '';
+		if ($name !== '' && !preg_match('/[^A-Za-z0-9_.-]/', $name)
+			&& is_string($doc_root) && $doc_root !== '' && $doc_root[0] === '/'
+			&& !preg_match('#[\x00-\x1F\x7F:]#', $doc_root)
+			&& !preg_match('#(^|/)\.\.(/|$)#', $doc_root)) {
+			$doc = rtrim($doc_root, '/');
+			if ($doc !== '') {
+				$ini_file = '/vhs/kangle/phpini/php-'.$name.'.ini';
+				$line = 'open_basedir = '.$doc.':/tmp';
+				$cur = file_exists($ini_file) ? (string)@file_get_contents($ini_file) : '';
+				if (strpos($cur, $line) === false) {
+					$filtered = trim((string)preg_replace('/^open_basedir\s*=.*$/m', '', $cur));
+					$final = ($filtered === '' ? '' : $filtered."\n").$line."\n";
+					$tmp = $ini_file.'.tmp.'.getmypid();
+					if (@file_put_contents($tmp, $final, LOCK_EX) === strlen($final)) {
+						@rename($tmp, $ini_file);
+					} else {
+						@unlink($tmp);
+					}
+				}
+			}
+		}
 	}
 }
 

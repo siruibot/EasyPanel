@@ -377,7 +377,13 @@ class IndexControl extends Control
 		if (!$db) {
 			return false;
 		}
-		return $db->grantPma($dbName, PMA_SSO_USER, PMA_SSO_PASS);
+		/* NP-03：改用每库派生的独立账号授权（仅本库权限），替代共享账号，
+		 * 跨租户越权在 MySQL 权限层被根治。 */
+		$ok = $db->grantPma($dbName, pma_sso_db_user($dbName), pma_sso_db_pass($dbName));
+		/* 回收旧共享账号 easypanel_pma 的历史累积授权（幂等；账号不存在或
+		 * 已无权限时 REVOKE 报错属预期，不影响本次派生账号授权结果）。 */
+		@$db->revokePma(PMA_SSO_USER);
+		return $ok;
 	}
 
 	/**

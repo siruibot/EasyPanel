@@ -486,6 +486,118 @@ wait_for_mysql()
 }
 wait_for_mysql
 
+# NP-02：PMA_SSO_SECRET 启动轮换（幂等）。
+# 仓库内置值（占位符或历史公开密钥）意味着所有实例共用同一 HMAC 密钥，
+# 任何人可据此伪造 pma_token / 推导每库账号密码。这里在容器启动时检测并
+# 替换为 /dev/urandom 生成的 64 位十六进制；文件位于 bind mount，替换后
+# 宿主持久化，后续重启检测到随机值即跳过，不会反复轮换导致派生密码漂移。
+ensure_pma_sso_secret()
+{
+    local cfg="/vhs/kangle/nodewww/dbadmin_sso_config.php"
+    [ -f "$cfg" ] || return 0
+    local cur
+    cur="$(grep -o "PMA_SSO_SECRET', '[^']*'" "$cfg" 2>/dev/null | head -1 | sed "s/.*', '//; s/'\$//" || true)"
+    case "$cur" in
+        __PMA_SSO_SECRET_GENERATE_ON_BOOT__|7b690c3de3174bc5ae917c928888c3fc41f7de8da5726837|"")
+            ;;
+        *)
+            # 已是随机值：跳过（重启幂等）
+            return 0
+            ;;
+    esac
+    local secret
+    secret="$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n' || true)"
+    if [ "${#secret}" -ne 64 ]; then
+        echo "[entrypoint] WARN: PMA_SSO_SECRET 随机生成失败，保留原值（请检查 /dev/urandom）"
+        return 0
+    fi
+    if sed -i "s/PMA_SSO_SECRET', '[^']*'/PMA_SSO_SECRET', '$secret'/" "$cfg"; then
+        chmod 600 "$cfg" 2>/dev/null || true
+        echo "[entrypoint] PMA_SSO_SECRET 已轮换为随机密钥并持久化（每库派生密码同步更新）"
+    else
+        echo "[entrypoint] WARN: PMA_SSO_SECRET 写入失败（$cfg 不可写？），SSO 仍用旧密钥"
+    fi
+    return 0
+}
+ensure_pma_sso_secret
+
+# NP-03 闭环：主动 DROP 旧共享 SSO 账号 easypanel_pma。
+# 仅回收权限不够——该账号密码曾是仓库公开值，3313 端口 phpMyAdmin 登录页
+# 仍可被手工输入凭据登录；且 ensurePmaSso 的回收只在站点点击"MySQL 管理"
+# 时触发，未点击的站点授权会一直残留。启动时 DROP 一步到位（幂等），
+# 新流程全部使用每库派生账号，共享账号不再有任何存在必要。
+retire_pma_shared_user()
+{
+    # CDN_ONLY 无 MySQL；无 root 口令或 PHP 时跳过（下一轮启动再试）
+    [ "${CDN_ONLY:-0}" = "1" ] && return 0
+    local host="${MYSQL_HOST:-mysql}" port="${MYSQL_PORT:-3306}"
+    local pass="${MYSQL_ROOT_PASSWORD:-}"
+    local php="$PHP_BIN"
+    [ -z "$php" ] && php="$(command -v php74 2>/dev/null || command -v php 2>/dev/null || true)"
+    if [ -z "$php" ] || [ -z "$pass" ]; then
+        return 0
+    fi
+    # SQL 经环境变量传入，避免 PHP -r 单引号嵌套转义；DROP USER 立即生效无需 FLUSH。
+    if PMA_SQL="DROP USER IF EXISTS 'easypanel_pma'@'%'" \
+        MYSQL_HOST="$host" MYSQL_PORT="$port" MYSQL_PWD="$pass" \
+        "$php" -r 'try { $c = new mysqli(getenv("MYSQL_HOST"), "root", getenv("MYSQL_PWD"), "", (int)getenv("MYSQL_PORT")); if ($c->connect_error) exit(1); $c->query(getenv("PMA_SQL")); exit(0); } catch (Throwable $e) { exit(1); }' >/dev/null 2>&1; then
+        echo "[entrypoint] 旧共享 phpMyAdmin SSO 账号 easypanel_pma 已 DROP（NP-03 跨租户隔离）"
+    else
+        echo "[entrypoint] WARN: easypanel_pma 回收失败（MySQL 未就绪？），面板 dbadmin() 会在下次授权时兜底回收"
+    fi
+    return 0
+}
+retire_pma_shared_user
+
+# NP-05 存量迁移：为全部既有站点补齐 per-site open_basedir（幂等）。
+# 面板 phpset 页面已做惰性补齐，但从不打开该页的站点需要启动时统一覆盖。
+# 直接读 vhs.db 的 vhost 表（name + doc_root），重写 phpini/php-<name>.ini：
+# 剥离旧 open_basedir 行（防历史注入），末尾追加 doc_root:/tmp 强制行；
+# doc_root 异常的站点跳过（不设错路径导致 500）。
+migrate_open_basedir()
+{
+    local php="$PHP_BIN"
+    [ -z "$php" ] && php="$(command -v php74 2>/dev/null || command -v php 2>/dev/null || true)"
+    [ -z "$php" ] && return 0
+    [ -f /vhs/kangle/etc/vhs.db ] || return 0
+    [ "${CDN_ONLY:-0}" = "1" ] && return 0
+    "$php" -r '
+        $db = @new SQLite3("/vhs/kangle/etc/vhs.db", SQLITE3_OPEN_READONLY);
+        if (!$db) exit(0);
+        $res = @$db->query("SELECT name, doc_root FROM vhost");
+        if (!$res) exit(0);
+        $dir = "/vhs/kangle/phpini";
+        if (!is_dir($dir)) @mkdir($dir, 0755, true);
+        $fixed = 0;
+        while ($row = $res->fetchArray(SQLITE3_ASSOC)) {
+            $name = isset($row["name"]) ? trim($row["name"]) : "";
+            $doc = isset($row["doc_root"]) ? trim($row["doc_root"]) : "";
+            if ($name === "" || preg_match("#[^A-Za-z0-9_.-]#", $name)) continue;
+            if ($doc === "" || $doc[0] !== "/") continue;
+            if (preg_match("#[\x00-\x1F\x7F:]#", $doc)) continue;
+            if (preg_match("#(^|/)\.\.(/|$)#", $doc)) continue;
+            $doc = rtrim($doc, "/");
+            if ($doc === "") continue;
+            $line = "open_basedir = " . $doc . ":/tmp";
+            $file = $dir . "/php-" . $name . ".ini";
+            $cur = file_exists($file) ? (string)@file_get_contents($file) : "";
+            if (strpos($cur, $line) !== false) continue;
+            $filtered = trim((string)preg_replace("/^open_basedir\s*=.*$/m", "", $cur));
+            $final = ($filtered === "" ? "" : $filtered . "\n") . $line . "\n";
+            $tmp = $file . ".tmp." . getmypid();
+            if (@file_put_contents($tmp, $final, LOCK_EX) === strlen($final)) {
+                if (@rename($tmp, $file)) $fixed++;
+            } else {
+                @unlink($tmp);
+            }
+        }
+        if ($fixed > 0) echo "[entrypoint] NP-05：已为 {$fixed} 个存量站点补齐 open_basedir 隔离\n";
+        exit(0);
+    ' 2>/dev/null || true
+    return 0
+}
+migrate_open_basedir
+
 # 按进程名发送信号：镜像不保证有 pgrep/pkill（procps 可能被精简），
 # 与 proc_running 同口径改用 /proc 扫描，避免停止 / 清理时只能依赖外部工具。
 kill_comm()

@@ -141,8 +141,35 @@ class MysqlDbProduct extends DbProduct
 			'CREATE DATABASE IF NOT EXISTS ' . $this->quoteIdent($dbName),
 			'CREATE USER IF NOT EXISTS ' . $this->quoteStr($pmaUser) . '@' . $this->quoteStr('%')
 				. ' IDENTIFIED BY ' . $this->quoteStr($pmaPass),
+			/* NP-02：密钥轮换后已存在账号的密码必须同步，CREATE USER IF NOT EXISTS
+			 * 不会更新密码，缺少本句会导致 SSO 凭据与 MySQL 侧不一致而登录失败。 */
+			'ALTER USER ' . $this->quoteStr($pmaUser) . '@' . $this->quoteStr('%')
+				. ' IDENTIFIED BY ' . $this->quoteStr($pmaPass),
 			'GRANT ALL PRIVILEGES ON ' . $this->quoteIdent($dbName) . '.* TO '
 				. $this->quoteStr($pmaUser) . '@' . $this->quoteStr('%'),
+			'FLUSH PRIVILEGES',
+		);
+		return $this->query($sqls);
+	}
+
+	/**
+	 * NP-03：回收账号的全部权限（用于清理旧共享 SSO 账号 easypanel_pma 的
+	 * 历史累积授权）。REVOKE ALL 幂等，账号不存在时返回错误由调用方忽略。
+	 *
+	 * @param string $pmaUser 待回收的 MySQL 账号名
+	 * @return bool
+	 */
+	public function revokePma($pmaUser)
+	{
+		if (!$this->pdo) {
+			return false;
+		}
+		if ($pmaUser == '' || $pmaUser == 'root') {
+			return false;
+		}
+		$sqls = array(
+			'REVOKE ALL PRIVILEGES, GRANT OPTION FROM ' . $this->quoteStr($pmaUser)
+				. '@' . $this->quoteStr('%'),
 			'FLUSH PRIVILEGES',
 		);
 		return $this->query($sqls);

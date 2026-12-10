@@ -14,7 +14,12 @@
 #   2) 基础编排里的 /var/run/docker.sock 直挂不会因本 overlay 自动移除（Compose
 #      对 volumes 是合并语义）。若要做到“完全只有代理可达”，请删除
 #      docker-compose.yml 中 nextpanel.volumes 的 socket 行，再启用本文件。
-#   3) 需要 Compose v2；代理端口不映射到宿主机，仅 nextpanel_net 内可达。
+#   3) 需要 Compose v2；代理端口不映射到宿主机，仅 socket_proxy_net 内可达。
+#   4) NP-04：代理与站点运行环境网络隔离。代理只接入独立的 socket_proxy_net，
+#      nextpanel 同时接入两个网络（Compose 对 networks 为合并语义），而
+#      add_php.sh 启动的 phpXX 容器仅在 nextpanel_net——站点用户上传的 PHP
+#      代码无法解析/连接 socket-proxy:2375，杜绝站点侧直接调用 Docker API
+#      （该代理无认证，且 CONTAINERS/EXEC/POST 放行，可达即等价宿主 root）。
 services:
   socket-proxy:
     # 固定版本，避免上游标签漂移
@@ -47,7 +52,8 @@ services:
         max-size: "20m"
         max-file: "3"
     networks:
-      - nextpanel_net
+      # NP-04：仅独立代理网络，不接入 nextpanel_net（站点 phpXX 所在平面）
+      - socket_proxy_net
     labels:
       - "com.nextpanel.role=infra"
 
@@ -55,3 +61,11 @@ services:
     environment:
       # 让容器内 docker CLI（面板容器管理 / add_php 相关调用）走代理
       DOCKER_HOST: tcp://socket-proxy:2375
+    networks:
+      # 与基础文件的 nextpanel_net 合并：面板自身同时位于两个网络
+      - socket_proxy_net
+
+networks:
+  socket_proxy_net:
+    name: nextpanel_socket_proxy
+    driver: bridge

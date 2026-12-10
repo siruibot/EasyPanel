@@ -26,7 +26,11 @@ class SsoControl extends Control
 		$safe = $this->_safeSsoRedirect(ep_request_str('url', '', null, false));
 		$sep = (strpos($safe, '?') !== false) ? '&' : '?';
 		$url = $safe . $sep . 'r=' . $sess_key;
-		$_SESSION['sess_key'] = $sess_key;
+		/* NP-01：sess_key 分端存储（vhost 端专用键）。与 admin 端共用同一 PHP 会话
+		 * （同 PHPSESSID / save_path），若沿用通用 'sess_key' 键，vhost 签发的签名
+		 * 可在 admin 端复用提权；分键后 admin login 读不到 vhost 的 sess_key，
+		 * 跨端重放直接以 'sess_key is empty' 拒绝。签名公式不变，外部系统零改动。 */
+		$_SESSION['sess_key_vhost'] = $sess_key;
 		header('Cache-Control: no-cache,no-store');
 		header('Location: ' . $url);
 		exit();
@@ -34,7 +38,7 @@ class SsoControl extends Control
 
 	public function login()
 	{
-		$sess_key = isset($_SESSION['sess_key']) && is_string($_SESSION['sess_key']) ? $_SESSION['sess_key'] : '';
+		$sess_key = isset($_SESSION['sess_key_vhost']) && is_string($_SESSION['sess_key_vhost']) ? $_SESSION['sess_key_vhost'] : '';
 
 		if ($sess_key === '') {
 			exit('error,sess_key is empty');
@@ -63,7 +67,7 @@ class SsoControl extends Control
 		if ($sign !== '' && hash_equals(strtolower($md5str), strtolower($sign))) {
 			/* 一次性令牌：与 admin 端一致，验签成功即作废 sess_key，
 			 * 避免同一签名链接在会话存活期内被反复使用。 */
-			unset($_SESSION['sess_key']);
+			unset($_SESSION['sess_key_vhost']);
 			/* 注册名与参与签名的 $name（已 trim）保持一致，防尾空格造成签名主体与会话主体错位 */
 			registerRole('vhost', $name);
 			$_SESSION['login_from'] = 'vhost';

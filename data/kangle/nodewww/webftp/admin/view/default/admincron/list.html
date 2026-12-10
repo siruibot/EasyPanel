@@ -149,15 +149,25 @@ $(function(){
     }, 'json').fail(function(){ showMsg('请求失败', false); btn.prop('disabled',false); });
   });
 
-  // —— 手动触发执行 ——
+  // —— 手动触发执行（NP-07：run 可执行任意命令，须二次密码）——
   $(document).on('click', '.act-run', function(){
     var id=$(this).data('id'), name=$(this).data('name');
-    if(!confirm('立即执行一次任务 “'+name+'” ？\n后台运行，结果稍后可在日志查看。')) return;
     var btn=$(this); btn.prop('disabled',true);
-    $.post('?c=admincron&a=run', {id:id}, function(r){
+    var url='?c=admincron&a=run', data={id:id};
+    var done=function(r){
       showMsg((r&&r.msg)||'请求失败', r&&r.success);
       btn.prop('disabled',false);
-    }, 'json').fail(function(){ showMsg('请求失败', false); btn.prop('disabled',false); });
+    };
+    var fail=function(){ showMsg('请求失败', false); btn.prop('disabled',false); };
+    if(typeof window.epReauthPost === 'function'){
+      window.epReauthPost({
+        title: '安全确认 · 立即执行计划任务',
+        message: '任务 “'+name+'” 将以容器内 root 身份立即执行一次，属于高危操作。请输入面板管理员密码以确认。',
+        onCancel: function(){ btn.prop('disabled',false); }
+      }, url, data, done, fail);
+      return;
+    }
+    $.post(url, data, done, 'json').fail(fail);
   });
 
   // —— 日志弹层 ——
@@ -181,10 +191,19 @@ $(function(){
   $('#logReloadBtn').on('click', loadLog);
   $('#logRunBtn').on('click', function(){
     if(!logId) return;
-    $.post('?c=admincron&a=run', {id:logId}, function(r){
+    var url='?c=admincron&a=run', data={id:logId};
+    var done=function(r){
       showMsg((r&&r.msg)||'触发失败', r&&r.success);
       setTimeout(loadLog, 1500);
-    }, 'json');
+    };
+    if(typeof window.epReauthPost === 'function'){
+      window.epReauthPost({
+        title: '安全确认 · 立即执行计划任务',
+        message: '该任务将以容器内 root 身份立即执行一次，属于高危操作。请输入面板管理员密码以确认。'
+      }, url, data, done, function(){ showMsg('请求失败', false); });
+      return;
+    }
+    $.post(url, data, done, 'json');
   });
   $('#logClearBtn').on('click', function(){
     if(!logId) return;

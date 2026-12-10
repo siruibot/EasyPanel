@@ -25,14 +25,18 @@ class SsoControl extends Control
 		$safe = $this->_safeSsoRedirect(ep_request_str('url', '', null, false));
 		$sep = (strpos($safe, '?') !== false) ? '&' : '?';
 		$url = $safe . $sep . 'r=' . $sess_key;
-		$_SESSION['sess_key'] = $sess_key;
+		/* NP-01：sess_key 分端存储（admin 端专用键），与 vhost 端的 sess_key_vhost
+		 * 隔离。两端共享同一 PHP 会话，若沿用通用键，vhost 签名可在本端复用，
+		 * 验签通过后 registerRole('admin') 造成普通站点用户越权提权。
+		 * 分键后跨端重放读不到本端 sess_key，直接拒绝。签名公式不变。 */
+		$_SESSION['sess_key_admin'] = $sess_key;
 		header('Location: ' . $url);
 		exit();
 	}
 
 	public function login()
 	{
-		$sess_key = isset($_SESSION['sess_key']) && is_string($_SESSION['sess_key']) ? $_SESSION['sess_key'] : '';
+		$sess_key = isset($_SESSION['sess_key_admin']) && is_string($_SESSION['sess_key_admin']) ? $_SESSION['sess_key_admin'] : '';
 
 		if ($sess_key === '') {
 			exit('error,sess_key is empty');
@@ -59,7 +63,7 @@ class SsoControl extends Control
 		if ($sign !== '' && hash_equals(strtolower($md5str), strtolower($sign))) {
 			/* 一次性令牌：原实现验签后保留 sess_key，同一签名链接在会话存活期内
 			 * 可反复登录（日志/Referer 泄露即等于长期免密凭据）；成功即作废。 */
-			unset($_SESSION['sess_key']);
+			unset($_SESSION['sess_key_admin']);
 			registerRole('admin', 'admin');
 			/* 审计入口：SSO 免密登录成功（target 用 rawurlencode 归一，防伪造日志换行） */
 			audit('sso', 'login', rawurlencode($name), 'success', array('entry' => 'admin'));

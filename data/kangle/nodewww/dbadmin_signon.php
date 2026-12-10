@@ -47,6 +47,9 @@ if (!function_exists('get_login_credentials')) {
             return array('', '');
         }
 
-        return array(PMA_SSO_USER, PMA_SSO_PASS);
+        /* NP-03：返回该库派生的独立账号（仅持有本库权限），不再返回共享账号。
+         * 共享账号 easypanel_pma 的历史累积授权已在面板 dbadmin() 中回收，
+         * 即使旧令牌泄露也无法再跨库访问。 */
+        return array(pma_sso_db_user($dbName), pma_sso_db_pass($dbName));
     }
 }

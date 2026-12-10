@@ -271,6 +271,56 @@ class PhpsetControl extends Control
 		return $this->fpm_ini_dir.'/'.$this->php_name;
 	}
 
+	/* ────────────────────── NP-05：per-site open_basedir 强制隔离 ──────────────────────
+	 * 所有站点共享 phpXX 容器与 /home/ftp 挂载，默认无 open_basedir 时站点 A 的 PHP
+	 * 可直接读取站点 B 的文件（跨租户数据泄露）。kangle 引擎支持 per-site ini
+	 * （/vhs/kangle/phpini/php-<vhost>.ini）中的 open_basedir，面板在写 ini 时强制
+	 * 附加该指令（用户配置白名单不含此项，且写入前过滤旧行防篡改）。
+	 * 注意：open_basedir 是 PHP 层约束而非绝对沙箱，但可阻断常规跨站读写。 */
+
+	/**
+	 * 计算当前站点的强制 open_basedir 行；doc_root 异常时返回空串（不启用，
+	 * 宁可保持原状也不能设错路径导致整站 500）。
+	 */
+	private function openBasedirLine($vhost)
+	{
+		$user = ep_vhost_user($vhost);
+		$doc = (is_array($user) && isset($user['doc_root'])) ? trim(strval($user['doc_root'])) : '';
+		if($doc === '' || $doc[0] !== '/') return '';
+		// 防注入：路径不得含控制字符/换行/冒号（ini 多值分隔符）与 .. 段
+		if(preg_match('#[\x00-\x1F\x7F:]#', $doc)) return '';
+		if(preg_match('#(^|/)\.\.(/|$)#', $doc)) return '';
+		$doc = rtrim($doc, '/');
+		if($doc === '') return '';
+		// /tmp：PHP 上传临时文件与 session 默认落点，必须保留
+		return 'open_basedir = '.$doc.':/tmp';
+	}
+
+	/**
+	 * 生成站点 ini 的最终内容：剥离既有 open_basedir 行（含用户可能注入的），
+	 * 末尾追加面板强制行。返回 false 表示 doc_root 异常（调用方保持旧行为）。
+	 */
+	private function iniWithBasedir($vhost, $ini_data)
+	{
+		$line = $this->openBasedirLine($vhost);
+		if($line === '') return false;
+		$filtered = preg_replace('/^open_basedir\s*=.*$/m', '', (string)$ini_data);
+		$filtered = trim((string)$filtered);
+		return ($filtered === '' ? '' : $filtered."\n").$line."\n";
+	}
+
+	/** NP-06：检测本次 fpm 扩展提交与磁盘现状是否存在实际差异（用于权限门槛）。 */
+	private function fpmExtChangeRequested($pending_on, $pending_off)
+	{
+		foreach((array)$pending_on as $name){
+			if(!file_exists($this->fpmIniDir().'/enable-'.$name.'.ini')) return true;
+		}
+		foreach((array)$pending_off as $name){
+			if(file_exists($this->fpmIniDir().'/enable-'.$name.'.ini')) return true;
+		}
+		return false;
+	}
+
 	/**
 	 * 面板私有缓存目录（0700），位于 safe_dir 下。
 	 * 不使用 /tmp 下的可预测文件名：站点用户在 /tmp 可写，能预置符号链接，
@@ -562,6 +612,24 @@ class PhpsetControl extends Control
 	public function phpset()
 	{
 		$vhost = $this->currentVhost();
+
+		/* NP-05 惰性迁移：存量站点 ini 可能缺失或缺少强制 open_basedir，
+		 * 打开本页即补齐（幂等，仅在需要时写盘）。 */
+		$ini_file = $this->ini_dir.'/php-'.$vhost.'.ini';
+		$cur = file_exists($ini_file) ? (string)@file_get_contents($ini_file) : '';
+		$bd = $this->openBasedirLine($vhost);
+		if($bd !== '' && strpos($cur, $bd) === false){
+			$final = $this->iniWithBasedir($vhost, $cur);
+			if($final !== false){
+				$tmp = $ini_file.'.tmp.'.getmypid();
+				if(@file_put_contents($tmp, $final, LOCK_EX) === strlen($final)){
+					@rename($tmp, $ini_file);
+				}else{
+					@unlink($tmp);
+				}
+			}
+		}
+
 		$versions = modcall('php', 'php_get_version');
 		$version = 'PHP-'.substr($this->php_name,-2,1).'.'.substr($this->php_name,-1,1);
 
@@ -611,6 +679,18 @@ class PhpsetControl extends Control
 		$ini_file = $this->ini_dir.'/php-'.$vhost.'.ini';
 		if (file_exists($ini_file) && !@unlink($ini_file)) {
 			exit('PHP 版本已切换，但站点旧版 PHP 配置删除失败，请手动删除 ' . $ini_file);
+		}
+
+		/* NP-05：切换版本清空旧配置后，重建仅含强制 open_basedir 的默认 ini，
+		 * 避免隔离随配置一起被清除。doc_root 异常时跳过（保持原行为）。 */
+		$final = $this->iniWithBasedir($vhost, '');
+		if($final !== false){
+			$tmp = $ini_file.'.tmp.'.getmypid();
+			if(@file_put_contents($tmp, $final, LOCK_EX) === strlen($final)){
+				@rename($tmp, $ini_file);
+			}else{
+				@unlink($tmp);
+			}
 		}
 
 		exit('修改成功');
@@ -681,6 +761,14 @@ class PhpsetControl extends Control
 				}
 			}
 		}
+		/* NP-06：fpm 容器扩展开关为容器级（同 PHP 版本全部站点共享），普通站点
+		 * 用户变更会跨租户影响其他站点（关掉他人依赖的扩展 = DoS）。仅管理员
+		 * 可变更；无实际差异的提交（仅保存 per-site 参数）不受影响。
+		 * 拦截点必须在 per-site ini 落盘之前，避免出现"参数已存、扩展被拒"的半提交。 */
+		if($is_fpm && !getRole('admin') && $this->fpmExtChangeRequested($pending_on, $pending_off)){
+			exit('PHP 容器扩展开关影响同版本全部站点，仅管理员可变更。请恢复扩展选择后重试（其他 PHP 参数本次未保存）。');
+		}
+
 		$ini_data .= "[PHP]\n";
 		foreach($config as $name=>$value){
 			if(!array_key_exists($name, $configlist)) continue;
@@ -707,15 +795,28 @@ class PhpsetControl extends Control
 		if($save){
 			// 临时文件 + rename 原子替换：避免写入中断留下半截 ini 导致该站点 PHP 启动失败。
 			$tmp = $ini_file.'.tmp.'.getmypid();
+			/* NP-05：写入前剥离旧 open_basedir 并追加面板强制行（doc_root:/tmp）。
+			 * doc_root 异常时 iniWithBasedir 返回 false，退化为原数据不强制。 */
+			$final = $this->iniWithBasedir($vhost, $ini_data);
+			if($final !== false) $ini_data = $final;
 
 			if(@file_put_contents($tmp, $ini_data, LOCK_EX) !== strlen($ini_data) || !@rename($tmp, $ini_file)){
 				@unlink($tmp);
 				exit('保存失败，请重试');
 			}
 		}else{
-			// 没有需要保存的项时必须确保旧 ini 被移除，否则用户以为恢复默认，
-			// 实际仍沿用上一次的自定义参数。
-			if(file_exists($ini_file) && !@unlink($ini_file)){
+			/* NP-05：无自定义项时不再简单删除 ini（会把强制 open_basedir 一并删除），
+			 * 改为写入仅含强制 open_basedir 的默认 ini；doc_root 异常才退化为删除。 */
+			$final = $this->iniWithBasedir($vhost, '');
+			if($final !== false){
+				$tmp = $ini_file.'.tmp.'.getmypid();
+				if(@file_put_contents($tmp, $final, LOCK_EX) !== strlen($final) || !@rename($tmp, $ini_file)){
+					@unlink($tmp);
+					exit('保存失败，请重试');
+				}
+			}elseif(file_exists($ini_file) && !@unlink($ini_file)){
+				// 没有需要保存的项时必须确保旧 ini 被移除，否则用户以为恢复默认，
+				// 实际仍沿用上一次的自定义参数。
 				exit('保存失败：无法删除旧的 '.$ini_file);
 			}
 		}
@@ -761,11 +862,27 @@ class PhpsetControl extends Control
 			exit('重置失败：无法删除 '.$ini_file);
 		}
 
+		/* NP-05：per-site ini 删除后重建仅含强制 open_basedir 的默认文件。 */
+		$final = $this->iniWithBasedir($vhost, '');
+		if($final !== false){
+			$tmp = $ini_file.'.tmp.'.getmypid();
+			if(@file_put_contents($tmp, $final, LOCK_EX) === strlen($final)){
+				@rename($tmp, $ini_file);
+			}else{
+				@unlink($tmp);
+			}
+		}
+
 		// fpm 运行时同步重置：删除当前 PHP 版本开关目录内的全部 enable-*.ini。
 		// 目录本身按版本划分（与 add_php.sh 挂载的 <phpXX>/ 子目录一致），
 		// 因此不会误清其它 PHP 版本的开关；影响同版本其它站点，UI 已提示。
 		if($this->isFpmRuntime()){
 			$files = glob($this->fpmIniDir().'/enable-*.ini');
+			/* NP-06：清空容器级扩展开关影响同版本全部站点，仅管理员可执行；
+			 * 目录本就无开关文件时无实际影响，普通用户可继续 per-site 重置。 */
+			if(!getRole('admin') && is_array($files) && count($files) > 0){
+				exit('重置容器级 PHP 扩展开关影响同版本全部站点，仅管理员可操作。站点参数已重置，扩展开关保持原状。');
+			}
 			$deleted = false;
 			$failed = array();
 			if(is_array($files)){
