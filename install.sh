@@ -1136,6 +1136,9 @@ if [[ "$(id -u)" -eq 0 ]]; then
       if [[ "$INSTALL_MODE" != "cdn" ]]; then
         echo "MySQL root 密码: $MYSQL_PASS"
       fi
+      if [[ "$PANEL_CRED_OK" -ne 1 ]]; then
+        echo "注意: 口令未能写入面板磁盘配置，容器重启后可能失效，请按安装输出处理。"
+      fi
       echo "建议转入密码管理器后删除: rm -f $CRED_FILE"
     } > "$CRED_FILE"
   ) 2>/dev/null; then

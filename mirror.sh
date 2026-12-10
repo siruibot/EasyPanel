@@ -281,7 +281,7 @@ apply_deb() {
   local lines=()
   lines+=("### BEGIN kangle-mirror ###")
   lines+=("# 由 mirror.sh 生成于 $(date '+%Y-%m-%d %H:%M:%S')")
-  lines+=("# 由 mirror.sh 生成；系统 EOL 或官方源不可达时指向可用的归档/镜像源")
+  lines+=("# 由 mirror.sh 生成；系统 EOL、官方源不可达或官方源过慢时指向可用的归档/镜像源")
 
   # 归档源的 Release 无 Valid-Until，但加上可防镜像差异（无害）
   local opt="[check-valid-until=no]"
@@ -296,14 +296,20 @@ apply_deb() {
       lines+=("# $CODENAME-security 不可用（该版本已停止安全更新），已省略")
     fi
   else
-    lines+=("deb $opt $chosen/ $CODENAME main contrib non-free")
-    lines+=("deb $opt $chosen/ $CODENAME-updates main contrib non-free")
+    # Debian 12 起固件从 non-free 拆到独立的 non-free-firmware；漏掉会让换源后
+    # 固件包「消失」。旧版本没有该组件，加上去会让 apt-get update 404，必须按版本区分。
+    local dcomps="main contrib non-free"
+    if [[ "$OS_ID" == "debian" ]] && (( ${OS_MAJOR:-0} >= 12 )); then
+      dcomps="main contrib non-free non-free-firmware"
+    fi
+    lines+=("deb $opt $chosen/ $CODENAME $dcomps")
+    lines+=("deb $opt $chosen/ $CODENAME-updates $dcomps")
     # Debian 10 及更早用 <codename>/updates，11 起改为 <codename>-security；
     # 只认旧写法会让 bullseye 及之后的 EOL 系统丢掉安全源。
     if probe_deb "$sec_base" "$CODENAME-security"; then
-      lines+=("deb $opt $sec_base/ $CODENAME-security main")
+      lines+=("deb $opt $sec_base/ $CODENAME-security $dcomps")
     elif probe_deb "$sec_base" "$CODENAME/updates"; then
-      lines+=("deb $opt $sec_base/ $CODENAME/updates main")
+      lines+=("deb $opt $sec_base/ $CODENAME/updates $dcomps")
     else
       lines+=("# 安全源不可用（$CODENAME-security / $CODENAME/updates），已省略")
     fi
@@ -970,13 +976,19 @@ elif [[ "$MIRROR" == "auto" ]]; then
       _np_reason="当前软件源不可达"
     elif [[ "$FAMILY" == "deb" ]] \
          && declare -F np_os_sources_all_official >/dev/null 2>&1 \
-         && np_os_sources_all_official \
-         && declare -F np_os_source_slow >/dev/null 2>&1 \
-         && np_os_source_slow "${NP_OS_SOURCE_SLOW_SECS:-2.5}"; then
-      # 仅当全部源都是 Debian/Ubuntu 官方域名时才按速度切换：
+         && np_os_sources_all_official; then
+      # 仅当全部源都是 Debian/Ubuntu 官方域名时才自动切换：
       # 存在第三方源时不动系统配置，避免把 PPA / 厂商仓库一起停用。
-      _np_switch=1
-      _np_reason="官方软件源响应较慢（>${NP_OS_SOURCE_SLOW_SECS:-2.5}s）"
+      # 国内常见「archive 可达但 security 被墙」，apt-get update 会整体失败，也要换。
+      if declare -F np_os_source_any_unreachable >/dev/null 2>&1 \
+         && np_os_source_any_unreachable 5; then
+        _np_switch=1
+        _np_reason="部分官方软件源不可达"
+      elif declare -F np_os_source_slow >/dev/null 2>&1 \
+           && np_os_source_slow "${NP_OS_SOURCE_SLOW_SECS:-2.5}"; then
+        _np_switch=1
+        _np_reason="官方软件源响应较慢（>${NP_OS_SOURCE_SLOW_SECS:-2.5}s）"
+      fi
     fi
 
     if [[ "$_np_switch" -eq 1 ]]; then

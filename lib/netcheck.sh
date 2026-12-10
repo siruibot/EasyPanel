@@ -102,6 +102,19 @@ np_public_ip() {
   return 1
 }
 
+# 是否存在**任一**配置的软件源不可达。
+# 仅用于「全部为官方源」时的自动切换：官方 archive 可达但 security 被墙时，
+# apt-get update 同样会整体失败，此时换国内镜像才是正确动作。
+# 存在第三方源时不要调用——那会把无关仓库的抖动误判成系统源故障。
+np_os_source_any_unreachable() {
+  local t="${1:-5}" u
+  while IFS= read -r u; do
+    [[ -n "$u" ]] || continue
+    np_url_alive "$(np_url_host_root "$u")" "$t" || return 0
+  done < <(np_os_source_urls)
+  return 1
+}
+
 # 当前配置的软件源是否**全部**为 Debian / Ubuntu 官方域名。
 # 只有全部为官方源时才允许「较慢自动换源」：避免把第三方源（PPA / 厂商仓库）
 # 一起停用或改写，造成用户环境被意外破坏。
@@ -114,7 +127,7 @@ np_os_sources_all_official() {
     host="${host%%/*}"
     case "$host" in
       deb.debian.org|archive.debian.org|security.debian.org|ftp.debian.org) ;;
-      archive.ubuntu.com|security.ubuntu.com|old-releases.ubuntu.com|ports.ubuntu.com) ;;
+      archive.ubuntu.com|security.ubuntu.com|old-releases.ubuntu.com) ;;
       *) return 1 ;;
     esac
   done < <(np_os_source_urls)

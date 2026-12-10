@@ -132,7 +132,7 @@ curl -fsSL https://gh-proxy.com/https://raw.githubusercontent.com/siruibot/NextP
 
 装完终端会直接打印可访问的面板地址与随机密码，并保存一份 `/root/nextpanel-init-credentials.txt`（仅 root 可读）。若浏览器打不开，请在云厂商控制台的**安全组 / 防火墙**放行 `3311`、`3312`（网站另需 `80/443`）。
 
-> 已是 root 可去掉 `sudo`；没有 `curl` 时把 `curl -fsSL` 换成 `wget -qO-`。
+> 已是 root 可去掉 `sudo`；没有 `curl` 时把 `curl -fsSL` 换成 `wget -qO-`。自动换源的速度阈值可用 `NP_OS_SOURCE_SLOW_SECS`（默认 2.5 秒）调整，摘要显示的公网地址可用 `NP_PUBLIC_IP` 指定。
 
 > 需要自定义密码、额外 PHP、CDN-only 等，用下面的手动方式或 `./install.sh --help`。
 
