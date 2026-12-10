@@ -118,7 +118,35 @@ if ! _in_our_repo; then
     echo "[install] 检测到已克隆的仓库，直接进入 $REPO_DIR"
     cd "$REPO_DIR" || { echo "[error] 无法进入 $REPO_DIR" >&2; exit 1; }
   else
-    command -v git >/dev/null 2>&1 || { echo "[error] 未检测到 git，请先安装 git 后重试。" >&2; exit 1; }
+    _np_pkgs=""
+    command -v git >/dev/null 2>&1 || _np_pkgs="git"
+    command -v curl >/dev/null 2>&1 || _np_pkgs="${_np_pkgs:+$_np_pkgs }curl"
+    if [[ -n "$_np_pkgs" ]]; then
+      # 完全自动化：最小化系统常缺 git/curl；root 下先自动安装，失败再给出明确指引。
+      if [[ "$(id -u)" -eq 0 ]]; then
+        echo "[install] 缺少 $_np_pkgs，尝试自动安装..."
+        if command -v apt-get >/dev/null 2>&1; then
+          apt-get update -qq >/dev/null 2>&1 || true
+          # shellcheck disable=SC2086
+          apt-get install -y -qq $_np_pkgs >/dev/null 2>&1 || true
+        elif command -v dnf >/dev/null 2>&1; then
+          # shellcheck disable=SC2086
+          dnf install -y $_np_pkgs >/dev/null 2>&1 || true
+        elif command -v yum >/dev/null 2>&1; then
+          # shellcheck disable=SC2086
+          yum install -y $_np_pkgs >/dev/null 2>&1 || true
+        elif command -v zypper >/dev/null 2>&1; then
+          # shellcheck disable=SC2086
+          zypper -n install $_np_pkgs >/dev/null 2>&1 || true
+        elif command -v apk >/dev/null 2>&1; then
+          # shellcheck disable=SC2086
+          apk add --no-cache $_np_pkgs >/dev/null 2>&1 || true
+        fi
+      fi
+      command -v git >/dev/null 2>&1 \
+        || { echo "[error] 未检测到 git，自动安装失败；请先安装 git 后重试。" >&2; exit 1; }
+      command -v curl >/dev/null 2>&1 || echo "[install] 警告：curl 仍不可用，镜像探测能力将受限"
+    fi
 
     # 目标目录已存在时分级处理，绝不动用户已有数据：
     #   空目录              -> 直接清掉（无内容可丢）

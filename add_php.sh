@@ -107,6 +107,8 @@ case "$_MIRROR_BASE" in
   *mirrors.cloud.tencent.com*)    APT_MIRROR="http://mirrors.cloud.tencent.com/debian" ;;
   *mirrors.huaweicloud.com*)      APT_MIRROR="http://mirrors.huaweicloud.com/debian" ;;
   *mirrors.tuna.tsinghua.edu.cn*) APT_MIRROR="http://mirrors.tuna.tsinghua.edu.cn/debian" ;;
+  *mirrors.ustc.edu.cn*)          APT_MIRROR="http://mirrors.ustc.edu.cn/debian" ;;
+  *mirrors.volces.com*)           APT_MIRROR="http://mirrors.volces.com/debian" ;;
 esac
 [[ -n "$APT_MIRROR" ]] && echo "    Debian 软件源加速: $APT_MIRROR"
 

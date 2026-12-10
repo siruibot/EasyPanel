@@ -619,7 +619,7 @@ verify_docker_repo() {
 }
 
 # ───────────────────────── Docker CE 软件源加速 ─────────────────────────
-# 官方 download.docker.com 在国内常慢/被限速。阿里 / 腾讯 / 华为 / 清华均完整镜像
+# 官方 download.docker.com 在国内常慢/被限速。阿里 / 腾讯 / 华为 / 清华 / 中科大均完整镜像
 # docker-ce 目录（实测 2026-12：linux/{debian,centos,fedora}/gpg 均返回 200）。
 # 返回镜像基址（含 /docker-ce）；空 = 使用官方源。
 select_docker_ce_base() {
@@ -645,6 +645,7 @@ select_docker_ce_base() {
     tencent) base="https://mirrors.cloud.tencent.com" ;;
     huawei)  base="https://mirrors.huaweicloud.com" ;;
     tuna)    base="https://mirrors.tuna.tsinghua.edu.cn" ;;
+    ustc)    base="https://mirrors.ustc.edu.cn" ;;
   esac
   if [[ -n "$base" ]] && http_ok "${base}/docker-ce/linux/${repo}/gpg" 8; then
     printf '%s' "${base}/docker-ce"
@@ -655,7 +656,8 @@ select_docker_ce_base() {
       "https://mirrors.aliyun.com" \
       "https://mirrors.cloud.tencent.com" \
       "https://mirrors.huaweicloud.com" \
-      "https://mirrors.tuna.tsinghua.edu.cn"; do
+      "https://mirrors.tuna.tsinghua.edu.cn" \
+      "https://mirrors.ustc.edu.cn"; do
     u="${m}/docker-ce/linux/${repo}/gpg"
     if http_ok "$u" 8; then printf '%s' "${m}/docker-ce"; return 0; fi
   done

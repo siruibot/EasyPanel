@@ -109,7 +109,8 @@ RUN set -eux; \
       "mysql-community-client-${MYSQL_CLIENT_VER}-1.el7.x86_64.rpm ccddab1c9390225b5d712bf4fd0778d28c0419d028d0c6cb9af6217d341313b6" \
     ; do \
       f=${pkg%% *}; h=${pkg##* }; \
-      curl -fsSL "${MYSQL_CLIENT_REPO}/${f}" -o "/tmp/${f}"; \
+      curl -fsSL --retry 3 --retry-delay 2 --connect-timeout 10 -m 300 \
+        "${MYSQL_CLIENT_REPO}/${f}" -o "/tmp/${f}"; \
       echo "${h}  /tmp/${f}" | sha256sum -c -; \
     done; \
     yum install -y --nogpgcheck --setopt=tsflags=nodocs \
