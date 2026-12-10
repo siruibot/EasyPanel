@@ -18,8 +18,10 @@
  * 账号，本账号仅作为「回收历史授权」的目标保留，不再用于登录。 */
 define('PMA_SSO_USER', 'easypanel_pma');
 
-/* 旧共享账号密码（已废弃，不再下发；历史公开值视为已泄露，授权回收后无效） */
-define('PMA_SSO_PASS', '6d904f05a873e0feea4ae7e89b8b2c4c');
+/* 旧共享账号密码（已废弃）：NP-03 起不再创建/使用该账号，且 entrypoint 启动时
+ * 已 DROP easypanel_pma。历史公开密码视为已泄露，这里清空以防被误引用复活；
+ * 保留 define 仅为兼容旧代码的常量引用（revokePma 仅用 PMA_SSO_USER）。 */
+define('PMA_SSO_PASS', '');
 
 /* 令牌签名与每库账号密码派生密钥（HMAC-SHA256）；占位符由 entrypoint 启动时替换 */
 define('PMA_SSO_SECRET', '__PMA_SSO_SECRET_GENERATE_ON_BOOT__');

@@ -139,12 +139,15 @@ class MysqlDbProduct extends DbProduct
 
 		$sqls = array(
 			'CREATE DATABASE IF NOT EXISTS ' . $this->quoteIdent($dbName),
+			/* 显式 mysql_native_password：与 mysqld --mysql-native-password=ON 及
+			 * easypanel 旧驱动生态一致，规避 MySQL 8.4 默认 caching_sha2_password
+			 * 在定制 php74 mysqlnd 上的兼容性不确定。CREATE 与 ALTER 同口径。 */
 			'CREATE USER IF NOT EXISTS ' . $this->quoteStr($pmaUser) . '@' . $this->quoteStr('%')
-				. ' IDENTIFIED BY ' . $this->quoteStr($pmaPass),
+				. ' IDENTIFIED WITH mysql_native_password BY ' . $this->quoteStr($pmaPass),
 			/* NP-02：密钥轮换后已存在账号的密码必须同步，CREATE USER IF NOT EXISTS
 			 * 不会更新密码，缺少本句会导致 SSO 凭据与 MySQL 侧不一致而登录失败。 */
 			'ALTER USER ' . $this->quoteStr($pmaUser) . '@' . $this->quoteStr('%')
-				. ' IDENTIFIED BY ' . $this->quoteStr($pmaPass),
+				. ' IDENTIFIED WITH mysql_native_password BY ' . $this->quoteStr($pmaPass),
 			'GRANT ALL PRIVILEGES ON ' . $this->quoteIdent($dbName) . '.* TO '
 				. $this->quoteStr($pmaUser) . '@' . $this->quoteStr('%'),
 			'FLUSH PRIVILEGES',
