@@ -90,11 +90,30 @@ np_git_timeout() {
   fi
 }
 
+# 上次成功使用的镜像前缀持久化位置（与 np-auto-update / upgrade 共用 STATE_DIR）。
+# 国内直连 GitHub 往往必然失败，记住可用镜像可避免每次自动更新都先空等一轮直连超时。
+_np_github_state_file() {
+  printf '%s/git-mirror' "${STATE_DIR:-/var/lib/nextpanel}"
+}
+
+_np_github_save_mirror() {
+  local m="$1" f dir
+  f="$(_np_github_state_file)"
+  dir="${f%/*}"
+  [[ -d "$dir" ]] || mkdir -p "$dir" 2>/dev/null || return 0
+  printf '%s\n' "$m" > "$f" 2>/dev/null || true
+}
+
+_np_github_forget_mirror() {
+  rm -f "$(_np_github_state_file)" 2>/dev/null || true
+}
+
 # np_git_fetch <remote> <branch>
-# 先直连；失败后依次用镜像前缀临时改写该 remote 的 GitHub URL 重试。
-# 成功返回 0；全部失败返回 1。经镜像成功时打印一条提示，便于排查。
+# 直连优先；失败后依次用镜像前缀临时改写该 remote 的 GitHub URL 重试。
+# 曾通过镜像成功过时，下次会先试该镜像（避免每天重复直连超时）；直连恢复后自动清除。
+# 成功返回 0；全部失败返回 1。
 np_git_fetch() {
-  local remote="$1" branch="$2" url="" m
+  local remote="$1" branch="$2" url="" m="" pref="" mirrors="" sf=""
   [[ -n "$remote" && -n "$branch" ]] || return 1
   url="$(git remote get-url "$remote" 2>/dev/null || true)"
   [[ -n "$url" ]] || return 1
@@ -104,26 +123,57 @@ np_git_fetch() {
     GIT_FETCH_TIMEOUT="$(dotenv_get GIT_FETCH_TIMEOUT .env 2>/dev/null || true)"
   fi
 
-  if np_git_timeout \
+  # 非 GitHub 仓库无法镜像改写：直连失败即失败。
+  case "$url" in
+    https://github.com/*) ;;
+    *)
+      np_git_timeout -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 \
+        fetch --prune --quiet "$remote" "$branch" 2>/dev/null
+      return $?
+      ;;
+  esac
+
+  mirrors="$(np_github_mirrors)"
+  # 读取上次成功的镜像；只接受仍在当前候选链中的 https 前缀，避免陈旧/异常值。
+  sf="$(_np_github_state_file)"
+  if [[ -r "$sf" ]]; then
+    IFS=' ' read -r pref _ < "$sf" 2>/dev/null || true
+  fi
+  pref="${pref%$'\r'}"
+  [[ "$pref" == https://* ]] || pref=""
+  if [[ -n "$pref" ]]; then
+    case " $mirrors " in
+      *" $pref "*) ;;
+      *) pref="" ;;
+    esac
+  fi
+
+  # 已记录可用镜像时优先使用：国内直连 GitHub 通常必失败，避免每天空等超时。
+  if [[ -n "$pref" ]] && np_git_timeout \
       -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 \
+      -c "url.${pref}/https://github.com/.insteadOf=https://github.com/" \
       fetch --prune --quiet "$remote" "$branch" 2>/dev/null; then
     return 0
   fi
 
-  # 只有 GitHub 仓库才谈得上镜像改写；自建 Git / 内网地址直连失败就是失败。
-  case "$url" in
-    https://github.com/*) ;;
-    *) return 1 ;;
-  esac
+  if np_git_timeout \
+      -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 \
+      fetch --prune --quiet "$remote" "$branch" 2>/dev/null; then
+    # 直连可用：清除可能已过期的镜像偏好，恢复「直连优先」。
+    [[ -n "$pref" ]] && _np_github_forget_mirror
+    return 0
+  fi
 
-  for m in $(np_github_mirrors); do
+  for m in $mirrors; do
+    [[ "$m" == "$pref" ]] && continue
     # -c 必须在 fetch 之前（git 全局选项），故不能复用普通 git fetch 包装。
     if np_git_timeout \
         -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 \
         -c "url.${m}/https://github.com/.insteadOf=https://github.com/" \
         fetch --prune --quiet "$remote" "$branch" 2>/dev/null; then
+      _np_github_save_mirror "$m"
       if declare -F warn >/dev/null 2>&1; then
-        warn "GitHub 直连失败，已通过镜像 ${m} 拉取（origin 配置未改动）"
+        warn "GitHub 直连失败，已通过镜像 ${m} 拉取（origin 配置未改动，已记住该镜像）"
       fi
       return 0
     fi

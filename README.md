@@ -130,7 +130,7 @@ cd /opt/nextpanel
 > git clone https://ghfast.top/https://github.com/siruibot/NextPanel.git /opt/nextpanel
 > ```
 >
-> 安装脚本内置「直连 + 多镜像」重试（`NP_GIT_MIRRORS` 可自定义前缀），自动更新、升级与 acme.sh 下载也会复用同一候选链，无需重复配置。
+> 安装脚本内置「直连 + 多镜像」重试（`NP_GIT_MIRRORS` 可自定义前缀），自动更新、升级与 acme.sh 下载也会复用同一候选链；成功用过的 GitHub 镜像会记录在状态目录，后续更新优先复用，直连恢复后自动清除，避免每天重复等待直连超时。
 
 2. 运行安装脚本：
 
