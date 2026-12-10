@@ -37,11 +37,17 @@ LOG_TAG="mirror"
 source "$PROJECT_DIR/lib/common.sh" 2>/dev/null || {
   echo "[error] 无法加载 lib/common.sh" >&2; exit 1;
 }
+# 网络探测为可选能力：缺失时 auto 模式退化为「仅 EOL 换源」（原有行为）。
+if [[ -f "$PROJECT_DIR/lib/netcheck.sh" ]]; then
+  # shellcheck source=/dev/null
+  source "$PROJECT_DIR/lib/netcheck.sh"
+fi
 
 STATE_ENV="$STATE_DIR/mirror.env"
 
 # ───────────────────────── 参数解析 ─────────────────────────
 MIRROR="auto"        # auto | keep | official | alibaba | tencent | huawei | tuna | ustc | volces
+PREFER_DOMESTIC=0   # auto 检测到软件源不可达时置 1：候选链把国内镜像排在官方之前
 CHECK_ONLY=0
 DO_RESTORE=0
 NO_RESTART=0
@@ -167,12 +173,23 @@ pick_first() {  # $@=候选 URL 列表；输出第一个可用者，全失败输
 deb_candidates() {
   local mb="$1" out=()
   if [[ "$OS_ID" == *buntu* || "$OS_LIKE" == *ubuntu* ]]; then
-    # 官方候选：先 archive（LTS 在此），再 old-releases（非 LTS 在此）
-    out+=("http://archive.ubuntu.com/ubuntu" "http://old-releases.ubuntu.com/ubuntu")
-    [[ -n "$mb" ]] && out+=("$mb/ubuntu" "$mb/ubuntu-old-releases/ubuntu")
+    if [[ "${PREFER_DOMESTIC:-0}" -eq 1 && -n "$mb" ]]; then
+      # 已确认官方源不可达：先探国内镜像，最后才回官方（避免继续空等）
+      out+=("$mb/ubuntu" "$mb/ubuntu-old-releases/ubuntu")
+      out+=("http://archive.ubuntu.com/ubuntu" "http://old-releases.ubuntu.com/ubuntu")
+    else
+      # 官方候选：先 archive（LTS 在此），再 old-releases（非 LTS 在此）
+      out+=("http://archive.ubuntu.com/ubuntu" "http://old-releases.ubuntu.com/ubuntu")
+      [[ -n "$mb" ]] && out+=("$mb/ubuntu" "$mb/ubuntu-old-releases/ubuntu")
+    fi
   else
-    out+=("http://deb.debian.org/debian" "http://archive.debian.org/debian")
-    [[ -n "$mb" ]] && out+=("$mb/debian" "$mb/debian-archive/debian")
+    if [[ "${PREFER_DOMESTIC:-0}" -eq 1 && -n "$mb" ]]; then
+      out+=("$mb/debian" "$mb/debian-archive/debian")
+      out+=("http://deb.debian.org/debian" "http://archive.debian.org/debian")
+    else
+      out+=("http://deb.debian.org/debian" "http://archive.debian.org/debian")
+      [[ -n "$mb" ]] && out+=("$mb/debian" "$mb/debian-archive/debian")
+    fi
   fi
   printf '%s\n' "${out[@]}"
 }
@@ -186,9 +203,29 @@ deb_security_base() {
     case "$base" in
       *archive.debian.org/debian) echo "http://archive.debian.org/debian-security" ;;
       *debian-archive/debian)     echo "${base%/debian}/debian-security" ;;
+      # 国内镜像（<base>/debian -> <base>/debian-security）：
+      # 原实现漏了这一类，非 EOL 自动换源时会继续用 security.debian.org，
+      # 国内不可达导致 apt-get update 失败并回滚。
+      */debian)                   echo "${base%/debian}/debian-security" ;;
       *)                          echo "http://security.debian.org/debian-security" ;;
     esac
   fi
+}
+
+# 选择一个确实包含当前发行版代号的国内镜像站（用于 auto 检测到官方源不可达时）。
+pick_domestic_mirror() {
+  local m b
+  [[ -n "$CODENAME" ]] || return 1
+  for m in alibaba tencent huawei tuna ustc volces; do
+    b="$(mirror_base "$m")"
+    [[ -n "$b" ]] || continue
+    if [[ "$OS_ID" == *buntu* || "$OS_LIKE" == *ubuntu* ]]; then
+      probe_deb "$b/ubuntu" "$CODENAME" && { printf '%s' "$m"; return 0; }
+    else
+      probe_deb "$b/debian" "$CODENAME" && { printf '%s' "$m"; return 0; }
+    fi
+  done
+  return 1
 }
 
 apply_deb() {
@@ -244,7 +281,7 @@ apply_deb() {
   local lines=()
   lines+=("### BEGIN kangle-mirror ###")
   lines+=("# 由 mirror.sh 生成于 $(date '+%Y-%m-%d %H:%M:%S')")
-  lines+=("# 系统 EOL 后官方源已下线，本块指向仍可用的归档/镜像源")
+  lines+=("# 由 mirror.sh 生成；系统 EOL 或官方源不可达时指向可用的归档/镜像源")
 
   # 归档源的 Release 无 Valid-Until，但加上可防镜像差异（无害）
   local opt="[check-valid-until=no]"
@@ -873,6 +910,9 @@ if [[ "$CHECK_ONLY" -eq 1 ]]; then
   echo
   log "检测结果"
   if is_eol; then echo "  EOL: 是（官方源可能已下线，建议换源）"; else echo "  EOL: 否"; fi
+  if declare -F np_net_summary >/dev/null 2>&1; then
+    echo "  网络: $(np_net_summary)"
+  fi
   echo "  家族: $FAMILY   包管理器: $PKG_MGR"
   if [[ "$FAMILY" == "rhel" ]]; then
     echo "  Docker 源推导: repo=$DOCKER_REPO releasever=$DOCKER_RELEASEVER"
@@ -921,7 +961,28 @@ elif [[ "$MIRROR" == "auto" ]]; then
       rhel) apply_rhel || { _rhel_rc=$?; if [[ "$_rhel_rc" -ne 2 ]]; then MIRROR_RC=1; warn "换源未完全成功，请检查上方输出"; fi; } ;;
     esac
   else
-    ok "系统未 EOL，官方源可用，未做改动"
+    if declare -F np_os_source_unreachable >/dev/null 2>&1 && np_os_source_unreachable 5; then
+      if [[ "$FAMILY" != "deb" ]]; then
+        warn "检测到系统软件源不可达；该发行版暂不支持自动换源，可用 --mirror=<站点> 手动指定"
+      else
+        log "检测到系统软件源不可达，正在选择可用的国内镜像..."
+        _np_pick="$(pick_domestic_mirror || true)"
+        if [[ -n "$_np_pick" ]]; then
+          log "自动选择镜像站: $_np_pick"
+          _np_saved_mirror="$MIRROR"
+          _np_saved_prefer="$PREFER_DOMESTIC"
+          MIRROR="$_np_pick"
+          PREFER_DOMESTIC=1
+          apply_deb || { MIRROR_RC=1; warn "自动换源未完全成功，请检查上方输出"; }
+          MIRROR="$_np_saved_mirror"
+          PREFER_DOMESTIC="$_np_saved_prefer"
+        else
+          warn "未找到包含 $CODENAME 的国内镜像，保留原源"
+        fi
+      fi
+    else
+      ok "系统未 EOL，软件源可达，未做改动"
+    fi
   fi
 else
   log "切换到镜像站: $MIRROR"

@@ -1,0 +1,98 @@
+#!/usr/bin/env bash
+#
+# lib/netcheck.sh — 网络可达性探测（供 mirror.sh / install.sh / 诊断复用）
+#
+# 只做「真实请求 + 超时」的轻量探测，不猜测地域：
+#   - 每个资源单独判断，避免「一刀切国内/海外」误判（代理、专线、云厂商内网差异很大）
+#   - fail-closed：探测失败只影响「是否切换」，绝不影响安装主流程
+#
+# 被 source，不直接执行副作用。
+#
+# shellcheck shell=bash
+
+[[ -n "${_KANGLE_NETCHECK_LOADED:-}" ]] && return 0
+_KANGLE_NETCHECK_LOADED=1
+
+# np_url_stat <url> [timeout] → "HTTP_CODE TIME_TOTAL"（失败为 "000 0"）
+np_url_stat() {
+  local url="$1" t="${2:-5}" out=""
+  if command -v curl >/dev/null 2>&1; then
+    out="$(curl -s -o /dev/null -m "$t" -w '%{http_code} %{time_total}' "$url" 2>/dev/null || true)"
+  elif command -v wget >/dev/null 2>&1; then
+    if wget -q --spider -T "$t" "$url" >/dev/null 2>&1; then
+      out="200 0"
+    else
+      out="000 0"
+    fi
+  fi
+  [[ "$out" == *' '* ]] || out="000 0"
+  printf '%s' "$out"
+}
+
+# np_url_alive <url> [timeout]
+# 1xx-4xx 均视为「主机可达」：仓库根路径常返回 301/401/403，不代表不可用。
+np_url_alive() {
+  local st code
+  st="$(np_url_stat "$1" "${2:-5}")"
+  code="${st%% *}"
+  [[ "$code" =~ ^[1-4][0-9][0-9]$ ]]
+}
+
+# np_url_host_root <url> → scheme://host
+np_url_host_root() {
+  local scheme="${1%%://*}" rest="${1#*://}"
+  [[ "$scheme" != "$1" ]] || { printf '%s' "$1"; return 0; }
+  printf '%s://%s' "$scheme" "${rest%%/*}"
+}
+
+# 输出当前系统包管理器已配置的源 URL（apt 单行 / deb822 / yum·zypper baseurl）
+np_os_source_urls() {
+  local f
+  for f in /etc/apt/sources.list /etc/apt/sources.list.d/*.list; do
+    [[ -r "$f" ]] || continue
+    awk '$1=="deb" {
+           for (i=2; i<=NF; i++) {
+             if ($i ~ /^\[/) continue
+             if ($i ~ /^https?:\/\//) { print $i; break }
+           }
+         }' "$f" 2>/dev/null || true
+  done
+  for f in /etc/apt/sources.list.d/*.sources; do
+    [[ -r "$f" ]] || continue
+    awk -F': *' 'tolower($1)=="uris" {
+                   n=split($2, a, " ")
+                   for (i=1; i<=n; i++) if (a[i] ~ /^https?:\/\//) print a[i]
+                 }' "$f" 2>/dev/null || true
+  done
+  for f in /etc/yum.repos.d/*.repo /etc/zypp/repos.d/*.repo; do
+    [[ -r "$f" ]] || continue
+    sed -n 's/^[[:space:]]*baseurl[[:space:]]*=[[:space:]]*//p' "$f" 2>/dev/null \
+      | tr ' ' '\n' | grep -E '^https?://' || true
+  done
+}
+
+# 当前配置的系统软件源是否全部不可达。
+# 未解析到任何 URL（如只配了 mirrorlist）时返回 1（未知，不触发切换）。
+np_os_source_unreachable() {
+  local t="${1:-5}" u found=0
+  while IFS= read -r u; do
+    [[ -n "$u" ]] || continue
+    found=1
+    np_url_alive "$(np_url_host_root "$u")" "$t" && return 1
+  done < <(np_os_source_urls)
+  (( found == 1 ))
+}
+
+# Docker Hub registry 端点是否可直连（401 属正常，说明主机可达）
+np_dockerhub_alive() {
+  np_url_alive "https://registry-1.docker.io/v2/" "${1:-5}"
+}
+
+# 一行网络摘要（诊断用，不做决策）
+np_net_summary() {
+  local gh dh src
+  if np_url_alive "https://github.com" 4; then gh="GitHub 直连可达"; else gh="GitHub 直连不可达"; fi
+  if np_dockerhub_alive 4; then dh="Docker Hub 直连可达"; else dh="Docker Hub 直连不可达"; fi
+  if np_os_source_unreachable 4; then src="系统软件源不可达"; else src="系统软件源可达"; fi
+  printf '%s；%s；%s' "$gh" "$dh" "$src"
+}

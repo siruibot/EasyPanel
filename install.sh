@@ -148,10 +148,25 @@ if ! _in_our_repo; then
     _np_mirrors="${NP_GIT_MIRRORS-https://ghfast.top/ https://ghproxy.net/ https://gh-proxy.com/}"
     # 传输停滞 30s 或速度低于 1KB/s 即判失败，避免在坏链路上长时间空等
     _np_git_opts=(-c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30)
+    # 用真实的 git 端点探测（而不是 GitHub 首页）：首页可达但 git 传输被重置很常见。
+    _np_direct=1
+    case "$_np_url" in
+      https://github.com/*)
+        if command -v curl >/dev/null 2>&1; then
+          _np_code="$(curl -s -o /dev/null -m 5 -w '%{http_code}' \
+            "${_np_url%/}/info/refs?service=git-upload-pack" 2>/dev/null || true)"
+          [[ "$_np_code" =~ ^[1-4][0-9][0-9]$ ]] || _np_direct=0
+        fi
+        ;;
+    esac
     # 用空格分隔字符串拼接候选源（URL 不含空格）；不用数组迭代可避开
     # bash 4.2 + set -u 下「展开空数组报 unbound variable」的坑。
-    _np_candidates="$_np_url"
-    _np_total=1
+    _np_candidates=""
+    _np_total=0
+    if [[ "$_np_direct" -eq 1 ]]; then
+      _np_candidates="$_np_url"
+      _np_total=1
+    fi
     for _np_m in $_np_mirrors; do
       case "$_np_url" in
         https://github.com/*)
@@ -160,6 +175,10 @@ if ! _in_our_repo; then
           ;;
       esac
     done
+    if [[ "$_np_direct" -ne 1 ]]; then
+      _np_candidates="$_np_candidates $_np_url"
+      _np_total=$((_np_total + 1))
+    fi
 
     echo "[install] 未处于仓库内，开始克隆（失败会自动重试并尝试镜像加速）"
     _np_cloned=0
