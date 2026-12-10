@@ -83,6 +83,43 @@ np_os_source_unreachable() {
   (( found == 1 ))
 }
 
+# 当前配置的软件源是否**全部**为 Debian / Ubuntu 官方域名。
+# 只有全部为官方源时才允许「较慢自动换源」：避免把第三方源（PPA / 厂商仓库）
+# 一起停用或改写，造成用户环境被意外破坏。
+np_os_sources_all_official() {
+  local u host n=0
+  while IFS= read -r u; do
+    [[ -n "$u" ]] || continue
+    n=$((n + 1))
+    host="${u#*://}"
+    host="${host%%/*}"
+    case "$host" in
+      deb.debian.org|archive.debian.org|security.debian.org|ftp.debian.org) ;;
+      archive.ubuntu.com|security.ubuntu.com|old-releases.ubuntu.com|ports.ubuntu.com) ;;
+      *) return 1 ;;
+    esac
+  done < <(np_os_source_urls)
+  (( n > 0 ))
+}
+
+# 当前软件源是否「可达但较慢」（最优延迟 > 阈值秒数）。
+# 仅在 np_os_sources_all_official 为真时使用，阈值可用 NP_OS_SOURCE_SLOW_SECS 覆盖。
+np_os_source_slow() {
+  local max="${1:-2.5}" u st code t best=""
+  while IFS= read -r u; do
+    [[ -n "$u" ]] || continue
+    st="$(np_url_stat "$(np_url_host_root "$u")" 5)"
+    code="${st%% *}"
+    t="${st##* }"
+    [[ "$code" =~ ^[1-4][0-9][0-9]$ ]] || continue
+    if [[ -z "$best" ]] || awk -v a="$t" -v b="$best" 'BEGIN{exit !(a<b)}'; then
+      best="$t"
+    fi
+  done < <(np_os_source_urls)
+  [[ -n "$best" ]] || return 1
+  awk -v t="$best" -v m="$max" 'BEGIN{exit !(t>m)}'
+}
+
 # Docker Hub registry 端点是否可直连（401 属正常，说明主机可达）
 np_dockerhub_alive() {
   np_url_alive "https://registry-1.docker.io/v2/" "${1:-5}"

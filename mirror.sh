@@ -963,11 +963,27 @@ elif [[ "$MIRROR" == "auto" ]]; then
       rhel) apply_rhel || { _rhel_rc=$?; if [[ "$_rhel_rc" -ne 2 ]]; then MIRROR_RC=1; warn "换源未完全成功，请检查上方输出"; fi; } ;;
     esac
   else
+    _np_switch=0
+    _np_reason=""
     if declare -F np_os_source_unreachable >/dev/null 2>&1 && np_os_source_unreachable 5; then
+      _np_switch=1
+      _np_reason="当前软件源不可达"
+    elif [[ "$FAMILY" == "deb" ]] \
+         && declare -F np_os_sources_all_official >/dev/null 2>&1 \
+         && np_os_sources_all_official \
+         && declare -F np_os_source_slow >/dev/null 2>&1 \
+         && np_os_source_slow "${NP_OS_SOURCE_SLOW_SECS:-2.5}"; then
+      # 仅当全部源都是 Debian/Ubuntu 官方域名时才按速度切换：
+      # 存在第三方源时不动系统配置，避免把 PPA / 厂商仓库一起停用。
+      _np_switch=1
+      _np_reason="官方软件源响应较慢（>${NP_OS_SOURCE_SLOW_SECS:-2.5}s）"
+    fi
+
+    if [[ "$_np_switch" -eq 1 ]]; then
       if [[ "$FAMILY" != "deb" ]]; then
-        warn "检测到系统软件源不可达；该发行版暂不支持自动换源，可用 --mirror=<站点> 手动指定"
+        warn "检测到 $_np_reason；该发行版暂不支持自动换源，可用 --mirror=<站点> 手动指定"
       else
-        log "检测到系统软件源不可达，正在选择可用的国内镜像..."
+        log "检测到 $_np_reason，正在选择可用的国内镜像..."
         _np_pick="$(pick_domestic_mirror || true)"
         if [[ -n "$_np_pick" ]]; then
           log "自动选择镜像站: $_np_pick"
@@ -983,7 +999,7 @@ elif [[ "$MIRROR" == "auto" ]]; then
         fi
       fi
     else
-      ok "系统未 EOL，软件源可达，未做改动"
+      ok "系统未 EOL，软件源可达且速度正常，未做改动"
     fi
   fi
 else
