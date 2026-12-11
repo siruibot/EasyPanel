@@ -296,6 +296,15 @@ class CdnControl extends Control
 
 		$prefix = $this->cdn_prefix . $nodename . '_';
 		$arr = $vhostinfo;
+
+		/* 口令来自对端下发的明文 md5（32 位十六进制）。缺失或格式异常即拒绝：
+		 * 若允许空值落库，该站点面板将出现「空口令」记录，配合 vhost 登录
+		 * 校验逻辑属于高危组合。 */
+		if (!isset($arr['passwd']) || !is_string($arr['passwd'])
+			|| !preg_match('/^[a-f0-9]{32}$/', $arr['passwd'])) {
+			whm_return(400, array('error' => 'invalid vhost passwd'));
+		}
+
 		$arr['name'] = $prefix . $vhost_name;
 		$oldvhost = daocall('vhost', 'getVhost', array($arr['name']));
 		/* 站点不存在时 getVhost 返回 false，取 uid 下标在 PHP 8 会告警；

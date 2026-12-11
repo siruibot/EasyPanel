@@ -421,6 +421,10 @@ has_fixed data/kangle/nodewww/webftp/modules/php/php.php 'np_ini_basedir_line' \
   && ok "切换版本后重建隔离 ini" || bad "切换版本后隔离可能丢失"
 has_fixed kangle/entrypoint.sh 'np_ini_forced_lines' \
   && ok "启动迁移复用统一生成器" || bad "启动迁移未复用统一生成器"
+has_fixed data/kangle/nodewww/webftp/framework/api/cdn.api.php 'cdn_sync_pass' \
+  && ok "CDN 同步口令按节点密钥派生" || bad "CDN 同步口令仍是公开常量"
+has_fixed data/kangle/nodewww/webftp/api/control/cdn.ctl.php 'invalid vhost passwd' \
+  && ok "CDN 节点校验同步口令格式" || bad "CDN 节点未校验同步口令"
 has docker-compose.socket-proxy.yml 'pids_limit: 256' && ok "Socket 代理限制 PID" || bad "Socket 代理缺 PID 上限"
 has docker-compose.socket-proxy.yml 'no-new-privileges:true' && ok "Socket 代理禁止提权" || bad "Socket 代理缺禁止提权"
 if grep -Fq -- '-p${MYSQL_ROOT_PASSWORD}' "$ROOT/docker-compose.yml"; then

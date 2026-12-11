@@ -166,7 +166,17 @@ class CdnAPI extends API
 			return false;
 		}
 
-		$vhostinfo['passwd'] = md5('sync_vhost_cdn____+++11+___');
+		/* CDN 节点上该站点账号的口令：由节点密钥 + 站点名派生，替代仓库内
+		 * 公开常量（旧值等于把节点站点口令公开，任何人可据此登录该站点面板）。
+		 * 缺少节点密钥时中止同步，避免回落到任何可预测口令。 */
+		$cdnPass = $this->cdn_sync_pass($node, $vhost);
+
+		if ($cdnPass === '') {
+			$GLOBALS['sync_cdn_result'] = 'cdn.api.sync_vhost_cdn: missing node skey';
+			return false;
+		}
+
+		$vhostinfo['passwd'] = $cdnPass;
 		$poststr['info'] = base64_encode(json_encode($vhostinfo));
 		$domains = daocall('vhostinfo', 'getAll', array($vhost));
 
@@ -260,6 +270,28 @@ class CdnAPI extends API
 		}
 
 		return false;
+	}
+
+	/**
+	 * 派生 CDN 节点上站点账号的口令：md5('cdn_sync:' . 节点密钥 . ':' . 站点名)。
+	 * 节点密钥每节点不同且仅管理员可见，因此不同部署 / 节点 / 站点的口令互不
+	 * 相同；节点侧只按收到的口令建号，不需要两侧共享常量。
+	 *
+	 * @param array  $node
+	 * @param string $vhost
+	 * @return string 空串表示缺少节点密钥（调用方应中止同步）
+	 */
+	private function cdn_sync_pass($node, $vhost)
+	{
+		$skey = (is_array($node) && isset($node['skey']) && is_scalar($node['skey']))
+			? trim(strval($node['skey'])) : '';
+		$vhost = is_scalar($vhost) ? trim(strval($vhost)) : '';
+
+		if ($skey === '' || $vhost === '') {
+			return '';
+		}
+
+		return md5('cdn_sync:' . $skey . ':' . $vhost);
 	}
 
 	/**
