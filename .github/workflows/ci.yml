@@ -84,6 +84,9 @@ jobs:
             -name '*.php' -print0 | xargs -0 -n1 -P4 php -l > /dev/null
           echo "PHP 语法检查通过"
 
+      - name: Smarty 全量模板编译与渲染回归
+        run: php tests/php/smarty_test.php
+
   compose:
     name: Compose 编排校验
     runs-on: ubuntu-latest

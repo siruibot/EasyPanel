@@ -8,6 +8,33 @@
 class SmartyCompilerException extends SmartyException
 {
     /**
+     * The constructor of the exception
+     *
+     * @param string         $message  The Exception message to throw.
+     * @param int            $code     The Exception code.
+     * @param string|null    $filename The filename where the exception is thrown.
+     * @param int|null       $line     The line number where the exception is thrown.
+     * @param Throwable|null $previous The previous exception used for the exception chaining.
+     */
+    public function __construct(
+        string $message = "",
+        int $code = 0,
+        ?string $filename = null,
+        ?int $line = null,
+        ?Throwable $previous = null
+    ) {
+        parent::__construct($message, $code, $previous);
+
+        // These are optional parameters, should be be overridden only when present!
+        if ($filename) {
+            $this->file = $filename;
+        }
+        if ($line) {
+            $this->line = $line;
+        }
+    }
+
+    /**
      * @return string
      */
     public function __toString()
@@ -15,16 +42,13 @@ class SmartyCompilerException extends SmartyException
         return ' --> Smarty Compiler: ' . $this->message . ' <-- ';
     }
 
-    /* PHP 8 å¼å®¹ï¼Exception åºç±»ç $line å·²æ¯ int ç±»åï¼å­ç±»ä¸åè®¸åå£°æ
-       ä¸ä¸ªæ ç±»åçååå±æ§ï¼ä¼è§¦å "Type of ...::$line must be int" è´å½éè¯¯ï¼
-       å¯¼è´æ¨¡æ¿ç¼è¯åºéæ¶åèçä¸å°çæ­£çéè¯¯ä¿¡æ¯ï¼ãæ¹ç¨ç¬ç«å±æ§ä¿å­æ¨¡æ¿è¡å·ã */
-
     /**
-     * The line number of the template error
-     *
-     * @type int|null
+     * @param int $line
      */
-    public $template_line = null;
+    public function setLine($line)
+    {
+        $this->line = $line;
+    }
 
     /**
      * The template source snippet relating to the error

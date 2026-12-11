@@ -3708,8 +3708,8 @@ grep -Fq "isset(\$_REQUEST['c'])" "$RT" \
   && ok "needRole 登录页豁免按 c/a 解析判定（带附加参数不再死循环）" \
   || bad "needRole 仍用 QUERY_STRING 全等判断登录页"
 
-# ── vendored Smarty 的 PHP 8 兼容：异常类不得重声明 Exception::$line ──
-grep -Fq 'public $template_line' "$ROOT/data/kangle/nodewww/webftp/framework/smarty/sysplugins/smartycompilerexception.php" \
+# ── vendored Smarty 4 原生兼容 PHP 8：异常类不得重声明 Exception::$line ──
+grep -Fq 'class SmartyCompilerException extends SmartyException' "$ROOT/data/kangle/nodewww/webftp/framework/smarty/sysplugins/smartycompilerexception.php" \
   && ! grep -Fq 'public $line = null' "$ROOT/data/kangle/nodewww/webftp/framework/smarty/sysplugins/smartycompilerexception.php" \
   && ok "Smarty 编译异常类兼容 PHP 8（不再重声明 Exception::\$line）" \
   || bad "Smarty 编译异常类在 PHP 8 下会触发类型致命错误"

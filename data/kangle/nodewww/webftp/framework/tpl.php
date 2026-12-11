@@ -5,6 +5,23 @@ class TPL
 {
 	static private $instance;
 
+	/**
+	 * Smarty 4 会对模板表达式里的 PHP 函数报告弃用；只注册现有模板实际
+	 * 使用的固定白名单，不开放任意函数调用。ep_json_for_script 与
+	 * 表达式中的 is_https 也统一经 modifier 注册表解析。
+	 */
+	static private function register_functions($tpl)
+	{
+		$functions = array(
+			'basename', 'ceil', 'date', 'gethostbyname', 'implode', 'intval',
+			'md5', 'number_format', 'strncasecmp', 'urlencode',
+			'ep_json_for_script', 'is_https'
+		);
+		foreach ($functions as $function) {
+			$tpl->registerPlugin('modifier', $function, $function);
+		}
+	}
+
 	static public function template_config($dir)
 	{
 		$tpl = new Smarty();
@@ -16,6 +33,7 @@ class TPL
 		$tpl->left_delimiter = '{{';
 		$tpl->right_delimiter = '}}';
 		$tpl->template_dir = $dir;
+		self::register_functions($tpl);
 		return $tpl;
 	}
 
@@ -23,6 +41,7 @@ class TPL
 	{
 		if (!(self::$instance instanceof Smarty)) {
 			self::$instance = new Smarty();
+			self::register_functions(self::$instance);
 			self::$instance->use_sub_dirs = true;
 			$view_dir = daocall('setting', 'get', array('view_dir'));
 

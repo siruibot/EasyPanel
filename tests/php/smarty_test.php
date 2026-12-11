@@ -1,0 +1,179 @@
+<?php
+/**
+ * tests/php/smarty_test.php —— 模板引擎升级回归
+ *
+ * 直接加载面板 TPL 配置，编译 admin / vhost 的全部真实模板，并渲染一份
+ * 覆盖分隔符、include、条件、循环、转义和自定义修饰器的夹具。
+ */
+
+$root = dirname(__DIR__, 2);
+define('SYS_ROOT', $root . '/data/kangle/nodewww/webftp/framework');
+define('APPLICATON_ROOT', $root . '/data/kangle/nodewww/webftp/admin');
+
+function daocall($module, $method, $args)
+{
+	return 'default';
+}
+
+function getRoles()
+{
+	return array('name' => 'admin');
+}
+
+function ep_json_for_script($value)
+{
+	return json_encode($value, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+}
+
+function is_https()
+{
+	return false;
+}
+
+require_once SYS_ROOT . '/tpl.php';
+
+$pass = 0;
+$fail = 0;
+
+function smarty_test_check($label, $condition, $detail = '')
+{
+	global $pass, $fail;
+	if ($condition) {
+		$pass++;
+		printf("[PASS] %s\n", $label);
+	} else {
+		$fail++;
+		printf("[FAIL] %s\n%s\n", $label, $detail === '' ? '' : '  ' . $detail);
+	}
+}
+
+function smarty_test_remove($path)
+{
+	if (!is_dir($path)) {
+		@unlink($path);
+		return;
+	}
+	$items = new RecursiveIteratorIterator(
+		new RecursiveDirectoryIterator($path, FilesystemIterator::SKIP_DOTS),
+		RecursiveIteratorIterator::CHILD_FIRST
+	);
+	foreach ($items as $item) {
+		if ($item->isDir()) {
+			@rmdir($item->getPathname());
+		} else {
+			@unlink($item->getPathname());
+		}
+	}
+	@rmdir($path);
+}
+
+$tmp = sys_get_temp_dir() . '/np-smarty-test-' . getmypid();
+smarty_test_remove($tmp);
+mkdir($tmp, 0700, true);
+date_default_timezone_set('UTC');
+
+smarty_test_check('Smarty 升级到 4.6.1', Smarty::SMARTY_VERSION === '4.6.1', Smarty::SMARTY_VERSION);
+
+foreach (array('admin', 'vhost') as $app) {
+	$view = $root . '/data/kangle/nodewww/webftp/' . $app . '/view/default/';
+	$expected = 0;
+	$files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($view, FilesystemIterator::SKIP_DOTS));
+	foreach ($files as $file) {
+		if ($file->isFile() && substr($file->getFilename(), -5) === '.html') {
+			$expected++;
+		}
+	}
+
+	$smarty = TPL::template_config($view);
+	$smarty->setCompileDir($tmp . '/compiled-' . $app);
+	$issues = array();
+	$count = -1;
+	$output = '';
+	set_error_handler(function ($severity, $message, $file, $line) use (&$issues) {
+		$issues[] = $message . ' at ' . $file . ':' . $line;
+		return true;
+	});
+	ob_start();
+	try {
+		$count = $smarty->compileAllTemplates('.html', true);
+	} catch (Throwable $e) {
+		$issues[] = get_class($e) . ': ' . $e->getMessage();
+	} finally {
+		$output = ob_get_clean();
+		restore_error_handler();
+	}
+	$plain = strip_tags(preg_replace('/<br\s*\/?\s*>/i', "\n", $output));
+	foreach (preg_split('/[\r\n]+/', $plain) as $line) {
+		if (strpos($line, 'Error:') !== false) {
+			$issues[] = trim($line);
+		}
+	}
+	smarty_test_check(
+		$app . ' 全部 ' . $expected . ' 个真实模板无错误/弃用告警编译',
+		$count === $expected && count($issues) === 0,
+		'compiled=' . $count . ' expected=' . $expected . "\n  " . implode("\n  ", array_slice($issues, 0, 12))
+	);
+	smarty_test_check(
+		$app . ' 保留双大括号分隔符并关闭逐请求编译检查',
+		$smarty->left_delimiter === '{{' && $smarty->right_delimiter === '}}' && $smarty->compile_check === false
+	);
+}
+
+$fixture = $tmp . '/fixture';
+mkdir($fixture, 0700, true);
+file_put_contents($fixture . '/partial.html', '{{$name|escape}}');
+file_put_contents($fixture . '/fixture.html', <<<'SMARTY'
+{{include file='partial.html'}}
+{{if is_https()}}HTTPS{{else}}HTTP{{/if}}
+{{$payload|ep_json_for_script}}
+{{number_format(12345.6,1)}}
+{{substr(md5('nextpanel'),0,6)}}
+{{foreach from=$rows item=row}}{{$row|upper}};{{/foreach}}
+SMARTY
+);
+$smarty = TPL::template_config($fixture . '/');
+$smarty->setCompileDir($tmp . '/compiled-fixture');
+$smarty->assign('name', '<Next & "Panel">');
+$smarty->assign('payload', array('html' => '</script><script>alert(1)</script>'));
+$smarty->assign('rows', array('next', 'panel'));
+$html = '';
+try {
+	$html = $smarty->fetch('fixture.html');
+} catch (Throwable $e) {
+	smarty_test_check('夹具渲染不抛异常', false, get_class($e) . ': ' . $e->getMessage());
+}
+smarty_test_check('include 与 HTML 转义正常', strpos($html, '&lt;Next &amp; &quot;Panel&quot;&gt;') !== false, $html);
+smarty_test_check('条件函数经白名单正常执行', strpos($html, 'HTTP') !== false && strpos($html, 'HTTPS') === false, $html);
+smarty_test_check('JSON 修饰器阻止 script 逃逸', strpos($html, '</script><script>') === false && strpos($html, '\u003C') !== false, $html);
+smarty_test_check('内置函数、循环与 upper 修饰器正常', strpos($html, '12,345.6') !== false
+	&& strpos($html, substr(md5('nextpanel'), 0, 6)) !== false
+	&& strpos($html, 'NEXT;PANEL;') !== false, $html);
+
+$_SERVER['SCRIPT_NAME'] = '/admin/index.php';
+$singleton = TPL::singleton();
+$singleton->setTemplateDir($fixture . '/');
+$singleton->setCompileDir($tmp . '/compiled-singleton');
+$singleton->assign('name', '<Next & "Panel">');
+$singleton->assign('payload', array('html' => '</script><script>alert(1)</script>'));
+$singleton->assign('rows', array('next', 'panel'));
+$issues = array();
+set_error_handler(function ($severity, $message, $file, $line) use (&$issues) {
+	$issues[] = $message . ' at ' . $file . ':' . $line;
+	return true;
+});
+try {
+	$singleton_html = $singleton->fetch('fixture.html');
+} catch (Throwable $e) {
+	$singleton_html = '';
+	$issues[] = get_class($e) . ': ' . $e->getMessage();
+} finally {
+	restore_error_handler();
+}
+smarty_test_check('后台单例使用同一模板实例', TPL::singleton() === $singleton);
+smarty_test_check('后台单例注册同一函数白名单且渲染无弃用告警', count($issues) === 0
+	&& strpos($singleton_html, 'HTTP') !== false
+	&& strpos($singleton_html, '\u003C') !== false, implode("\n  ", $issues));
+
+smarty_test_remove($tmp);
+printf("\nPASS=%d FAIL=%d\n", $pass, $fail);
+exit($fail === 0 ? 0 : 1);
