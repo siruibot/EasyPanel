@@ -212,6 +212,13 @@ class CdnAPI extends API
 		}
 
 		$whmCall = $this->getWhmUrl($node, $a);
+
+		// getWhmUrl 在主节点名称未配置时返回 false；callEpanel 形参有 WhmCall
+		// 类型约束，传 false 在 PHP 8 直接 TypeError，删除流程会 500。
+		if (!$whmCall) {
+			return false;
+		}
+
 		$result = $whm->callEpanel($whmCall, 10);
 		if ($result && $result->getCode() == 200) {
 			return true;

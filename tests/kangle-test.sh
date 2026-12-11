@@ -2846,6 +2846,19 @@ grep -Fq 'public function syncAll' "$ROOT/data/kangle/nodewww/webftp/admin/contr
   && ok "多节点页支持一键全量同步" \
   || bad "多节点页仍缺少全量同步入口"
 
+# 删除辅节点后的远端清理不能再借浏览器 GET 回调：URL 带 skey 会落访问日志，
+# 且该 GET 无 CSRF 校验，可被跨站页面借管理员会话向任意 host:port 发起盲 SSRF。
+grep -Fq "apicall('cdn', 'del_node'" "$ROOT/data/kangle/nodewww/webftp/admin/control/manynode.ctl.php" \
+  && ! grep -Fq 'a=syncDelNodeCdn&name=' "$ROOT/data/kangle/nodewww/webftp/admin/control/manynode.ctl.php" \
+  && ok "辅节点远端清理改为服务端调用且不再回显带 skey 的 GET" \
+  || bad "辅节点删除仍通过带 skey 的 GET 回调远端（CSRF/SSRF）"
+
+# getWhmUrl 在主节点名未配置时返回 false，而 callEpanel 形参有 WhmCall 类型约束；
+# 不判空会抛 TypeError，本地已删除的节点无法回显结果与告警。
+grep -Fq 'callEpanel 形参有 WhmCall' "$ROOT/data/kangle/nodewww/webftp/framework/api/cdn.api.php" \
+  && ok "del_node 在 WhmCall 构造失败时安全返回" \
+  || bad "del_node 可能把 false 传给 callEpanel 触发 TypeError"
+
 grep -Fq '健康探测开关写入失败' "$ROOT/data/kangle/nodewww/webftp/framework/api/healthprobe.api.php" \
   && ok "健康探测总开关写入失败会返回错误" \
   || bad "healthprobe setEnabled 仍忽略 setting 写入结果"

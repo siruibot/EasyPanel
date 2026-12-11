@@ -213,6 +213,9 @@ class ManynodeControl extends control
 
 	public function syncDelNodeCdn()
 	{
+		// 保留兼容入口，但必须 POST：GET 版本可被跨站页面借管理员会话向任意
+		// host:port 发起盲 SSRF，且 skey 会随 URL 进入访问日志。
+		$this->require_post();
 		$node['name'] = ep_request_str('name');
 		$node['skey'] = ep_request_str('skey', '', null, false);
 		$node['host'] = ep_request_str('host');
@@ -408,22 +411,23 @@ class ManynodeControl extends control
 			return $this->_tpl->fetch('msg.html');
 		}
 
-		/* B5（上游 manynode.ctl.php:164 对齐）：删除辅节点后回显的同步脚本 URL 各参数
-		 * 必须 rawurlencode。库里的 name/host/skey/port 是历史自由输入（DAO 无字符集
-		 * 约束），含空格/&/#/引号时会截断查询串或提前闭合 <script src='...'>，
-		 * 既破坏 syncDelNodeCdn 收到的参数，也可能造成 HTML/JS 注入。
-		 * 同时照抄上游守卫：仅在删除成功且节点记录存在时回显。
-		 * syncDelNodeCdn 端 $_REQUEST 由 PHP 自动 urldecode，协议兼容。 */
-		if ($return && is_array($node)) {
-			echo '<script language=\'javascript\' src=\'?c=manynode&a=syncDelNodeCdn&name=' . rawurlencode($node['name']) . '&skey=' . rawurlencode($node['skey']) . '&host=' . rawurlencode($node['host']) . '&port=' . rawurlencode($node['port']) . '\'></script>';
-		}
+		/* 远端清理改为服务端直接调用：原实现用 <script src> 让浏览器以 GET 回调
+		 * syncDelNodeCdn，URL 里带 skey（落访问日志），且该 GET 无 CSRF 校验，
+		 * 可被跨站页面借管理员会话向任意 host:port 发起盲 SSRF。这里在本地删除
+		 * 成功后用库里的节点信息直接通知远端，失败只告警，不影响本地删除结果。 */
 
 		/* 删除最后一个辅节点后回收 cron，避免每 10 分钟空转失败 */
 		$cron_ok = true;
 		$probe_ok = true;
+		$node_cleanup_ok = true;
 
 		if ($return) {
 			$cron_ok = apicall('cdnPrimary', 'install_cron', array());
+
+			if (is_array($node)) {
+				$node_cleanup_ok = apicall('cdn', 'del_node', array($node));
+			}
+
 			// 节点已删除，关联的自动/手工探测目标继续保留只会持续报 down。
 			$probe_ok = $this->removeNodeProbes($name);
 		}
@@ -442,6 +446,10 @@ class ManynodeControl extends control
 
 		if ($return && $probe_ok === false) {
 			$warnings[] = '关联健康探测目标清理失败，请在「健康探测」页手动删除。';
+		}
+
+		if ($return && $node_cleanup_ok === false) {
+			$warnings[] = '远端节点数据清理失败（节点不可达或通信安全码错误），请确认该节点已下线或手动清理。';
 		}
 
 		if (count($warnings) > 0) {
