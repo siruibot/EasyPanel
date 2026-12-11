@@ -220,7 +220,7 @@ fi
 # ── 性能：加载路径缓存与模板编译缓存 ─────────────────────
 has data/kangle/nodewww/webftp/framework/runtime.php 'static $resolved' \
   && ok "核心加载路径按请求缓存" || bad "核心加载仍重复 file_exists"
-has data/kangle/nodewww/webftp/framework/tpl.php 'compile_check = false' \
+has data/kangle/nodewww/webftp/framework/tpl.php 'setCompileCheck(false)' \
   && ok "关闭模板 mtime 校验" || bad "模板仍逐次校验 mtime"
 # ── 调度 / 模板框架加固 ────────────────────────────────
 has data/kangle/nodewww/webftp/framework/dispatch.php "is_callable(array(\$inst" \
@@ -3708,11 +3708,13 @@ grep -Fq "isset(\$_REQUEST['c'])" "$RT" \
   && ok "needRole 登录页豁免按 c/a 解析判定（带附加参数不再死循环）" \
   || bad "needRole 仍用 QUERY_STRING 全等判断登录页"
 
-# ── vendored Smarty 4 原生兼容 PHP 8：异常类不得重声明 Exception::$line ──
-grep -Fq 'class SmartyCompilerException extends SmartyException' "$ROOT/data/kangle/nodewww/webftp/framework/smarty/sysplugins/smartycompilerexception.php" \
-  && ! grep -Fq 'public $line = null' "$ROOT/data/kangle/nodewww/webftp/framework/smarty/sysplugins/smartycompilerexception.php" \
-  && ok "Smarty 编译异常类兼容 PHP 8（不再重声明 Exception::\$line）" \
-  || bad "Smarty 编译异常类在 PHP 8 下会触发类型致命错误"
+# ── Smarty 5 命名空间异常类原生兼容 PHP 8，不重声明 Exception::$line ──
+SMARTY_COMPILER_EXCEPTION="$ROOT/data/kangle/nodewww/webftp/framework/smarty/src/CompilerException.php"
+grep -Fq 'namespace Smarty;' "$SMARTY_COMPILER_EXCEPTION" \
+  && grep -Fq 'class CompilerException extends Exception' "$SMARTY_COMPILER_EXCEPTION" \
+  && ! grep -Fq 'public $line = null' "$SMARTY_COMPILER_EXCEPTION" \
+  && ok "Smarty 5 编译异常类使用命名空间且兼容 PHP 8" \
+  || bad "Smarty 5 命名空间编译异常类缺失或不兼容 PHP 8"
 
 # ── 模板 count() 入参在 PHP 8 下必须是数组 ──
 grep -Fq 'is_array($subtempletes) ? $subtempletes : array()' "$ROOT/data/kangle/nodewww/webftp/vhost/control/index.ctl.php" \

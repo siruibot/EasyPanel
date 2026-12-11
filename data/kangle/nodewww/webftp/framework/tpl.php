@@ -1,5 +1,7 @@
 <?php
-include_once SYS_ROOT . '/smarty/Smarty.class.php';
+include_once SYS_ROOT . '/smarty/libs/Smarty.class.php';
+
+use Smarty\Smarty;
 
 class TPL
 {
@@ -14,7 +16,7 @@ class TPL
 	{
 		$functions = array(
 			'basename', 'ceil', 'date', 'gethostbyname', 'implode', 'intval',
-			'md5', 'number_format', 'strncasecmp', 'urlencode',
+			'md5', 'number_format', 'strncasecmp', 'time', 'urlencode',
 			'ep_json_for_script', 'is_https'
 		);
 		foreach ($functions as $function) {
@@ -25,14 +27,14 @@ class TPL
 	static public function template_config($dir)
 	{
 		$tpl = new Smarty();
-		$tpl->compile_dir = SYS_ROOT . '/templates_c/';
-		$tpl->caching = false;
+		$tpl->setCompileDir(SYS_ROOT . '/templates_c/');
+		$tpl->setCaching(false);
 		// 模板随版本发布，编译缓存由 upgrade.sh / 面板「清理模板缓存」统一失效；
 		// 关闭每次请求的模板 mtime 校验，省去大量 stat。
-		$tpl->compile_check = false;
-		$tpl->left_delimiter = '{{';
-		$tpl->right_delimiter = '}}';
-		$tpl->template_dir = $dir;
+		$tpl->setCompileCheck(false);
+		$tpl->setLeftDelimiter('{{');
+		$tpl->setRightDelimiter('}}');
+		$tpl->setTemplateDir($dir);
 		self::register_functions($tpl);
 		return $tpl;
 	}
@@ -42,7 +44,7 @@ class TPL
 		if (!(self::$instance instanceof Smarty)) {
 			self::$instance = new Smarty();
 			self::register_functions(self::$instance);
-			self::$instance->use_sub_dirs = true;
+			self::$instance->setUseSubDirs(true);
 			$view_dir = daocall('setting', 'get', array('view_dir'));
 
 			if (!$view_dir) {
@@ -69,8 +71,8 @@ class TPL
 				$view_dir = 'default';
 			}
 
-			self::$instance->template_dir = APPLICATON_ROOT . '/view/' . $view_dir;
-			self::$instance->compile_dir = SYS_ROOT . '/templates_c/' . $view_dir;
+			self::$instance->setTemplateDir(APPLICATON_ROOT . '/view/' . $view_dir);
+			self::$instance->setCompileDir(SYS_ROOT . '/templates_c/' . $view_dir);
 
 			if (!defined('TPL_ROOT')) {
 				// STATIC 会被拼进 <script src> / <link href>；PHP_SELF 受请求路径影响，
@@ -95,10 +97,10 @@ class TPL
 			$static .= 'view/' . $view_dir . '/';
 			self::$instance->assign('STATIC', $static);
 			self::$instance->assign('role', getRoles());
-			self::$instance->left_delimiter = '{{';
-			self::$instance->right_delimiter = '}}';
+			self::$instance->setLeftDelimiter('{{');
+			self::$instance->setRightDelimiter('}}');
 			// 同 template_config()：模板变更由升级流程/手动清缓存触发重编译。
-			self::$instance->compile_check = false;
+			self::$instance->setCompileCheck(false);
 
 			// 主题只保留一份：webftp/style/ep-theme.css。
 			// admin / vhost 共用，避免两份 58KB CSS 漂移；自定义视图仍可放

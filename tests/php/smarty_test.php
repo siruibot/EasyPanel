@@ -72,7 +72,11 @@ smarty_test_remove($tmp);
 mkdir($tmp, 0700, true);
 date_default_timezone_set('UTC');
 
-smarty_test_check('Smarty 升级到 4.6.1', Smarty::SMARTY_VERSION === '4.6.1', Smarty::SMARTY_VERSION);
+$smarty_class = class_exists('Smarty\\Smarty') ? 'Smarty\\Smarty' : 'Smarty';
+$smarty_version = constant($smarty_class . '::SMARTY_VERSION');
+smarty_test_check('Smarty 升级到 5.9.1', $smarty_version === '5.9.1', $smarty_version);
+smarty_test_check('Smarty 5 使用命名空间类', $smarty_class === 'Smarty\\Smarty', $smarty_class);
+smarty_test_check('Smarty 5 所需 mbstring 函数可用', function_exists('mb_strlen') && function_exists('mb_strtoupper'));
 
 foreach (array('admin', 'vhost') as $app) {
 	$view = $root . '/data/kangle/nodewww/webftp/' . $app . '/view/default/';
@@ -115,7 +119,7 @@ foreach (array('admin', 'vhost') as $app) {
 	);
 	smarty_test_check(
 		$app . ' 保留双大括号分隔符并关闭逐请求编译检查',
-		$smarty->left_delimiter === '{{' && $smarty->right_delimiter === '}}' && $smarty->compile_check === false
+		$smarty->getLeftDelimiter() === '{{' && $smarty->getRightDelimiter() === '}}' && !$smarty->getCompileCheck()
 	);
 }
 

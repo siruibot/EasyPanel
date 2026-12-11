@@ -139,6 +139,26 @@ integration_check() {
   info "SQLite 主库"
   if docker exec nextpanel sh -c 'test -s /vhs/kangle/etc/vhs.db'; then ok "vhs.db 存在且非空"; else bad "vhs.db 缺失/为空"; fi
 
+  info "面板模板引擎"
+  # 不只检查 HTTP 有响应：直接在生产 PHP 7.4 运行时加载 Smarty 5，并执行
+  # upper 修饰器以覆盖 mbstring 依赖、自动加载、编译与渲染整条链路。
+  local smarty_out
+  if smarty_out="$(docker exec nextpanel /usr/bin/php74 -r '
+      require "/vhs/kangle/nodewww/webftp/framework/smarty/libs/Smarty.class.php";
+      if (!extension_loaded("mbstring")) { exit(1); }
+      $s = new \Smarty\Smarty();
+      $s->setCompileDir("/tmp/np-smarty-smoke");
+      $s->setLeftDelimiter("{{");
+      $s->setRightDelimiter("}}");
+      $s->assign("name", "NextPanel");
+      echo $s->fetch("string:{{if true}}{{\$name|upper}}{{/if}}");
+    ' 2>&1)" && [[ "$smarty_out" == "NEXTPANEL" ]]; then
+    ok "生产 PHP 7.4 + mbstring 实际渲染 Smarty 5"
+  else
+    bad "生产 PHP 7.4 + mbstring 渲染 Smarty 5 失败"
+    printf '%s\n' "$smarty_out" | sed 's/^/    /' || true
+  fi
+
   info "静态资源缓存策略"
   # 面板站点 _webftp 在 admin/template_config/php_config.xml 里是 inherit='off'，
   # 不继承全局 vhs 的 mime_type/mark_cache_control，所以面板自己的 js/css
