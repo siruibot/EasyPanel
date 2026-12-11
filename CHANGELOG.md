@@ -28,9 +28,9 @@
 ### Fixed
 - 静态资源缓存白名单补齐：kangle 只对白名单扩展名下发的
   `Cache-Control: max-age=31536000`，原列表缺少 `woff/woff2/eot/webp/avif/
-  wasm/webmanifest`，字体与 WebP/AVIF 图片只能走浏览器启发式缓存，每次访问
-  都回源。冒烟新增真实响应头契约断言（静态 js / woff2 命中 1 年缓存，
-  动态面板页不得命中），platform-test 双向锁定白名单不被回退。
+  wasm/webmanifest`，用户站点的字体与 WebP/AVIF 图片只能走浏览器启发式
+  缓存，每次访问都回源。冒烟同时锁定「面板站点与动态页不得被长期缓存」，
+  platform-test 双向锁定白名单不被回退。
 - 面板静态资源缓存失效：kangle 对 css/js 统一设置 1 年 max-age，而多套模板
   引用面板脚本时没有版本号，或写死 `?v=1`/`?v=2`，升级后浏览器会长期运行
   缓存里的旧脚本（例如已修复的 `speed.js` 行为不生效）。新增
