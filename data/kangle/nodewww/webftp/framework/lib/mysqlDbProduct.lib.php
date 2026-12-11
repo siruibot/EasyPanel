@@ -72,7 +72,7 @@ class MysqlDbProduct extends DbProduct
 
 	/**
 	 * 字符串字面量转义：优先交给 PDO::quote()（按当前连接字符集转义），
-	 * 连接不可用时回退到「反斜杠 + 单引号」双转义，保证 SET PASSWORD 等
+	 * 连接不可用时回退到「反斜杠 + 单引号」双转义，保证 ALTER USER 等
 	 * 无法使用预处理语句的位置也不会被引号闭合注入。
 	 */
 	private function quoteStr($value)
@@ -110,9 +110,13 @@ class MysqlDbProduct extends DbProduct
 			return false;
 		}
 
+		/* MySQL 8.0.11 起已移除 PASSWORD() 函数，旧语句在 8.4 上必然报错，
+		 * 站点「修改数据库密码」会一直失败。改用 ALTER USER，并按本栈初始化
+		 * 口径固定 mysql_native_password（compose 以 --mysql-native-password=ON
+		 * 启用），与 grantPma() 保持一致，兼容旧版 PHP mysqli 驱动。 */
 		return $this->query(array(
-			'SET PASSWORD FOR ' . $this->quoteStr($user) . '@' . $this->quoteStr('%')
-			. ' = PASSWORD( ' . $this->quoteStr($passwd) . ' )'
+			'ALTER USER ' . $this->quoteStr($user) . '@' . $this->quoteStr('%')
+			. ' IDENTIFIED WITH mysql_native_password BY ' . $this->quoteStr($passwd)
 		));
 	}
 
@@ -221,7 +225,9 @@ class MysqlDbProduct extends DbProduct
 
 	public function dumpOutPassword($user)
 	{
-		$sql = 'SELECT Password FROM user WHERE User=' . $this->quoteStr($user) . ' LIMIT 1';
+		/* MySQL 5.7.6+ / 8.x 已用 authentication_string 取代 Password 列；
+		 * 仍查 Password 会让迁移拿不到密码哈希，目标站数据库口令随机化。 */
+		$sql = 'SELECT authentication_string AS Password FROM user WHERE User=' . $this->quoteStr($user) . ' LIMIT 1';
 		$this->pdo->exec('USE mysql');
 		$result = $this->pdo->query($sql);
 
@@ -243,9 +249,35 @@ class MysqlDbProduct extends DbProduct
 			return false;
 		}
 
+		$passwd = (string) $passwd;
+
+		if ($passwd === '') {
+			return false;
+		}
+
+		/* 迁移传入的是 mysql.user 里的哈希：必须用 IDENTIFIED WITH ... AS 回填，
+		 * 否则 SET PASSWORD/IDENTIFIED BY 会把哈希本身当成明文口令。插件名由
+		 * 哈希形态白名单判定，不取自外部输入。 */
+		if (preg_match('/^\*[0-9A-Fa-f]{40}$/', $passwd)) {
+			$plugin = 'mysql_native_password';
+		}
+		else if (strpos($passwd, '$A$') === 0) {
+			$plugin = 'caching_sha2_password';
+		}
+		else {
+			$plugin = '';
+		}
+
+		if ($plugin === '') {
+			return $this->query(array(
+				'ALTER USER ' . $this->quoteStr($user) . '@' . $this->quoteStr('%')
+				. ' IDENTIFIED BY ' . $this->quoteStr($passwd)
+			));
+		}
+
 		return $this->query(array(
-			'SET PASSWORD FOR ' . $this->quoteStr($user) . '@' . $this->quoteStr('%')
-			. ' = ' . $this->quoteStr($passwd)
+			'ALTER USER ' . $this->quoteStr($user) . '@' . $this->quoteStr('%')
+			. ' IDENTIFIED WITH ' . $plugin . ' AS ' . $this->quoteStr($passwd)
 		));
 	}
 

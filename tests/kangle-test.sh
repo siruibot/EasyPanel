@@ -3841,6 +3841,21 @@ grep -Fq 'private function quoteStr' "$ROOT/data/kangle/nodewww/webftp/framework
   && grep -Fq 'prepare(' "$ROOT/data/kangle/nodewww/webftp/framework/lib/flow.lib.php" \
   && ok "SET PASSWORD 加引号转义，流量表名白名单并改预处理" || bad "SQL 拼接仍存在未转义密码/标识符"
 
+# MySQL 8.0.11 移除 PASSWORD()：改库口令必须走 ALTER USER，否则站点改密必然失败，
+# fixPriv 还会静默返回 true 把错误口令写进节点配置，重启后面板锁库。
+grep -Fq 'IDENTIFIED WITH mysql_native_password BY' "$ROOT/data/kangle/nodewww/webftp/framework/lib/mysqlDbProduct.lib.php" \
+  && grep -Fq 'IDENTIFIED WITH mysql_native_password BY' "$ROOT/data/kangle/nodewww/webftp/framework/api/utils.api.php" \
+  && ! grep -Fq '= PASSWORD(' "$ROOT/data/kangle/nodewww/webftp/framework/lib/mysqlDbProduct.lib.php" \
+  && ! grep -Fq '= PASSWORD(' "$ROOT/data/kangle/nodewww/webftp/framework/api/utils.api.php" \
+  && ok "改库口令改用 ALTER USER，兼容 MySQL 8.4" \
+  || bad "仍使用已移除的 PASSWORD()（MySQL 8 改密失败）"
+
+# MySQL 8 的 mysql.user 只有 authentication_string；迁移必须回填哈希而不是当明文再哈希。
+grep -Fq "authentication_string AS Password" "$ROOT/data/kangle/nodewww/webftp/framework/lib/mysqlDbProduct.lib.php" \
+  && grep -Fq "caching_sha2_password" "$ROOT/data/kangle/nodewww/webftp/framework/lib/mysqlDbProduct.lib.php" \
+  && ok "迁移密码按 authentication_string + 插件哈希回填" \
+  || bad "迁移仍读取已删除的 Password 列/把哈希当明文"
+
 # ── 失败原因等自由文本转义 ──
 grep -Fq '{{$ev.reason|escape}}' "$ROOT/data/kangle/nodewww/webftp/admin/view/default/health/list.html" \
   && grep -Fq '{{$b.last_error|escape}}' "$ROOT/data/kangle/nodewww/webftp/admin/view/default/acmessl/dnsconfig.html" \

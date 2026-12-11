@@ -336,8 +336,18 @@ class UtilsAPI extends API
 			$safe_passwd = mysqli_real_escape_string($connect, $db_passwd);
 			mysqli_query($connect, 'delete from `mysql`.`user` where `user`=\'' . $safe_user . '\' and host!=\'%\' and host!=\'localhost\'');
 			mysqli_query($connect, 'DELETE FROM `mysql`.`user` where `user`=\'\'');
-			mysqli_query($connect, 'SET PASSWORD FOR \'' . $safe_user . '\'@\'localhost\' = PASSWORD( \'' . $safe_passwd . '\' )');
-			mysqli_query($connect, 'SET PASSWORD FOR \'' . $safe_user . '\'@\'%\' = PASSWORD( \'' . $safe_passwd . '\' )');
+			/* MySQL 8 已移除 PASSWORD()，mysql.user 也变为只读视图：旧写法静默失败
+			 * 却仍返回 true，面板会把本地配置改成新口令、库内仍是旧口令，重启后
+			 * 彻底连不上。改用 ALTER USER（5.7.6+/8.x），并按本栈初始化口径固定
+			 * native 插件；两条都失败时返回 false，避免写入错误口令。 */
+			$alter_fmt = 'ALTER USER \'' . $safe_user . '\'@%s IDENTIFIED WITH mysql_native_password BY \'' . $safe_passwd . '\'';
+
+			if (!mysqli_query($connect, sprintf($alter_fmt, '\'%\''))) {
+				if (!mysqli_query($connect, sprintf($alter_fmt, '\'localhost\''))) {
+					mysqli_close($connect);
+					return false;
+				}
+			}
 			$roots = array('Create_tablespace_priv', 'Trigger_priv', 'Event_priv', 'Create_user_priv', 'Alter_routine_priv');
 			$i = 0;
 
