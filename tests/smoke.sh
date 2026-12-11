@@ -159,6 +159,19 @@ integration_check() {
     printf '%s\n' "$smarty_out" | sed 's/^/    /' || true
   fi
 
+  info "Docker CLI 与宿主 API 协商"
+  # 构建时的 --version 只能证明二进制能启动；真实请求一次宿主 daemon，才能
+  # 覆盖新客户端与现有 Docker API 的协议协商，以及只读 socket 挂载可用性。
+  local docker_versions
+  if docker_versions="$(docker exec nextpanel docker version \
+      --format '{{.Client.Version}} {{.Server.Version}}' 2>&1)" \
+      && [[ "$docker_versions" == 29.10.2\ * ]]; then
+    ok "Docker CLI 29.10.2 与宿主 daemon 实际协商"
+  else
+    bad "Docker CLI 29.10.2 与宿主 daemon 协商失败"
+    printf '%s\n' "$docker_versions" | sed 's/^/    /' || true
+  fi
+
   info "静态资源缓存策略"
   # 面板站点 _webftp 在 admin/template_config/php_config.xml 里是 inherit='off'，
   # 不继承全局 vhs 的 mime_type/mark_cache_control，所以面板自己的 js/css

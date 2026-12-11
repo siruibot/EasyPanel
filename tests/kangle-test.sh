@@ -102,6 +102,14 @@ else
     fi
   fi
 fi
+# ── 内置 Docker CLI 跟进受维护补丁，并锁定 tarball 供应链哈希 ──
+has kangle/Dockerfile 'docker-29.10.2.tgz' \
+  && has kangle/Dockerfile '6813af07af22b513006ef8c5a06ce9de8e19342274fdd300999ebd11ef5501d9' \
+  && grep -Fq "docker --version | grep -q 'version 29\\.10\\.2'" "$ROOT/kangle/Dockerfile" \
+  && ! grep -Fq 'docker-29.7.2.tgz' "$ROOT/kangle/Dockerfile" \
+  && ok "Docker CLI 29.10.2 固定版本与 sha256 完整" \
+  || bad "Docker CLI 版本或 29.10.2 供应链校验未同步"
+
 # 口令不得进入命令行参数：容器入口注入 / 首次登录自检 / 冒烟探活统一走 stdin
 # 或 docker 客户端环境变量，否则宿主机 ps 与 /proc/*/cmdline 可短暂读到明文。
 if grep -Fq '$argv[3]' "$ROOT/kangle/entrypoint.sh"; then
