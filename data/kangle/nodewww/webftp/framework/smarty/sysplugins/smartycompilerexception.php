@@ -15,9 +15,9 @@ class SmartyCompilerException extends SmartyException
         return ' --> Smarty Compiler: ' . $this->message . ' <-- ';
     }
 
-    /* PHP 8 兼容：Exception 基类的 $line 已是 int 类型，子类不允许再声明
-       一个无类型的同名属性（会触发 "Type of ...::$line must be int" 致命错误，
-       导致模板编译出错时反而看不到真正的错误信息）。改用独立属性保存模板行号。 */
+    /* PHP 8 å¼å®¹ï¼Exception åºç±»ç $line å·²æ¯ int ç±»åï¼å­ç±»ä¸åè®¸åå£°æ
+       ä¸ä¸ªæ ç±»åçååå±æ§ï¼ä¼è§¦å "Type of ...::$line must be int" è´å½éè¯¯ï¼
+       å¯¼è´æ¨¡æ¿ç¼è¯åºéæ¶åèçä¸å°çæ­£çéè¯¯ä¿¡æ¯ï¼ãæ¹ç¨ç¬ç«å±æ§ä¿å­æ¨¡æ¿è¡å·ã */
 
     /**
      * The line number of the template error
