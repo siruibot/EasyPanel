@@ -680,6 +680,13 @@ fi
 # ── 安全预设（参考 NextPanel 上游 2026 预设 / itzmx 安全防护帖）──
 has data/kangle/etc/config.xml "X-Content-Type-Options" \
   && ok "kangle 全局输出 nosniff" || bad "kangle 未输出 nosniff"
+# ssl.key 落在站点 doc_root：全局访问表若不明示 deny，https://站点/ssl.key 可直读私钥。
+grep -Fq "path='.*ssl[.]key'" "$ROOT/data/kangle/etc/config.xml" \
+  && ok "全局访问表拒绝 HTTP 直读 ssl.key" || bad "ssl.key 仍可被 HTTP 直读"
+# 独立 upgrade.php 是匿名 GET 入口，不能让它直接触发数据库结构变更。
+grep -Fq "a=loginForm" "$ROOT/data/kangle/nodewww/webftp/upgrade.php" \
+  && ! grep -Fq "a=upgrade" "$ROOT/data/kangle/nodewww/webftp/upgrade.php" \
+  && ok "匿名 upgrade.php 不再直接触发库升级" || bad "upgrade.php 仍可匿名触发库升级"
 # 泛域名无法直接做 A 查询，解析检查必须跳过，否则全部误报「解析失败」
 grep -Fq "strpos(\$name, '*') !== false" "$ROOT/data/kangle/nodewww/webftp/admin/control/manynode.ctl.php" \
   && ok "解析检查跳过泛域名" || bad "泛域名仍被计为解析失败"
