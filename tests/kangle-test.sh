@@ -110,6 +110,17 @@ has kangle/Dockerfile 'docker-29.10.2.tgz' \
   && ok "Docker CLI 29.10.2 固定版本与 sha256 完整" \
   || bad "Docker CLI 版本或 29.10.2 供应链校验未同步"
 
+# ── pure-ftpd 从固定官方源码构建，替换不可复现的旧预编译二进制 ──
+has kangle/Dockerfile 'FROM centos:7.9.2009 AS pureftpd-build' \
+  && has kangle/Dockerfile 'ARG PURE_FTPD_VERSION=1.0.54' \
+  && has kangle/Dockerfile 'dc9140420ec44f7829579591ff378aa6396b4604b9c6aeae847368e0f35bd7b2' \
+  && grep -Fq -- '--without-capabilities' "$ROOT/kangle/Dockerfile" \
+  && grep -Fq -- '--with-extauth' "$ROOT/kangle/Dockerfile" \
+  && has kangle/Dockerfile 'COPY --from=pureftpd-build /out/' \
+  && [[ ! -e "$ROOT/kangle/vendor/pure-ftpd" ]] \
+  && ok "pure-ftpd 1.0.54 固定源码构建并保留 extauth" \
+  || bad "pure-ftpd 未完整迁移到 1.0.54 可复现源码构建"
+
 # 口令不得进入命令行参数：容器入口注入 / 首次登录自检 / 冒烟探活统一走 stdin
 # 或 docker 客户端环境变量，否则宿主机 ps 与 /proc/*/cmdline 可短暂读到明文。
 if grep -Fq '$argv[3]' "$ROOT/kangle/entrypoint.sh"; then

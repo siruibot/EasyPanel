@@ -20,6 +20,37 @@
 #     X11 等）已自发行版抽取并 vendoring 到 kangle/vendor/php74.tar.gz，在构建期解包
 #     到镜像对应绝对路径并 ldconfig，与源项目行为一致。
 
+# ── pure-ftpd 1.0.54：在与运行时一致的 CentOS 7 基座从固定源码构建 ──
+# 旧实现直接携带 1.0.52 预编译二进制，无法审计其编译选项，也无法跟进上游修复。
+# 构建阶段只交付 pure-ftpd / pure-authd；gcc、make 与源码均不进入最终镜像。
+FROM centos:7.9.2009 AS pureftpd-build
+ARG MIRROR_BASE=https://mirrors.aliyun.com
+ARG CENTOS_VAULT_VER=7.9.2009
+ARG PURE_FTPD_VERSION=1.0.54
+ARG PURE_FTPD_SHA256=dc9140420ec44f7829579591ff378aa6396b4604b9c6aeae847368e0f35bd7b2
+RUN sed -i \
+      -e "s|^mirrorlist=|#mirrorlist=|" \
+      -e "s|^#baseurl=http://mirror\.centos\.org/centos/[$]releasever|baseurl=${MIRROR_BASE}/centos-vault/${CENTOS_VAULT_VER}|" \
+      /etc/yum.repos.d/CentOS-Base.repo \
+    && sed -i "s|^baseurl=${MIRROR_BASE}/centos-vault/${CENTOS_VAULT_VER}/\([^ ]*\)|baseurl=${MIRROR_BASE}/centos-vault/${CENTOS_VAULT_VER}/\1 https://vault.centos.org/${CENTOS_VAULT_VER}/\1|" \
+      /etc/yum.repos.d/CentOS-Base.repo \
+    && yum install -y --setopt=tsflags=nodocs gcc make \
+    && yum clean all \
+    && curl -fsSL --retry 3 --retry-delay 2 --connect-timeout 15 --max-time 180 \
+      "https://download.pureftpd.org/pub/pure-ftpd/releases/pure-ftpd-${PURE_FTPD_VERSION}.tar.gz" \
+      -o /tmp/pure-ftpd.tar.gz \
+    && echo "${PURE_FTPD_SHA256}  /tmp/pure-ftpd.tar.gz" | sha256sum -c - \
+    && tar -xzf /tmp/pure-ftpd.tar.gz -C /tmp \
+    && cd "/tmp/pure-ftpd-${PURE_FTPD_VERSION}" \
+    && CFLAGS='-O2 -fstack-protector-strong -D_FORTIFY_SOURCE=2' \
+       LDFLAGS='-Wl,-z,relro,-z,now' \
+       ./configure --prefix=/usr --without-capabilities --with-extauth \
+    && make -j"$(nproc)" \
+    && mkdir -p /out \
+    && install -m 0755 src/pure-ftpd src/pure-authd /out/ \
+    && /out/pure-ftpd -h 2>&1 | grep -q 'pure-ftpd v1.0.54' \
+    && test -x /out/pure-authd
+
 # 固定 CentOS 7 最后一个小版本：`centos:7` 虽已冻结，但显式锁定可避免
 # 将来 registry 标签策略变化带来的不可复现构建。
 FROM centos:7.9.2009
@@ -224,14 +255,10 @@ COPY entrypoint.sh /entrypoint.sh
 COPY healthcheck.sh /healthcheck.sh
 RUN chmod 0755 /entrypoint.sh /healthcheck.sh
 
-# 预编译的 pure-ftpd 服务（v1.0.52，CentOS 7，--without-capabilities 编译，
-# 避免容器内 cap_set_proc 失败导致 extauth 启动崩溃）。
-# 二进制从上游 kangle 镜像层提取并 vendoring 到本仓库 kangle/vendor/pure-ftpd/sbin/，
-# 与“webftp 文件管理”底层 FTP 服务强相关：webftp 通过容器内部 localhost:21 访问
-# pure-ftpd（extauth 后端对接 NextPanel vhost 认证），FTP 服务缺失会导致 webftp 白屏。
-# entrypoint.sh 在启动引擎核心前负责拉起 pure-authd + pure-ftpd。
-COPY vendor/pure-ftpd/sbin/pure-ftpd /vhs/pure-ftpd/sbin/pure-ftpd
-COPY vendor/pure-ftpd/sbin/pure-authd /vhs/pure-ftpd/sbin/pure-authd
+# pure-ftpd 1.0.54 由同名构建阶段从固定源码生成；--without-capabilities 避免
+# 容器内 cap_set_proc 失败导致 extauth 启动崩溃。webftp 通过 localhost:21 访问
+# 该服务，pure-authd 对接 NextPanel vhost 认证；最终镜像不包含编译工具链。
+COPY --from=pureftpd-build /out/ /vhs/pure-ftpd/sbin/
 RUN chmod 755 /vhs/pure-ftpd/sbin/pure-ftpd /vhs/pure-ftpd/sbin/pure-authd
 
 # kangle 程序文件由 compose bind 挂载到 /vhs/kangle，不在镜像内打包

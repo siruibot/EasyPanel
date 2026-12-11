@@ -172,6 +172,25 @@ integration_check() {
     printf '%s\n' "$docker_versions" | sed 's/^/    /' || true
   fi
 
+  info "pure-ftpd 服务"
+  # 同时覆盖版本、extauth 构建产物与真实监听：仅检查进程启动日志会漏掉
+  # 启动失败只告警的历史行为，导致 webftp 文件管理已不可用但冒烟仍全绿。
+  local ftp_out
+  if ftp_out="$(docker exec nextpanel timeout 8 bash -c '
+      version="$(/vhs/pure-ftpd/sbin/pure-ftpd -h 2>&1 | head -1)"
+      [[ "$version" == "pure-ftpd v1.0.54"* ]] || { echo "$version"; exit 1; }
+      exec 3<>/dev/tcp/127.0.0.1/21
+      IFS= read -r banner <&3
+      exec 3>&- 2>/dev/null || true
+      [[ "$banner" == 220* ]] || { echo "$banner"; exit 1; }
+      printf "%s\n%s\n" "$version" "$banner"
+    ' 2>&1)"; then
+    ok "pure-ftpd 1.0.54 与 FTP 220 响应"
+  else
+    bad "pure-ftpd 1.0.54 / FTP 220 响应失败"
+    printf '%s\n' "$ftp_out" | sed 's/^/    /' || true
+  fi
+
   info "静态资源缓存策略"
   # 面板站点 _webftp 在 admin/template_config/php_config.xml 里是 inherit='off'，
   # 不继承全局 vhs 的 mime_type/mark_cache_control，所以面板自己的 js/css

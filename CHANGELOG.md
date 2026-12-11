@@ -14,6 +14,13 @@
   未翻译词条自动回退英文，后台顶栏与登录页提供多语言下拉切换。
 
 ### Changed
+- 内置 FTP 服务 pure-ftpd 由 1.0.52 升级至 1.0.54，获得 PureDB、IP 访问控制、
+  PAM/LDAP、配额处理与 pure-pwconvert 加固，以及畸形 CIDR 失败关闭和 IPv6
+  访问规则支持。不再携带来源构建参数不可审计的旧预编译二进制，改在相同
+  CentOS 7 基座的独立阶段下载固定官方源码、校验 sha256，并以 PIE、FORTIFY、
+  RELRO/NOW、`--without-capabilities --with-extauth` 构建；最终镜像只复制
+  `pure-ftpd` / `pure-authd`，不包含编译工具链。kangle-test 锁定版本与构建
+  参数，真实容器冒烟新增版本和 21 端口 FTP 220 响应断言。
 - 内置 Docker CLI 由 29.7.2 升级至当前 29.10.2（官方构建 `57d3ebd`），
   跟进同一大版本内的客户端修复与 API 兼容更新。静态包固定 sha256，官方源与
   腾讯云镜像下载逐字节一致；kangle-test 锁定版本、构建断言和哈希，真实容器
