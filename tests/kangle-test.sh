@@ -2162,6 +2162,22 @@ grep -Fq '把已有的 443 原地升级为 443s' "$ROOT/data/kangle/bin/apply_al
   && ok "证书部署不会产生重复 443 端口条目" \
   || bad "站点端口已含 443 时仍追加 443s，可能绑定失败"
 
+# 面板侧（后台申请 / API 部署）此前仍沿用「逐个 rename + 字符串追加 443s」，
+# 与 apply_all_acme_certs.php 已修的两处缺陷同源：第二次 rename 失败会留下
+# 不匹配证书对；80,443 会被追加成 80,443,443s。
+grep -Fq '任一步失败立即恢复原证书对' "$ROOT/data/kangle/nodewww/webftp/admin/control/acmessl.ctl.php" \
+  && grep -Fq '$crt_bak = $crt_target' "$ROOT/data/kangle/nodewww/webftp/admin/control/acmessl.ctl.php" \
+  && ok "后台申请证书成对替换，失败回滚旧证书对" \
+  || bad "acmessl 仍逐个 rename，第二次失败会留下新证书+旧私钥"
+grep -Fq '任一步失败立即恢复原证书对' "$ROOT/data/kangle/nodewww/webftp/api/control/cert.ctl.php" \
+  && grep -Fq '$key_bak = $key_target' "$ROOT/data/kangle/nodewww/webftp/api/control/cert.ctl.php" \
+  && ok "API 部署证书成对替换，失败回滚旧证书对" \
+  || bad "cert.ctl 仍逐个 rename，第二次失败会留下新证书+旧私钥"
+grep -Fq '把已有的 443 原地升级为 443s' "$ROOT/data/kangle/nodewww/webftp/admin/control/acmessl.ctl.php" \
+  && grep -Fq '把已有的 443 原地升级为 443s' "$ROOT/data/kangle/nodewww/webftp/api/control/cert.ctl.php" \
+  && ok "面板证书部署不再追加重复 443 端口" \
+  || bad "acmessl/cert.ctl 仍把 80,443 追加成 80,443,443s"
+
 grep -Fq 'admin password NOT injected' "$ROOT/kangle/entrypoint.sh" \
   && ok "入口脚本不再虚报 admin 口令已注入" \
   || bad "口令未注入仍打印已注入，用户会以为新口令生效"
@@ -2200,6 +2216,11 @@ grep -Fq '无法写入计划任务文件 ' "$ROOT/data/kangle/nodewww/webftp/fra
 grep -Fq '计划任务文件写入不完整' "$ROOT/data/kangle/nodewww/webftp/framework/api/cron.api.php" \
   && ok "站点 cron XML 校验写入字节数" \
   || bad "cron XML 短写被忽略"
+
+grep -Fq '该站点全部计划任务停摆' "$ROOT/data/kangle/nodewww/webftp/framework/api/cron.api.php" \
+  && grep -Fq "rename(\$tmpfile, \$file)" "$ROOT/data/kangle/nodewww/webftp/framework/api/cron.api.php" \
+  && ok "站点 cron XML 原子替换，短写不再留下半截文件" \
+  || bad "cron XML 仍直接截断写入，短写会留下无法解析的文件"
 
 grep -Fq '无法删除系统计划任务 ' "$ROOT/data/kangle/nodewww/webftp/framework/api/cron.api.php" \
   && ok "系统 cron 删除失败回读并报错" \
@@ -2386,6 +2407,11 @@ grep -Fq "if (!@rename(\$file . '.tmp', \$file)) {" "$ROOT/data/kangle/nodewww/w
   && ok "cdn.ctl 节点配置 rename 结果不再判反" \
   || bad "同步落盘失败仍报成功，节点配置未更新"
 
+grep -Fq '节点 vh.d 配置直接消失' "$ROOT/data/kangle/nodewww/webftp/framework/api/cdn.api.php" \
+  && grep -Fq '节点 vh.d 配置直接消失' "$ROOT/data/kangle/nodewww/webftp/api/control/cdn.ctl.php" \
+  && ok "CDN 节点配置改为原子替换，不再先删旧文件" \
+  || bad "sync_cdn 仍先 unlink 旧 vh.d 配置再 rename，失败会让节点配置消失"
+
 grep -Fq 'restore error: 无法清理旧分卷' "$ROOT/data/kangle/nodewww/webftp/framework/api/restore.api.php" \
   && grep -Fq 'clean old backup parts' "$ROOT/data/kangle/nodewww/webftp/framework/api/restore.api.php" \
   && ok "恢复前旧分卷清理失败即中止" \
@@ -2550,9 +2576,22 @@ grep -Fq '残缺 IP 配置经 rename 上位后仍报同步成功' "$ROOT/data/ka
   && ok "IP 配置短写时不再上报 DNS 同步成功" \
   || bad "dns sync_init 仍忽略 IP 文件短写"
 
+grep -Fq '旧 IP 配置已消失' "$ROOT/data/kangle/nodewww/webftp/api/control/dns.ctl.php" \
+  && ok "IP 配置改为原子替换，不再先删旧文件" \
+  || bad "dns sync_init 仍先 unlink 旧 IP 配置再 rename，失败会丢配置"
+
 grep -Fq 'CDN 访问配置写入不完整' "$ROOT/data/kangle/nodewww/webftp/api/control/cdn.ctl.php" \
   && ok "CDN 访问配置写入失败时返回错误而非继续同步" \
   || bad "sync_vhost_cdn 仍忽略访问配置写入结果"
+
+grep -Fq '旧规则原样保留' "$ROOT/data/kangle/nodewww/webftp/api/control/cdn.ctl.php" \
+  && grep -Fq 'rename($access_tmp, $access_file)' "$ROOT/data/kangle/nodewww/webftp/api/control/cdn.ctl.php" \
+  && ok "CDN access 配置原子替换，短写不再清空旧规则" \
+  || bad "sync_vhost_cdn 仍直接截断 access，失败会丢失访问规则"
+
+grep -Fq '节点 vh.d 配置直接消失' "$ROOT/data/kangle/nodewww/webftp/api/control/cdn.ctl.php" \
+  && ok "CDN vh.d 配置改为原子替换，不再先删旧文件" \
+  || bad "sync_cdn 仍先 unlink 旧配置再 rename，失败会让节点配置消失"
 
 grep -Fq '执行状态写入数据库失败' "$ROOT/data/kangle/nodewww/webftp/framework/api/admincron.api.php" \
   && ok "计划任务执行状态写回失败会在任务日志留痕" \

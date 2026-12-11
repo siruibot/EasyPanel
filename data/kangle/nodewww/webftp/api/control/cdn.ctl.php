@@ -343,7 +343,12 @@ class CdnControl extends Control
 			whm_return(400, array('error' => 'invalid access payload'));
 		}
 
-		$fp = fopen($acess_dir . $xmlfilename, 'wt');
+		/* 先写临时文件再 rename：直接 'wt' 截断后若短写，旧访问规则已被清空，
+		 * 新规则又不完整，kangle 可能按残缺/缺失的 access 文件放行全部请求。
+		 * 原子替换失败时旧规则原样保留。 */
+		$access_file = $acess_dir . $xmlfilename;
+		$access_tmp = $access_file . '.tmp.' . getmypid();
+		$fp = fopen($access_tmp, 'wt');
 
 		if (!$fp) {
 			whm_return(500, array('error' => '无法写入 CDN 访问配置'));
@@ -351,9 +356,17 @@ class CdnControl extends Control
 
 		// 磁盘满时 fwrite 只返回已写字节数；原实现忽略短写，残缺规则照样上线，
 		// 本函数继续建库并返回成功，CDN 会以错误策略对外服务。
-		if (fwrite($fp, $access) !== strlen($access) || !fclose($fp)) {
-			@unlink($acess_dir . $xmlfilename);
+		$written = fwrite($fp, $access);
+		$closed = fclose($fp);
+
+		if ($written !== strlen($access) || !$closed) {
+			@unlink($access_tmp);
 			whm_return(500, array('error' => 'CDN 访问配置写入不完整'));
+		}
+
+		if (!@rename($access_tmp, $access_file)) {
+			@unlink($access_tmp);
+			whm_return(500, array('error' => 'CDN 访问配置替换失败'));
 		}
 
 		global $default_db;
@@ -656,8 +669,10 @@ class CdnControl extends Control
 		}
 
 		fclose($fp);
-		@unlink($file);
 
+		// 不能先删旧配置再 rename：rename 失败会让节点 vh.d 配置直接消失，
+		// 后续 kangle 重载可能整节点站点丢失。rename 覆盖是原子的，失败时
+		// 旧配置原样保留，节点仍可用旧版本继续服务。
 		// 同上：rename() 返回 bool，`== 0` 会把成功判成失败、失败判成成功。
 		if (!@rename($file . '.tmp', $file)) {
 			@unlink($file . '.tmp');

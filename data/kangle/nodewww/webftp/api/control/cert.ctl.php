@@ -996,9 +996,35 @@ class CertControl extends Control
 			return '设置 ssl.key 权限失败（私钥可能被其他用户读取）';
 		}
 
-		if (!@rename($crt_tmp, $crt_target) || !@rename($key_tmp, $key_target)) {
+		/* 成对切换：证书与私钥必须同时生效。逐个 rename 时若第二次失败（磁盘 / 权限），
+		 * 会留下「新证书 + 旧私钥」，TLS 握手直接失败直到下一次续期。先备份旧文件，
+		 * 全部替换成功才清理备份；任一步失败立即恢复原证书对。旧文件不存在（首次
+		 * 部署）时备份 rename 失败不算致命，否则首次签发会永远部署不上。 */
+		$crt_bak = $crt_target . '.bak.' . getmypid();
+		$key_bak = $key_target . '.bak.' . getmypid();
+		$have_crt = @rename($crt_target, $crt_bak);
+		$have_key = @rename($key_target, $key_bak);
+		$ok_crt = @rename($crt_tmp, $crt_target);
+		$ok_key = @rename($key_tmp, $key_target);
+
+		if ($ok_crt && $ok_key) {
+			@unlink($crt_bak);
+			@unlink($key_bak);
+		}
+		else {
+			@unlink($crt_target);
+			@unlink($key_target);
 			@unlink($crt_tmp);
 			@unlink($key_tmp);
+
+			if ($have_crt) {
+				@rename($crt_bak, $crt_target);
+			}
+
+			if ($have_key) {
+				@rename($key_bak, $key_target);
+			}
+
 			change_to_super();
 			return '替换证书文件失败，请检查目录权限';
 		}
@@ -1007,11 +1033,29 @@ class CertControl extends Control
 		change_to_super();
 		$arr = array('certificate' => 'ssl.crt', 'certificate_key' => 'ssl.key');
 		$port = isset($vh['port']) ? trim(strval($vh['port'])) : '';
+
 		if ($port === '') {
 			$arr['port'] = '80,443s';
 		}
-		elseif (strpos($port, '443s') === false) {
-			$arr['port'] = $port . ',443s';
+		else {
+			/* 按逗号分词：站点端口里若有普通 "443"（未带 s），直接追加 ",443s"
+			 * 会生成 "80,443,443s" 两个 443 条目，kangle 可能绑定失败或只认明文
+			 * 监听。这里把已有的 443 原地升级为 443s，缺失时才追加。 */
+			$parts = array_map('trim', explode(',', $port));
+			$has443 = false;
+
+			foreach ($parts as $i => $p) {
+				if ($p === '443' || $p === '443s') {
+					$parts[$i] = '443s';
+					$has443 = true;
+				}
+			}
+
+			if (!$has443) {
+				$parts[] = '443s';
+			}
+
+			$arr['port'] = implode(',', $parts);
 		}
 		// 原实现忽略写库结果直接返回成功：证书已落盘但 vhost 未指向新证书，
 		// 面板显示部署成功、站点实际仍用旧证书或未启用 HTTPS。

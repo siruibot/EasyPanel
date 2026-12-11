@@ -215,11 +215,15 @@ class CronAPI extends API
 
 		$str .= "</config>\r\n<!--cron_file_is_ok-->";
 		$file = $this->getFilename($vhost);
-		$fp = @fopen($file, 'wb');
+		/* 先写同目录临时文件再 rename：直接 'wb' 截断后若短写（磁盘满），
+		 * cron.d 会留下半截 XML，kangle 无法解析，该站点全部计划任务停摆；
+		 * 原子替换失败时旧文件原样保留。 */
+		$tmpfile = $file . '.tmp.' . getmypid();
+		$fp = @fopen($tmpfile, 'wb');
 
 		if ($fp === false) {
 			@mkdir($GLOBALS['safe_dir'] . 'cron.d');
-			$fp = @fopen($file, 'wb');
+			$fp = @fopen($tmpfile, 'wb');
 		}
 
 		if ($fp === false) {
@@ -232,7 +236,8 @@ class CronAPI extends API
 		$closed = @fclose($fp);
 
 		// 短写（磁盘满）时 fwrite 返回字节数而非 false，必须比对长度。
-		if ($written !== strlen($str) || !$closed) {
+		if ($written !== strlen($str) || !$closed || !@rename($tmpfile, $file)) {
+			@unlink($tmpfile);
 			setLastError('计划任务文件写入不完整 ' . $file);
 			return false;
 		}

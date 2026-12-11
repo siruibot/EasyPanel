@@ -776,8 +776,10 @@ class CdnAPI extends API
 		}
 
 		fclose($fp);
-		@unlink($file);
 
+		// 不能先删旧配置再 rename：rename 失败会让节点 vh.d 配置直接消失，
+		// 后续 kangle 重载可能整节点站点丢失。rename 覆盖是原子的，失败时
+		// 旧配置原样保留，节点仍可用旧版本继续服务。
 		// rename() 返回 bool，原实现 `== 0` 把结果判反了：
 		// 成功时 true==0 为 false（cron 误报失败），失败时 false==0 为 true
 		// （节点配置根本没落盘却报成功）。现按真实返回值处理并清理残片。

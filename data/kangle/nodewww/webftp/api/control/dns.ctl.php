@@ -381,7 +381,10 @@ class DnsControl extends Control
 
 				// 磁盘满时 fwrite 返回已写字节数而非 false；原实现忽略返回值，
 				// 残缺 IP 配置经 rename 上位后仍报同步成功，解析记录指向错误地址。
-				if (fwrite($fp, $ip) !== strlen($ip) || !fclose($fp)) {
+				$written = fwrite($fp, $ip);
+				$closed = fclose($fp);
+
+				if ($written !== strlen($ip) || !$closed) {
 					@unlink($ip_tmp_file);
 					whm_return(500);
 				}
@@ -393,9 +396,10 @@ class DnsControl extends Control
 					whm_return(500);
 				}
 
-				@unlink($this->ip_file);
-
-				if (!rename($ip_tmp_file, $this->ip_file)) {
+				// 不能先删旧配置再 rename：中途失败会留下「旧 IP 配置已消失、新配置
+				// 未上位」的空窗，named 重载/重启直接失败。rename 覆盖是原子的，
+				// 失败时旧文件原样保留，解析仍可用。
+				if (!@rename($ip_tmp_file, $this->ip_file)) {
 					@unlink($ip_tmp_file);
 					whm_return(500);
 				}
@@ -408,7 +412,10 @@ class DnsControl extends Control
 				}
 
 				// 同上：短写必须删掉残缺文件并如实返回失败，否则 bindInit 用坏配置报成功。
-				if (fwrite($fp, $ip) !== strlen($ip) || !fclose($fp)) {
+				$written = fwrite($fp, $ip);
+				$closed = fclose($fp);
+
+				if ($written !== strlen($ip) || !$closed) {
 					@unlink($this->ip_file);
 					whm_return(500);
 				}
