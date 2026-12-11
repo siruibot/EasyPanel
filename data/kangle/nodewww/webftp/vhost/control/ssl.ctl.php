@@ -119,7 +119,9 @@ class SslControl extends Control
 				exit("<script language='javascript'>alert('更新虚拟主机证书配置失败（数据库写入异常），证书未改动');history.go(-1);</script>");
 			}
 		}
-		elseif (!$user['certificate'] || !$user['certificate_key']) {
+		// 仅在上传新证书时绑定默认文件名；两者都留空表示清空证书，不能反过来
+		// 把 ssl.crt / ssl.key 绑到一个不存在的文件上（443 会直接握手失败）。
+		elseif ((!empty($certificate) || !empty($certificate_key)) && (!$user['certificate'] || !$user['certificate_key'])) {
 			$user['certificate'] = 'ssl.crt';
 			$user['certificate_key'] = 'ssl.key';
 			$arr = array('certificate' => $user['certificate'], 'certificate_key' => $user['certificate_key']);
@@ -129,58 +131,34 @@ class SslControl extends Control
 		}
 
 		change_to_user($user['uid'], $user['gid']);
-		$crt_file = $user['doc_root'] . '/' . $user['certificate'];
-		$key_file = $user['doc_root'] . '/' . $user['certificate_key'];
+		// 未绑定证书时文件名可能为空，直接拼 doc_root 会得到目录路径并对其 unlink。
+		$crt_file = !empty($user['certificate']) ? $user['doc_root'] . '/' . $user['certificate'] : '';
+		$key_file = !empty($user['certificate_key']) ? $user['doc_root'] . '/' . $user['certificate_key'] : '';
 
-		if (is_link($crt_file)) {
+		if ($crt_file !== '' && is_link($crt_file)) {
 			unlink($crt_file);
 		}
 
-		if (is_link($key_file)) {
+		if ($key_file !== '' && is_link($key_file)) {
 			unlink($key_file);
 		}
 
 		if (empty($certificate) && empty($certificate_key)){
-			@unlink($crt_file);
-			@unlink($key_file);
-		}else{
-
-			// fopen 失败 / 磁盘满短写原先被静默跳过，旧证书残留或新证书被截断，
-			// 页面仍提示「保存成功」，443 端口实际握手失败。
-			$write_ok = true;
-			$fp = @fopen($crt_file, 'wb');
-
-			if (!$fp) {
-				$write_ok = false;
-			}
-			else if (fwrite($fp, $certificate) !== strlen($certificate) || !fclose($fp)) {
-				$write_ok = false;
-			}
-			else {
-				@chmod($crt_file, 0644);
-			}
-
-			$fp2 = @fopen($key_file, 'wb');
-
-			if (!$fp2) {
-				$write_ok = false;
-			}
-			else if (fwrite($fp2, $certificate_key) !== strlen($certificate_key) || !fclose($fp2)) {
-				$write_ok = false;
-			}
-			else {
-				// 私钥位于站点根目录且可能被 Web 直接访问，必须仅属主可读；
-				// chmod 失败会保持默认 0644，原实现忽略后仍提示保存成功。
-				if (!@chmod($key_file, 0600)) {
-					$write_ok = false;
-				}
-			}
-
-			if (!$write_ok) {
+			if ($crt_file !== '') {
 				@unlink($crt_file);
+			}
+
+			if ($key_file !== '') {
 				@unlink($key_file);
+			}
+		}else{
+			// 临时文件 + 成对替换：写入/替换中途失败时旧证书仍可用，
+			// 不再先截断线上 ssl.crt / ssl.key。
+			$err = $this->replaceCertPair($crt_file, $key_file, $certificate, $certificate_key);
+
+			if ($err !== '') {
 				change_to_super();
-				exit("<script language='javascript'>alert('证书写入失败（目录权限或磁盘空间不足），已清理残片，请重试');history.go(-1);</script>");
+				exit("<script language='javascript'>alert('" . $err . "');history.go(-1);</script>");
 			}
 
 			apicall('vhost', 'setSystemFile', array(
@@ -352,16 +330,20 @@ class SslControl extends Control
 			exit("<script language='javascript'>alert('证书与私钥需要同时填写或同时留空');history.go(-1);</script>");
 		}
 		
-		if (empty($certificate) && empty($certificate_key) && strncasecmp($info['value'], 'server://', 9) == 0 && strpos($info['value'],';') && strpos($info['value'],'.crt') && strpos($info['value'],'.key')){
+		// 只有真正上传证书时才需要把域名绑定到 .crt/.key；清空证书时不能新建
+		// 绑定，否则会留下指向已删除文件（或从未写入文件）的证书配置。
+		$saving = !empty($certificate) && !empty($certificate_key);
+
+		if (!$saving && strncasecmp($info['value'], 'server://', 9) == 0 && strpos($info['value'],';') && strpos($info['value'],'.crt') && strpos($info['value'],'.key')){
 			$temp = explode(';',$info['value']);
 			$arr['value'] = $temp[0];
 			apicall('vhost', 'updateInfo', array($vhost, $domain, $arr));
 		}
-		elseif (strncasecmp($info['value'], 'server://', 9) == 0 && strpos($info['value'],';')===false && strpos($info['value'],'.crt')===false && strpos($info['value'],'.key')===false) {
+		elseif ($saving && strncasecmp($info['value'], 'server://', 9) == 0 && strpos($info['value'],';')===false && strpos($info['value'],'.crt')===false && strpos($info['value'],'.key')===false) {
 			$arr['value'] = $info['value'] . ';' . $domain . '.crt|' . $domain . '.key';
 			apicall('vhost', 'updateInfo', array($vhost, $domain, $arr));
 		}
-		elseif (strncasecmp($info['value'], 'server://', 9) != 0 && strncasecmp($info['value'], 'http://', 7) == 0) {
+		elseif ($saving && strncasecmp($info['value'], 'server://', 9) != 0 && strncasecmp($info['value'], 'http://', 7) == 0) {
 			$ip = substr($info['value'], 7);
 			$ip = trim($ip, '/');
 			$arr['value'] = 'server://proto=http/nodes=' . $ip . ':80:0:1' . ';' . $domain . '.crt|' . $domain . '.key';
@@ -384,43 +366,13 @@ class SslControl extends Control
 			@unlink($crt_file);
 			@unlink($key_file);
 		}else{
+			// 临时文件 + 成对替换：写入/替换中途失败时旧证书仍可用，
+			// 不再先截断线上 .crt / .key。
+			$err = $this->replaceCertPair($crt_file, $key_file, $certificate, $certificate_key);
 
-			// fopen 失败 / 磁盘满短写原先被静默跳过，旧证书残留或新证书被截断，
-			// 页面仍提示「保存成功」，443 端口实际握手失败。
-			$write_ok = true;
-			$fp = @fopen($crt_file, 'wb');
-
-			if (!$fp) {
-				$write_ok = false;
-			}
-			else if (fwrite($fp, $certificate) !== strlen($certificate) || !fclose($fp)) {
-				$write_ok = false;
-			}
-			else {
-				@chmod($crt_file, 0644);
-			}
-
-			$fp2 = @fopen($key_file, 'wb');
-
-			if (!$fp2) {
-				$write_ok = false;
-			}
-			else if (fwrite($fp2, $certificate_key) !== strlen($certificate_key) || !fclose($fp2)) {
-				$write_ok = false;
-			}
-			else {
-				// 私钥位于站点根目录且可能被 Web 直接访问，必须仅属主可读；
-				// chmod 失败会保持默认 0644，原实现忽略后仍提示保存成功。
-				if (!@chmod($key_file, 0600)) {
-					$write_ok = false;
-				}
-			}
-
-			if (!$write_ok) {
-				@unlink($crt_file);
-				@unlink($key_file);
+			if ($err !== '') {
 				change_to_super();
-				exit("<script language='javascript'>alert('证书写入失败（目录权限或磁盘空间不足），已清理残片，请重试');history.go(-1);</script>");
+				exit("<script language='javascript'>alert('" . $err . "');history.go(-1);</script>");
 			}
 
 			apicall('vhost', 'setSystemFile', array(
@@ -500,6 +452,78 @@ class SslControl extends Control
 		}else{
 			exit('失败');
 		}
+	}
+
+	/**
+	 * 成对原子写入证书与私钥（调用方已 change_to_user）。
+	 *
+	 * 先在目标同目录写临时文件并校验长度/权限，再把旧文件挪到 .bak 后成对
+	 * rename；任一步失败立即恢复旧证书对。原实现直接 'wb' 截断线上文件，
+	 * 磁盘满或目录不可写时旧证书已丢、新证书不完整，443 直接中断。
+	 *
+	 * @param string $crt_file 证书绝对路径
+	 * @param string $key_file 私钥绝对路径
+	 * @param string $certificate 证书 PEM
+	 * @param string $certificate_key 私钥 PEM
+	 * @return string '' = 成功；其余为可展示的错误信息
+	 */
+	private function replaceCertPair($crt_file, $key_file, $certificate, $certificate_key)
+	{
+		$crt_tmp = $crt_file . '.tmp.' . getmypid();
+		$key_tmp = $key_file . '.tmp.' . getmypid();
+		$written = @file_put_contents($crt_tmp, $certificate);
+
+		if ($written === false || $written !== strlen($certificate)) {
+			@unlink($crt_tmp);
+			@unlink($key_tmp);
+			return '证书写入失败（目录权限或磁盘空间不足），原证书已保留';
+		}
+
+		$written = @file_put_contents($key_tmp, $certificate_key);
+
+		if ($written === false || $written !== strlen($certificate_key)) {
+			@unlink($crt_tmp);
+			@unlink($key_tmp);
+			return '私钥写入失败（目录权限或磁盘空间不足），原证书已保留';
+		}
+
+		@chmod($crt_tmp, 0644);
+
+		// 私钥位于站点根目录且可能被 Web 直接访问，必须仅属主可读；
+		// chmod 失败会保持默认 0644，原实现忽略后仍提示保存成功。
+		if (!@chmod($key_tmp, 0600)) {
+			@unlink($crt_tmp);
+			@unlink($key_tmp);
+			return '设置私钥权限失败（私钥可能被其他用户读取），原证书已保留';
+		}
+
+		$crt_bak = $crt_file . '.bak.' . getmypid();
+		$key_bak = $key_file . '.bak.' . getmypid();
+		$have_crt = @rename($crt_file, $crt_bak);
+		$have_key = @rename($key_file, $key_bak);
+		$ok_crt = @rename($crt_tmp, $crt_file);
+		$ok_key = @rename($key_tmp, $key_file);
+
+		if ($ok_crt && $ok_key) {
+			@unlink($crt_bak);
+			@unlink($key_bak);
+			return '';
+		}
+
+		@unlink($crt_file);
+		@unlink($key_file);
+		@unlink($crt_tmp);
+		@unlink($key_tmp);
+
+		if ($have_crt) {
+			@rename($crt_bak, $crt_file);
+		}
+
+		if ($have_key) {
+			@rename($key_bak, $key_file);
+		}
+
+		return '替换证书文件失败（目录权限或磁盘空间不足），已恢复原证书';
 	}
 
 	private function check_cert($cert, $key){

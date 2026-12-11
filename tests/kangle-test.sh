@@ -424,8 +424,10 @@ has data/kangle/nodewww/webftp/framework/api/filemanager.api.php 'function sweep
 has data/kangle/nodewww/webftp/admin/control/acmessl.ctl.php 'chmod($key_tmp, 0600)' && ok "ACME 私钥 0600" || bad "ACME 私钥权限未收紧"
 has data/kangle/nodewww/webftp/api/control/cert.ctl.php 'chmod($key_tmp, 0600)' && ok "证书上传私钥 0600" || bad "证书上传私钥权限未收紧"
 has data/kangle/nodewww/webftp/admin/control/security.ctl.php 'chmod($key_tmp, 0600)' && ok "面板私钥 0600" || bad "面板私钥权限未收紧"
-has data/kangle/nodewww/webftp/vhost/control/ssl.ctl.php 'chmod($key_file, 0600)' && ok "站点 SSL 私钥 0600" || bad "站点 SSL 私钥权限未收紧"
+has data/kangle/nodewww/webftp/vhost/control/ssl.ctl.php 'chmod($key_tmp, 0600)' && ok "站点 SSL 私钥 0600" || bad "站点 SSL 私钥权限未收紧"
 has data/kangle/nodewww/webftp/vhost/control/ssl.ctl.php '同时填写或同时留空' && ok "站点 SSL 拒绝半套证书" || bad "站点 SSL 允许只填证书或私钥"
+has data/kangle/nodewww/webftp/vhost/control/ssl.ctl.php '仅在上传新证书时绑定默认文件名' && ok "空提交不再绑定不存在的证书文件" || bad "空提交仍把 ssl.crt/ssl.key 写入配置"
+has data/kangle/nodewww/webftp/vhost/control/ssl.ctl.php '只有真正上传证书时才需要把域名绑定' && ok "清空证书不再新建域名证书绑定" || bad "清空证书仍会绑定已删除的 .crt/.key"
 # ── CLI 入口：引导 runtime 之前先拒绝 Web SAPI ─────────
 for f in framework/shell.php framework/crontab.php framework/cronresync.php; do
   has "data/kangle/nodewww/webftp/$f" "PHP_SAPI !== 'cli'" && ok "$(basename "$f") 拒绝 Web SAPI" || bad "$(basename "$f") 未在引导前拒绝 Web"
@@ -2177,6 +2179,11 @@ grep -Fq '把已有的 443 原地升级为 443s' "$ROOT/data/kangle/nodewww/webf
   && grep -Fq '把已有的 443 原地升级为 443s' "$ROOT/data/kangle/nodewww/webftp/api/control/cert.ctl.php" \
   && ok "面板证书部署不再追加重复 443 端口" \
   || bad "acmessl/cert.ctl 仍把 80,443 追加成 80,443,443s"
+
+grep -Fq '成对原子写入证书与私钥' "$ROOT/data/kangle/nodewww/webftp/vhost/control/ssl.ctl.php" \
+  && grep -Fq '$crt_bak = $crt_file' "$ROOT/data/kangle/nodewww/webftp/vhost/control/ssl.ctl.php" \
+  && ok "站点 SSL 证书改为临时文件 + 成对原子替换" \
+  || bad "ssl.ctl 仍直接截断线上证书，失败会丢失旧证书"
 
 grep -Fq 'admin password NOT injected' "$ROOT/kangle/entrypoint.sh" \
   && ok "入口脚本不再虚报 admin 口令已注入" \
