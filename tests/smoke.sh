@@ -188,9 +188,13 @@ integration_check() {
       ok "php-fpm 8.4 镜像构建"
 
       if docker run --rm "$php_img" php -r '
-        $need = array("pdo_mysql","mysqli","gd","zip","intl","mbstring","exif","soap","opcache");
+        $need = array("pdo_mysql","mysqli","gd","zip","intl","mbstring","exif","Zend OPcache");
         $miss = array();
         foreach ($need as $e) { if (!extension_loaded($e)) { $miss[] = $e; } }
+        // soap 按设计预编译但默认不启用（面板扩展开关写 zz-panel ini 后加载），
+        // 因此只能断言模块文件存在，不能断言 extension_loaded。
+        $soap = ini_get("extension_dir");
+        if ($soap === "" || !is_file($soap . "/soap.so")) { $miss[] = "soap.so"; }
         if ($miss) { fwrite(STDERR, "missing: " . implode(",", $miss) . "\n"); exit(2); }
         if (strpos(PHP_VERSION, "8.4.") !== 0) { fwrite(STDERR, PHP_VERSION . "\n"); exit(3); }
         echo ini_get("auto_prepend_file");
