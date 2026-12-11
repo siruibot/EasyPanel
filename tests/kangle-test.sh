@@ -145,6 +145,14 @@ grep -Fq 'if (!$result_node)' "$ROOT/data/kangle/nodewww/webftp/framework/lib/wh
   && ok "whmdom 缺 result 节点先判空" || bad "whmdom 缺 result 节点会致命"
 grep -Fq 'isset($this->result[$name]) ? $this->result[$name] : array()' "$ROOT/data/kangle/nodewww/webftp/framework/lib/whmdom.lib.php" \
   && ok "whmdom 结果读取判空" || bad "whmdom 结果读取未判空"
+# WHM 回 200 但缺 <table_info>（节点版本差异 / 半截响应）时，access.lib 直接
+# `false->children()` 是致命错误，会让 SSL、防盗链、地区封禁等页面整体 500。
+if grep -Fq "return \$result->get('table_info')->children();" "$ROOT/data/kangle/nodewww/webftp/framework/lib/access.lib.php"; then
+  bad "访问控制链结果仍直接解引用 table_info"
+else
+  grep -Fq "method_exists(\$info, 'children')" "$ROOT/data/kangle/nodewww/webftp/framework/lib/access.lib.php" \
+    && ok "访问控制链结果解引用前判空" || bad "访问控制链结果解引用未判空"
+fi
 # access.xml.db 在站点目录内可被改写，打开失败不能把文件管理器整体 500
 grep -Fq '无法打开文件权限库' "$ROOT/data/kangle/nodewww/webftp/framework/lib/webftp.lib.php" \
   && ok "文件权限库打开失败降级" || bad "文件权限库打开失败未捕获"

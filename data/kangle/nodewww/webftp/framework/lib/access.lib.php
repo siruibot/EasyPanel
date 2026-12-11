@@ -62,7 +62,7 @@ class Access
 			return false;
 		}
 
-		return $result->get('table_info')->children();
+		return $this->chainNodes($result);
 	}
 
 	/**
@@ -78,7 +78,30 @@ class Access
 			return false;
 		}
 
-		return $result->get('table_info')->children();
+		return $this->chainNodes($result);
+	}
+
+	/**
+	 * 读取 <result> 下的 <table_info> 链集合。
+	 *
+	 * status=200 并不保证一定带 table_info（节点版本差异 / 反向代理截断的
+	 * 半截响应都可能只回 200）。WhmResult::get() 缺节点时返回 false，直接
+	 * `false->children()` 在 PHP 7/8 都是致命错误，会把 SSL、防盗链、地区
+	 * 封禁等所有访问控制页面打成 500。这里按「链不存在」统一返回 false，
+	 * 与既有的 getCode()!=200 分支同口径。
+	 *
+	 * @param WhmResult $result
+	 * @return SimpleXMLElement|array|false
+	 */
+	private function chainNodes($result)
+	{
+		$info = $result->get('table_info');
+
+		if (!is_object($info) || !method_exists($info, 'children')) {
+			return false;
+		}
+
+		return $info->children();
 	}
 
 	public function editChain($table, $arr, $models = null)
