@@ -94,3 +94,45 @@ if (!function_exists('np_ini_apply')) {
 		return $out;
 	}
 }
+
+if (!function_exists('np_ini_basedir_line')) {
+	/** 按站点 doc_root 生成强制 open_basedir 行；异常输入返回空串（不启用）。 */
+	function np_ini_basedir_line($doc)
+	{
+		$doc = trim((string) $doc);
+
+		if ($doc === '' || $doc[0] !== '/') {
+			return '';
+		}
+
+		/* 防注入：控制字符 / 换行 / 冒号（ini 多值分隔符）与 .. 段一律拒绝。 */
+		if (preg_match('/[\x00-\x1F\x7F:]/', $doc) || preg_match('#(^|/)\.\.(/|$)#', $doc)) {
+			return '';
+		}
+
+		$doc = rtrim($doc, '/');
+
+		/* /tmp：PHP 上传临时文件与 session 默认落点，必须保留。 */
+		return ($doc === '') ? '' : 'open_basedir = '.$doc.':/tmp';
+	}
+}
+
+if (!function_exists('np_ini_write')) {
+	/** 原子写 ini（临时文件 + rename）；成功返回 true。 */
+	function np_ini_write($file, $content)
+	{
+		$tmp = $file.'.tmp.'.getmypid();
+
+		if (@file_put_contents($tmp, $content, LOCK_EX) !== strlen($content)) {
+			@unlink($tmp);
+			return false;
+		}
+
+		if (!@rename($tmp, $file)) {
+			@unlink($tmp);
+			return false;
+		}
+
+		return true;
+	}
+}

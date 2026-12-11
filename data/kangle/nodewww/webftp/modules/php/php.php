@@ -353,6 +353,18 @@ function php_call($params)
 			if (file_exists($ini) && !@unlink($ini)) {
 				return false;
 			}
+
+			/* 清空旧自定义配置后立刻落回仅含强制项的默认 ini：切回内置 php74
+			 * （cmd:）时 open_basedir 只由 per-site ini 提供，不重建会留下
+			 * 「切版本后、到下次启动迁移前」的无隔离窗口。doc_root 异常时跳过。 */
+			$user = function_exists('ep_vhost_user') ? ep_vhost_user($vhost) : array();
+			$doc = (is_array($user) && isset($user['doc_root'])) ? $user['doc_root'] : '';
+			$line = np_ini_basedir_line($doc);
+
+			if ($line !== '') {
+				$forced = array_merge(array($line), np_ini_forced_lines());
+				np_ini_write($ini, np_ini_apply('', $forced));
+			}
 		}
 	}
 }

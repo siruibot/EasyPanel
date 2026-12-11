@@ -286,15 +286,10 @@ class PhpsetControl extends Control
 	private function openBasedirLine($vhost)
 	{
 		$user = ep_vhost_user($vhost);
-		$doc = (is_array($user) && isset($user['doc_root'])) ? trim(strval($user['doc_root'])) : '';
-		if($doc === '' || $doc[0] !== '/') return '';
-		// 防注入：路径不得含控制字符/换行/冒号（ini 多值分隔符）与 .. 段
-		if(preg_match('#[\x00-\x1F\x7F:]#', $doc)) return '';
-		if(preg_match('#(^|/)\.\.(/|$)#', $doc)) return '';
-		$doc = rtrim($doc, '/');
-		if($doc === '') return '';
-		// /tmp：PHP 上传临时文件与 session 默认落点，必须保留
-		return 'open_basedir = '.$doc.':/tmp';
+		$doc = (is_array($user) && isset($user['doc_root'])) ? strval($user['doc_root']) : '';
+		/* 校验与拼接统一在 phpini.lib：doc_root 异常返回空串（不启用），
+		 * 正常时返回 "open_basedir = <doc>:/tmp"（/tmp 供上传与 session）。 */
+		return np_ini_basedir_line($doc);
 	}
 
 	/**

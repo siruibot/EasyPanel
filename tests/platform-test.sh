@@ -417,6 +417,8 @@ has_fixed data/kangle/nodewww/webftp/vhost/control/phpset.ctl.php 'phpini.lib.ph
   && ok "php74 站点强制项走统一生成器" || bad "php74 站点强制项仍是散落实现"
 has_fixed data/kangle/nodewww/webftp/modules/php/php.php 'np_ini_apply' \
   && ok "站点创建复用统一生成器（无隔离空窗）" || bad "站点创建未复用统一生成器"
+has_fixed data/kangle/nodewww/webftp/modules/php/php.php 'np_ini_basedir_line' \
+  && ok "切换版本后重建隔离 ini" || bad "切换版本后隔离可能丢失"
 has_fixed kangle/entrypoint.sh 'np_ini_forced_lines' \
   && ok "启动迁移复用统一生成器" || bad "启动迁移未复用统一生成器"
 has docker-compose.socket-proxy.yml 'pids_limit: 256' && ok "Socket 代理限制 PID" || bad "Socket 代理缺 PID 上限"
