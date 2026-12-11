@@ -63,6 +63,27 @@ else
   bad "jQuery 仍为旧版本（1.x 存在已知 XSS）"
 fi
 
+# 2.2) 图标库升级必须保持图标名兼容：createIcons 找不到名字时只打一条
+#      console.warn，页面静默变成空白占位，回归测试很难发现。
+missing_icons=0
+check_icon() {
+  local name="$1" pascal="" p
+  local -a parts
+  IFS=- read -ra parts <<<"$name"
+  for p in "${parts[@]}"; do pascal+="${p^}"; done
+  if ! grep -qF ".${pascal}=" "$WEB/style/lucide.min.js"; then
+    bad "lucide 缺少图标: $name"
+    missing_icons=$((missing_icons + 1))
+  fi
+}
+while IFS= read -r name; do check_icon "$name"; done < <(
+  grep -rho 'data-lucide="[a-z0-9-]*"' "$WEB/admin/view" "$WEB/vhost/view" 2>/dev/null \
+    | sed 's/.*="//; s/"$//' | sort -u
+)
+# 文件类型图标由 filemanager/utils.js 的 ICON 表动态拼出，静态扫描不到，单独校验。
+for name in folder file file-text file-archive image; do check_icon "$name"; done
+[[ "$missing_icons" -eq 0 ]] && ok "模板/文件管理器所用图标在 lucide 包内全部存在"
+
 # 3) 主题静态化（可缓存）
 has admin/view/default/common/head.html 'link rel="stylesheet" href="{{$ep_theme_url}}"' \
   && ok "admin 主题走静态 link" || bad "admin 主题仍内联"
