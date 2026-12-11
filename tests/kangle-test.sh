@@ -73,6 +73,35 @@ else
 fi
 has mysql/init/01-init.sh 'MYSQL_PWD' && ok "MySQL 初始化不经 argv" || bad "MySQL 初始化口令仍进 argv"
 has mysql/init/01-init.sh 'PASS_SQL' && ok "MySQL 初始化口令做 SQL 转义" || bad "MySQL 初始化口令未转义"
+# ── MySQL 镜像版本与认证插件参数必须匹配 ─────────────────
+# 历史故障（只有真起容器的集成步才暴露）：镜像回落 mysql:8.0，而 compose 仍传
+# --mysql-native-password=ON。8.0 不认识该选项，mysqld 启动即退出，随后
+# depends_on: service_healthy 让面板永远起不来，日志里只剩
+# 「container mysql8 is unhealthy」而看不到真实原因。这里把版本与参数的
+# 一致性前移到离线门禁：8.4+ 必须开启 native 插件（否则 init 建号失败），
+# 8.4 以下必须不传该参数（否则服务器拒绝启动）。
+mysql_img="$(sed -n 's/^FROM[[:space:]]\+mysql:\([0-9][0-9.]*\).*/\1/p' "$ROOT/mysql/Dockerfile" | head -1)"
+if [[ -z "$mysql_img" ]]; then
+  bad "mysql/Dockerfile 未锁定 mysql:<具体版本> 基础镜像"
+else
+  ok "MySQL 基础镜像锁定 mysql:${mysql_img}"
+  img_major="${mysql_img%%.*}"
+  img_rest="${mysql_img#*.}"
+  img_minor="${img_rest%%.*}"
+  if (( img_major > 8 || (img_major == 8 && img_minor >= 4) )); then
+    if grep -Fq -- '--mysql-native-password=ON' "$ROOT/docker-compose.yml"; then
+      ok "mysql:${mysql_img} 与 --mysql-native-password=ON 匹配"
+    else
+      bad "mysql:${mysql_img} 缺少 --mysql-native-password=ON，native 账号将无法登录"
+    fi
+  else
+    if grep -Fq -- '--mysql-native-password=ON' "$ROOT/docker-compose.yml"; then
+      bad "mysql:${mysql_img} 不认识 --mysql-native-password=ON，容器会启动失败"
+    else
+      ok "mysql:${mysql_img} 未传不兼容的认证插件参数"
+    fi
+  fi
+fi
 # 口令不得进入命令行参数：容器入口注入 / 首次登录自检 / 冒烟探活统一走 stdin
 # 或 docker 客户端环境变量，否则宿主机 ps 与 /proc/*/cmdline 可短暂读到明文。
 if grep -Fq '$argv[3]' "$ROOT/kangle/entrypoint.sh"; then
