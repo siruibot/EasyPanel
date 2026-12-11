@@ -14,6 +14,10 @@
   未翻译词条自动回退英文，后台顶栏与登录页提供多语言下拉切换。
 
 ### Changed
+- 可选 Docker Socket 代理镜像由 `docker-socket-proxy:0.2.0`（2021 年的旧
+  HAProxy）升级到上游受支持的 `:3.4` 标签；上游自 v0.5.0 起已弃用
+  `:<版本号>` 标签，继续使用不会获得任何安全更新。`INFO/VERSION/PING/
+  CONTAINERS/IMAGES/NETWORKS/VOLUMES/EXEC/POST` 放行项保持不变。
 - 内置 phpMyAdmin 由 5.2.2 升级至 5.2.3（官方 all-languages 包，
   校验 sha256 后替换；保留本地 `config.inc.php` 双认证/单点登录配置，
   继续裁剪 `doc/`、`js/src/` 与 source map）。冒烟新增 3313 页面渲染断言。

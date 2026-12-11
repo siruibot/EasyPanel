@@ -461,6 +461,17 @@ for wf in ci integration release; do
 done
 has_fixed .github/workflows/release.yml 'softprops/action-gh-release@v3' \
   && ok "release 工作流使用 gh-release v3" || bad "release 工作流 gh-release 版本过旧"
+# socket-proxy 上游自 v0.5.0 起弃用 <版本号> 标签，只维护 lts/latest/3.4；
+# 继续用 0.2.0 这类标签等于停留在 2021 年的旧 HAProxy。
+proxy_img_line="$(grep -E '^\s+image: tecnativa/docker-socket-proxy' "$ROOT/docker-compose.socket-proxy.yml" | head -1)"
+case "$proxy_img_line" in
+  *':3.4'*|*':lts'*|*'@sha256:'*) ok "socket-proxy 使用上游受支持的镜像标签" ;;
+  *) bad "socket-proxy 仍固定已弃用的版本号标签" ;;
+esac
+for key in INFO VERSION PING CONTAINERS IMAGES NETWORKS VOLUMES EXEC POST; do
+  has_fixed docker-compose.socket-proxy.yml "${key}: \"1\"" \
+    && ok "socket-proxy 保留 ${key} 放行项" || bad "socket-proxy 缺少 ${key} 放行项"
+done
 has_fixed data/kangle/nodewww/webftp/vhost/control/phpset.ctl.php 'phpini.lib.php' \
   && ok "php74 站点强制项走统一生成器" || bad "php74 站点强制项仍是散落实现"
 has_fixed data/kangle/nodewww/webftp/modules/php/php.php 'np_ini_apply' \

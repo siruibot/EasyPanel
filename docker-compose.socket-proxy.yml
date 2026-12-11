@@ -22,8 +22,11 @@
 #      （该代理无认证，且 CONTAINERS/EXEC/POST 放行，可达即等价宿主 root）。
 services:
   socket-proxy:
-    # 固定版本，避免上游标签漂移
-    image: tecnativa/docker-socket-proxy:0.2.0
+    # 上游自 v0.5.0 起弃用 `:<版本号>` 标签（0.2.0 / 0.6.0 这类不再发布新镜像），
+    # 官方支持的是 lts / latest / 3.4。这里固定 3.4：停留在 HAProxy 3.4 线，
+    # 不会随 lts 切到更高主版本；同时避免继续使用 2021 年的旧 HAProxy（2.x
+    # 已修复多个请求走私类 CVE）。要完全可复现可自行追加 @sha256 摘要。
+    image: tecnativa/docker-socket-proxy:3.4
     container_name: docker-socket-proxy
     restart: unless-stopped
     environment:

@@ -21,6 +21,8 @@ jobs:
         env:
           # 额外构建一次 PHP 8.4-FPM，验证入口接线与站点隔离/禁用函数真实生效
           SMOKE_PHP_FPM: '1'
+          # 真实拉起 socket-proxy overlay 镜像，验证标签与环境变量仍被上游识别
+          SMOKE_SOCKET_PROXY: '1'
         run: ./tests/smoke.sh --up
 
       - name: 失败时导出容器日志

@@ -177,6 +177,58 @@ integration_check() {
     bad "7z 加密分卷创建/解压往返"
   fi
 
+  # 可选 overlay：Docker Socket 代理。它本身是安全边界（面板经代理访问宿主
+  # Docker API），而 compose config 只能证明 YAML 可解析，无法证明镜像标签
+  # 仍存在、环境变量名仍被上游识别。这里真实起一次代理并请求两个端点。
+  if [[ "${SMOKE_SOCKET_PROXY:-0}" == "1" ]]; then
+    info "Docker Socket 代理 overlay"
+    local proxy_img
+    proxy_img="$(grep -E '^\s+image: tecnativa/docker-socket-proxy' docker-compose.socket-proxy.yml \
+      | head -1 | awk '{print $2}')"
+
+    if [[ -z "$proxy_img" ]] || ! docker pull -q "$proxy_img" >/dev/null 2>&1; then
+      bad "socket-proxy 镜像不可拉取（$proxy_img）"
+    else
+      ok "socket-proxy 镜像可拉取（$proxy_img）"
+      local proxy_port="" proxy_cid=""
+      # 让 Docker 分配空闲宿主端口，避免固定端口与宿主已有服务冲突
+      proxy_cid="$(docker run -d --rm --name np-proxy-smoke-$$ \
+        -p '127.0.0.1::2375' \
+        -v /var/run/docker.sock:/var/run/docker.sock:ro \
+        -e INFO=1 -e VERSION=1 -e PING=1 -e CONTAINERS=1 -e POST=1 \
+        "$proxy_img" 2>/dev/null)" || true
+
+      if [[ -n "$proxy_cid" ]]; then
+        proxy_port="$(docker port "$proxy_cid" 2375/tcp 2>/dev/null | head -1 | sed 's/.*://')"
+      fi
+
+      if [[ -z "$proxy_cid" || -z "$proxy_port" ]]; then
+        bad "socket-proxy 容器启动失败"
+        [[ -n "$proxy_cid" ]] && docker rm -f "$proxy_cid" >/dev/null 2>&1 || true
+      else
+        local ready=0 i=0
+        while [[ "$i" -lt 15 ]]; do
+          if curl -fsS -m 2 "http://127.0.0.1:${proxy_port}/_ping" >/dev/null 2>&1; then
+            ready=1
+            break
+          fi
+          i=$((i + 1))
+          sleep 1
+        done
+
+        if [[ "$ready" -eq 1 ]] \
+            && curl -fsS -m 5 "http://127.0.0.1:${proxy_port}/version" 2>/dev/null | grep -q '"ApiVersion"' \
+            && curl -fsS -m 5 "http://127.0.0.1:${proxy_port}/containers/json" >/dev/null 2>&1; then
+          ok "socket-proxy 代理 /version 与 /containers/json"
+        else
+          bad "socket-proxy 代理端点不可用（环境变量或标签不兼容）"
+        fi
+
+        docker rm -f "$proxy_cid" >/dev/null 2>&1 || true
+      fi
+    fi
+  fi
+
   # 额外 PHP-FPM 镜像构建较慢（编译 gd/intl/zip 等），默认不在每次冒烟里跑；
   # integration 工作流显式 SMOKE_PHP_FPM=1 开启。它验证的是静态断言无法覆盖
   # 的部分：官方 php 入口行为、扩展可编译、加固脚本真的被执行。
