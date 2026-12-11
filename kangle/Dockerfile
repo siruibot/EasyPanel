@@ -180,13 +180,14 @@ RUN sed -i 's|^extension=memcached\.so|;extension=memcached.so ; 已停用：ven
 # 供应链加固（与 install.sh 的 acme.sh 同类问题）：
 #   这个二进制以 root 身份安装进镜像，若下载内容被替换，等同于在镜像里预置后门。
 #   Docker 官方**不提供**该 tarball 的 .sha256 文件（实测
-#   .../docker-27.3.1.tgz.sha256 返回 404），因此下面的校验值是从官方源实测下载后
+#   .../docker-29.7.2.tgz.sha256 返回 404），因此下面的校验值是从镜像站实测下载后
 #   计算得到——它能防住 CDN 缓存投毒、传输篡改与中间人替换，但不构成对上游本身的
 #   背书（上游信任由 HTTPS + download.docker.com 官方域名承担）。
 #
-#     版本   : 27.3.1
-#     字节数 : 75324256
-#     sha256 : 9b4f6fe406e50f9085ee474c451e2bb5adb119a03591f467922d3b4e2ddf31d3
+#     版本   : 29.7.2
+#     字节数 : 85700518
+#     sha256 : 803d433f226db4776e1768fd319fc6c6e4935a456acf84fcc0080818b854bc8f
+#     交叉验证 阿里云与腾讯云两路独立镜像下载的 tarball 逐字节一致（2026-12-11）
 #
 #   ⚠️ 升级 Docker CLI 版本时必须同步重算 sha256，否则构建会在此处中断。
 #      这是有意的 fail-closed：宁可构建失败，也不要静默装入未校验的二进制。
@@ -205,16 +206,17 @@ RUN set -eux; \
     if [ -n "$dbase" ]; then urls="${dbase}/linux/static/stable/x86_64 ${urls}"; fi; \
     ok=0; \
     for u in $urls; do \
-      if curl -fsSL --connect-timeout 10 -m 300 "$u/docker-27.3.1.tgz" -o /tmp/docker.tgz \
-         && echo '9b4f6fe406e50f9085ee474c451e2bb5adb119a03591f467922d3b4e2ddf31d3  /tmp/docker.tgz' | sha256sum -c - >/dev/null 2>&1; then \
+      if curl -fsSL --connect-timeout 10 -m 300 "$u/docker-29.7.2.tgz" -o /tmp/docker.tgz \
+         && echo '803d433f226db4776e1768fd319fc6c6e4935a456acf84fcc0080818b854bc8f  /tmp/docker.tgz' | sha256sum -c - >/dev/null 2>&1; then \
         ok=1; break; \
       fi; \
     done; \
     [ "$ok" = 1 ]; \
-    echo '9b4f6fe406e50f9085ee474c451e2bb5adb119a03591f467922d3b4e2ddf31d3  /tmp/docker.tgz' | sha256sum -c - \
+    echo '803d433f226db4776e1768fd319fc6c6e4935a456acf84fcc0080818b854bc8f  /tmp/docker.tgz' | sha256sum -c - \
     && tar xzf /tmp/docker.tgz -C /tmp \
     && install -m 0755 /tmp/docker/docker /usr/bin/docker \
-    && rm -rf /tmp/docker /tmp/docker.tgz
+    && rm -rf /tmp/docker /tmp/docker.tgz \
+    && docker --version | grep -q 'version 29\.7\.2'
 
 COPY entrypoint.sh /entrypoint.sh
 COPY healthcheck.sh /healthcheck.sh
