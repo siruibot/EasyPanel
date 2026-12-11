@@ -40,14 +40,32 @@ class MysqlDbProduct extends DbProduct
 			return false;
 		}
 
+		$grant = 'GRANT ALL PRIVILEGES ON ' . $this->quoteIdent($user) . '.* TO '
+			. $this->quoteStr($user) . '@' . $this->quoteStr('%');
+
+		/* 本站栈以 mysql_native_password 为统一口径（init / grantPma / 改密均如此）：
+		 * MySQL 8.4 默认插件是 caching_sha2，旧版 PHP mysqli 无法握手，站点建好后
+		 * 应用会连不上库。先按 native 创建；外部库未启用该插件时退回默认插件，
+		 * 避免建站直接失败。 */
 		$sqls = array(
 			'CREATE USER ' . $this->quoteStr($user) . '@' . $this->quoteStr('%')
-				. ' IDENTIFIED BY ' . $this->quoteStr($passwd),
+				. ' IDENTIFIED WITH mysql_native_password BY ' . $this->quoteStr($passwd),
 			'CREATE DATABASE IF NOT EXISTS ' . $this->quoteIdent($user),
-			'GRANT ALL PRIVILEGES ON ' . $this->quoteIdent($user) . '.* TO '
-				. $this->quoteStr($user) . '@' . $this->quoteStr('%')
+			$grant
 		);
-		return $this->query($sqls);
+
+		if (!$this->query($sqls)) {
+			$sqls = array(
+				'CREATE USER ' . $this->quoteStr($user) . '@' . $this->quoteStr('%')
+					. ' IDENTIFIED BY ' . $this->quoteStr($passwd),
+				'CREATE DATABASE IF NOT EXISTS ' . $this->quoteIdent($user),
+				$grant
+			);
+
+			return $this->query($sqls);
+		}
+
+		return true;
 	}
 
 	public function change_quota($vhost)
@@ -230,6 +248,12 @@ class MysqlDbProduct extends DbProduct
 		$sql = 'SELECT authentication_string AS Password FROM user WHERE User=' . $this->quoteStr($user) . ' LIMIT 1';
 		$this->pdo->exec('USE mysql');
 		$result = $this->pdo->query($sql);
+
+		// MySQL 5.6 只有 Password 列；5.7.6+/8.x 只有 authentication_string。
+		// 先查新列，失败再退回旧列，保证新旧源库都能导出哈希。
+		if (!$result) {
+			$result = $this->pdo->query('SELECT Password FROM user WHERE User=' . $this->quoteStr($user) . ' LIMIT 1');
+		}
 
 		// query() 失败返回 false，直接 ->fetch() 在 PHP 8 抛致命 TypeError；fetch 无
 		// 结果返回 false 时取 ['Password'] 下标也会告警。失败降级为 false：调用方

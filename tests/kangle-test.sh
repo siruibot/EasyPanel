@@ -681,7 +681,7 @@ fi
 has data/kangle/etc/config.xml "X-Content-Type-Options" \
   && ok "kangle 全局输出 nosniff" || bad "kangle 未输出 nosniff"
 # ssl.key 落在站点 doc_root：全局访问表若不明示 deny，https://站点/ssl.key 可直读私钥。
-grep -Fq "path='.*ssl[.]key'" "$ROOT/data/kangle/etc/config.xml" \
+grep -Fq "path='/.*ssl[.]key\$'" "$ROOT/data/kangle/etc/config.xml" \
   && ok "全局访问表拒绝 HTTP 直读 ssl.key" || bad "ssl.key 仍可被 HTTP 直读"
 # 独立 upgrade.php 是匿名 GET 入口，不能让它直接触发数据库结构变更。
 grep -Fq "a=loginForm" "$ROOT/data/kangle/nodewww/webftp/upgrade.php" \
@@ -4296,6 +4296,20 @@ grep -Fq 'is_array($node) ? $node : array()' "$WEBROOT/admin/control/vhost.ctl.p
 grep -Fq "!isset(\$node['db_quota']) || intval(\$node['db_quota']) == 0" "$WEBROOT/admin/control/vhost.ctl.php" \
   && ok "重设数据库密码配额判断已修正" \
   || bad "randDbPassword 配额判断仍是恒假的 && 条件"
+# uid 是站点系统用户 ID，不是数据库账号；用错会把 ALTER USER 打到不存在的账号上。
+grep -Fq "array('db_quota', 'uid', 'db_name', 'db_type')" "$WEBROOT/admin/control/vhost.ctl.php" \
+  && grep -Fq '$db->password($db_name, $passwd)' "$WEBROOT/admin/control/vhost.ctl.php" \
+  && ok "重设数据库密码使用 db_name 与 db_type" \
+  || bad "randDbPassword 仍拿 uid 当数据库账号/默认 MySQL"
+# 8.4 默认 caching_sha2 会让旧 PHP 驱动连不上：建站用户按 native 创建，外部库不支持时回退。
+grep -Fq 'IDENTIFIED WITH mysql_native_password BY' "$WEBROOT/framework/lib/mysqlDbProduct.lib.php" \
+  && grep -Fq 'if (!$this->query($sqls))' "$WEBROOT/framework/lib/mysqlDbProduct.lib.php" \
+  && ok "建站数据库账号优先 native 并带回退" \
+  || bad "建站仍只按默认插件创建库账号"
+# 迁移导出需兼容 5.6(Password) 与 8.x(authentication_string) 两种系统表结构。
+grep -Fq "SELECT Password FROM user WHERE User=" "$WEBROOT/framework/lib/mysqlDbProduct.lib.php" \
+  && ok "迁移导出兼容旧版 Password 列" \
+  || bad "迁移导出不兼容 MySQL 5.6"
 # 重建站点：查询失败时不得拿着缺 name 的残缺数组继续 sync。
 if grep -A15 'function resync' "$WEBROOT/framework/api/vhost.api.php" | grep -Fq 'is_array($attr)'; then
   ok "重建站点查询失败即中止"

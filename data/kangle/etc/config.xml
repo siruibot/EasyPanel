@@ -79,7 +79,7 @@
             </chain>
 			<!-- 私钥防护：ssl.key 落在站点 doc_root，禁止经 HTTP 直接读取（仅引擎加载） -->
 			<chain  action='deny' >
-                <acl_reg_path  nc='1' path='.*ssl[.]key'></acl_reg_path>
+                <acl_reg_path  nc='1' path='/.*ssl[.]key$'></acl_reg_path>
             </chain>
 			<chain  action='continue' >
                 <mark_replace_ip   header='X-Real-Ip' > </mark_replace_ip>

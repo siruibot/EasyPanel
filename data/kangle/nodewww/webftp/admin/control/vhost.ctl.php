@@ -292,7 +292,7 @@ class VhostControl extends Control
 		$vhost = ep_request_str('name');
 		$node = daocall('vhost', 'getVhost', array(
 	$vhost,
-	array('db_quota', 'uid')
+	array('db_quota', 'uid', 'db_name', 'db_type')
 	));
 		// 与 randPassword() 同款：getVhost 失败返回 false，避免 false→array 弃用。
 		$node = is_array($node) ? $node : array();
@@ -306,9 +306,12 @@ class VhostControl extends Control
 		}
 		else {
 			$passwd = getRandPasswd();
-			$db = apicall('nodes', 'makeDbProduct', array($node['node']));
-			$uid = isset($node['uid']) ? $node['uid'] : 0;
-			if ($db && $db->password($uid, $passwd)) {
+			$db_type = isset($node['db_type']) && $node['db_type'] ? $node['db_type'] : 'mysql';
+			$db = apicall('nodes', 'makeDbProduct', array($node['node'], $db_type));
+			/* 必须用 db_name：uid 是站点系统用户 ID，拿它当库账号会执行
+			 * ALTER USER '<数字>'@'%' 而失败（或误改同名账号），重设永远不成功。 */
+			$db_name = isset($node['db_name']) ? strval($node['db_name']) : '';
+			if ($db && $db_name !== '' && $db->password($db_name, $passwd)) {
 				$msg = '新数据库密码是: ' . $passwd;
 			}
 			else {
