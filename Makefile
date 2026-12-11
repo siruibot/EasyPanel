@@ -148,8 +148,12 @@ ui-test: ## UI 主题/静态资源/轻量图表回归（离线）
 security-test: ## 安全基线 / BBR 自适应夹具测试（离线）
 	@tests/security-test.sh
 
-php-test: ## PHP 纯函数单元测试（pathguard / urlguard 等零依赖库，失败退出非 0）
-	@if command -v php >/dev/null 2>&1; then php tests/php/path_test.php && php tests/php/url_test.php; else echo "php 未安装，已跳过 php-test"; fi
+php-test: ## PHP 纯函数单元测试（pathguard / urlguard / process 等零依赖库，失败退出非 0）
+	@if command -v php >/dev/null 2>&1; then \
+		php tests/php/path_test.php && php tests/php/url_test.php && \
+		if command -v timeout >/dev/null 2>&1; then timeout 60 php tests/php/process_test.php; \
+		else php tests/php/process_test.php; fi; \
+	else echo "php 未安装，已跳过 php-test"; fi
 
 security: ## 服务器安全体检（只读：安全基线 / BBR / fail2ban / SSH）
 	@./security.sh

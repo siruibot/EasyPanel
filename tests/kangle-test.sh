@@ -276,22 +276,22 @@ has data/kangle/nodewww/webftp/framework/api/restore.api.php 'chdir to ftp dir '
 grep -Fq "@unlink(\$this->setting['backup_dir'] . \$new_file)" "$ROOT/data/kangle/nodewww/webftp/framework/api/restore.api.php" \
   && ok "FTP 分卷下载失败清理半截文件" || bad "FTP 分卷下载失败残留半截文件"
 # Process::result 的管道读取：PHP 8 下 fread 缺长度是 ArgumentCountError
-grep -Fq 'fread($pipes[1], 8192)' "$ROOT/data/kangle/nodewww/webftp/framework/lib/process.lib.php" \
-  && grep -Fq 'fread($pipes[2], 8192)' "$ROOT/data/kangle/nodewww/webftp/framework/lib/process.lib.php" \
+grep -Fq 'fread($fh, 65536)' "$ROOT/data/kangle/nodewww/webftp/framework/lib/process.lib.php" \
   && ok "Process::result 的 fread 带长度参数" || bad "Process::result 的 fread 缺长度（PHP 8 致命）"
 if grep -Fq '$stdout_file == "-"' "$ROOT/data/kangle/nodewww/webftp/framework/lib/process.lib.php"; then
   bad "Process::result 仍引用未定义的 \$stdout_file"
 else
   ok "Process::result 使用正确的 \$stdout 变量"
 fi
-# 管道必须无条件排空关闭：否则大输出写满管道后 proc_close 死锁
+# 管道必须无条件排空关闭：否则大输出写满管道后 proc_close 死锁。
+# 现实现用 stream_select 并发排空 stdout/stderr（顺序读仍会互相阻塞）。
 if grep -Fq 'if ($stdout && is_resource($pipes[1]))' "$ROOT/data/kangle/nodewww/webftp/framework/lib/process.lib.php" \
   || grep -Fq 'if ($stderr && is_resource($pipes[2]))' "$ROOT/data/kangle/nodewww/webftp/framework/lib/process.lib.php"; then
   bad "Process::result 仍按需跳过管道读取（可能死锁）"
 else
-  grep -Fq 'if (is_resource($pipes[1]))' "$ROOT/data/kangle/nodewww/webftp/framework/lib/process.lib.php" \
-    && grep -Fq 'if (is_resource($pipes[2]))' "$ROOT/data/kangle/nodewww/webftp/framework/lib/process.lib.php" \
-    && ok "Process::result 无条件排空 stdout/stderr" || bad "Process::result 管道排空逻辑缺失"
+  grep -Fq 'foreach (array(1, 2) as $idx)' "$ROOT/data/kangle/nodewww/webftp/framework/lib/process.lib.php" \
+    && grep -Fq 'stream_select(' "$ROOT/data/kangle/nodewww/webftp/framework/lib/process.lib.php" \
+    && ok "Process::result 并发排空 stdout/stderr" || bad "Process::result 管道排空逻辑缺失"
 fi
 # 备份递归不得跟随软链：站点用户可借此让 root 备份遍历整个文件系统
 has data/kangle/nodewww/webftp/framework/api/backup.api.php 'skip symlink ' \
@@ -5084,7 +5084,7 @@ has data/kangle/nodewww/webftp/framework/api/utils.api.php "\$macaddr = '';" \
   && ok "MAC 地址未匹配时返回空串" || bad "MAC 地址未匹配时返回未定义变量"
 has data/kangle/nodewww/webftp/framework/api/dnsapi.api.php 'use ($rr, $nameFilter)' \
   && ok "百度云记录过滤闭包捕获域名参数" || bad "百度云记录过滤闭包未捕获 nameFilter"
-if grep -Eq '->run\(array\(\$cmd, \$cmd2\), null, \$pipes, null, null, \$stderr\)' "$WEBROOT/framework/api/backup.api.php"; then
+if grep -Eq -- '->run\(array\(\$cmd, \$cmd2\), null, \$pipes, null, null, \$stderr\)' "$WEBROOT/framework/api/backup.api.php"; then
   bad "增量备份仍把未定义 \$stderr 传给 Process::run"
 else
   ok "增量备份不再传递未定义的 stderr 参数"
@@ -5098,6 +5098,28 @@ has data/kangle/nodewww/webftp/framework/runtime.php 'function ep_cmd_timeout' \
   && has data/kangle/nodewww/webftp/framework/api/backup.api.php 'return ep_cmd_timeout(' \
   && ok "外部命令统一 OS 超时兜底（docker/host/文件管理/备份）" \
   || bad "仍有 exec 无超时兜底"
+
+# ── 管道式外部命令的排空与超时（备份 / 恢复）──────────────
+# 顺序读 stdout→stderr 会在子进程先写满 stderr 时互相阻塞；必须并发排空。
+has data/kangle/nodewww/webftp/framework/lib/process.lib.php 'stream_select(' \
+  && has data/kangle/nodewww/webftp/framework/lib/process.lib.php 'EP_PROC_TIMEOUT' \
+  && ok "Process::result 并发排空管道并带兜底超时" \
+  || bad "Process::result 仍可能因管道写满 / 子进程卡死而挂住"
+# 外部 API 的证书签发入口与后台 acmessl 一样，需要 timeout 兜底。
+has data/kangle/nodewww/webftp/api/control/cert.ctl.php 'EP_ACME_TIMEOUT' \
+  && ok "API 证书签发有超时兜底" || bad "API 证书签发仍可能永久阻塞"
+# 分钟级签发前释放 PHP 会话锁，否则同一管理员的其他页面全部排队。
+has data/kangle/nodewww/webftp/admin/control/acmessl.ctl.php 'session_write_close()' \
+  && ok "ACME 签发前释放会话锁" || bad "ACME 签发仍持有会话锁拖住后台"
+# 解释器路径不得写死 php74：仅含 php8 的基座会静默失败。
+for f in admin/control/backup.ctl.php framework/api/remotestorage.api.php \
+         admin/control/acmessl.ctl.php api/control/cert.ctl.php; do
+  if grep -Fq "/usr/bin/php74" "$ROOT/data/kangle/nodewww/webftp/$f"; then
+    bad "$(basename "$f") 仍写死 /usr/bin/php74"
+  else
+    ok "$(basename "$f") 解释器按运行时探测"
+  fi
+done
 
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"

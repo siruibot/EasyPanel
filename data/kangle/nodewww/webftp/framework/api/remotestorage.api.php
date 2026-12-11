@@ -140,7 +140,7 @@ class RemotestorageAPI extends API
 	/**
 	 * 写入 /etc/cron.d/ep_backup_remote（幂等，可被 cronresync 反复重建）。
 	 * 命令与 cron.api::install_system_cron（ep_sync_flow）保持同一形态：
-	 * 0 * * * * root /usr/bin/php74 -c <tpl ini> <framework>/shell.php backup
+	 * 0 * * * * root <php> -c <tpl ini> <framework>/shell.php backup
 	 * 实际是否执行由 backup.api.php::checkBackup 按 setting 开关与周期判断，
 	 * backup 开关未开启时每次只是快速退出，无副作用。
 	 * @return bool
@@ -172,7 +172,16 @@ class RemotestorageAPI extends API
 			return false;
 		}
 
-		$cmd = '/usr/bin/php74 -c /vhs/kangle/ext/tpl_php74/php-templete.ini ' . $shell . ' backup';
+		/* 解释器与 ini 不写死：仅含 php8 的基座没有 php74 命令，
+		 * 写死会让每小时远程备份任务静默失败。 */
+		$php_cmd = escapeshellarg(ep_php_cli_binary());
+		$ini = ep_php_cli_ini();
+
+		if ($ini !== '') {
+			$php_cmd .= ' -c ' . escapeshellarg($ini);
+		}
+
+		$cmd = $php_cmd . ' ' . escapeshellarg($shell) . ' backup';
 		// 防行注入：命令不允许出现换行（路径可控性低，但一律过滤最稳妥）。
 		$cmd = str_replace(array("\r", "\n"), '', $cmd);
 

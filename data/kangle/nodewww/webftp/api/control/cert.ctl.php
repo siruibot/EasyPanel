@@ -705,7 +705,7 @@ class CertControl extends Control
 			$hookToken = $token;
 			$env = array(
 				'EP_ACME_API'        => defined('SYS_ROOT') ? SYS_ROOT . '/api/dnsapi.api.php' : '/vhs/kangle/nodewww/webftp/framework/api/dnsapi.api.php',
-				'EP_ACME_PHP'        => '/usr/bin/php74',
+				'EP_ACME_PHP'        => ep_php_cli_binary(),
 				'EP_ACME_HOOK_TOKEN' => $token,
 				'EP_ACME_HOOK_LOG'   => $this->acmeHome . '/acme_hook.log',
 			);
@@ -834,8 +834,20 @@ class CertControl extends Control
 			$envstr .= $k . '=' . escapeshellarg(strval($v)) . ' ';
 		}
 		$cmd = 'HOME=' . escapeshellarg($this->acmeHome) . ' ' . $envstr . escapeshellcmd($this->acmeBin) . ' ' . $args . ' 2>&1';
+
+		/* 与 admin/acmessl 的 execAcme 保持一致：CA / DNS API 网络异常时
+		 * acme.sh 可能无限等待，必须用 coreutils timeout 兜底，否则会永久
+		 * 占住一个 FPM worker（本入口是外部自动化调用，影响面更大）。 */
+		$secs = intval(getenv('EP_ACME_TIMEOUT')) > 0 ? intval(getenv('EP_ACME_TIMEOUT')) : 900;
+		$cmd = ep_cmd_timeout($cmd, $secs);
+
 		@set_time_limit(3600);
 		exec($cmd, $output, $code);
+
+		if ($code === 124) {
+			$output[] = 'acme.sh 执行超时（' . $secs . ' 秒）';
+		}
+
 		return array('code' => $code, 'output' => implode("\n", $output));
 	}
 

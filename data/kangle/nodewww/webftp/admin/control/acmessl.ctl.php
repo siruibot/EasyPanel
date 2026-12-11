@@ -79,6 +79,15 @@ class AcmesslControl extends control
 		}
 
 		@set_time_limit(3600);
+
+		/* 签发/续期是分钟级操作（上限 900s）。PHP 会话默认整请求持有文件锁，
+		 * 不释放会让同一管理员打开的其他面板页面（包括状态轮询）全部排队，
+		 * 表现为「点签发后整个后台卡住」。鉴权与 CSRF 校验都已完成，这里
+		 * 可以安全关闭会话写锁；$_SESSION 数组仍可读，不影响后续逻辑。 */
+		if (function_exists('session_status') && session_status() === PHP_SESSION_ACTIVE) {
+			@session_write_close();
+		}
+
 		exec($cmd, $output, $code);
 
 		if ($code === 124) {
@@ -664,7 +673,7 @@ class AcmesslControl extends control
 			$this->writePermToken($cred['id']);
 			$env = array(
 				'EP_ACME_API'   => $this->dnsapiFile(),
-				'EP_ACME_PHP'   => '/usr/bin/php74',
+				'EP_ACME_PHP'   => ep_php_cli_binary(),
 				'EP_ACME_HOOK_TOKEN' => $token,
 				'EP_ACME_HOOK_LOG'   => $this->acmeHome . '/acme_hook.log',
 			);
@@ -784,7 +793,7 @@ class AcmesslControl extends control
 				if ($token) {
 					$env = array(
 						'EP_ACME_API' => $this->dnsapiFile(),
-						'EP_ACME_PHP' => '/usr/bin/php74',
+						'EP_ACME_PHP' => ep_php_cli_binary(),
 						'EP_ACME_HOOK_TOKEN' => $token,
 						'EP_ACME_HOOK_LOG' => $this->acmeHome . '/acme_hook.log',
 					);

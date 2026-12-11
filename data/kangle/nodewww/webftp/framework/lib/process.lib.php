@@ -35,76 +35,180 @@ class Process
 	 * @param $pipes  run的pipes
 	 * @param $stdin  标准输入内容
 	 * @param $stdout 输出内容
-	 * @return 返回code
+	 * @param $stderr 错误输出；"-" 表示直接回显
+	 * @param $err    错误输出引用，供调用方展示
+	 * @param $timeout 兜底超时秒数，0 = 取 EP_PROC_TIMEOUT（默认 7200）
+	 * @return 返回code（超时返回 124）
 	 */
 	/* $err 必须带默认值：可选参数出现在必填参数之前时，PHP 7.1+ 会把前面
 	 * 这些带默认值的参数一并视为必填，少传一个即抛 ArgumentCountError。
 	 * 旧调用点（backupMysqlSingleInc 只传 2 个参数、mysqlIncOne 传 5 个）
 	 * 在 PHP 7.4/8 下都会直接致命，备份/恢复中断且无任何提示。 */
-	public function result($rs, &$pipes, $stdin = null, $stdout = "-", $stderr = "-", &$err = null)
+	public function result($rs, &$pipes, $stdin = null, $stdout = "-", $stderr = "-", &$err = null, $timeout = 0)
 	{
-		if (is_resource($rs)) {
-			/* stdin 即使没有内容也要关闭：rdonly 管道长期不关闭会让子进程
-			 * 误以为还有输入，同时每次调用泄漏一个 fd。 */
-			if (is_resource($pipes[0])) {
-				if ($stdin && 0 < strlen($stdin)) {
-					fwrite($pipes[0], $stdin);
-				}
-				fclose($pipes[0]);
-			}
-			/* 无论调用方是否需要输出，都必须把 stdout/stderr 读空并关闭：
-			 * 若 $stdout 传 null 就跳过读取，子进程输出超过管道缓冲区（约
-			 * 64KB）时会阻塞在 write，proc_close() 永久等待，恢复大数据库
-			 * 时直接卡死。`-` 表示边读边回显，其余情况读入变量（可选）。 */
-			if (is_resource($pipes[1])) {
-				if ($stdout == "-") {
-					while (true) {
-						$msg = fread($pipes[1], 8192);
-						if ($msg === FALSE || strlen($msg) == 0) {
-							break;
-						}
-						echo $msg;
-					}
-				} else {
-					$out = stream_get_contents($pipes[1]);
-
-					if ($stdout) {
-						$stdout = $out;
-					}
-				}
-
-				fclose($pipes[1]);
-			}
-			if (is_resource($pipes[2])) {
-				if ($stderr == "-") {
-					while (true) {
-						$msg = fread($pipes[2], 8192);
-						if ($msg === FALSE || strlen($msg) == 0) {
-							break;
-						}
-						echo $msg;
-					}
-				} else {
-					$e = stream_get_contents($pipes[2]);
-
-					if ($stderr) {
-						$err = $stderr = $e;
-					}
-				}
-
-				fclose($pipes[2]);
-			}
-			$status = proc_get_status($rs);
-			$code = $status["exitcode"];
-			proc_close($rs);
-		} else {
-			$code = 1;
+		if (!is_resource($rs)) {
 			/* 失败原因必须写回引用参数 $err，原实现只改了局部拷贝 $stderr，
 			 * 调用方展示的 stderr 恒为空，proc_open 失败时看不到任何原因。 */
 			if ($stderr) {
 				$err = 'rs is not resource';
 			}
+
+			return 1;
 		}
+
+		/* stdin 即使没有内容也要关闭：rdonly 管道长期不关闭会让子进程
+		 * 误以为还有输入，同时每次调用泄漏一个 fd。 */
+		if (isset($pipes[0]) && is_resource($pipes[0])) {
+			if ($stdin && 0 < strlen($stdin)) {
+				fwrite($pipes[0], $stdin);
+			}
+
+			fclose($pipes[0]);
+		}
+
+		/* stdout / stderr 必须**并发**读空：先前按 stdout→stderr 顺序读，
+		 * 当子进程先写满 stderr（管道缓冲区约 64KB）再写 stdout 时，双方互相
+		 * 等待，请求被永久挂死（备份/恢复大数据库时 mysqldump / mysql 的告警
+		 * 输出即可触发）。这里改为非阻塞 + stream_select 同时排空两个管道。 */
+		$open = array();
+
+		foreach (array(1, 2) as $idx) {
+			if (isset($pipes[$idx]) && is_resource($pipes[$idx])) {
+				stream_set_blocking($pipes[$idx], false);
+				$open[$idx] = $pipes[$idx];
+			}
+		}
+
+		/* 外部命令兜底超时：备份/恢复走的是管道（无法套 coreutils timeout），
+		 * 数据库锁等待或 7z 卡住时子进程可能永不退出，进而永久占住一个
+		 * FPM/CLI 进程。默认 2 小时，可用 EP_PROC_TIMEOUT 覆盖（秒）。 */
+		$timeout = intval($timeout);
+
+		if ($timeout <= 0) {
+			$env_timeout = getenv('EP_PROC_TIMEOUT');
+			$timeout = ($env_timeout !== false && intval($env_timeout) > 0) ? intval($env_timeout) : 7200;
+		}
+
+		$deadline = microtime(true) + $timeout;
+		$out = '';
+		$errbuf = '';
+		$timedout = false;
+
+		while (!empty($open)) {
+			$remain = $deadline - microtime(true);
+
+			if ($remain <= 0) {
+				$timedout = true;
+				@proc_terminate($rs, 9);
+				break;
+			}
+
+			$read = array_values($open);
+			$write = null;
+			$except = null;
+			$sec = intval($remain);
+			$usec = intval(($remain - $sec) * 1000000);
+			$ready = @stream_select($read, $write, $except, $sec, $usec);
+
+			if ($ready === false) {
+				break;
+			}
+
+			if ($ready === 0) {
+				continue;
+			}
+
+			foreach ($read as $fh) {
+				$idx = array_search($fh, $open, true);
+
+				if ($idx === false) {
+					continue;
+				}
+
+				$chunk = fread($fh, 65536);
+
+				if ($chunk === false) {
+					fclose($fh);
+					unset($open[$idx]);
+					continue;
+				}
+
+				if ($chunk === '') {
+					if (feof($fh)) {
+						fclose($fh);
+						unset($open[$idx]);
+					}
+
+					continue;
+				}
+
+				if ($idx === 1) {
+					if ($stdout == "-") {
+						echo $chunk;
+					}
+					elseif ($stdout) {
+						$out .= $chunk;
+					}
+				}
+				else {
+					if ($stderr == "-") {
+						echo $chunk;
+					}
+					elseif ($stderr) {
+						$errbuf .= $chunk;
+					}
+				}
+			}
+		}
+
+		foreach ($open as $fh) {
+			fclose($fh);
+		}
+
+		/* 管道 EOF 不等价于进程已退出（例如仅关闭了 stdout 仍继续运行）。
+		 * proc_close() 会一直等到子进程结束，因此这里同样按 deadline 等待，
+		 * 超时先 SIGKILL 再回收，避免最后一步再次无界阻塞。 */
+		if (!$timedout) {
+			while (true) {
+				$status = proc_get_status($rs);
+
+				if (!$status['running']) {
+					break;
+				}
+
+				if (microtime(true) >= $deadline) {
+					$timedout = true;
+					@proc_terminate($rs, 9);
+					$status = proc_get_status($rs);
+					break;
+				}
+
+				usleep(20000);
+			}
+		}
+		else {
+			$status = proc_get_status($rs);
+		}
+
+		$code = $status["exitcode"];
+		proc_close($rs);
+
+		if ($timedout) {
+			if ($stderr) {
+				$err = trim($errbuf . "\ncommand timed out after " . $timeout . "s");
+			}
+
+			return 124;
+		}
+
+		if ($stdout && $stdout != "-") {
+			$stdout = $out;
+		}
+
+		if ($stderr && $stderr != "-") {
+			$err = $stderr = $errbuf;
+		}
+
 		return $code;
 	}
 

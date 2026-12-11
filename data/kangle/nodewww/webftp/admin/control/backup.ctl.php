@@ -75,14 +75,18 @@ class BackupControl extends control
 			$cmd .= '"';
 		}
 
-		$cmd .= '/usr/bin/php74';
+		$cmd .= ep_php_cli_binary();
 
 		if (strncasecmp(PHP_OS, 'WIN', 3) == 0) {
 			$cmd .= '.exe';
 			$cmd .= '"';
 		}
 
-		$cmd .= ' -c "/vhs/kangle/ext/tpl_php74/php-templete.ini" ';
+		$php_ini = ep_php_cli_ini();
+
+		if ($php_ini !== '') {
+			$cmd .= ' -c "' . $php_ini . '" ';
+		}
 
 			$cmd .= ' -f "';
 			$cmd .= dirname(dirname(dirname(__FILE__))) . '/framework/shell.php"' . ' restore ' . escapeshellarg($dir) . $vhost_arg;
