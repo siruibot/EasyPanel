@@ -215,6 +215,14 @@ else
 fi
 has data/kangle/nodewww/webftp/framework/tpl.php "is_dir(APPLICATON_ROOT . '/view/'" \
   && ok "view_dir 校验真实目录" || bad "view_dir 未校验目录存在"
+# 分页页大小来自自由文本设置项：非数字字符串参与除法在 PHP 8 会抛 TypeError，
+# 站点列表会整页 500；必须先收敛为正整数。
+grep -Fq '$page_count = intval($page_count);' "$ROOT/data/kangle/nodewww/webftp/admin/control/vhost.ctl.php" \
+  && ok "站点列表分页大小已数值化" || bad "站点列表仍直接除设置字符串"
+# DNS DAO（domains/records/...）可能先于 vhs 连接：默认库全局变量读取必须判空，
+# 否则 $dbs['vhs'] 未建立时会写未定义下标告警并覆盖为 null。
+grep -Fq "\$default_db = isset(\$dbs['vhs']) ? \$dbs['vhs'] : null;" "$ROOT/data/kangle/nodewww/webftp/framework/dao.php" \
+  && ok "默认库全局变量读取判空" || bad "默认库读取未判空（DNS DAO 先连接时告警）"
 # 域名校验：拒绝 $ 与中间通配符
 grep -Fq "preg_match('/^[-a-z0-9_*.]{2,512}$/i'" "$ROOT/data/kangle/nodewww/webftp/framework/runtime.php" \
   && ok "域名白名单不含 \$" || bad "域名正则仍允许 \$"

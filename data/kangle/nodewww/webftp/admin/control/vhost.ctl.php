@@ -56,7 +56,14 @@ class VhostControl extends Control
 		}
 
 		$page_count = daocall('setting', 'get', array('page_count'));
-		$page_count = $page_count ? $page_count : 15;
+		/* 设置项是自由文本，可能被改成非数字：直接参与 ceil($count / $page_count)
+		 * 在 PHP 8 会抛「Unsupported operand types: int / string」或
+		 * DivisionByZeroError，站点列表整页 500。统一收敛为正整数。 */
+		$page_count = intval($page_count);
+
+		if ($page_count <= 0) {
+			$page_count = 15;
+		}
 		$count = 0;
 		$list = daocall('vhost', 'pageVhost', array($search_key, $page, $page_count, &$count));
 		// 数据库异常时 pageVhost 返回 false，原实现 count(false) 在 PHP 8 抛 TypeError，

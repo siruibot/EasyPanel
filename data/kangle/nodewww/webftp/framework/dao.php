@@ -70,7 +70,10 @@ class DAO
 			$dbs[$this->_DBFILE] = db_connect($dsn);
 		}
 
-		$default_db = $dbs['vhs'];
+		/* 默认库全局变量只服务少量历史接口。DNS DAO（domains/records/...）可能
+		 * 先于 vhs 建立连接，此时 $dbs['vhs'] 尚不存在：直接取下标会触发未定义
+		 * 键告警并把 null 写进全局。缺失时保持 null，等 vhs 首次连接再补齐。 */
+		$default_db = isset($dbs['vhs']) ? $dbs['vhs'] : null;
 		return $dbs[$this->_DBFILE];
 	}
 
