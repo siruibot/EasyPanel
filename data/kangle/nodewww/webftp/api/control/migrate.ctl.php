@@ -1,11 +1,9 @@
 <?php
-/* verificationSkey() 已在 api/index.php 入口定义并执行过一次校验。
- * 这里原先整段复制了一份，dispatch 加载本文件时会触发
- * "Cannot redeclare verificationSkey()"，使迁移 API 直接 fatal；
- * 删除重复定义，仅保留兜底校验。 */
-if (!verificationskey()) {
-	exit('access denied');
-}
+/* verificationSkey() 已在 api/index.php 入口（dispatch 之前）统一执行：
+ * 本文件能被执行，前提就是入口验签已通过。此处不要再调用一次——
+ * ep_api_nonce_consume() 在同一请求内用 static 记录已消费的 nonce，
+ * 二次验签必然被判为重放并 exit('access denied')，迁移 API 全部失效。
+ * （原先还整段复制过该函数，会触发 Cannot redeclare，已删除。） */
 
 class MigrateControl extends control
 {

@@ -1,6 +1,87 @@
 <?php
+/**
+ * 把 application/json 请求体并入 $_REQUEST。
+ *
+ * 必须在 v2 验签之前调用：v2 的签名负载来自 $_REQUEST 中的业务参数，
+ * 若先验签、后由控制器（如 cert.ctl::mergeJsonBody）把正文并入，正文参数
+ * 就不参与 HMAC，攻击者截获一条明文 HTTP 请求后改正文即可绕过签名
+ * （原样改查询串会被 HMAC 拦下，但正文当时完全不受保护）。
+ *
+ * 合并语义与 cert.ctl::mergeJsonBody 保持一致：标量转字符串，数组编码为
+ * JSON 字符串；保留键（a/c/r/s/s2/json/fmt/PHPSESSID）与下划线开头的键
+ * 一律不允许由正文覆盖，防止正文改写签名要素。
+ *
+ * @param bool $had_body 出参：请求是否携带 JSON 正文
+ * @return bool false = 正文超限或不是合法 JSON 对象（调用方应直接拒绝）
+ */
+function ep_api_merge_json_body(&$had_body)
+{
+	$had_body = false;
+	$method = isset($_SERVER['REQUEST_METHOD']) ? strtoupper(strval($_SERVER['REQUEST_METHOD'])) : '';
+
+	if (!in_array($method, array('POST', 'PUT', 'PATCH', 'DELETE'), true)) {
+		return true;
+	}
+
+	$ctype = isset($_SERVER['CONTENT_TYPE'])
+		? strval($_SERVER['CONTENT_TYPE'])
+		: (isset($_SERVER['HTTP_CONTENT_TYPE']) ? strval($_SERVER['HTTP_CONTENT_TYPE']) : '');
+
+	if (stripos($ctype, 'application/json') === false) {
+		return true;
+	}
+
+	$raw = @file_get_contents('php://input');
+
+	if ($raw === false || $raw === '') {
+		return true;
+	}
+
+	$had_body = true;
+	// 标记正文已由入口统一并入，控制器不得再二次合并（避免绕过验签时序）。
+	$GLOBALS['ep_api_json_body_merged'] = true;
+
+	if (strlen($raw) > 2097152) {
+		return false;
+	}
+
+	$body = json_decode($raw, true);
+
+	// 声明了 JSON 却无法解析：不能当成空正文放行，否则可借畸形内容绕过。
+	if (!is_array($body)) {
+		return false;
+	}
+
+	$reserved = array('a', 'c', 'r', 's', 's2', 'json', 'fmt', 'phpsessid');
+
+	foreach ($body as $k => $v) {
+		if (!is_string($k) || $k === '' || substr($k, 0, 1) === '_') {
+			continue;
+		}
+
+		if (in_array(strtolower($k), $reserved, true)) {
+			continue;
+		}
+
+		if (is_scalar($v)) {
+			$_REQUEST[$k] = strval($v);
+		}
+		else if (is_array($v)) {
+			$_REQUEST[$k] = json_encode($v);
+		}
+	}
+
+	return true;
+}
+
 function verificationSkey()
 {
+	$had_body = false;
+
+	if (!ep_api_merge_json_body($had_body)) {
+		return false;
+	}
+
 	$r = ep_request_str('r', '', null, false);
 	$a = ep_request_str('a', '', null, false);
 	$s = ep_request_str('s', '', null, false);
@@ -67,6 +148,14 @@ function verificationSkey()
 		/* v1 仅作为滚动升级兼容窗口：默认拒绝。先升级主控再升级节点时，
 		 * 新主控会同时发送 v1 + v2，旧节点仍可用 v1 校验。 */
 		if (!ep_api_legacy_sig_allowed()) {
+			return false;
+		}
+
+		/* v1 只签 a+skey+r，无法覆盖业务参数。若请求携带 JSON 正文，
+		 * 正文参数就完全不受签名保护，必须 fail-closed 拒绝；v1 客户端
+		 * 应改用查询串/form 表单（这两者同样不被 v1 覆盖，但兼容窗口仅
+		 * 用于节点滚动升级，节点通道本来就不发 JSON 正文）。 */
+		if ($had_body) {
 			return false;
 		}
 

@@ -3663,6 +3663,11 @@ grep -Fq '$s2 = ep_request_str' "$ROOT/data/kangle/nodewww/webftp/api/index.php"
   && grep -Fq 'ep_api_legacy_sig_allowed()' "$ROOT/data/kangle/nodewww/webftp/api/index.php" \
   && grep -Fq "array('a', 'c', 'r', 's', 's2')" "$ROOT/data/kangle/nodewww/webftp/api/index.php" \
   && ok "API 服务端优先校验 v2，v1 默认拒绝" || bad "API 服务端仍无条件接受 v1"
+grep -Fq 'function ep_api_merge_json_body' "$ROOT/data/kangle/nodewww/webftp/api/index.php" \
+  && grep -Fq 'ep_api_merge_json_body($had_body)' "$ROOT/data/kangle/nodewww/webftp/api/index.php" \
+  && grep -Fq 'if ($had_body)' "$ROOT/data/kangle/nodewww/webftp/api/index.php" \
+  && ok "API JSON 正文在 v2 验签前并入参数，正文篡改无法绕过 HMAC" \
+  || bad "API JSON 正文仍在验签后合并，存在正文篡改绕过签名风险"
 grep -Fq 'ep_api_sig2($skey, $this->callName' "$ROOT/data/kangle/nodewww/webftp/framework/lib/whm.lib.php" \
   && grep -Fq "ep_api_sig2(\$skey, 'list_vh'" "$ROOT/data/kangle/nodewww/webftp/framework/api/cdn.api.php" \
   && grep -Fq "ep_api_sig2(\$skey, 'getflow'" "$ROOT/data/kangle/nodewww/webftp/framework/api/shell.api.php" \
@@ -3851,6 +3856,12 @@ grep -Fq 'is_link($filename)' "$WEBROOT/framework/api/vhost.api.php" \
 [ "$(grep -rl '^function verificationSkey' "$WEBROOT/api" 2>/dev/null | wc -l)" -eq 1 ] \
   && ok "API 验签函数单一实现（无重复声明 fatal）" \
   || bad "verificationSkey 存在重复定义，API 加载会 fatal"
+
+# 入口 api/index.php 已验签并消费 nonce；控制器内再调一次会被同请求 static
+# 记录判为重放，迁移 API 全部 403。
+! grep -Fq 'if (!verificationskey())' "$WEBROOT/api/control/migrate.ctl.php" \
+  && ok "迁移 API 不在控制器内重复验签（避免 nonce 重放误杀）" \
+  || bad "迁移 API 控制器内重复验签，所有请求都会被判为重放"
 
 # 迁移导出/清理把 vh 拼进临时目录后 unlink，必须拒绝穿越与空值。
 grep -Fq 'path_is_safe_subpath($vh)' "$WEBROOT/framework/api/migrate.api.php" \

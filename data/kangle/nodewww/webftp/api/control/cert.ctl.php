@@ -56,8 +56,8 @@ class CertControl extends Control
 		'letsencrypt_test' => 'https://acme-staging-v02.api.letsencrypt.org/directory',
 	);
 
-	/** 请求体并入 $_REQUEST 时拒绝覆盖的保留键 */
-	private $reserved_keys = array('c', 'a', 'r', 's', 'json', 'fmt', 'PHPSESSID');
+	/** 请求体并入 $_REQUEST 时拒绝覆盖的保留键（统一小写比较） */
+	private $reserved_keys = array('c', 'a', 'r', 's', 'json', 'fmt', 'phpsessid');
 
 	public function __construct()
 	{
@@ -513,10 +513,17 @@ class CertControl extends Control
 	 * 双重动机：(1) 大体积 PEM 不挤 query string；(2) 本会话实测内核
 	 * mark_param 词表只扫描 URL 参数与 urlencoded/multipart/plain 请求体，
 	 * 不扫描 JSON 体 —— JSON 是 PEM 能安全抵达 PHP 的唯一通道。
-	 * 验签已在 api/index.php:86 完成，此处合并无法影响 s/r/a。
+	 * 验签已在 api/index.php 完成，此处合并无法影响 s/r/a。
+	 *
+	 * 注意：正文现在由 api/index.php::ep_api_merge_json_body() 在验签**之前**
+	 * 并入，参数已参与 v2 HMAC；本方法只作为兜底保留（例如将来入口调整），
+	 * 检测到入口已合并时直接返回，避免在验签之后二次写入正文参数。
 	 */
 	private function mergeJsonBody()
 	{
+		if (!empty($GLOBALS['ep_api_json_body_merged'])) {
+			return;
+		}
 		$method = isset($_SERVER['REQUEST_METHOD']) ? strtoupper($_SERVER['REQUEST_METHOD']) : 'GET';
 		if ($method !== 'POST' && $method !== 'PUT' && $method !== 'PATCH') {
 			return;
