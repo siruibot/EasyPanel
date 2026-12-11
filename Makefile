@@ -23,8 +23,8 @@ upgrade: ## 数据安全升级（make upgrade ARGS="--yes"）
 uninstall: ## 卸载（make uninstall ARGS="--yes"）
 	./uninstall.sh $(ARGS)
 
-add-php: ## 接入额外 PHP 版本（make add-php PHP=8.2）
-	@test -n "$(PHP)" || { echo "用法: make add-php PHP=8.2"; exit 1; }
+add-php: ## 接入额外 PHP 版本（make add-php PHP=8.4）
+	@test -n "$(PHP)" || { echo "用法: make add-php PHP=8.4"; exit 1; }
 	./add_php.sh $(PHP)
 
 backup: ## 离线一致性备份（短暂停机 + 完整性校验）
@@ -96,12 +96,12 @@ backup: ## 离线一致性备份（短暂停机 + 完整性校验）
 lint: shellcheck php-lint php8-audit sql-audit exec-audit compose-config ## 全量静态校验
 
 shellcheck: ## Shell 语法与静态检查（仅 error 级阻断）
-	@for f in install.sh upgrade.sh uninstall.sh add_php.sh mirror.sh dns.sh cdn.sh np.sh security.sh np-auto-update.sh site-sync.sh lib/*.sh tools/*.sh tests/*.sh mysql/init/*.sh kangle/entrypoint.sh kangle/healthcheck.sh; do \
+	@for f in install.sh upgrade.sh uninstall.sh add_php.sh mirror.sh dns.sh cdn.sh np.sh security.sh np-auto-update.sh site-sync.sh lib/*.sh tools/*.sh tests/*.sh mysql/init/*.sh kangle/entrypoint.sh kangle/healthcheck.sh php-fpm/np-entrypoint.sh php-fpm/90-np-opt.sh; do \
 		bash -n "$$f" || exit 1; \
 	done
 	@if command -v shellcheck >/dev/null 2>&1; then \
 		shellcheck -x -S error install.sh upgrade.sh uninstall.sh add_php.sh \
-			mirror.sh dns.sh cdn.sh np.sh security.sh np-auto-update.sh site-sync.sh lib/*.sh tools/*.sh tests/*.sh mysql/init/*.sh kangle/entrypoint.sh kangle/healthcheck.sh; \
+			mirror.sh dns.sh cdn.sh np.sh security.sh np-auto-update.sh site-sync.sh lib/*.sh tools/*.sh tests/*.sh mysql/init/*.sh kangle/entrypoint.sh kangle/healthcheck.sh php-fpm/np-entrypoint.sh php-fpm/90-np-opt.sh; \
 	else echo "shellcheck 未安装，已跳过（bash -n 已通过）"; fi
 
 php-lint: ## 面板 PHP 语法检查
@@ -151,6 +151,7 @@ security-test: ## 安全基线 / BBR 自适应夹具测试（离线）
 php-test: ## PHP 纯函数单元测试（pathguard / urlguard / process 等零依赖库，失败退出非 0）
 	@if command -v php >/dev/null 2>&1; then \
 		php tests/php/path_test.php && php tests/php/url_test.php && \
+		php tests/php/isolate_test.php && \
 		if command -v timeout >/dev/null 2>&1; then timeout 60 php tests/php/process_test.php; \
 		else php tests/php/process_test.php; fi; \
 	else echo "php 未安装，已跳过 php-test"; fi

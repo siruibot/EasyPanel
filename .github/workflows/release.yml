@@ -13,7 +13,7 @@ jobs:
     name: 校验并发布
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -31,9 +31,9 @@ jobs:
         run: |
           sudo apt-get update && sudo apt-get install -y shellcheck
           for f in install.sh upgrade.sh uninstall.sh add_php.sh mirror.sh dns.sh cdn.sh np.sh security.sh np-auto-update.sh \
-                   lib/*.sh tools/*.sh mysql/init/*.sh kangle/entrypoint.sh kangle/healthcheck.sh; do bash -n "$f"; done
+                   lib/*.sh tools/*.sh mysql/init/*.sh kangle/entrypoint.sh kangle/healthcheck.sh php-fpm/np-entrypoint.sh php-fpm/90-np-opt.sh; do bash -n "$f"; done
           shellcheck -x -S error install.sh upgrade.sh uninstall.sh add_php.sh \
-            mirror.sh dns.sh cdn.sh np.sh security.sh np-auto-update.sh lib/*.sh tools/*.sh mysql/init/*.sh kangle/entrypoint.sh kangle/healthcheck.sh
+            mirror.sh dns.sh cdn.sh np.sh security.sh np-auto-update.sh lib/*.sh tools/*.sh mysql/init/*.sh kangle/entrypoint.sh kangle/healthcheck.sh php-fpm/np-entrypoint.sh php-fpm/90-np-opt.sh
           tools/php8-audit.sh --strict
           tools/sql-audit.sh --strict
           tools/exec-audit.sh --strict
@@ -56,7 +56,7 @@ jobs:
             -name '*.php' -print0 | xargs -0 -n1 -P4 php -l > /dev/null
 
       - name: 创建 GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           generate_release_notes: true
           draft: false

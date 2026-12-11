@@ -408,11 +408,59 @@ has php-fpm/Dockerfile 'pm.max_requests = 500' && ok "PHP-FPM 工作进程定期
 has php-fpm/Dockerfile 'emergency_restart_threshold' && ok "PHP-FPM 连续崩溃自愈" || bad "PHP-FPM 缺崩溃自愈"
 has php-fpm/Dockerfile 'process_control_timeout' && ok "PHP-FPM 平滑重载" || bad "PHP-FPM 缺平滑重载配置"
 has_fixed php-fpm/Dockerfile 'np-isolate.php' && ok "PHP-FPM 镜像内置可选站点隔离脚本" || bad "PHP-FPM 缺站点隔离脚本"
-has_fixed php-fpm/Dockerfile 'docker-entrypoint.d' && ok "PHP-FPM 可选加固挂官方入口钩子" || bad "PHP-FPM 可选加固未挂入口钩子"
+has_fixed php-fpm/Dockerfile 'np-entrypoint.sh' && ok "PHP-FPM 使用显式入口执行加固生成器" || bad "PHP-FPM 未接显式入口（加固不会执行）"
+# 官方 php:*-fpm 不遍历 /docker-entrypoint.d；再往该目录放脚本等于没接。
+if grep -q 'docker-entrypoint.d/90-np-opt.sh' "$ROOT/php-fpm/Dockerfile"; then
+  bad "加固脚本仍放在 php 镜像不会执行的 docker-entrypoint.d"
+else
+  ok "加固脚本不再依赖无效的 docker-entrypoint.d 约定"
+fi
+has_fixed php-fpm/np-entrypoint.sh '. /usr/local/bin/np-opt.sh' \
+  && ok "入口在 exec 官方 php 前 source 加固脚本" || bad "入口未执行加固脚本"
+has_fixed php-fpm/np-entrypoint.sh 'exec /usr/local/bin/docker-php-entrypoint "$@"' \
+  && ok "入口保留官方参数转发" || bad "入口未转交官方 docker-php-entrypoint"
 has_fixed add_php.sh 'NP_PHP_BASEDIR_ISOLATE' && ok "add_php 透传站点隔离开关" || bad "add_php 未透传站点隔离开关"
 has_fixed add_php.sh 'NP_PHP_DISABLE_EXEC' && ok "add_php 透传 exec 禁用开关" || bad "add_php 未透传 exec 禁用开关"
 has_fixed add_php.sh 'NP_PHP_URL_FOPEN' && ok "add_php 透传 URL 开关" || bad "add_php 未透传 URL 开关"
 has_fixed add_php.sh 'NP_PHP_BASEDIR_ISOLATE:-1' && ok "额外 PHP 默认启用站点隔离" || bad "额外 PHP 隔离未默认启用"
+# 生成器真实执行：默认应写 auto_prepend；关闭后必须删除旧文件/旧指令，
+# 否则从「禁用 exec」切回关闭后，容器重启仍残留 disable_functions。
+opttmp="$(mktemp -d 2>/dev/null || echo /tmp/ep-np-opt-test)"
+mkdir -p "$opttmp"
+if NP_OPT_CONF="$opttmp/zz.ini" sh -c '. "$1"' _ "$ROOT/php-fpm/90-np-opt.sh" \
+    && grep -q '^auto_prepend_file = /usr/local/etc/php/np-isolate.php$' "$opttmp/zz.ini" \
+    && ! grep -q '^disable_functions' "$opttmp/zz.ini" \
+    && ! grep -q '^allow_url_fopen' "$opttmp/zz.ini"; then
+  ok "php-fpm 加固默认只启用站点隔离"
+else
+  bad "php-fpm 加固默认生成结果异常"
+fi
+if NP_OPT_CONF="$opttmp/zz.ini" NP_PHP_DISABLE_EXEC=1 NP_PHP_URL_FOPEN=0 \
+     NP_PHP_BASEDIR_ISOLATE=1 sh -c '. "$1"' _ "$ROOT/php-fpm/90-np-opt.sh" \
+    && grep -q '^disable_functions = ' "$opttmp/zz.ini" \
+    && grep -q '^allow_url_fopen = Off$' "$opttmp/zz.ini"; then
+  ok "php-fpm 加固可开启禁 exec / 关 URL fopen"
+else
+  bad "php-fpm 禁 exec / URL 开关未写入"
+fi
+if NP_OPT_CONF="$opttmp/zz.ini" NP_PHP_BASEDIR_ISOLATE=0 NP_PHP_DISABLE_EXEC=0 \
+     NP_PHP_URL_FOPEN=1 sh -c '. "$1"' _ "$ROOT/php-fpm/90-np-opt.sh" \
+    && [[ ! -e "$opttmp/zz.ini" ]]; then
+  ok "php-fpm 加固全部关闭时清除旧配置"
+else
+  bad "php-fpm 关闭开关后旧指令残留"
+fi
+rm -rf "$opttmp"
+# 默认基线不能停在 EOL 分支：PHP 8.2 安全支持截止 2026-12-31。
+has_fixed php-fpm/Dockerfile 'ARG PHP_VERSION=8.4' && ok "额外 PHP-FPM 默认基线为受支持的 8.4" || bad "额外 PHP-FPM 默认版本落后（应为 8.4）"
+# GitHub Actions 运行时：checkout@v4 / gh-release@v2 使用 node20，
+# 2026 年已逐步退出 hosted runner；v7 / v3 使用 node24。
+for wf in ci integration release; do
+  has_fixed ".github/workflows/$wf.yml" 'actions/checkout@v7' \
+    && ok "$wf 工作流使用 checkout v7" || bad "$wf 工作流 checkout 版本过旧"
+done
+has_fixed .github/workflows/release.yml 'softprops/action-gh-release@v3' \
+  && ok "release 工作流使用 gh-release v3" || bad "release 工作流 gh-release 版本过旧"
 has_fixed data/kangle/nodewww/webftp/vhost/control/phpset.ctl.php 'phpini.lib.php' \
   && ok "php74 站点强制项走统一生成器" || bad "php74 站点强制项仍是散落实现"
 has_fixed data/kangle/nodewww/webftp/modules/php/php.php 'np_ini_apply' \

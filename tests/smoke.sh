@@ -31,7 +31,7 @@ require_cmd() {
 static_check() {
   info "1/4 shell 语法"
   local f
-  for f in install.sh upgrade.sh uninstall.sh add_php.sh mirror.sh dns.sh cdn.sh np.sh security.sh np-auto-update.sh lib/*.sh tools/*.sh mysql/init/*.sh kangle/entrypoint.sh kangle/healthcheck.sh; do
+  for f in install.sh upgrade.sh uninstall.sh add_php.sh mirror.sh dns.sh cdn.sh np.sh security.sh np-auto-update.sh lib/*.sh tools/*.sh mysql/init/*.sh kangle/entrypoint.sh kangle/healthcheck.sh php-fpm/np-entrypoint.sh php-fpm/90-np-opt.sh; do
     if bash -n "$f" 2>/dev/null; then ok "bash -n $f"; else bad "bash -n $f"; fi
   done
 
@@ -39,7 +39,7 @@ static_check() {
   if [[ -x np-auto-update.sh ]]; then ok "np-auto-update.sh 可执行"; else bad "np-auto-update.sh 不可执行"; fi
   if command -v shellcheck >/dev/null 2>&1; then
     if shellcheck -x -S error install.sh upgrade.sh uninstall.sh add_php.sh \
-        mirror.sh dns.sh cdn.sh np.sh security.sh np-auto-update.sh lib/*.sh tools/*.sh mysql/init/*.sh kangle/entrypoint.sh kangle/healthcheck.sh; then
+        mirror.sh dns.sh cdn.sh np.sh security.sh np-auto-update.sh lib/*.sh tools/*.sh mysql/init/*.sh kangle/entrypoint.sh kangle/healthcheck.sh php-fpm/np-entrypoint.sh php-fpm/90-np-opt.sh; then
       ok "shellcheck"
     else
       bad "shellcheck"
@@ -175,6 +175,48 @@ integration_check() {
     ok "7z 加密分卷创建/解压往返"
   else
     bad "7z 加密分卷创建/解压往返"
+  fi
+
+  # 额外 PHP-FPM 镜像构建较慢（编译 gd/intl/zip 等），默认不在每次冒烟里跑；
+  # integration 工作流显式 SMOKE_PHP_FPM=1 开启。它验证的是静态断言无法覆盖
+  # 的部分：官方 php 入口行为、扩展可编译、加固脚本真的被执行。
+  if [[ "${SMOKE_PHP_FPM:-0}" == "1" ]]; then
+    info "额外 PHP-FPM 8.4 镜像（SMOKE_PHP_FPM=1，首次构建需数分钟）"
+    local php_img="nextpanel-php84-smoke:$$"
+    if docker build --build-arg PHP_VERSION=8.4 -t "$php_img" php-fpm \
+        >/tmp/np-php-fpm-build.log 2>&1; then
+      ok "php-fpm 8.4 镜像构建"
+
+      if docker run --rm "$php_img" php -r '
+        $need = array("pdo_mysql","mysqli","gd","zip","intl","mbstring","exif","soap","opcache");
+        $miss = array();
+        foreach ($need as $e) { if (!extension_loaded($e)) { $miss[] = $e; } }
+        if ($miss) { fwrite(STDERR, "missing: " . implode(",", $miss) . "\n"); exit(2); }
+        if (strpos(PHP_VERSION, "8.4.") !== 0) { fwrite(STDERR, PHP_VERSION . "\n"); exit(3); }
+        echo ini_get("auto_prepend_file");
+      ' >/tmp/np-php-default.out 2>/tmp/np-php-default.err \
+        && grep -q '^/usr/local/etc/php/np-isolate.php$' /tmp/np-php-default.out; then
+        ok "php-fpm 默认执行站点隔离 auto_prepend"
+      else
+        bad "php-fpm 默认未加载站点隔离（入口未执行生成器）"
+        cat /tmp/np-php-default.err /tmp/np-php-default.out 2>/dev/null || true
+      fi
+
+      if docker run --rm -e NP_PHP_DISABLE_EXEC=1 -e NP_PHP_URL_FOPEN=0 "$php_img" php -r '
+        if (function_exists("exec")) { fwrite(STDERR, "exec still enabled\n"); exit(4); }
+        if (ini_get("allow_url_fopen")) { fwrite(STDERR, "allow_url_fopen on\n"); exit(5); }
+        echo "ok";
+      ' >/tmp/np-php-opt.out 2>/tmp/np-php-opt.err; then
+        ok "php-fpm 禁 exec / 关 URL fopen 经入口生效"
+      else
+        bad "php-fpm 可选加固未生效"
+        cat /tmp/np-php-opt.err 2>/dev/null || true
+      fi
+      docker image rm -f "$php_img" >/dev/null 2>&1 || true
+    else
+      bad "php-fpm 8.4 镜像构建（末尾日志）"
+      tail -40 /tmp/np-php-fpm-build.log || true
+    fi
   fi
 }
 

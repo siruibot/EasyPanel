@@ -14,7 +14,7 @@ jobs:
     name: Shell 静态检查
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: 安装 shellcheck
         run: sudo apt-get update && sudo apt-get install -y shellcheck
@@ -22,7 +22,7 @@ jobs:
       - name: bash 语法检查
         run: |
           for f in install.sh upgrade.sh uninstall.sh add_php.sh mirror.sh dns.sh cdn.sh np.sh security.sh np-auto-update.sh \
-                   lib/*.sh tools/*.sh tests/*.sh mysql/init/*.sh kangle/entrypoint.sh kangle/healthcheck.sh; do
+                   lib/*.sh tools/*.sh tests/*.sh mysql/init/*.sh kangle/entrypoint.sh kangle/healthcheck.sh php-fpm/np-entrypoint.sh php-fpm/90-np-opt.sh; do
             echo "== bash -n $f"
             bash -n "$f"
           done
@@ -30,7 +30,7 @@ jobs:
       - name: shellcheck（error 级阻断）
         run: |
           shellcheck -x -S error install.sh upgrade.sh uninstall.sh add_php.sh \
-            mirror.sh dns.sh cdn.sh np.sh security.sh np-auto-update.sh lib/*.sh tools/*.sh tests/*.sh mysql/init/*.sh kangle/entrypoint.sh kangle/healthcheck.sh
+            mirror.sh dns.sh cdn.sh np.sh security.sh np-auto-update.sh lib/*.sh tools/*.sh tests/*.sh mysql/init/*.sh kangle/entrypoint.sh kangle/healthcheck.sh php-fpm/np-entrypoint.sh php-fpm/90-np-opt.sh
 
       - name: PHP 8 兼容审计
         run: tools/php8-audit.sh --strict
@@ -65,10 +65,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # 7.4 = 当前生产运行时；8.2 = 迁移目标，先保证语法层可解析
-        php: ['7.4', '8.2']
+        # 7.4 = 当前生产运行时；8.4 = 额外 PHP-FPM 镜像默认版本与迁移目标，
+        # 先保证语法层可解析（8.2 将于 2026-12-31 结束安全支持，不再作为目标）
+        php: ['7.4', '8.4']
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: 安装 PHP ${{ matrix.php }}
         uses: shivammathur/setup-php@v2
@@ -87,7 +88,7 @@ jobs:
     name: Compose 编排校验
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: 生成临时 .env
         run: cp .env.example .env
@@ -105,7 +106,7 @@ jobs:
     runs-on: ubuntu-latest
     needs: [shell]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: 安装 shellcheck
         run: sudo apt-get update && sudo apt-get install -y shellcheck

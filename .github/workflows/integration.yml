@@ -15,9 +15,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: 运行 tests/smoke.sh --up
+        env:
+          # 额外构建一次 PHP 8.4-FPM，验证入口接线与站点隔离/禁用函数真实生效
+          SMOKE_PHP_FPM: '1'
         run: ./tests/smoke.sh --up
 
       - name: 失败时导出容器日志

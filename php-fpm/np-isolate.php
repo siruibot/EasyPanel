@@ -24,14 +24,28 @@
  */
 function np_isolate_site_root($docRoot)
 {
-	$doc = trim((string) $docRoot);
-
-	if ($doc === '' || $doc[0] !== '/') {
+	// 数组/对象直接 (string) 会触发 Array to string conversion 告警；
+	// 这类输入只可能来自异常 FastCGI 参数，拒绝即可。
+	if (!is_scalar($docRoot)) {
 		return '';
 	}
 
-	// 控制字符 / 换行 / 冒号（ini 多值分隔符）与路径穿越一律拒绝
-	if (strpos($doc, "\0") !== false || preg_match('/[\x00-\x1F\x7F:]/', $doc)) {
+	$raw = (string) $docRoot;
+
+	if ($raw === '' || $raw[0] !== '/') {
+		return '';
+	}
+
+	// 控制字符 / 换行 / 冒号（ini 多值分隔符）与路径穿越一律拒绝。
+	// 必须在 trim 之前检查：trim 的默认字符表包含 NUL，结尾 NUL 会被
+	// 静默去掉，导致校验看到的是「干净」路径。
+	if (strpos($raw, "\0") !== false || preg_match('/[\x00-\x1F\x7F:]/', $raw)) {
+		return '';
+	}
+
+	$doc = trim($raw);
+
+	if ($doc === '') {
 		return '';
 	}
 

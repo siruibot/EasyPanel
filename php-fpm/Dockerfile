@@ -5,7 +5,7 @@
 # compose 服务名保留 <phpXX>（如 php83），引擎核心 ext/tpl_<phpXX>/config.xml 的
 # fastcgi host 指向服务名别名，因此面板/验收既可用 `docker exec phpfpm-php83`
 # 也可用 `docker compose restart php83` 操作同一容器。
-ARG PHP_VERSION=8.2
+ARG PHP_VERSION=8.4
 FROM php:${PHP_VERSION}-fpm
 
 # 站点常用扩展；pdo_mysql / mysqli 满足“额外 PHP 需可访问 mysql”的要求。
@@ -109,15 +109,22 @@ RUN { \
     echo 'session.upload_progress.enabled = Off'; \
   } > /usr/local/etc/php/conf.d/zz-nextpanel-perf.ini
 
-# ── 可选站点隔离（默认关闭，见 README「额外 PHP 站点隔离」）──────────────────
+# ── 可选站点隔离（默认开启，见 README「额外 PHP 站点隔离」）──────────────────
 # 独立 phpXX 容器没有 kangle 的 per-site ini 通道（PHPRC 仅内置 php74 有），
 # 站点之间默认可互相读写 /home/ftp 与共享 /tmp 的 session。这里提供补偿：
 #   np-isolate.php  请求级按 DOCUMENT_ROOT 收紧 open_basedir（站点根:/tmp）
-#   90-np-opt.sh    被官方入口脚本 source，仅当环境变量为真时才写入上条与
-#                   disable_functions 配置；未开启时不生成文件，行为与升级前一致
+#   90-np-opt.sh    由下方 ENTRYPOINT 在官方入口之前 source，仅当环境变量为真时
+#                   才写入上条与 disable_functions 配置；未开启时不生成文件，
+#                   行为与升级前一致。
+# 注意：官方 php:*-fpm 的 docker-php-entrypoint 只执行 `exec "$@"`，并不遍历
+# /docker-entrypoint.d/（那是 mysql/postgres 等镜像的约定）。仅把脚本 COPY 到
+# 该目录永远不会运行——历史上站点隔离因此从未生效。这里用显式 entrypoint
+# 包装：先 source 生成配置，再 exec 官方入口，保留其参数转发行为。
 COPY np-isolate.php /usr/local/etc/php/np-isolate.php
-COPY 90-np-opt.sh /docker-entrypoint.d/90-np-opt.sh
-RUN chmod +x /docker-entrypoint.d/90-np-opt.sh
+COPY 90-np-opt.sh /usr/local/bin/np-opt.sh
+COPY np-entrypoint.sh /usr/local/bin/np-entrypoint.sh
+RUN chmod +x /usr/local/bin/np-opt.sh /usr/local/bin/np-entrypoint.sh
+ENTRYPOINT ["/usr/local/bin/np-entrypoint.sh"]
 
 # php-fpm 默认监听 0.0.0.0:9000(tcp)，仅容器网络内可达，不暴露宿主机端口
 EXPOSE 9000

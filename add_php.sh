@@ -8,7 +8,7 @@
 #   NextPanel 后台“默认PHP版本”下拉即可选择该版本。
 #
 # 用法：
-#   ./add_php.sh 8.2        # 接入 PHP 8.2
+#   ./add_php.sh 8.4        # 接入 PHP 8.4
 #   ./add_php.sh 8.1        # 接入 PHP 8.1
 #
 # 说明：
@@ -66,22 +66,22 @@ esac
 
 compose_detect || { echo "错误: 未检测到 docker compose，请先安装并启动 Docker。" >&2; exit 1; }
 
-usage() { echo "用法: $0 <php版本, 如 8.2>"; exit 1; }
+usage() { echo "用法: $0 <php版本, 如 8.4>"; exit 1; }
 
 VERSION="${1:-}"
 [[ -z "$VERSION" ]] && usage
-# 只接受一个版本号：`add_php.sh 8.2 --json` 之类多余参数若被静默忽略，
+# 只接受一个版本号：`add_php.sh 8.4 --json` 之类多余参数若被静默忽略，
 # 调用方会以为参数已生效，实际被丢弃且退出 0。
 [[ "$#" -le 1 ]] || { echo "错误: 多余参数: ${*:2}（仅接受一个 PHP 版本号）" >&2; exit 1; }
-[[ "$VERSION" =~ ^[0-9]+\.[0-9]+$ ]] || { echo "错误: 版本格式应为 X.X (如 8.2)"; exit 1; }
+[[ "$VERSION" =~ ^[0-9]+\.[0-9]+$ ]] || { echo "错误: 版本格式应为 X.X (如 8.4)"; exit 1; }
 [[ "$VERSION" == "7.4" ]] && { echo "php 7.4 已内置在主容器，无需添加。"; exit 1; }
 
-PHP_KEY="php${VERSION/./}"   # 8.2 -> php82
+PHP_KEY="php${VERSION/./}"   # 8.4 -> php84
 # ext 目录与 compose 服务名统一按 phpXX（两位）命名。8.10 / 10.0 这类三位标识
 # 会写出 tpl_php810 配置却无法被 override 收录，最后提示「已接入」但站点选不到，
 # 留下半套配置；这里直接拒绝。
 [[ "$PHP_KEY" =~ ^php[0-9][0-9]$ ]] \
-  || { echo "错误: 暂不支持该版本号 $VERSION（仅支持 X.Y 形式的两位标识，如 8.2）" >&2; exit 1; }
+  || { echo "错误: 暂不支持该版本号 $VERSION（仅支持 X.Y 形式的两位标识，如 8.4）" >&2; exit 1; }
 
 # phpXX -> X.X（用于重建 override 时还原 build arg）
 key_to_version() {

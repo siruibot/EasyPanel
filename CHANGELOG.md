@@ -22,6 +22,15 @@
   经冒烟往返验证；静态链接避免依赖宿主 glibc/OpenSSL 版本。
 
 ### Fixed
+- 额外 PHP-FPM 的站点隔离 / `NP_PHP_DISABLE_EXEC` / `NP_PHP_URL_FOPEN` 此前
+  写入 `/docker-entrypoint.d/`，但官方 `php:*-fpm` 入口不会执行该目录，导致
+  三项加固全部未生效。改为显式 `np-entrypoint.sh` 在官方入口前 source
+  `np-opt.sh`，并新增生成器行为测试、路径推导单测与真实镜像冒烟
+  （`SMOKE_PHP_FPM=1`）；同时修复异常 `DOCUMENT_ROOT` 为数组时的告警与
+  结尾 NUL 被 `trim` 静默去除的问题。
+- 额外 PHP-FPM 默认版本由 8.2 调整为 8.4（8.2 于 2026-12-31 结束安全支持），
+  CI 的 PHP 语法矩阵同步改为 7.4 + 8.4；GitHub Actions 升级到
+  checkout v7 / action-gh-release v3（node24）。
 - 修正文档与脚本中残留的旧容器名/旧品牌：`install.sh` / `upgrade.sh` /
   `uninstall.sh` / `add_php.sh` 帮助、`tests/smoke.sh` 健康检查、安全 / DNS /
   BBR 生成注释、官网 404 页与 compose 注释统一为 NextPanel / nextpanel。

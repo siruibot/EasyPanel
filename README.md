@@ -619,19 +619,19 @@ docker compose -f docker-compose.yml -f docker-compose.socket-proxy.yml up -d
 
 ## 添加 PHP 版本
 
-默认已内置 PHP 7.4。如需添加 PHP 8.2：
+默认已内置 PHP 7.4。如需添加 PHP 8.4（8.2 将于 2026-12-31 结束安全支持）：
 
 ```bash
-./add_php.sh 8.2
+./add_php.sh 8.4
 ```
 
 执行后会自动：
 
-- 生成 PHP 8.2-FPM 容器配置。
+- 生成 PHP 8.4-FPM 容器配置。
 - 创建 `docker-compose.override.yml` 并注册服务。
 - 重启 Docker Compose 使配置生效。
 
-之后可在 NextPanel 后台“服务器设置”中为站点选择 PHP 8.2。
+之后可在 NextPanel 后台“服务器设置”中为站点选择 PHP 8.4。
 
 ## 升级
 

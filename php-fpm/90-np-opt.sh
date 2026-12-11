@@ -1,9 +1,10 @@
 #!/bin/sh
-# 可选加固配置生成器。由官方 php:*-fpm 镜像的 docker-php-entrypoint 以
-# 「. 文件」方式 source 执行，因此：不能使用 exit，也不要改 set -e，
+# 可选加固配置生成器。由 np-entrypoint.sh 在执行官方 php 入口前以
+# 「. 文件」方式 source，因此：不能使用 exit，也不要自行 set -e，
 # 否则会中断容器入口脚本导致 php-fpm 起不来。
 #
-# 未设置对应环境变量时不生成任何配置：容器行为与未引入本文件时完全一致。
+# 每次启动都会先删除旧 CONF 再按当前环境变量重建，因此从「禁用 exec」
+# 切回关闭后不会残留旧指令。各项默认值见下方判断。
 #   NP_PHP_BASEDIR_ISOLATE=0  关闭请求级 open_basedir（默认开启，见 np-isolate.php）
 #   NP_PHP_DISABLE_EXEC=1     禁用可执行外部命令的函数族（open_basedir 不约束子进程）
 #   NP_PHP_URL_FOPEN=0        关闭 allow_url_fopen（默认 1 = 保持开启）
