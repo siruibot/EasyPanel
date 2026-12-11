@@ -64,7 +64,7 @@ function realip_save() {
   var header = $('#realip_header').val();
   var data;
   if (header === '__custom__') {
-    var custom = $.trim($('#realip_custom_header').val());
+    var custom = $('#realip_custom_header').val().trim();
     if (!/^[!#$%&'*+.^_`|~0-9A-Za-z-]{1,64}$/.test(custom)) {
       alert('请输入有效的Header名称，不要包含冒号、空格或换行');
       $('#realip_custom_header').focus();

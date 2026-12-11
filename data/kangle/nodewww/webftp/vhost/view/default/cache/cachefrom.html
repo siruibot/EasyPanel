@@ -88,7 +88,7 @@ function cache_switch(status) {
 
 function cache_add() {
 	var mode = $("#mode").val();
-	var value = $.trim($("#cache_value").val());
+	var value = $("#cache_value").val().trim();
 
 	if (value === "") {
 		return alert("条件值不能为空");

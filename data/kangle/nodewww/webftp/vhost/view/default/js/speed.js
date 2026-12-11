@@ -6,11 +6,11 @@ function speed_checkon(val)
 function speed_add()
 {
 	var mode = $("#mode").val();
-	var limit = $.trim($("#limit").val());
+	var limit = $("#limit").val().trim();
 	if (limit == "" || isNaN(limit) || parseInt(limit, 10) <= 0) {
 		return alert("带宽值必须是大于 0 的数字");
 	}
-	var path = $.trim($("#path").val());
+	var path = $("#path").val().trim();
 	if (mode == 'gspeed_limit' && path == "") {
 		return alert("该模式目录不能为空!");
 	}

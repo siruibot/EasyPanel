@@ -73,12 +73,22 @@ else
   ok "模板无已移除资源引用"
 fi
 
-# 2.1) jQuery 1.x 的 htmlPrefilter 存在已知 XSS（CVE-2020-11022/11023），统一到 3.7.x：
-#      应用侧已确认不使用 .live/.die/.size/$browser/$parseJSON 等 3.0 移除 API。
-if grep -Fq 'jQuery v3.7.1' "$WEB/style/jquery.js"; then
-  ok "jQuery 已升级到 3.7.1"
+# 2.1) jQuery 4.1 是当前维护主线：除 1.x 的 htmlPrefilter XSS 外，还修复了
+#      Data 的对象原型污染并增加 Trusted Types 支持。4.0 删除了一批工具函数，
+#      升级时必须同步迁移调用方，不能只替换 jquery.js 让页面在运行时才报错。
+if grep -Fq 'jQuery v4.1.0' "$WEB/style/jquery.js"; then
+  ok "jQuery 已升级到 4.1.0"
 else
-  bad "jQuery 仍为旧版本（1.x 存在已知 XSS）"
+  bad "jQuery 未升级到当前维护主线 4.1.0"
+fi
+legacy_jquery="$(grep -RnE --include='*.js' --include='*.html' --exclude='jquery.js' \
+  '(jQuery|\$)\.(trim|isArray|isFunction|isNumeric|isWindow|parseJSON|type|now|unique|camelCase|nodeName)[[:space:]]*\(' \
+  "$WEB/admin/view" "$WEB/vhost/view" "$WEB/style" 2>/dev/null || true)"
+if [[ -z "$legacy_jquery" ]]; then
+  ok "模板与插件未调用 jQuery 4 已删除的工具函数"
+else
+  bad "仍存在 jQuery 4 已删除的工具函数调用"
+  printf '%s\n' "$legacy_jquery" | head -12
 fi
 
 # 2.2) 图标库升级必须保持图标名兼容：createIcons 找不到名字时只打一条

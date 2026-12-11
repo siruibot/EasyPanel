@@ -23,7 +23,7 @@ function banip_add()
 function banip_batch()
 {
 	var ips = $("#ip_batch").val();
-	if ($.trim(ips) == ""){
+	if (ips.trim() == ""){
 		return alert("请粘贴至少一个 IP 或网段");
 	}
 	$.ajax({

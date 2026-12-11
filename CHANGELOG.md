@@ -14,6 +14,12 @@
   未翻译词条自动回退英文，后台顶栏与登录页提供多语言下拉切换。
 
 ### Changed
+- 面板内置 jQuery 由 3.7.1 升级至当前维护主线 4.1.0，获得选择器 ReDoS
+  修复、Data 对象原型污染修复与 Trusted Types 支持；不再支持 IE10 及更早、
+  Edge Legacy 等旧浏览器（IE11 仍受支持）。同步迁移 7 处已删除的
+  `$.trim` / `jQuery.trim` 为原生 `String.prototype.trim`，ui-test 锁定版本并
+  扫描 4.0 移除的工具函数调用；artDialog 4.1.7 保持原版本，已通过真实 DOM
+  加载、渲染、按钮事件与关闭验证。官方 CDN 与 npm 包构建逐字节一致。
 - 可选 Docker Socket 代理镜像由 `docker-socket-proxy:0.2.0`（2021 年的旧
   HAProxy）升级到上游受支持的 `:3.4` 标签；上游自 v0.5.0 起已弃用
   `:<版本号>` 标签，继续使用不会获得任何安全更新。`INFO/VERSION/PING/

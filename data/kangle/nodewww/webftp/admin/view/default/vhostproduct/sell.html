@@ -83,7 +83,7 @@ function check_user(va)
 	if(va==""){
 		return;
 	}
-	var name = jQuery.trim(va);
+	var name = va.trim();
 	jQuery("#name").val(name);
 	var url='?c=vhostproduct&a=ajaxCheckUser&name='+name;
 	jQuery.get(url,function(msg) {
