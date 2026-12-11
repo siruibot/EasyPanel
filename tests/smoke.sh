@@ -118,12 +118,12 @@ integration_check() {
   # phpMyAdmin（full 模式 3313）：必须能真正渲染出登录页，才能证明替换后的
   # 整套 PHP 文件、vendor 与 config.inc.php 在该运行时下可加载（仅端口可连
   # 不代表应用正常，缺失类/语法错误同样会返回 500 且有响应）。
-  # 首次请求要拉起 php-cgi 并加载整套 vendor，可能明显慢于静态页，故重试
-  # 最多约 20 秒；失败时打印状态码与响应前缀，便于从 CI 日志直接定位是
-  # 500（PHP 致命错误）、404（vhost 映射错）还是超时（仅返回空）。
+  # :3313/ 先 302 到 mysql/（dbadmin/index.php 的入口重定向），必须 -L 跟随，
+  # 否则拿到的只是空 302 响应。首次请求要拉起 php-cgi 并加载整套 vendor，
+  # 比静态页慢，故最多重试 5 次（约 20 秒）；失败时打印状态码与响应前缀。
   local pma_body="" pma_code="" i
   for i in 1 2 3 4 5; do
-    pma_code="$(curl -sS -m 10 -o /tmp/pma_body.$$ -w '%{http_code}' http://127.0.0.1:3313/ 2>/dev/null || true)"
+    pma_code="$(curl -sSL -m 10 -o /tmp/pma_body.$$ -w '%{http_code}' http://127.0.0.1:3313/ 2>/dev/null || true)"
     pma_body="$(cat /tmp/pma_body.$$ 2>/dev/null || true)"
     rm -f "/tmp/pma_body.$$"
     grep -qi 'phpmyadmin' <<<"$pma_body" && break
