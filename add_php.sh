@@ -3,7 +3,7 @@
 # add_php.sh — 为 NextPanel 动态接入一个额外的 PHP 版本
 #
 # 原理：
-#   启动一个独立的 phpX.X-fpm 容器（与 NextPanel 主容器同网络 nextpanel_net、共享 /vhs/kangle 配置和 /home/ftp 站点目录），
+#   启动一个独立的 phpX.X-fpm 容器（与 NextPanel 主容器同网络 nextpanel_net、仅共享 /home/ftp 站点目录），
 #   并在引擎核心的 ext/ 下生成 tpl_phpXX/config.xml，注册一个指向该容器的 FastCGI server；
 #   NextPanel 后台“默认PHP版本”下拉即可选择该版本。
 #
@@ -193,7 +193,10 @@ EOF
       - "com.nextpanel.role=infra"
     # 仅 nextpanel_net 内部可达，不暴露宿主机端口
     volumes:
-      - ./data/kangle:/vhs/kangle:rw
+      # 仅挂载站点根目录。此前整块 ./data/kangle:/vhs/kangle:rw 无实际用途，却让
+      # 站点 PHP 能读到面板源码（如 dbadmin_sso_config.php 中的 PMA_SSO_SECRET），
+      # 进而派生任意库的派生账号密码 → 跨租户数据库控制；已移除该挂载。
+      # 下方按版本只读挂载的 zz-panel 才是扩展开关的实际落点。
       - ./data/homeftp:/home/ftp:rw
       # 面板 PHP 扩展开关落点（按版本子目录，只读）；镜像内 PHP_INI_SCAN_DIR 已包含该目录
       - ./data/kangle/etc/php-fpm-ini/${key}:${FPM_INI_CONTAINER_PATH}:ro
