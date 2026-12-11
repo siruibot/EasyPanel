@@ -223,6 +223,24 @@ grep -Fq '$page_count = intval($page_count);' "$ROOT/data/kangle/nodewww/webftp/
 # 否则 $dbs['vhs'] 未建立时会写未定义下标告警并覆盖为 null。
 grep -Fq "\$default_db = isset(\$dbs['vhs']) ? \$dbs['vhs'] : null;" "$ROOT/data/kangle/nodewww/webftp/framework/dao.php" \
   && ok "默认库全局变量读取判空" || bad "默认库读取未判空（DNS DAO 先连接时告警）"
+# DNS record.conf：先写临时文件并做语法校验，通过后才 rename，避免半截配置
+# 落盘导致 named 重启时整份配置不可解析、DNS 无法启动。
+grep -Fq "\$tmp_file = \$record_file . '.tmp.' . getmypid();" "$ROOT/data/kangle/nodewww/webftp/framework/api/bind.api.php" \
+  && grep -Fq 'if (!$this->checkConf($tmp_file)) {' "$ROOT/data/kangle/nodewww/webftp/framework/api/bind.api.php" \
+  && ok "DNS 配置先校验后原子替换" || bad "DNS 配置仍直写目标文件"
+# named 重启必须等旧进程释放 53/953 端口，必要时强杀，否则新进程启动失败。
+grep -Fq '"killall -0 named"' "$ROOT/data/kangle/nodewww/webftp/framework/api/bind.api.php" \
+  && grep -Fq '"killall -9 named"' "$ROOT/data/kangle/nodewww/webftp/framework/api/bind.api.php" \
+  && ok "named 重启等待旧进程退出" || bad "named 重启存在端口占用竞态"
+# getDocRoot 仅在 Windows 分支读取 dev 键，node.cfg 缺键时不再告警。
+grep -Fq "isset(\$GLOBALS['node_cfg']['localhost']['dev'])" "$ROOT/data/kangle/nodewww/webftp/framework/lib/vhostProduct.lib.php" \
+  && ok "getDocRoot 缺 dev 键安全" || bad "getDocRoot 仍无条件读 dev 键"
+# sync 归一 module 键，callModule 不再直接取未定义下标。
+grep -Fq "'module' => ''" "$ROOT/data/kangle/nodewww/webftp/framework/lib/vhostProduct.lib.php" \
+  && ok "sync 归一 module 键" || bad "sync 未归一 module 键"
+# 产品购买入口归一 name/db_quota/db_type，避免 PHP 8 未定义下标告警。
+grep -Fq "foreach (array('name' => '', 'db_quota' => 0, 'db_type' => '') as \$key => \$default)" "$ROOT/data/kangle/nodewww/webftp/framework/lib/product.lib.php" \
+  && ok "产品购买参数归一" || bad "产品购买仍读未定义参数键"
 # 域名校验：拒绝 $ 与中间通配符
 grep -Fq "preg_match('/^[-a-z0-9_*.]{2,512}$/i'" "$ROOT/data/kangle/nodewww/webftp/framework/runtime.php" \
   && ok "域名白名单不含 \$" || bad "域名正则仍允许 \$"

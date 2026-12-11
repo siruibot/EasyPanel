@@ -158,8 +158,28 @@ class BindAPI extends API
 	public function namedRestart()
 	{
 		exec("killall named", $out, $status);
-		if ($status != 0 && $status != 0 - 1) {
+		/* killall 成功只代表信号已发出，旧进程未必立刻退出。立即启动新 named 时
+		 * 53/953 端口仍被占用，新进程会启动失败而 exec 仍可能返回 0，表现为
+		 * 「重启成功」但 DNS 实际已停。最多等 5 秒，仍存活则强杀后再启动。 */
+		$probe_status = 0;
+
+		if ($status === 0) {
+			for ($i = 0; $i < 50; ++$i) {
+				exec("killall -0 named", $probe, $probe_status);
+
+				if ($probe_status !== 0) {
+					break;
+				}
+
+				usleep(100000);
+			}
+
+			if ($probe_status === 0) {
+				exec("killall -9 named", $force_out, $force_status);
+				sleep(1);
+			}
 		}
+
 		exec("/vhs/bind/sbin/named", $out, $status);
 		if ($status != 0 && $status != 0 - 1) {
 			$this->setErrorMsg(implode(" ", $out));
@@ -511,19 +531,34 @@ class BindAPI extends API
 			$string .= "};\n";
 		}
 		$record_file = $this->domain_config_dir . $this->include_file;
-		$fp = fopen($record_file, "wt");
+		/* 先写同目录临时文件并做语法校验，通过后再 rename 覆盖：原实现直接
+		 * 截断目标文件，写入中途失败/进程被杀会留下半截 record.conf，named
+		 * 重启时整份配置不可解析，DNS 将无法启动。 */
+		$tmp_file = $record_file . '.tmp.' . getmypid();
+		$fp = fopen($tmp_file, "wt");
 		if (!$fp) {
-			$this->setErrorMsg("打开文件失败" . $record_file . " line " . 429);
+			$this->setErrorMsg("打开文件失败" . $tmp_file . " line " . 429);
 			return false;
 		}
 		// 短写的 include 文件会让 named 拒绝加载整份配置，原实现直接提示成功。
-		if (fwrite($fp, $string) !== strlen($string)) {
+		if (fwrite($fp, $string) !== strlen($string) || !fflush($fp)) {
 			fclose($fp);
-			@unlink($record_file);
-			$this->setErrorMsg("写入 zone 配置不完整" . $record_file . " line " . 429);
+			@unlink($tmp_file);
+			$this->setErrorMsg("写入 zone 配置不完整" . $tmp_file . " line " . 429);
 			return false;
 		}
 		fclose($fp);
+
+		if (!$this->checkConf($tmp_file)) {
+			@unlink($tmp_file);
+			return false;
+		}
+
+		if (!@rename($tmp_file, $record_file)) {
+			@unlink($tmp_file);
+			$this->setErrorMsg("替换 zone 配置失败" . $record_file . " line " . 429);
+			return false;
+		}
 
 		// 配置已改写但 reload 失败时，named 仍按旧配置运行，界面却提示成功。
 		if (!$this->rndcReload()) {

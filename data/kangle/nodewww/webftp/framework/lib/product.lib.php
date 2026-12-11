@@ -36,6 +36,13 @@ abstract class Product
 	public function sell($username, $product_id, $suser)
 	{
 		global $default_db;
+		/* 控制器/DA API 传入的参数不一定带全配额键；先归一，避免下面读取
+		 * db_type / db_quota 时产生 PHP 8 未定义下标告警。 */
+		foreach (array('name' => '', 'db_quota' => 0, 'db_type' => '') as $key => $default) {
+			if (!isset($suser[$key])) {
+				$suser[$key] = $default;
+			}
+		}
 		$username = $suser['name'];
 
 		if (!$this->checkParam($username, $suser)) {

@@ -112,7 +112,7 @@ class VhostProduct extends Product
 		/* DA API 建站可以不带产品（package 为空），此时 $params/$product_info
 		 * 缺少配额与站点目录等键；下面按缺失键的隐式值归一，避免 PHP 8 告警，
 		 * 判定（0 配额 / 空模板目录）与原行为一致。 */
-		foreach (array('web_quota' => 0, 'subdir' => '', 'db_quota' => 0, 'db_type' => '') as $key => $default) {
+		foreach (array('web_quota' => 0, 'subdir' => '', 'db_quota' => 0, 'db_type' => '', 'module' => '') as $key => $default) {
 			if (!isset($params[$key])) {
 				$params[$key] = $default;
 			}
@@ -178,7 +178,7 @@ class VhostProduct extends Product
 	 */
 	private function callModule($params)
 	{
-		if ($params['module']) {
+		if (!empty($params['module'])) {
 			$whm = apicall('nodes', 'makeWhm', array($params['node']));
 
 			if (!$whm) {
@@ -296,7 +296,7 @@ class VhostProduct extends Product
 		 * 布尔值返回会被 sell() 的 if (!$this->checkParam(...)) 判为通过，
 		 * 非法/重复站点名会继续落库。这里按其余调用方的 `!== true` 契约收敛，
 		 * 同时保留错误文案供迁移等入口写日志。 */
-		$msg = apicall('vhost', 'checkName', array($suser['name']));
+		$msg = apicall('vhost', 'checkName', array(isset($suser['name']) ? $suser['name'] : ''));
 
 		if ($msg !== true) {
 			if (is_string($msg) && $msg !== '') {
@@ -311,14 +311,18 @@ class VhostProduct extends Product
 
 	public function getDocRoot($name)
 	{
-		$dev = $GLOBALS['node_cfg']['localhost']['dev'];
+		$name = (string) $name;
 		$prefix = apicall('vhost', 'getPrefix');
+		$first = substr($name, 0, 1);
 
 		if (strtoupper(substr(PHP_OS, 0, 3)) != 'WIN') {
-			return $prefix . $name[0] . '/' . $name;
+			return $prefix . $first . '/' . $name;
 		}
 
-		return $dev . $prefix . $name[0] . '/' . $name;
+		/* dev 仅 Windows 路径使用；Linux 下不再读取，避免 node.cfg 缺 dev 键时
+		 * 每次推导站点目录都触发未定义下标告警。 */
+		$dev = isset($GLOBALS['node_cfg']['localhost']['dev']) ? $GLOBALS['node_cfg']['localhost']['dev'] : '';
+		return $dev . $prefix . $first . '/' . $name;
 	}
 
 	private function initCommonParams(&$whmCall, $params)
