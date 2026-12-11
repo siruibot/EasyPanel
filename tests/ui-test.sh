@@ -49,8 +49,8 @@ else
 fi
 
 # 1b) 服务器列表页用 MD5_hexhash 生成行 id，必须同时加载 /style/md5.js。
-#     该脚本虽老（2002 年），但删掉后「多节点」页会 ReferenceError、列表渲染中断；
-#     这里把「使用方 ↔ 脚本」的依赖显式锁住，避免被当成死资源清理。
+#     依赖不能删除；实现则由 2002 年的 UTF-16 码元算法升级为 blueimp-md5，
+#     确保非 ASCII 节点名与服务端 PHP md5() 得到同一个行 id。
 if has admin/view/default/servers/pagelist.html 'MD5_hexhash'; then
   has admin/view/default/servers/pagelist.html "style/md5.js" \
     && ok "多节点页 MD5_hexhash 依赖脚本已加载" \
@@ -89,6 +89,50 @@ if [[ -z "$legacy_jquery" ]]; then
 else
   bad "仍存在 jQuery 4 已删除的工具函数调用"
   printf '%s\n' "$legacy_jquery" | head -12
+fi
+
+# 2.1b) MD5 使用经过广泛验证的 blueimp 实现，同时保留旧全局接口。
+if has style/md5.js 'JavaScript MD5 2.19.0 (blueimp)' \
+    && has style/md5.js 'function MD5_hexhash' \
+    && has style/md5.js 'function MD5_hash' \
+    && has style/md5.js 'asString: true' \
+    && [[ -f "$WEB/style/md5.LICENSE.txt" ]]; then
+  ok "MD5 已升级 blueimp 2.19.0 并保留兼容接口"
+else
+  bad "MD5 仍是旧实现或兼容接口不完整"
+fi
+if command -v node >/dev/null 2>&1; then
+  if node - "$WEB/style/md5.js" <<'NODE'
+const fs = require('fs');
+const vm = require('vm');
+const file = process.argv[2];
+const context = {};
+vm.createContext(context);
+vm.runInContext(fs.readFileSync(file, 'utf8'), context, {filename: file});
+const vectors = [
+  ['', 'd41d8cd98f00b204e9800998ecf8427e'],
+  ['abc', '900150983cd24fb0d6963f7d28e17f72'],
+  ['slave.example.com', 'c367b7a03cb4b01649aca49d49c2586e'],
+  ['节点.example.com', '49554baf3fe08edda94b1b58265677d3'],
+  ['a'.repeat(1000000), '7707d6ae4e027c70eea2a935c2296f21']
+];
+for (const [input, expected] of vectors) {
+  const actual = context.MD5_hexhash(input);
+  if (actual !== expected) throw new Error(JSON.stringify(input.slice(0, 40)) + ': ' + actual + ' != ' + expected);
+  if (context.md5(input) !== expected) throw new Error('blueimp md5 接口不一致');
+}
+for (const input of ['abc', '节点.example.com']) {
+  const raw = Buffer.from(context.MD5_hash(input), 'binary').toString('hex');
+  if (raw !== context.MD5_hexhash(input)) throw new Error('MD5_hash 原始字节接口不一致');
+}
+NODE
+  then
+    ok "MD5 RFC/长输入/原始字节/PHP UTF-8 运行时向量一致"
+  else
+    bad "MD5 运行时向量与 PHP 或兼容接口不一致"
+  fi
+else
+  printf '\033[1;33m[SKIP]\033[0m 无 node，跳过 MD5 运行时向量\n'
 fi
 
 # 2.2) 图标库升级必须保持图标名兼容：createIcons 找不到名字时只打一条
