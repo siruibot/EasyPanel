@@ -30,6 +30,15 @@ done < <(grep -rho 'src="/style/[^"]*"' "$WEB/admin/view" "$WEB/vhost/view" 2>/d
   | sed 's/.*"\(.*\)"/\1/' | sed 's/?.*//' | sort -u)
 [[ "$missing" -eq 0 ]] && ok "模板引用的 /style 资源全部存在"
 
+# 1b) 服务器列表页用 MD5_hexhash 生成行 id，必须同时加载 /style/md5.js。
+#     该脚本虽老（2002 年），但删掉后「多节点」页会 ReferenceError、列表渲染中断；
+#     这里把「使用方 ↔ 脚本」的依赖显式锁住，避免被当成死资源清理。
+if has admin/view/default/servers/pagelist.html 'MD5_hexhash'; then
+  has admin/view/default/servers/pagelist.html "style/md5.js" \
+    && ok "多节点页 MD5_hexhash 依赖脚本已加载" \
+    || bad "多节点页使用 MD5_hexhash 但缺少 style/md5.js"
+fi
+
 # 2) 重型/旧资源已下线
 for p in style/js/highcharts.js style/js/modules style/js/themes style/js/adapters \
          style/bootstrap style/style2.css style/gray.css \
