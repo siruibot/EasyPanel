@@ -455,13 +455,15 @@ make site-sync                 # Makefile 封装
 
 | 变量 | 作用 | 开启代价 |
 |---|---|---|
-| `NP_PHP_BASEDIR_ISOLATE=1` | 每个请求按 `DOCUMENT_ROOT` 把 `open_basedir` 收紧到「站点根:/tmp」 | 站点 include 站点根之外的共享文件会失败 |
-| `NP_PHP_DISABLE_EXEC=1` | 在 fpm 容器内禁用 `exec/shell_exec/system/passthru/proc_open/popen/pcntl_exec` | 依赖外部命令的应用（Composer、图片处理等）会失败 |
+| `NP_PHP_BASEDIR_ISOLATE=1` | 每个请求按 `DOCUMENT_ROOT` 把 `open_basedir` 收紧到「站点根:/tmp」（额外 PHP 容器） | 站点 include 站点根之外的共享文件会失败 |
+| `NP_PHP_DISABLE_EXEC=1` | 禁用 `exec/shell_exec/system/passthru/proc_open/popen/pcntl_exec`；**同时作用于额外 PHP 容器与内置 php74 站点**（写入其 per-site ini） | 依赖外部命令的应用（Composer、图片处理等）会失败 |
+| `NP_PHP_URL_FOPEN=0` | 关闭 `allow_url_fopen`，收敛 SSRF 面；默认 `1` 保持开启 | 依赖 `file_get_contents('http://…')` / `include` 远程地址的应用会失败 |
 
 ```bash
 # .env
 NP_PHP_BASEDIR_ISOLATE=1
 NP_PHP_DISABLE_EXEC=1
+# NP_PHP_URL_FOPEN=0     # 需要时再关，默认保持开启
 ```
 
 ```bash

@@ -411,6 +411,13 @@ has_fixed php-fpm/Dockerfile 'np-isolate.php' && ok "PHP-FPM 镜像内置可选�
 has_fixed php-fpm/Dockerfile 'docker-entrypoint.d' && ok "PHP-FPM 可选加固挂官方入口钩子" || bad "PHP-FPM 可选加固未挂入口钩子"
 has_fixed add_php.sh 'NP_PHP_BASEDIR_ISOLATE' && ok "add_php 透传站点隔离开关" || bad "add_php 未透传站点隔离开关"
 has_fixed add_php.sh 'NP_PHP_DISABLE_EXEC' && ok "add_php 透传 exec 禁用开关" || bad "add_php 未透传 exec 禁用开关"
+has_fixed add_php.sh 'NP_PHP_URL_FOPEN' && ok "add_php 透传 URL 开关" || bad "add_php 未透传 URL 开关"
+has_fixed data/kangle/nodewww/webftp/vhost/control/phpset.ctl.php 'phpini.lib.php' \
+  && ok "php74 站点强制项走统一生成器" || bad "php74 站点强制项仍是散落实现"
+has_fixed data/kangle/nodewww/webftp/modules/php/php.php 'np_ini_apply' \
+  && ok "站点创建复用统一生成器（无隔离空窗）" || bad "站点创建未复用统一生成器"
+has_fixed kangle/entrypoint.sh 'np_ini_forced_lines' \
+  && ok "启动迁移复用统一生成器" || bad "启动迁移未复用统一生成器"
 has docker-compose.socket-proxy.yml 'pids_limit: 256' && ok "Socket 代理限制 PID" || bad "Socket 代理缺 PID 上限"
 has docker-compose.socket-proxy.yml 'no-new-privileges:true' && ok "Socket 代理禁止提权" || bad "Socket 代理缺禁止提权"
 if grep -Fq -- '-p${MYSQL_ROOT_PASSWORD}' "$ROOT/docker-compose.yml"; then

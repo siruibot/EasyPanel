@@ -197,6 +197,7 @@ EOF
     environment:
       NP_PHP_BASEDIR_ISOLATE: "\${NP_PHP_BASEDIR_ISOLATE:-0}"
       NP_PHP_DISABLE_EXEC: "\${NP_PHP_DISABLE_EXEC:-0}"
+      NP_PHP_URL_FOPEN: "\${NP_PHP_URL_FOPEN:-1}"
     # 仅 nextpanel_net 内部可达，不暴露宿主机端口
     volumes:
       # 仅挂载站点根目录。此前整块 ./data/kangle:/vhs/kangle:rw 无实际用途，却让

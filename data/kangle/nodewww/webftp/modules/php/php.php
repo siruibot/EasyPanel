@@ -1,4 +1,5 @@
 <?php
+require_once dirname(dirname(dirname(__FILE__))).'/framework/lib/phpini.lib.php';
 function php_precreate($params)
 {
 	$default_version = daocall('setting', 'get', array('default_version'));
@@ -84,11 +85,12 @@ function php_postcreate($params)
 			$doc = rtrim($doc_root, '/');
 			if ($doc !== '') {
 				$ini_file = '/vhs/kangle/phpini/php-'.$name.'.ini';
-				$line = 'open_basedir = '.$doc.':/tmp';
 				$cur = file_exists($ini_file) ? (string)@file_get_contents($ini_file) : '';
-				if (strpos($cur, $line) === false) {
-					$filtered = trim((string)preg_replace('/^open_basedir\s*=.*$/m', '', $cur));
-					$final = ($filtered === '' ? '' : $filtered."\n").$line."\n";
+				/* 与 phpset 控制器同口径：open_basedir 恒强制，exec 禁用 / URL 开关
+				 * 按环境变量可选（phpini.lib.php），内容不变则不写盘。 */
+				$forced = array_merge(array('open_basedir = '.$doc.':/tmp'), np_ini_forced_lines());
+				$final = np_ini_apply($cur, $forced);
+				if ($final !== $cur) {
 					$tmp = $ini_file.'.tmp.'.getmypid();
 					if (@file_put_contents($tmp, $final, LOCK_EX) === strlen($final)) {
 						@rename($tmp, $ini_file);

@@ -1,5 +1,6 @@
 <?php
 needRole('vhost');
+require_once dirname(dirname(dirname(__FILE__))).'/framework/lib/phpini.lib.php';
 class PhpsetControl extends Control
 {
 	private $ini_dir = '/vhs/kangle/phpini';
@@ -297,16 +298,17 @@ class PhpsetControl extends Control
 	}
 
 	/**
-	 * 生成站点 ini 的最终内容：剥离既有 open_basedir 行（含用户可能注入的），
-	 * 末尾追加面板强制行。返回 false 表示 doc_root 异常（调用方保持旧行为）。
+	 * 生成站点 ini 的最终内容：剥离既有托管键（open_basedir / disable_functions /
+	 * allow_url_fopen，含用户可能注入的），末尾追加面板强制行——open_basedir 恒有，
+	 * exec 禁用与 URL 开关按环境变量可选（见 phpini.lib.php）。返回 false 表示
+	 * doc_root 异常（调用方保持旧行为，不设错路径导致整站 500）。
 	 */
 	private function iniWithBasedir($vhost, $ini_data)
 	{
 		$line = $this->openBasedirLine($vhost);
 		if($line === '') return false;
-		$filtered = preg_replace('/^open_basedir\s*=.*$/m', '', (string)$ini_data);
-		$filtered = trim((string)$filtered);
-		return ($filtered === '' ? '' : $filtered."\n").$line."\n";
+		$forced = array_merge(array($line), np_ini_forced_lines());
+		return np_ini_apply($ini_data, $forced);
 	}
 
 	/** NP-06：检测本次 fpm 扩展提交与磁盘现状是否存在实际差异（用于权限门槛）。 */
@@ -618,9 +620,11 @@ class PhpsetControl extends Control
 		$ini_file = $this->ini_dir.'/php-'.$vhost.'.ini';
 		$cur = file_exists($ini_file) ? (string)@file_get_contents($ini_file) : '';
 		$bd = $this->openBasedirLine($vhost);
-		if($bd !== '' && strpos($cur, $bd) === false){
+		if($bd !== ''){
 			$final = $this->iniWithBasedir($vhost, $cur);
-			if($final !== false){
+			/* 与磁盘现状逐字比较：既补齐缺失的强制项，也在开关变更后收敛；
+			 * 内容一致时不写盘（幂等，不产生无谓 IO 与 mtime 抖动）。 */
+			if($final !== false && $final !== $cur){
 				$tmp = $ini_file.'.tmp.'.getmypid();
 				if(@file_put_contents($tmp, $final, LOCK_EX) === strlen($final)){
 					@rename($tmp, $ini_file);

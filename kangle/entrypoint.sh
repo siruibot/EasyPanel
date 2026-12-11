@@ -568,6 +568,10 @@ migrate_open_basedir()
         if (!$res) exit(0);
         $dir = "/vhs/kangle/phpini";
         if (!is_dir($dir)) @mkdir($dir, 0755, true);
+        /* 与面板 phpset / php_postcreate 共用「托管键」生成器，保证三处口径一致；
+         * 面板文件缺失时退回仅 open_basedir 的旧逻辑。 */
+        $lib = "/vhs/kangle/nodewww/webftp/framework/lib/phpini.lib.php";
+        if (@file_exists($lib)) require_once $lib;
         $fixed = 0;
         while ($row = $res->fetchArray(SQLITE3_ASSOC)) {
             $name = isset($row["name"]) ? trim($row["name"]) : "";
@@ -581,9 +585,15 @@ migrate_open_basedir()
             $line = "open_basedir = " . $doc . ":/tmp";
             $file = $dir . "/php-" . $name . ".ini";
             $cur = file_exists($file) ? (string)@file_get_contents($file) : "";
-            if (strpos($cur, $line) !== false) continue;
-            $filtered = trim((string)preg_replace("/^open_basedir\s*=.*$/m", "", $cur));
-            $final = ($filtered === "" ? "" : $filtered . "\n") . $line . "\n";
+            if (function_exists("np_ini_apply")) {
+                $forced = array($line);
+                if (function_exists("np_ini_forced_lines")) $forced = array_merge($forced, np_ini_forced_lines());
+                $final = np_ini_apply($cur, $forced);
+            } else {
+                $filtered = trim((string)preg_replace("/^open_basedir\s*=.*$/m", "", $cur));
+                $final = ($filtered === "" ? "" : $filtered . "\n") . $line . "\n";
+            }
+            if ($final === $cur) continue;
             $tmp = $file . ".tmp." . getmypid();
             if (@file_put_contents($tmp, $final, LOCK_EX) === strlen($final)) {
                 if (@rename($tmp, $file)) $fixed++;
