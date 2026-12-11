@@ -157,6 +157,7 @@ class WebftpControl extends Control
 
 		$file = $this->getphyfile($filename);
 		$this->denyLogWrite($file);
+		$this->denySystemConfig($file);
 
 		/* 先写同目录临时文件再 rename：原实现直接 fopen('wb') 会先截断原文件，
 		 * 磁盘满/进程中断时旧内容已丢失且新内容不完整。临时文件必须落在同目录
@@ -457,6 +458,25 @@ class WebftpControl extends Control
 		}
 	}
 
+	/**
+	 * 站点根下的 access.xml 是 kangle（以 root 运行）读取的每站点配置，
+	 * 站点用户不得经文件管理器改写：否则可向 kangle 注入任意控制指令，
+	 * 越过「站点用户 ↔ root 守护进程」的权限边界。readonly() 早已把它排除
+	 * 在 chmod 之外，这里把同一保护扩展到所有写入/覆盖/移动/打包入口。
+	 */
+	private function denySystemConfig($path)
+	{
+		$root = rtrim($_SESSION['webftp_docroot'], '/\\');
+
+		if ($root === '' || !is_string($path)) {
+			return;
+		}
+
+		if ($this->samePath(rtrim($path, '/\\'), $root . DIRECTORY_SEPARATOR . 'access.xml')) {
+			exit('系统配置文件受保护，禁止修改');
+		}
+	}
+
 	public function cd()
 	{
 		$this->setcwd(isset($_REQUEST['file']) ? $_REQUEST['file'] : '/');
@@ -521,6 +541,7 @@ class WebftpControl extends Control
 
 			$dest = $this->getphyfile($file['name']);
 			$this->denyLogWrite($dest);
+			$this->denySystemConfig($dest);
 
 			if (my_copy_upfile($file['tmp_name'], $dest)) {
 				$total_size += intval(isset($file['size']) ? $file['size'] : 0);
@@ -639,6 +660,7 @@ class WebftpControl extends Control
 		foreach ($this->requestFileList() as $file) {
 			$filename = $this->getphyfile($file);
 			$this->denyLogWrite($filename);
+			$this->denySystemConfig($filename);
 
 			if (is_dir($filename)) {
 				if (!myrmdir($filename, $success_count)) {
@@ -733,6 +755,8 @@ class WebftpControl extends Control
 
 		$this->denyLogWrite($oldname);
 		$this->denyLogWrite($newname);
+		$this->denySystemConfig($oldname);
+		$this->denySystemConfig($newname);
 
 		if (rename($oldname, $newname)) {
 			// 原实现 assign('重命名成功') 把文案当变量名，页面拿不到 msg 而静默。
@@ -767,6 +791,8 @@ class WebftpControl extends Control
 			$oldfile = $this->getphyfile($file, $clip['dir']);
 			$this->denyLogWrite($newfile);
 			$this->denyLogWrite($oldfile);
+			$this->denySystemConfig($newfile);
+			$this->denySystemConfig($oldfile);
 
 			switch ($op) {
 			case 'cut':
@@ -852,6 +878,7 @@ class WebftpControl extends Control
 		$dstRel = $this->getusrfile($dst);
 		$this->assertNoSymlinkRel($dstRel);
 		$this->denyLogWrite($root . $dstRel);
+		$this->denySystemConfig($root . $dstRel);
 		$whmCall->addParam('dst', $dstRel);
 
 		if ($arr) {
@@ -866,6 +893,7 @@ class WebftpControl extends Control
 			$rel = $this->getusrfile($file);
 			$this->assertNoSymlinkRel($rel);
 			$this->denyLogWrite($root . $rel);
+			$this->denySystemConfig($root . $rel);
 			$whmCall->addParam('file' . $index++, $rel);
 		}
 

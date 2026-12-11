@@ -431,6 +431,8 @@ has_fixed data/kangle/nodewww/webftp/vhost/control/rewrite.ctl.php 'ep_strip_htm
   && ok "伪静态域名剥离 XML 属性字符" || bad "伪静态域名仍可闭合属性"
 has_fixed data/kangle/nodewww/webftp/vhost/control/mime.ctl.php 'ep_strip_html_chars' \
   && ok "MIME 扩展名剥离 XML 属性字符" || bad "MIME 扩展名仍可闭合属性"
+has_fixed data/kangle/nodewww/webftp/vhost/control/webftp.ctl.php 'denySystemConfig' \
+  && ok "文件管理器保护站点 access.xml 不被改写" || bad "站点用户仍可改写 kangle access.xml"
 has docker-compose.socket-proxy.yml 'pids_limit: 256' && ok "Socket 代理限制 PID" || bad "Socket 代理缺 PID 上限"
 has docker-compose.socket-proxy.yml 'no-new-privileges:true' && ok "Socket 代理禁止提权" || bad "Socket 代理缺禁止提权"
 if grep -Fq -- '-p${MYSQL_ROOT_PASSWORD}' "$ROOT/docker-compose.yml"; then
