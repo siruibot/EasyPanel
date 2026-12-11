@@ -555,6 +555,19 @@ has "$PHP_INI" '^session.cookie_samesite = Lax' && ok "PHP 会话 Cookie SameSit
 has data/kangle/nodewww/webftp/framework/runtime.php 'Cache-Control: no-store' \
   && ok "面板页面禁止缓存" || bad "面板页面可被缓存"
 
+# 静态资源长期缓存白名单：缺 woff2/webp 等现代类型时，浏览器无法长期缓存
+# 字体与图片，每次访问都回源（首屏变慢）；面板自身 js/css 依赖 ?v= 换 URL，
+# 白名单一旦被整体移除，升级后的脚本同样会长期读缓存。
+CONFIG_XML=data/kangle/etc/config.xml
+has "$CONFIG_XML" "mark_cache_control" && has "$CONFIG_XML" "max_age='31536000'" \
+  && ok "引擎保留静态资源长期缓存" || bad "引擎静态资源长期缓存被移除"
+missing_ext=""
+for ext in woff woff2 eot webp avif wasm webmanifest; do
+  grep -qE "(^|[|>])${ext}[|<]" "$CONFIG_XML" || missing_ext="$missing_ext $ext"
+done
+[[ -z "$missing_ext" ]] && ok "缓存白名单含字体/图片/前端产物扩展" \
+  || bad "缓存白名单缺少:$missing_ext"
+
 troot="$(mktemp -d 2>/dev/null || echo /tmp/ep-site-sync-test)"
 mkdir -p "$troot/target/.well-known" "$troot/state"
 printf 'stale\n' >"$troot/target/stale.txt"

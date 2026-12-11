@@ -139,6 +139,40 @@ integration_check() {
   info "SQLite 主库"
   if docker exec nextpanel sh -c 'test -s /vhs/kangle/etc/vhs.db'; then ok "vhs.db 存在且非空"; else bad "vhs.db 缺失/为空"; fi
 
+  info "静态资源缓存策略"
+  # 面板升级能否生效取决于两件事：静态资源带 1 年缓存 + URL 带版本号，
+  # 动态页面绝不缓存。这里在真实引擎上验证响应头契约：
+  #   - /style/jquery.js（白名单扩展）→ Cache-Control 含 max-age=31536000
+  #   - /style/__probe.woff2（新增字体内扩展）→ 同样命中长期缓存
+  #   - /（PHP 面板首页）→ 不得出现 max-age=31536000，否则升级后页面陈旧
+  local static_hdr="" font_hdr="" page_hdr=""
+  static_hdr="$(curl -sS -m 5 -D - -o /dev/null http://127.0.0.1:3312/style/jquery.js 2>/dev/null | tr -d '\r' || true)"
+  if grep -qi '^Cache-Control:.*max-age=31536000' <<<"$static_hdr"; then
+    ok "静态 js 命中 1 年缓存"
+  else
+    bad "静态 js 未命中 1 年缓存"
+  fi
+
+  # 探测用字体文件临时写入面板站点根，验证完立即删除（不污染站点目录）
+  if docker exec nextpanel sh -c 'printf "wOF2" > /vhs/kangle/nodewww/webftp/style/__probe.woff2'; then
+    font_hdr="$(curl -sS -m 5 -D - -o /dev/null http://127.0.0.1:3312/style/__probe.woff2 2>/dev/null | tr -d '\r' || true)"
+    docker exec nextpanel sh -c 'rm -f /vhs/kangle/nodewww/webftp/style/__probe.woff2' || true
+    if grep -qi '^Cache-Control:.*max-age=31536000' <<<"$font_hdr"; then
+      ok "woff2 字体命中 1 年缓存"
+    else
+      bad "woff2 字体未命中 1 年缓存"
+    fi
+  else
+    bad "无法写入 woff2 探测文件"
+  fi
+
+  page_hdr="$(curl -sS -m 10 -D - -o /dev/null http://127.0.0.1:3312/ 2>/dev/null | tr -d '\r' || true)"
+  if grep -qi '^Cache-Control:.*max-age=31536000' <<<"$page_hdr"; then
+    bad "动态面板页被长期缓存（升级后页面会陈旧）"
+  else
+    ok "动态面板页未被长期缓存"
+  fi
+
   info "MySQL 就绪"
   local mysql_pass
   mysql_pass="$(grep -E '^MYSQL_ROOT_PASSWORD=' .env | head -1 | cut -d= -f2- | tr -d '"')"

@@ -118,8 +118,13 @@
 			<chain  action='continue' >
 				<mark_cookie   cookie='.' http_only='1'></mark_cookie>
 			</chain>
+			<!-- 可长期缓存的静态资源扩展名白名单。缓存依赖 URL 不变，
+			     面板自身脚本靠 ?v= 版本号换 URL（见 framework/lib/assetver.php）。
+			     已补入现代字体/图片/前端产物：woff/woff2/eot（字体）、webp/avif
+			     （图片）、wasm/webmanifest（前端应用）。缺失这些扩展时浏览器
+			     只能做启发式缓存，每次访问都回源，首屏明显变慢。 -->
 			<chain  action='continue' >
-				<acl_file_ext  icase='1' split='|'>3gp|7z|apk|avi|bdmv|bmp|bz2|css|csv|dat|db|deb|dll|dmg|doc|exe|f4v|flv|gif|gz|ico|img|inf|iso|jar|jpg|jpeg|js|letv|log|m2ts|map|md5|mkv|mp3|mp4|msi|old|otf|pac|pdf|png|rar|rpm|sh|swf|tar|test|torrent|ttf|txt|txz|wim|xz|zip</acl_file_ext>
+				<acl_file_ext  icase='1' split='|'>3gp|7z|apk|avif|avi|bdmv|bmp|bz2|css|csv|dat|db|deb|dll|dmg|doc|eot|exe|f4v|flv|gif|gz|ico|img|inf|iso|jar|jpg|jpeg|js|letv|log|m2ts|map|md5|mkv|mp3|mp4|msi|old|otf|pac|pdf|png|rar|rpm|sh|swf|tar|test|torrent|ttf|txt|txz|wasm|webmanifest|webp|wim|woff|woff2|xz|zip</acl_file_ext>
 				<acl_status_code op='lt' code='400'></acl_status_code>
 				<mark_cache_control   max_age='31536000'></mark_cache_control>
 			</chain>
