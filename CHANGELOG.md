@@ -26,6 +26,13 @@
   经冒烟往返验证；静态链接避免依赖宿主 glibc/OpenSSL 版本。
 
 ### Fixed
+- 面板静态资源缓存失效：kangle 对 css/js 统一设置 1 年 max-age，而多套模板
+  引用面板脚本时没有版本号，或写死 `?v=1`/`?v=2`，升级后浏览器会长期运行
+  缓存里的旧脚本（例如已修复的 `speed.js` 行为不生效）。新增
+  `framework/lib/assetver.php`：按 style、当前视图的 js/scripts/common 目录
+  取最大 mtime 作为统一版本号，新增脚本无需再改白名单；27 个模板的本地
+  资源地址统一改为 `?v={{$ep_asset_ver}}`，ui-test 增加「无版本号/硬编码
+  版本号」双向回归。
 - 额外 PHP-FPM 的站点隔离 / `NP_PHP_DISABLE_EXEC` / `NP_PHP_URL_FOPEN` 此前
   写入 `/docker-entrypoint.d/`，但官方 `php:*-fpm` 入口不会执行该目录，导致
   三项加固全部未生效。改为显式 `np-entrypoint.sh` 在官方入口前 source

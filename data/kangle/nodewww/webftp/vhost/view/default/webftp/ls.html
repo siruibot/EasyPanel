@@ -1,11 +1,11 @@
 {{include file='common/head.html'}}
-<script src='/style/common.js'></script>
+<script src='/style/common.js?v={{$ep_asset_ver}}'></script>
 <script>
 var cwd = '{{$cwd|escape:'javascript'}}';
 var dflog = null;
 var left = null;
 </script>
-<script src='{{$STATIC}}/webftp/utils.js?v=331141112a2'></script>
+<script src='{{$STATIC}}webftp/utils.js?v={{$ep_asset_ver}}'></script>
 <script>
   function setbgcolor(id, color) {
     document.getElementById(id).style.backgroundColor = color;

@@ -1,6 +1,6 @@
 {{include file='common/head.html'}}
-<script src='{{$STATIC}}scripts/server.js'></script>
-<script src='/style/md5.js'></script>
+<script src='{{$STATIC}}scripts/server.js?v={{$ep_asset_ver}}'></script>
+<script src='/style/md5.js?v={{$ep_asset_ver}}'></script>
 <script>
 $(document).ready(function() {
 	$.ajax({

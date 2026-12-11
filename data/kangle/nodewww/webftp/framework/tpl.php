@@ -107,25 +107,27 @@ class TPL
 				self::$instance->assign('ep_theme_url', $theme_url);
 			}
 
-			// 静态资源统一版本号：只取会被模板直接引用的少量文件，避免每请求全目录扫描。
-			// Kangle 对 css/js 设置 1 年 max-age，没有版本号时升级后浏览器会长期用旧文件。
+			// 静态资源统一版本号。Kangle 对 css/js 设置 1 年 max-age，没有版本号
+			// 时升级后浏览器会长期使用旧脚本（表现为「已修复但行为没变」）。
+			// 除固定文件外，还要扫描当前视图的 js/scripts/common 目录：面板自身的
+			// 脚本（如 vhost/js/speed.js）不在固定清单里，新增后必须自动纳入，
+			// 否则维护者每次都要记得手改列表。
+			require_once SYS_ROOT . '/lib/assetver.php';
 			$asset_files = array(
-				dirname(APPLICATON_ROOT) . '/style/jquery.js',
-				dirname(APPLICATON_ROOT) . '/style/public.js',
-				dirname(APPLICATON_ROOT) . '/style/lucide.min.js',
 				dirname(APPLICATON_ROOT) . '/style/artdialog/artDialog.js',
 				dirname(APPLICATON_ROOT) . '/style/artdialog/skins/twitter.css',
-				dirname(APPLICATON_ROOT) . '/style/js/ep-chart.js',
 				$shared_theme,
 				APPLICATON_ROOT . '/view/' . $view_dir . '/common/csrf.js',
 				APPLICATON_ROOT . '/view/' . $view_dir . '/common/reauth.js'
 			);
-			$asset_ver = 0;
-			foreach ($asset_files as $asset_file) {
-				if (file_exists($asset_file)) {
-					$asset_ver = max($asset_ver, (int) @filemtime($asset_file));
-				}
-			}
+			$asset_dirs = array(
+				dirname(APPLICATON_ROOT) . '/style',
+				dirname(APPLICATON_ROOT) . '/style/js',
+				APPLICATON_ROOT . '/view/' . $view_dir . '/js',
+				APPLICATON_ROOT . '/view/' . $view_dir . '/scripts',
+				APPLICATON_ROOT . '/view/' . $view_dir . '/common'
+			);
+			$asset_ver = ep_asset_version($asset_dirs, $asset_files);
 			self::$instance->assign('ep_asset_ver', $asset_ver ? $asset_ver : '1');
 		}
 

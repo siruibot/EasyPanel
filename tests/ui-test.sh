@@ -30,6 +30,24 @@ done < <(grep -rho 'src="/style/[^"]*"' "$WEB/admin/view" "$WEB/vhost/view" 2>/d
   | sed 's/.*"\(.*\)"/\1/' | sed 's/?.*//' | sort -u)
 [[ "$missing" -eq 0 ]] && ok "模板引用的 /style 资源全部存在"
 
+# 1a) Kangle 对所有 css/js 设 1 年 max-age，资源地址必须带统一版本号。
+#     缺版本号或写死 ?v=1（历史遗留）都会让升级后的脚本长期不生效：
+#     页面看得到修复代码，浏览器跑的还是缓存里的旧文件。
+unversioned="$(grep -rhoE "(src|href)=['\"](/style/|\{\{\\\$STATIC\}\})[^'\"]*['\"]" \
+  "$WEB/admin/view" "$WEB/vhost/view" 2>/dev/null | grep -vF '?v={{$ep_asset_ver}}' || true)"
+if [[ -z "$unversioned" ]]; then
+  ok "模板静态资源统一使用 ep_asset_ver 版本号"
+else
+  bad "存在未使用统一版本号的静态资源引用"
+  printf '%s\n' "$unversioned" | head -8
+fi
+
+if grep -rqE "\?v=[0-9a-f]{1,12}['\"]" "$WEB/admin/view" "$WEB/vhost/view" 2>/dev/null; then
+  bad "模板仍存在硬编码 ?v=… 版本号"
+else
+  ok "模板无硬编码版本号残留"
+fi
+
 # 1b) 服务器列表页用 MD5_hexhash 生成行 id，必须同时加载 /style/md5.js。
 #     该脚本虽老（2002 年），但删掉后「多节点」页会 ReferenceError、列表渲染中断；
 #     这里把「使用方 ↔ 脚本」的依赖显式锁住，避免被当成死资源清理。
