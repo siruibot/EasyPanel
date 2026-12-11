@@ -46,6 +46,14 @@ else
   ok "模板无已移除资源引用"
 fi
 
+# 2.1) jQuery 1.x 的 htmlPrefilter 存在已知 XSS（CVE-2020-11022/11023），统一到 3.7.x：
+#      应用侧已确认不使用 .live/.die/.size/$browser/$parseJSON 等 3.0 移除 API。
+if grep -Fq 'jQuery v3.7.1' "$WEB/style/jquery.js"; then
+  ok "jQuery 已升级到 3.7.1"
+else
+  bad "jQuery 仍为旧版本（1.x 存在已知 XSS）"
+fi
+
 # 3) 主题静态化（可缓存）
 has admin/view/default/common/head.html 'link rel="stylesheet" href="{{$ep_theme_url}}"' \
   && ok "admin 主题走静态 link" || bad "admin 主题仍内联"
