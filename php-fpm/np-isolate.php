@@ -11,8 +11,9 @@
  * DOCUMENT_ROOT 推导站点根，ini_set('open_basedir', "<站点根>:/tmp") 收紧。
  * PHP 允许运行时收紧 open_basedir，放宽会被拒绝（已实测）。
  *
- * 只有在容器环境变量 NP_PHP_BASEDIR_ISOLATE=1 时才由 90-np-opt.sh 挂上
- * auto_prepend_file；默认关闭，开启前请确认站点不依赖站点根之外的共享文件。
+ * 只有在容器环境变量 NP_PHP_BASEDIR_ISOLATE 显式为假（0/false/no/off）时才跳过；
+ * 默认开启（与内置 php74 站点长期生效的 open_basedir 对齐）。若站点依赖 include
+ * 站点根之外的共享文件，请在 .env 设 0 关闭后再重建容器。
  */
 
 /**
@@ -44,19 +45,32 @@ function np_isolate_site_root($docRoot)
 		return '';
 	}
 
+	/* 站点根 = /home/ftp/<首字母>/<站点名>（vhostProduct::getDocRoot 规则），
+	 * 与内置 php74 强制的 doc_root:/tmp 完全一致；不依赖 subdir 是否叫 wwwroot。 */
+	if (preg_match('#^(/home/ftp/[^/]+/[^/]+)(/|$)#', $root, $m)) {
+		return $m[1];
+	}
+
+	/* 非默认前缀时退回：去掉默认子目录 wwwroot 后即为站点根。 */
 	$suffix = '/wwwroot';
 
 	if (strlen($root) > strlen($suffix) && substr($root, -strlen($suffix)) === $suffix) {
 		$root = substr($root, 0, -strlen($suffix));
 	}
 
-	return ($root !== '' && $root[0] === '/') ? $root : '';
+	/* 退化到 FTP 根或仅一级目录时不做限制：避免把整个宿主站点目录当成单站点放行。 */
+	if ($root === '' || preg_match('#^/home/ftp(/[^/]+)?$#', $root)) {
+		return '';
+	}
+
+	return ($root[0] === '/') ? $root : '';
 }
 
-if (PHP_SAPI === 'fpm-fcgi' || PHP_SAPI === 'cgi-fcgi') {
-	$enabled = getenv('NP_PHP_BASEDIR_ISOLATE');
+$np_flag = getenv('NP_PHP_BASEDIR_ISOLATE');
+$np_disabled = ($np_flag !== false && in_array(strtolower(trim($np_flag)), array('0', 'false', 'no', 'off'), true));
 
-	if (($enabled === '1' || $enabled === 'true') && (string) ini_get('open_basedir') === '') {
+if (PHP_SAPI === 'fpm-fcgi' || PHP_SAPI === 'cgi-fcgi') {
+	if (!$np_disabled && (string) ini_get('open_basedir') === '') {
 		$site = np_isolate_site_root(isset($_SERVER['DOCUMENT_ROOT']) ? $_SERVER['DOCUMENT_ROOT'] : '');
 
 		if ($site !== '') {

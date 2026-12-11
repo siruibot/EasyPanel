@@ -447,23 +447,23 @@ make site-sync                 # Makefile 封装
 - **额外 PHP 构建**：`add_php.sh` 按 `.env` 的 `MIRROR_BASE` 推导 Debian 软件源镜像并注入 `php-fpm/Dockerfile` 的 `APT_MIRROR`，加速扩展编译时的 `apt-get`。
 - 以上均保持"国内镜像优先、官方源兜底"，不影响海外服务器或自定义镜像站。
 
-### 额外 PHP 站点隔离（可选，默认关闭）
+### 额外 PHP 站点隔离（默认开启，可关闭）
 
-内置 PHP 7.4 由 kangle 以 `cmd:` 模式拉起，per-site ini（`/vhs/kangle/phpini/php-<vhost>.ini`）按站点生效；`add_php.sh` 接入的 PHP 8.x 是独立 fpm 容器、走远程 `<server>` 模式，没有等价的 per-site ini 通道，默认情况下同容器内的站点可互相读写 `/home/ftp`，也可读取共享 `/tmp` 下其它站点的 session 文件。
+内置 PHP 7.4 由 kangle 以 `cmd:` 模式拉起，per-site ini（`/vhs/kangle/phpini/php-<vhost>.ini`）按站点生效；`add_php.sh` 接入的 PHP 8.x 是独立 fpm 容器、走远程 `<server>` 模式，没有等价的 per-site ini 通道。为此镜像内置请求级隔离：每个请求按 `DOCUMENT_ROOT` 推导站点根（`/home/ftp/<首字母>/<站点名>`，与 php74 的 `doc_root` 完全一致），把 `open_basedir` 收紧为「站点根:/tmp」，默认开启。
 
-需要跨租户隔离时，在 `.env` 打开开关后重建容器：
+其余两个开关默认关闭，按需开启：
 
-| 变量 | 作用 | 开启代价 |
-|---|---|---|
-| `NP_PHP_BASEDIR_ISOLATE=1` | 每个请求按 `DOCUMENT_ROOT` 把 `open_basedir` 收紧到「站点根:/tmp」（额外 PHP 容器） | 站点 include 站点根之外的共享文件会失败 |
-| `NP_PHP_DISABLE_EXEC=1` | 禁用 `exec/shell_exec/system/passthru/proc_open/popen/pcntl_exec`；**同时作用于额外 PHP 容器与内置 php74 站点**（写入其 per-site ini） | 依赖外部命令的应用（Composer、图片处理等）会失败 |
-| `NP_PHP_URL_FOPEN=0` | 关闭 `allow_url_fopen`，收敛 SSRF 面；默认 `1` 保持开启 | 依赖 `file_get_contents('http://…')` / `include` 远程地址的应用会失败 |
+| 变量 | 默认 | 作用 | 开启/关闭代价 |
+|---|---|---|---|
+| `NP_PHP_BASEDIR_ISOLATE` | `1`（开启） | 额外 PHP 容器每请求收紧 `open_basedir` | 站点 include 站点根之外的共享文件会失败；此时设 `0` 关闭 |
+| `NP_PHP_DISABLE_EXEC` | `0`（关闭） | 禁用 `exec/shell_exec/system/passthru/proc_open/popen/pcntl_exec`；**同时作用于额外 PHP 容器与内置 php74 站点**（写入其 per-site ini） | 依赖外部命令的应用（Composer、图片处理等）会失败 |
+| `NP_PHP_URL_FOPEN` | `1`（开启） | `0` 时关闭 `allow_url_fopen`，收敛 SSRF 面 | 依赖 `file_get_contents('http://…')` / `include` 远程地址的应用会失败 |
 
 ```bash
-# .env
-NP_PHP_BASEDIR_ISOLATE=1
-NP_PHP_DISABLE_EXEC=1
-# NP_PHP_URL_FOPEN=0     # 需要时再关，默认保持开启
+# .env（按需）
+NP_PHP_BASEDIR_ISOLATE=0   # 站点需要读站点根之外的共享文件时才关
+NP_PHP_DISABLE_EXEC=1      # 需要更强隔离时开
+# NP_PHP_URL_FOPEN=0       # 需要收敛外连时才关
 ```
 
 ```bash
@@ -478,7 +478,7 @@ docker compose up -d                # 环境变量变更后重建容器
 <?php var_dump(@file_get_contents('/home/ftp/t/其他站点/wwwroot/index.php')); // 期望 false
 ```
 
-> 内置 PHP 7.4 站点已由面板强制写入 `open_basedir`，以上开关只作用于额外 PHP 版本容器；开启前请先在测试站点确认业务不受影响。
+> **升级提示**：升级后额外 PHP 站点默认启用隔离（与 php74 一致）。若升级前曾有站点依赖跨站点读取，请先在测试站验证，必要时在 `.env` 设 `NP_PHP_BASEDIR_ISOLATE=0` 并重建容器。
 
 ## 解锁与还原命令速查
 

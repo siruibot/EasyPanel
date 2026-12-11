@@ -195,7 +195,7 @@ EOF
     #   由 compose 在启动时从 .env/环境变量插值，改 .env 后 docker compose up -d 即生效，
     #   无需重新运行本脚本。机制见 php-fpm/np-isolate.php 与 90-np-opt.sh。
     environment:
-      NP_PHP_BASEDIR_ISOLATE: "\${NP_PHP_BASEDIR_ISOLATE:-0}"
+      NP_PHP_BASEDIR_ISOLATE: "\${NP_PHP_BASEDIR_ISOLATE:-1}"
       NP_PHP_DISABLE_EXEC: "\${NP_PHP_DISABLE_EXEC:-0}"
       NP_PHP_URL_FOPEN: "\${NP_PHP_URL_FOPEN:-1}"
     # 仅 nextpanel_net 内部可达，不暴露宿主机端口

@@ -412,6 +412,7 @@ has_fixed php-fpm/Dockerfile 'docker-entrypoint.d' && ok "PHP-FPM 可选加固�
 has_fixed add_php.sh 'NP_PHP_BASEDIR_ISOLATE' && ok "add_php 透传站点隔离开关" || bad "add_php 未透传站点隔离开关"
 has_fixed add_php.sh 'NP_PHP_DISABLE_EXEC' && ok "add_php 透传 exec 禁用开关" || bad "add_php 未透传 exec 禁用开关"
 has_fixed add_php.sh 'NP_PHP_URL_FOPEN' && ok "add_php 透传 URL 开关" || bad "add_php 未透传 URL 开关"
+has_fixed add_php.sh 'NP_PHP_BASEDIR_ISOLATE:-1' && ok "额外 PHP 默认启用站点隔离" || bad "额外 PHP 隔离未默认启用"
 has_fixed data/kangle/nodewww/webftp/vhost/control/phpset.ctl.php 'phpini.lib.php' \
   && ok "php74 站点强制项走统一生成器" || bad "php74 站点强制项仍是散落实现"
 has_fixed data/kangle/nodewww/webftp/modules/php/php.php 'np_ini_apply' \
