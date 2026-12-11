@@ -13,6 +13,11 @@
   Deutsch、Português、Русский、English；新增语言注册表与标签归一化，
   未翻译词条自动回退英文，后台顶栏与登录页提供多语言下拉切换。
 
+### Changed
+- 内置 phpMyAdmin 由 5.2.2 升级至 5.2.3（官方 all-languages 包，
+  校验 sha256 后替换；保留本地 `config.inc.php` 双认证/单点登录配置，
+  继续裁剪 `doc/`、`js/src/` 与 source map）。冒烟新增 3313 页面渲染断言。
+
 ### Fixed
 - 修正文档与脚本中残留的旧容器名/旧品牌：`install.sh` / `upgrade.sh` /
   `uninstall.sh` / `add_php.sh` 帮助、`tests/smoke.sh` 健康检查、安全 / DNS /

@@ -115,6 +115,16 @@ integration_check() {
   # 不使用 -f：面板登录页可能返回 302/401，只要 HTTP 栈有响应即视为存活
   if curl -sS -m 5 -o /dev/null http://127.0.0.1:3311/; then ok "3311 引擎核心管理端口"; else bad "3311"; fi
   if curl -sS -m 5 -o /dev/null http://127.0.0.1:3312/; then ok "3312 NextPanel 后台"; else bad "3312"; fi
+  # phpMyAdmin（full 模式 3313）：必须能真正渲染出登录页，才能证明替换后的
+  # 整套 PHP 文件、vendor 与 config.inc.php 在该运行时下可加载（仅端口可连
+  # 不代表应用正常，缺失类/语法错误同样会返回 500 且有响应）。
+  local pma_body
+  pma_body="$(curl -sS -m 8 http://127.0.0.1:3313/ 2>/dev/null || true)"
+  if grep -qi 'phpmyadmin' <<<"$pma_body"; then
+    ok "3313 phpMyAdmin 页面"
+  else
+    bad "3313 phpMyAdmin 页面"
+  fi
 
   info "SQLite 主库"
   if docker exec nextpanel sh -c 'test -s /vhs/kangle/etc/vhs.db'; then ok "vhs.db 存在且非空"; else bad "vhs.db 缺失/为空"; fi
