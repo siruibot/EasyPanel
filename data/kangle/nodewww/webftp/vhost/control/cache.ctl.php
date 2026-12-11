@@ -140,6 +140,7 @@ class CacheControl extends Control
 
 	public function cacheCheckOn()
 	{
+		$this->require_post();
 		$status = intval(ep_request_str('status'));
 
 		if ($status == 2) {

@@ -371,22 +371,26 @@ class NodesControl extends Control
 		$tpl->assign('auth_type', extension_loaded('mcrypt') ? 'cookie' : 'http');
 		$phpmyadmin_config = $tpl->fetch('phpmyadmin_config.html');
 		$phpmyadmin_cfg = dirname($GLOBALS['safe_dir']) . '/nodewww/dbadmin/mysql/config.inc.php';
-		$fp = fopen($phpmyadmin_cfg, 'wb');
+		// 该文件含 MySQL 账号与 blowfish secret：直接 'wb' 会先截断旧配置，
+		// 短写后再 unlink 会把原本可用的 phpMyAdmin 配置一并删掉。先写同目录
+		// 临时文件、校验完整后原子 rename，失败时旧配置保持可用。
+		$phpmyadmin_tmp = $phpmyadmin_cfg . '.tmp.' . getmypid();
 		$write_ok = false;
+		$fp = @fopen($phpmyadmin_tmp, 'wb');
 
 		if ($fp) {
-			// 该文件包含 MySQL 账号与 blowfish secret：短写会让 phpMyAdmin 直接
-			// 解析失败，原实现只判 fopen 并照常跳转「更新成功」。
-			$written = fwrite($fp, $phpmyadmin_config);
-			$closed = fclose($fp);
+			$written = @fwrite($fp, $phpmyadmin_config);
+			$closed = @fclose($fp);
 			$write_ok = ($written === strlen($phpmyadmin_config) && $closed);
 
 			if ($write_ok) {
 				/* 含 MySQL 账号与 blowfish secret，仅属主可读。 */
-				@chmod($phpmyadmin_cfg, 0600);
+				@chmod($phpmyadmin_tmp, 0600);
+				$write_ok = @rename($phpmyadmin_tmp, $phpmyadmin_cfg);
 			}
-			else {
-				@unlink($phpmyadmin_cfg);
+
+			if (!$write_ok) {
+				@unlink($phpmyadmin_tmp);
 			}
 		}
 

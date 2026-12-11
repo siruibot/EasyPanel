@@ -110,6 +110,7 @@ class AntisqlControl extends Control
 	 */
 	public function antisqlCheckOn()
 	{
+		$this->require_post();
 		$status = intval(ep_request_str('status'));
 		$chain_ok = true;
 

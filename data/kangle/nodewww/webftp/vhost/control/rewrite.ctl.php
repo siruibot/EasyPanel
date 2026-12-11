@@ -131,6 +131,7 @@ class RewriteControl extends Control
 
 	public function rewriteCheckOn()
 	{
+		$this->require_post();
 		$status = intval(ep_request_str('status'));
 
 		switch ($status) {

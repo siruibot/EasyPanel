@@ -189,6 +189,7 @@ class AnticcControl extends Control
 	 */
 	public function anticcCheckOn()
 	{
+		$this->require_post();
 		$status = intval(ep_request_str('status'));
 		$chain_ok = true;
 

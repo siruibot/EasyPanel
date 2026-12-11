@@ -144,6 +144,7 @@ class SpeedControl extends Control
 
 	public function speedCheckOn()
 	{
+		$this->require_post();
 		$status = intval(ep_request_str('status'));
 		$chain_ok = true;
 

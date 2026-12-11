@@ -67,6 +67,7 @@ class DnsdomainControl extends Control
 
 	public function domainInit()
 	{
+		$this->require_post();
 		$domain = ep_request_str('domain');
 		$json['code'] = 400;
 

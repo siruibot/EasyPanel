@@ -10,11 +10,11 @@
           <label>跳转开关</label>
     <div class="controls"><div>
             {{if $at==0}}
-            <a href="?c=rewrite&a=rewriteCheckOn&status=1" title='点击开启功能'>
+            <a href="javascript:epPost('?c=rewrite&a=rewriteCheckOn&status=1');" title='点击开启功能'>
               <span class="ep-switch is-off"><span class="track"></span><span>已关闭</span></span>
             </a>
             {{else}}
-            <a href="?c=rewrite&a=rewriteCheckOn&status=2" title='点击禁用功能'>
+            <a href="javascript:epPost('?c=rewrite&a=rewriteCheckOn&status=2');" title='点击禁用功能'>
               <span class="ep-switch is-on"><span class="track"></span><span>已开启</span></span>
             </a>
             {{/if}}</div>

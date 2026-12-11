@@ -457,7 +457,7 @@ grep -Fq "random_int(0, strlen(\$display_str) - 1)" "$ROOT/data/kangle/nodewww/w
 grep -Fq "random_int(0, strlen(\$display_str) - 1)" "$ROOT/data/kangle/nodewww/webftp/admin/control/session.ctl.php" \
   && ok "管理端验证码用 CSPRNG" || bad "管理端验证码用可预测随机"
 # ── phpMyAdmin 配置：权限与生成模板安全 ─────────────────
-has data/kangle/nodewww/webftp/admin/control/nodes.ctl.php 'chmod($phpmyadmin_cfg, 0600)' && ok "phpMyAdmin 配置 0600" || bad "phpMyAdmin 配置权限未收紧"
+has data/kangle/nodewww/webftp/admin/control/nodes.ctl.php 'chmod($phpmyadmin_tmp, 0600)' && ok "phpMyAdmin 配置 0600" || bad "phpMyAdmin 配置权限未收紧"
 grep -Fq 'preg_replace' "$ROOT/data/kangle/nodewww/webftp/admin/control/nodes.ctl.php" && ok "phpMyAdmin host 白名单过滤" || bad "phpMyAdmin host 未过滤"
 # ── 网页 FTP：符号链接穿越防护 ─────────────────────────
 has data/kangle/nodewww/webftp/vhost/control/webftp.ctl.php 'realpath($path)' && ok "网页 FTP 解析真实路径" || bad "网页 FTP 未解析真实路径"
@@ -2499,6 +2499,12 @@ grep -Fq '$written === strlen($phpmyadmin_config) && $closed' "$ROOT/data/kangle
   && ok "phpMyAdmin 配置短写会中止并报错" \
   || bad "phpMyAdmin 配置写入失败仍跳转更新成功"
 
+# 直接 'wb' 会先截断旧配置，短写后再 unlink 会把原本可用的 phpMyAdmin 配置删掉。
+grep -Fq '@rename($phpmyadmin_tmp, $phpmyadmin_cfg)' "$ROOT/data/kangle/nodewww/webftp/admin/control/nodes.ctl.php" \
+  && grep -Fq '@unlink($phpmyadmin_tmp)' "$ROOT/data/kangle/nodewww/webftp/admin/control/nodes.ctl.php" \
+  && ok "phpMyAdmin 配置临时文件原子替换" \
+  || bad "phpMyAdmin 配置写入失败会丢失旧配置"
+
 grep -Fq '配置文件写入不完整' "$ROOT/data/kangle/nodewww/webftp/admin/control/session.ctl.php" \
   && ok "首次登录生成 config.php 校验完整长度" \
   || bad "config.php 短写仍被 include，后续请求白屏"
@@ -2703,6 +2709,31 @@ grep -Fq '关闭伪静态失败：不能删除链' "$ROOT/data/kangle/nodewww/we
 grep -Fq '恢复 HTTPS 跳转失败' "$ROOT/data/kangle/nodewww/webftp/vhost/control/rewrite.ctl.php" \
   && ok "伪静态开启后恢复 HTTPS 跳转失败会如实报错" \
   || bad "rewriteCheckOn 恢复 !ssl_rewrite 失败仍静默"
+
+# 开关类写操作必须 POST：GET 会被 <img src="?c=…&a=…CheckOn&status=2"> 跨站触发，
+# 静默关闭防 CC / 防注入 / 缓存 / 伪静态 / 限速等安全与性能链。
+for pair in \
+  'vhost/control/anticc.ctl.php|anticcCheckOn' \
+  'vhost/control/antisql.ctl.php|antisqlCheckOn' \
+  'vhost/control/cache.ctl.php|cacheCheckOn' \
+  'vhost/control/rewrite.ctl.php|rewriteCheckOn' \
+  'vhost/control/speed.ctl.php|speedCheckOn' \
+  'admin/control/dnsdomain.ctl.php|domainInit'; do
+  f="${pair%%|*}"; m="${pair#*|}"
+  block="$(grep -A2 -F "function $m()" "$ROOT/data/kangle/nodewww/webftp/$f" 2>/dev/null || true)"
+  case "$block" in
+    *require_post*) ok "$m 强制 POST" ;;
+    *) bad "$m 仍允许 GET 触发写操作" ;;
+  esac
+done
+grep -Fq "epPost('?c=cache&a=cacheCheckOn" "$ROOT/data/kangle/nodewww/webftp/vhost/view/default/cache/cachefrom.html" \
+  && ok "缓存开关前端改用 POST" || bad "缓存开关仍走 GET 跳转"
+grep -Fq "epPost('?c=rewrite&a=rewriteCheckOn" "$ROOT/data/kangle/nodewww/webftp/vhost/view/default/rewrite/rewritefrom.html" \
+  && ok "伪静态开关前端改用 POST" || bad "伪静态开关仍走 GET 链接"
+
+# .htaccess 直接写会在短写/中途失败时留下半截规则，站点伪静态立即异常。
+grep -Fq 'rename($tmp, $file)' "$ROOT/data/kangle/nodewww/webftp/vhost/control/rewrites.ctl.php" \
+  && ok "伪静态规则临时文件原子替换" || bad "伪静态规则短写会留下半截 .htaccess"
 
 grep -Fq "readlink('/usr/bin/php') === '/usr/bin/php74'" "$ROOT/data/kangle/nodewww/webftp/modules/php/php.php" \
   && grep -Fq 'PHP CLI 版本切换失败' "$ROOT/data/kangle/nodewww/webftp/admin/control/nodes.ctl.php" \

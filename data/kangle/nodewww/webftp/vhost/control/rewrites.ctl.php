@@ -119,10 +119,13 @@ class RewritesControl extends Control
 				exit('删除 .htaccess 失败，请检查目录权限');
 			}
 		}else{
-			// 磁盘满时 file_put_contents 返回已写字节数而非 false，截断规则仍会生效。
-			$ret = @file_put_contents($file, $content);
+			// 直接写 .htaccess 在短写或中途失败时会留下半截规则，导致重写规则生效不完整。
+			// 先写同目录临时文件，校验长度后原子 rename 覆盖；失败时旧规则保持可用。
+			$tmp = $file . '.tmp.' . getmypid();
+			$ret = @file_put_contents($tmp, $content);
 
-			if($ret === false || $ret !== strlen($content)){
+			if($ret === false || $ret !== strlen($content) || !@rename($tmp, $file)){
+				@unlink($tmp);
 				change_to_super();
 				exit('伪静态规则保存失败（磁盘空间或目录权限）');
 			}

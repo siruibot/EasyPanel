@@ -83,7 +83,7 @@
 
 <script>
 function cache_switch(status) {
-	window.location.href = '?c=cache&a=cacheCheckOn&status=' + status;
+	epPost('?c=cache&a=cacheCheckOn&status=' + status);
 }
 
 function cache_add() {
