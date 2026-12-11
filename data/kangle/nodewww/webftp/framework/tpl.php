@@ -111,7 +111,6 @@ class TPL
 			// Kangle 对 css/js 设置 1 年 max-age，没有版本号时升级后浏览器会长期用旧文件。
 			$asset_files = array(
 				dirname(APPLICATON_ROOT) . '/style/jquery.js',
-				dirname(APPLICATON_ROOT) . '/style/jq.cookie.js',
 				dirname(APPLICATON_ROOT) . '/style/public.js',
 				dirname(APPLICATON_ROOT) . '/style/lucide.min.js',
 				dirname(APPLICATON_ROOT) . '/style/artdialog/artDialog.js',

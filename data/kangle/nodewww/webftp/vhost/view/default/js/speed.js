@@ -37,12 +37,16 @@ function close_msg()
 }
 function close_piao()
 {
-	$.cookie('not_piao',1);
+	// 仅本地记住“不再提示”：用 localStorage 替代 2013 年的 jq.cookie 插件，
+	// 隐私模式下 setItem 可能抛异常，失败时放弃记忆而不是阻断关闭操作。
+	try { localStorage.setItem('np_speed_notice', '1'); } catch (e) {}
 	close_msg();
 }
 function piao_msg(mode)
 {
-	if ($.cookie('not_piao') == 1) {
+	var notice_seen = false;
+	try { notice_seen = localStorage.getItem('np_speed_notice') === '1'; } catch (e) {}
+	if (notice_seen) {
 		return;
 	}
 	var ddlog = art.dialog({id:'id22',content:msg,icon: 'face-smile',left:'50%',top:'20%'});
