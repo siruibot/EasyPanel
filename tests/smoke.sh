@@ -81,9 +81,20 @@ integration_check() {
   fi
 
   COMPOSE=(docker compose -f docker-compose.yml)
+  # 失败时先导出 mysql8 日志再 down：容器一旦被移除，workflow 里的事后
+  # `docker compose logs` 只能拿到空输出，真实起容器冒烟的失败原因会永久丢失
+  # （历史上曾因此只能看到「container mysql8 is unhealthy」而无法定位）。
   cleanup() {
+    local rc=$?
+    if [ "$rc" -ne 0 ]; then
+      info "失败：导出容器状态与引擎数据库日志"
+      "${COMPOSE[@]}" ps -a 2>&1 | tail -20 || true
+      docker logs --tail 300 mysql8 2>&1 || true
+      docker logs --tail 120 nextpanel 2>&1 || true
+    fi
     info "清理容器（保留 ./data）"
     "${COMPOSE[@]}" down >/dev/null 2>&1 || true
+    return "$rc"
   }
   trap cleanup EXIT
 
