@@ -903,6 +903,20 @@ else
   printf '\033[1;33m[SKIP]\033[0m 无 php，跳过注入夹具\n'
 fi
 
+# ── 面板/引擎管理口令：弱口令/缺失不得裸奔 ────────────────
+ENTRY="$ROOT/kangle/entrypoint.sh"
+grep -Fq 'resolve_panel_admin_password' "$ENTRY" \
+  && ok "入口脚本对弱/缺失口令生成随机值" || bad "入口脚本会把公开弱口令直接注入 3311"
+grep -Fq 'if [ -z "$KANGLE_ADMIN_PASSWORD" ]' "$ENTRY" \
+  && ok "入口脚本覆盖变量缺失（老部署升级）场景" || bad "变量缺失时 3311 仍用配置内默认口令"
+grep -Fq 'umask 077' "$ENTRY" \
+  && ok "持久化口令文件按 0600 创建" || bad "持久化口令文件权限未收敛"
+if grep -Fq 'KANGLE_ADMIN_PASSWORD=kangle' "$ROOT/.env.example"; then
+  bad ".env.example 仍内置公开默认口令 kangle"
+else
+  ok ".env.example 不再内置公开默认口令"
+fi
+
 # ── 站点计划任务：XML 属性注入（runas 越权）防护 ─────────
 for pat in 'validCronField' 'skip invalid cron row'; do
   grep -Fq "$pat" "$ROOT/data/kangle/nodewww/webftp/framework/api/cron.api.php" \

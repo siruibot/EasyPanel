@@ -252,6 +252,65 @@ fi
 memcached -u root -d -m 64 2>/dev/null || echo "[entrypoint] WARN: memcached start failed"
 /usr/sbin/crond 2>/dev/null || echo "[entrypoint] WARN: crond start failed"
 
+# ── 面板/引擎管理口令兜底 ──
+# .env 缺失该变量（老部署升级 / 未用 install.sh）或仍是 .env.example 的公开
+# 占位值（kangle / admin / 123456 / password）时，3311 会以公开默认口令对外
+# 提供服务，等于把引擎核心管理面敞开。install.sh 正常路径写入的是强随机口令，
+# 这里只兜底「没配 / 照抄模板」的情况：
+#   - 优先复用已持久化的随机口令（bind mount，重启不变）；
+#   - 没有则生成 32 位十六进制并落盘 0600；
+#   - 输出到 stdout 由调用方赋值，不写日志，避免口令进入 docker logs。
+# 另外：若 config.xml 里已是运维手动设置过的自定义口令，则一律不再改写，
+# 避免「.env 里留了旧占位值」把线上可用口令改成随机值导致锁死。
+panel_admin_password_is_weak()
+{
+    case "$1" in
+        ''|kangle|admin|123456|password) return 0 ;;
+    esac
+    return 1
+}
+
+current_panel_admin_password()
+{
+    if [ -n "$PHP_BIN" ] && [ -f /vhs/kangle/etc/config.xml ]; then
+        "$PHP_BIN" -r '$x=@simplexml_load_file($argv[1]); echo $x ? (string) $x->admin["password"] : "";' \
+            /vhs/kangle/etc/config.xml 2>/dev/null || true
+    elif [ -f /vhs/kangle/etc/config.xml ]; then
+        sed -n "s/.*<admin[^>]*password='\([^']*\)'.*/\1/p" /vhs/kangle/etc/config.xml 2>/dev/null || true
+    fi
+}
+
+resolve_panel_admin_password()
+{
+    _rp_pass="$1"
+
+    if ! panel_admin_password_is_weak "$_rp_pass"; then
+        printf '%s' "$_rp_pass"
+        return 0
+    fi
+
+    _rp_file=/vhs/kangle/etc/.panel_admin_pass
+
+    if [ -s "$_rp_file" ]; then
+        _rp_saved="$(tr -d '\r\n' < "$_rp_file" 2>/dev/null || true)"
+
+        if [ -n "$_rp_saved" ]; then
+            printf '%s' "$_rp_saved"
+            return 0
+        fi
+    fi
+
+    _rp_gen="$(head -c 16 /dev/urandom 2>/dev/null | od -An -tx1 | tr -d ' \n' || true)"
+
+    if [ -z "$_rp_gen" ]; then
+        return 1
+    fi
+
+    ( umask 077; printf '%s\n' "$_rp_gen" > "$_rp_file" ) 2>/dev/null || true
+    printf '%s' "$_rp_gen"
+    return 0
+}
+
 # ── 凭据注入（原子、不可被特殊字符破坏）──
 # 历史实现直接用 sed 替换：口令含 & / \ | 或 ' 时会污染配置，甚至把
 # 整个 node.cfg.php 写成语法错误。这里优先用 PHP 做「回调替换 + 临时文件 + rename」：
@@ -339,20 +398,63 @@ inject_secret()
 }
 
 if [ -n "$KANGLE_ADMIN_PASSWORD" ]; then
-    _inj_ok=1
-    inject_secret kangle /vhs/kangle/etc/config.xml "$KANGLE_ADMIN_PASSWORD" || _inj_ok=0
-    inject_secret admin /vhs/kangle/etc/node.cfg.php "$KANGLE_ADMIN_PASSWORD" || _inj_ok=0
-    case "$KANGLE_ADMIN_PASSWORD" in
-        kangle|admin|123456|password)
-            warn "KANGLE_ADMIN_PASSWORD 仍为弱口令，请修改 .env 后 recreate 容器"
-            ;;
-    esac
-    # 不能无条件打印「已注入」：配置里没有 admin/passwd 字段（老配置 / 双引号属性）
-    # 或写入失败时会保留旧口令，用户会以为新口令生效而登录失败。
-    if [ "$_inj_ok" -eq 1 ]; then
-        log "admin password injected"
+    # 公开弱口令（照抄 .env.example）不得直接生效：替换为持久化随机口令。
+    # 但若线上 config.xml 已是自定义口令，说明此前的部署已正常工作，此时
+    # 一律保持现状（只提示），避免把运维口令改成随机值导致锁死。
+    if panel_admin_password_is_weak "$KANGLE_ADMIN_PASSWORD"; then
+        if ! panel_admin_password_is_weak "$(current_panel_admin_password)"; then
+            log "KANGLE_ADMIN_PASSWORD 为公开占位值，但 config.xml 已是自定义口令，保持现状"
+        else
+            _rp_new="$(resolve_panel_admin_password "$KANGLE_ADMIN_PASSWORD" || true)"
+
+            if [ -n "$_rp_new" ] && ! panel_admin_password_is_weak "$_rp_new"; then
+                KANGLE_ADMIN_PASSWORD="$_rp_new"
+                warn "KANGLE_ADMIN_PASSWORD 为公开弱口令，已改用随机口令（存于 /vhs/kangle/etc/.panel_admin_pass，可用 docker exec nextpanel cat 查看）"
+            else
+                warn "KANGLE_ADMIN_PASSWORD 仍为弱口令，请修改 .env 后 recreate 容器"
+            fi
+        fi
+    fi
+
+    if panel_admin_password_is_weak "$KANGLE_ADMIN_PASSWORD"; then
+        # 未生成替代值（config.xml 已自定义）：不注入，保留配置内口令。
+        :
     else
-        warn "admin password NOT injected（配置未匹配 admin/passwd 字段或写入失败），将继续用旧口令启动"
+        _inj_ok=1
+        inject_secret kangle /vhs/kangle/etc/config.xml "$KANGLE_ADMIN_PASSWORD" || _inj_ok=0
+        inject_secret admin /vhs/kangle/etc/node.cfg.php "$KANGLE_ADMIN_PASSWORD" || _inj_ok=0
+        # 不能无条件打印「已注入」：配置里没有 admin/passwd 字段（老配置 / 双引号属性）
+        # 或写入失败时会保留旧口令，用户会以为新口令生效而登录失败。
+        if [ "$_inj_ok" -eq 1 ]; then
+            log "admin password injected"
+        else
+            warn "admin password NOT injected（配置未匹配 admin/passwd 字段或写入失败），将继续用旧口令启动"
+        fi
+    fi
+fi
+
+# 变量完全缺失（未配置 .env / 老部署升级）时同样兜底：
+# 不注入的话 config.xml 会带着仓库默认的 admin/kangle 对外提供 3311。
+if [ -z "$KANGLE_ADMIN_PASSWORD" ]; then
+    if ! panel_admin_password_is_weak "$(current_panel_admin_password)"; then
+        log "config.xml 已使用自定义管理口令，跳过兜底注入"
+    else
+        _rp_new="$(resolve_panel_admin_password '' || true)"
+
+        if [ -n "$_rp_new" ]; then
+            KANGLE_ADMIN_PASSWORD="$_rp_new"
+            _inj_ok=1
+            inject_secret kangle /vhs/kangle/etc/config.xml "$KANGLE_ADMIN_PASSWORD" || _inj_ok=0
+            inject_secret admin /vhs/kangle/etc/node.cfg.php "$KANGLE_ADMIN_PASSWORD" || _inj_ok=0
+
+            if [ "$_inj_ok" -eq 1 ]; then
+                warn ".env 未设置 KANGLE_ADMIN_PASSWORD：已生成随机口令并注入（存于 /vhs/kangle/etc/.panel_admin_pass，可用 docker exec nextpanel cat 查看）"
+            else
+                warn ".env 未设置 KANGLE_ADMIN_PASSWORD：随机口令注入失败，3311 可能仍沿用配置内口令，请手动设置"
+            fi
+        else
+            warn ".env 未设置 KANGLE_ADMIN_PASSWORD 且随机口令生成失败，3311 将沿用配置内口令，请立即手动设置"
+        fi
     fi
 fi
 

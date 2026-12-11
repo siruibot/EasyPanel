@@ -15,6 +15,8 @@ data/kangle/etc/node.cfg.php
 !data/kangle/etc/node.cfg.php.example
 # acme-dns01-wildcard：DNS 凭据加密主密钥（运行期机密，与 node.cfg.php 同口径排除）
 data/kangle/etc/dns_cred.key
+# 面板/引擎管理口令兜底生成值（.env 缺失或为公开弱口令时由 entrypoint 生成）
+data/kangle/etc/.panel_admin_pass
 # 运行期业务数据：站点根目录 + ACME 账户与证书私钥，绝不能入库
 data/homeftp/
 data/acme/
