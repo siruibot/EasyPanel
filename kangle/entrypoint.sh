@@ -138,8 +138,8 @@ fi
 # 供应链安全：禁止 `curl | sh`。固定版本 + sha256 校验后再执行安装脚本，
 # 与 install.sh 的 acme.sh 安装策略保持一致。校验失败即放弃（fail-closed），
 # 不阻断容器启动（证书功能可在面板侧稍后重试）。
-ACME_VERSION="3.1.4"
-ACME_SHA256="e5f8e187bbf5251e0cd8891f2622daab9850366bd17bea9f92c2fe2ee091fd32"
+ACME_VERSION="3.1.8"
+ACME_SHA256="86aaff8ad8b4fd1c93a3fd376d2f7a90640d904fd84ccb28fdb60bdd72a1a3a7"
 ACME_URL="https://codeload.github.com/acmesh-official/acme.sh/tar.gz/${ACME_VERSION}"
 # 国内直连 codeload.github.com 常被重置：失败时依次尝试镜像前缀。
 # NP_GIT_MIRRORS（空格分隔；置空 = 仅直连）与 NP_ACME_URL（整体覆盖下载地址）

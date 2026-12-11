@@ -21,13 +21,13 @@ if [[ -f "${BASH_SOURCE[0]%/*}/github_mirror.sh" ]]; then
   . "${BASH_SOURCE[0]%/*}/github_mirror.sh"
 fi
 
-# [Verified 2026-08-30，双来源交叉一致]
-#   版本      acme.sh 3.1.4（2026-07-17 发布，当前最新稳定版）
-#   tarball   https://codeload.github.com/acmesh-official/acme.sh/tar.gz/3.1.4
-#   sha256    e5f8e187bbf5251e0cd8891f2622daab9850366bd17bea9f92c2fe2ee091fd32（439109 字节）
-#   交叉验证  FreeBSD ports security/acme.sh 的 distinfo 记录值与之逐字符一致
-ACME_VERSION="3.1.4"
-ACME_SHA256="e5f8e187bbf5251e0cd8891f2622daab9850366bd17bea9f92c2fe2ee091fd32"
+# [Verified 2026-12-11]
+#   版本      acme.sh 3.1.8（GitHub releases 最新稳定版）
+#   tarball   https://codeload.github.com/acmesh-official/acme.sh/tar.gz/3.1.8
+#   sha256    86aaff8ad8b4fd1c93a3fd376d2f7a90640d904fd84ccb28fdb60bdd72a1a3a7（551597 字节）
+#   校验方式  官方 codeload 下载后本地计算，并解包核对 acme.sh 内 VER=3.1.8
+ACME_VERSION="3.1.8"
+ACME_SHA256="86aaff8ad8b4fd1c93a3fd376d2f7a90640d904fd84ccb28fdb60bdd72a1a3a7"
 ACME_URL="https://codeload.github.com/acmesh-official/acme.sh/tar.gz/${ACME_VERSION}"
 
 # 输出下载候选源（每行一个）：默认 URL + 各镜像前缀拼接。
