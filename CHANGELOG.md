@@ -17,6 +17,9 @@
 - 内置 phpMyAdmin 由 5.2.2 升级至 5.2.3（官方 all-languages 包，
   校验 sha256 后替换；保留本地 `config.inc.php` 双认证/单点登录配置，
   继续裁剪 `doc/`、`js/src/` 与 source map）。冒烟新增 3313 页面渲染断言。
+- 内置归档工具 7z 由 p7zip 9.20（2010）升级至 7-Zip 26.06 静态版，
+  备份/恢复的分卷（`-v`）、头加密（`-mhe`）与文件管理 zip 打包行为
+  经冒烟往返验证；静态链接避免依赖宿主 glibc/OpenSSL 版本。
 
 ### Fixed
 - 修正文档与脚本中残留的旧容器名/旧品牌：`install.sh` / `upgrade.sh` /

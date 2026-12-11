@@ -160,6 +160,22 @@ integration_check() {
   else
     bad "mysqldump 实际连库导出"
   fi
+
+  info "归档工具"
+  # 备份/恢复/文件管理都依赖镜像内 7z（data/kangle/bin/7z）。这里按面板的
+  # 实际参数跑一次「加密 + 分卷创建 → 解压比对」：新版 7-Zip 若改变分卷
+  # 命名或 -mhe 行为，备份能生成却无法恢复，只有这一步能提前发现。
+  if docker exec nextpanel sh -c '
+      cd /tmp && rm -rf np7z np7z.7z* && printf "nextpanel-7z\n" > np7z.txt &&
+      /vhs/kangle/bin/7z a -pNp7zPass -mhe -v1m np7z.7z np7z.txt >/dev/null &&
+      rm np7z.txt &&
+      /vhs/kangle/bin/7z x -y -pNp7zPass np7z.7z.001 -o./np7z >/dev/null &&
+      [ "$(cat np7z/np7z.txt)" = "nextpanel-7z" ]
+    ' 2>/dev/null; then
+    ok "7z 加密分卷创建/解压往返"
+  else
+    bad "7z 加密分卷创建/解压往返"
+  fi
 }
 
 echo "=============================================="
