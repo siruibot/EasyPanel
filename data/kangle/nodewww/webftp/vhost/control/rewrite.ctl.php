@@ -65,6 +65,11 @@ class RewriteControl extends Control
 		$src_host = trim((isset($_POST['host']) && is_scalar($_POST['host'])) ? strval($_POST['host']) : '');
 		$dst_host = trim((isset($_POST['dst']) && is_scalar($_POST['dst'])) ? strval($_POST['dst']) : '');
 		$code = intval(ep_request_str('code'));
+		/* 两个域名都会作为 kangle 配置属性（acl_host v / mark_host host /
+		 * mark_rewrite dst）下发：剥离引号/尖括号/反斜杠/控制字符，避免闭合
+		 * 属性注入其他配置节点（与 cron 时间字段同一类注入面）。 */
+		$src_host = ep_strip_html_chars($src_host);
+		$dst_host = ep_strip_html_chars($dst_host);
 		if ($src_host == '' || $dst_host == '') {
 			exit('域名不能为空');
 		}

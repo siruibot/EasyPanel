@@ -27,9 +27,12 @@ class ResponseControl extends control
 	public function addGzip()
 	{
 		$this->require_post();
-		$val = $gzip = ep_request_str('gzip') ? filterParam(ep_request_str('gzip')) : false;
+		/* 该值作为 kangle 配置属性 acl_header val 下发；filterParam 只挡控制字符，
+		 * 仍允许引号/尖括号。与 cron.api.php 的时间字段同一威胁模型：闭合属性
+		 * 即可注入其他配置节点，这里再剥离 XML 属性危险字符。 */
+		$val = $gzip = ep_request_str('gzip') ? ep_strip_html_chars(filterParam(ep_request_str('gzip'))) : '';
 
-		if ($gzip == false) {
+		if ($gzip === '') {
 			exit('增加失败');
 		}
 

@@ -33,7 +33,9 @@ class MimeControl extends Control
 	public function mimeAdd()
 	{
 		$this->require_post();
-		$file_ext = filterParam(ep_request_str('file_ext'));
+		/* 扩展名会写进 kangle 的 MIME 配置：filterParam 只挡控制字符，这里再
+		 * 剥离引号/尖括号/反斜杠，防止闭合配置属性注入其他节点。 */
+		$file_ext = ep_strip_html_chars(filterParam(ep_request_str('file_ext')));
 
 		if (12 < strlen($file_ext)) {
 			exit('文件扩展名输入错误');
@@ -67,7 +69,7 @@ class MimeControl extends Control
 		$this->require_post();
 		$vhost = getRole('vhost');
 		$type = 5;
-		$file_ext = filterParam(ep_request_str('file_ext'));
+		$file_ext = ep_strip_html_chars(filterParam(ep_request_str('file_ext')));
 
 		if (!$file_ext) {
 			exit('错误:文件扩展名不能为空');
@@ -84,7 +86,7 @@ class MimeControl extends Control
 	{
 		$this->require_post();
 		$type = 5;
-		$file_ext = filterParam(ep_request_str('file_ext'));
+		$file_ext = ep_strip_html_chars(filterParam(ep_request_str('file_ext')));
 		$mime_type = filterParam(ep_request_str('mime_type'), 'mime');
 		if ($file_ext == '' || $mime_type == '') {
 			exit('error:文件扩展名和类型不能为空');

@@ -425,6 +425,12 @@ has_fixed data/kangle/nodewww/webftp/framework/api/cdn.api.php 'cdn_sync_pass' \
   && ok "CDN 同步口令按节点密钥派生" || bad "CDN 同步口令仍是公开常量"
 has_fixed data/kangle/nodewww/webftp/api/control/cdn.ctl.php 'invalid vhost passwd' \
   && ok "CDN 节点校验同步口令格式" || bad "CDN 节点未校验同步口令"
+has_fixed data/kangle/nodewww/webftp/vhost/control/response.ctl.php 'ep_strip_html_chars' \
+  && ok "响应头配置值剥离 XML 属性字符" || bad "响应头配置值仍可闭合属性"
+has_fixed data/kangle/nodewww/webftp/vhost/control/rewrite.ctl.php 'ep_strip_html_chars' \
+  && ok "伪静态域名剥离 XML 属性字符" || bad "伪静态域名仍可闭合属性"
+has_fixed data/kangle/nodewww/webftp/vhost/control/mime.ctl.php 'ep_strip_html_chars' \
+  && ok "MIME 扩展名剥离 XML 属性字符" || bad "MIME 扩展名仍可闭合属性"
 has docker-compose.socket-proxy.yml 'pids_limit: 256' && ok "Socket 代理限制 PID" || bad "Socket 代理缺 PID 上限"
 has docker-compose.socket-proxy.yml 'no-new-privileges:true' && ok "Socket 代理禁止提权" || bad "Socket 代理缺禁止提权"
 if grep -Fq -- '-p${MYSQL_ROOT_PASSWORD}' "$ROOT/docker-compose.yml"; then
