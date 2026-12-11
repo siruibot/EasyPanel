@@ -191,6 +191,12 @@ EOF
     # 标记基础设施容器，宿主容器管理功能自动隐藏，避免误操作
     labels:
       - "com.nextpanel.role=infra"
+    # 可选站点隔离（默认 0 = 不改变行为）：
+    #   由 compose 在启动时从 .env/环境变量插值，改 .env 后 docker compose up -d 即生效，
+    #   无需重新运行本脚本。机制见 php-fpm/np-isolate.php 与 90-np-opt.sh。
+    environment:
+      NP_PHP_BASEDIR_ISOLATE: "\${NP_PHP_BASEDIR_ISOLATE:-0}"
+      NP_PHP_DISABLE_EXEC: "\${NP_PHP_DISABLE_EXEC:-0}"
     # 仅 nextpanel_net 内部可达，不暴露宿主机端口
     volumes:
       # 仅挂载站点根目录。此前整块 ./data/kangle:/vhs/kangle:rw 无实际用途，却让

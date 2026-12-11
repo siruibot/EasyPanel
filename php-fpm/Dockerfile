@@ -109,5 +109,15 @@ RUN { \
     echo 'session.upload_progress.enabled = Off'; \
   } > /usr/local/etc/php/conf.d/zz-nextpanel-perf.ini
 
+# ── 可选站点隔离（默认关闭，见 README「额外 PHP 站点隔离」）──────────────────
+# 独立 phpXX 容器没有 kangle 的 per-site ini 通道（PHPRC 仅内置 php74 有），
+# 站点之间默认可互相读写 /home/ftp 与共享 /tmp 的 session。这里提供补偿：
+#   np-isolate.php  请求级按 DOCUMENT_ROOT 收紧 open_basedir（站点根:/tmp）
+#   90-np-opt.sh    被官方入口脚本 source，仅当环境变量为真时才写入上条与
+#                   disable_functions 配置；未开启时不生成文件，行为与升级前一致
+COPY np-isolate.php /usr/local/etc/php/np-isolate.php
+COPY 90-np-opt.sh /docker-entrypoint.d/90-np-opt.sh
+RUN chmod +x /docker-entrypoint.d/90-np-opt.sh
+
 # php-fpm 默认监听 0.0.0.0:9000(tcp)，仅容器网络内可达，不暴露宿主机端口
 EXPOSE 9000
