@@ -11,6 +11,7 @@ class ViewsControl extends Control
 	// 手工新增需自行分配一个未占用的 id，否则 SQLite 会因 NOT NULL 拒绝写入。
 	public function viewsAdd()
 	{
+		$this->require_post();
 		$name = ep_request_str('name');
 		$desc = ep_request_str('desc');
 		$key = ep_request_str('key');
@@ -55,6 +56,7 @@ class ViewsControl extends Control
 
 	public function viewsSync()
 	{
+		$this->require_post();
 		$step = intval(ep_request_str('step'));
 		$bind_dir = apicall('bind', 'getBindDir', array());
 		// 取不到安装目录时 false 会被拼成相对路径 'sbin/named'，检测结果不可信。

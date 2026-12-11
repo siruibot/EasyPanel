@@ -21,7 +21,7 @@ function view_sync()
 			show_msg(step);
 			var current = step;
 			$.ajax({
-				type: 'get',
+				type: 'post',
 				url : '?c=views&a=viewsSync',
 				data: 'step=' + current
 			}).done(function(out) {

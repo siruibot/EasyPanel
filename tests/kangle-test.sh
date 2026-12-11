@@ -3835,6 +3835,26 @@ grep -A2 'public function anticcDel()' "$WEBROOT/vhost/control/anticc.ctl.php" |
   && grep -B2 'a=slaveAdd' "$WEBROOT/admin/view/default/slave/pagelist.html" | grep -Fq "type:'post'" \
   && ok "旧版配置类写操作与保留域名/辅节点增删全部强制 POST" \
   || bad "仍有旧版写操作可经 GET 触发"
+# 线路同步/缓存清理/数据迁移子步骤同样会改配置或搬数据，必须只接受 POST：
+# 这些动作此前未声明 require_post，csrf_guard 对 GET 直接放行，可被跨站触发。
+grep -A2 'public function viewsAdd()' "$WEBROOT/admin/control/views.ctl.php" | grep -Fq '$this->require_post();' \
+  && grep -A2 'public function viewsSync()' "$WEBROOT/admin/control/views.ctl.php" | grep -Fq '$this->require_post();' \
+  && grep -B1 "a=viewsSync" "$WEBROOT/admin/view/default/scripts/view.js" | grep -Fq "type: 'post'" \
+  && grep -A2 'public function cacheclean()' "$WEBROOT/vhost/control/cacheclean.ctl.php" | grep -Fq '$this->require_post();' \
+  && ok "线路同步与缓存清理写操作强制 POST" || bad "线路同步/缓存清理仍可经 GET 触发"
+# /etc/cron.d 下的远程备份任务：直接截断写入会在磁盘满时留下残缺 cron 行，
+# 必须先写同目录临时文件、校验长度后再 rename。
+REMOTE_API="$WEBROOT/framework/api/remotestorage.api.php"
+grep -Fq "EP_BACKUP_REMOTE_CRON_FILE . '.tmp.'" "$REMOTE_API" \
+  && grep -Fq 'rename($tmp, EP_BACKUP_REMOTE_CRON_FILE)' "$REMOTE_API" \
+  && ok "远程备份 cron 原子替换" || bad "远程备份 cron 仍直接截断写入"
+MIG_CTL="$WEBROOT/admin/control/migrate.ctl.php"
+MIG_MISS=""
+for mig_a in migrateWeb migrateSql migrateWebWget migrateSqlWget migrateWebRestore migrateSqlRestore; do
+  grep -A2 "public function ${mig_a}(" "$MIG_CTL" | grep -Fq '$this->require_post();' || MIG_MISS="$MIG_MISS $mig_a"
+done
+[ -z "$MIG_MISS" ] \
+  && ok "数据迁移各子步骤强制 POST" || bad "迁移子步骤可经 GET 触发:$MIG_MISS"
 grep -A2 'public function addLocalname()' "$WEBROOT/admin/control/manynode.ctl.php" | grep -Fq '$this->require_post();' \
   && grep -Fq "strtoupper(\$_SERVER['REQUEST_METHOD']) === 'POST'" "$WEBROOT/admin/control/manynode.ctl.php" \
   && grep -Fq "var_export((string) \$domain, true)" "$WEBROOT/framework/api/utils.api.php" \

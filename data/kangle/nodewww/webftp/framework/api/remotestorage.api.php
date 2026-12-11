@@ -193,7 +193,10 @@ class RemotestorageAPI extends API
 		$msg .= "PATH=/sbin:/bin:/usr/sbin:/usr/bin\n";
 		$msg .= "HOME=/\n";
 		$msg .= '0 * * * * root ' . $cmd . " >> /tmp/ep_backup_remote.log 2>&1\n";
-		$fp = @fopen(EP_BACKUP_REMOTE_CRON_FILE, 'wt');
+		/* 先写同目录临时文件再 rename：直接截断写入在磁盘满时会留下残缺 cron 行，
+		 * 而临时文件写满再原子替换则保留旧配置可用。 */
+		$tmp = EP_BACKUP_REMOTE_CRON_FILE . '.tmp.' . getmypid();
+		$fp = @fopen($tmp, 'wt');
 
 		if ($fp === false) {
 			return false;
@@ -204,7 +207,8 @@ class RemotestorageAPI extends API
 		$written = @fwrite($fp, $msg);
 		$closed = @fclose($fp);
 
-		if ($written !== strlen($msg) || !$closed) {
+		if ($written !== strlen($msg) || !$closed || !@rename($tmp, EP_BACKUP_REMOTE_CRON_FILE)) {
+			@unlink($tmp);
 			return false;
 		}
 

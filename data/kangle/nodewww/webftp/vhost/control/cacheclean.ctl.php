@@ -23,6 +23,7 @@ class CachecleanControl extends Control
 
 	public function cacheclean()
 	{
+		$this->require_post();
 		// trim() 参数加 is_scalar 守卫：PHP 8 下 $_* 可能为数组，trim(array) 抛 TypeError，未定义或数组时降级为空串。
 		$url = ep_request_str('url');
 		$url = rtrim($url, ',');
