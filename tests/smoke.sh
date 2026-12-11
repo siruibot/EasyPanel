@@ -129,6 +129,17 @@ integration_check() {
   else
     bad "mysql ping"
   fi
+
+  info "备份客户端"
+  # 面板备份走镜像内 mysqldump（data/kangle/bin/mysqldump 软链）。只校验
+  # --version 不够：客户端与服务端的握手/参数兼容性才是真实风险（历史上
+  # 8.0 客户端对 8.4 服务器 --master-data 直接 1064）。这里做一次真实导出。
+  if MYSQL_PWD="$mysql_pass" docker exec -e MYSQL_PWD nextpanel \
+      mysqldump -h mysql -uroot --databases easypanel >/dev/null 2>&1; then
+    ok "mysqldump 实际连库导出"
+  else
+    bad "mysqldump 实际连库导出"
+  fi
 }
 
 echo "=============================================="

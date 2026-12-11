@@ -103,24 +103,26 @@ RUN yum install -y --setopt=tsflags=nodocs \
 #     子命令，8.4 已移除），--master-data 则内部执行 SHOW MASTER STATUS → 1064；
 #   - MySQL 8.4.7 el7（官方仍为 el7 出 8.4 包）：以上路径全部 rc=0，dump 内容完整，
 #     --master-data 正确产出 CHANGE REPLICATION SOURCE TO 注释 → 选用。
+#     现固定到同系列 patch 8.4.10（仅修 bug，不改协议行为）；冒烟新增
+#     「容器内 mysqldump 实际连库导出」断言，升级后行为由集成步持续验证。
 #   注意 mysql 库系镜像（compose 注释）默认禁用 mysql_native_password 插件之外的
-#   兼容层，而面板 root 账号为 native，8.4.7 客户端对 native/caching_sha2 双通。
+#   兼容层，而面板 root 账号为 native，8.4 客户端对 native/caching_sha2 双通。
 #
 # 供应链：与 docker CLI 同一策略 —— 固定版本 + 官方域名 + sha256 fail-closed。
-#   sha256 于 2026-11-26 从 repo.mysql.com 实测下载计算（yum 会优先用本地文件，
+#   sha256 于 2026-12-11 从 repo.mysql.com 实测下载计算（yum 会优先用本地文件，
 #   sha256sum -c 通过后以 /tmp 路径安装，不再联网重取）。
 #   四个包均为 x86_64/noarch，无 aarch64 变体混入。
 #   --nogpgcheck：MySQL 官方签名公钥不在 centos:7 信任库内；完整性由上方逐包
 #   sha256sum -c 硬校验承担（与镜像里既有的 EPEL 移除注释同一取舍口径）。
-ARG MYSQL_CLIENT_VER=8.4.7
+ARG MYSQL_CLIENT_VER=8.4.10
 ARG MYSQL_CLIENT_REPO=https://repo.mysql.com/yum/mysql-8.4-community/el/7/x86_64
 RUN set -eux; \
     cd /tmp; \
     for pkg in \
-      "mysql-community-common-${MYSQL_CLIENT_VER}-1.el7.x86_64.rpm 19bfa39d4896190c049ee11ed8f799e4c56c57160370dd473523057164c6d62f" \
-      "mysql-community-client-plugins-${MYSQL_CLIENT_VER}-1.el7.x86_64.rpm 8518f604cfbdf7ba50010326966bd4feb31367af868e0477146f1d24a90f67b8" \
-      "mysql-community-libs-${MYSQL_CLIENT_VER}-1.el7.x86_64.rpm 093f2d235f32142cf6c0ff43fd69dee6495ae62e50907076429412d7d15c96b9" \
-      "mysql-community-client-${MYSQL_CLIENT_VER}-1.el7.x86_64.rpm ccddab1c9390225b5d712bf4fd0778d28c0419d028d0c6cb9af6217d341313b6" \
+      "mysql-community-common-${MYSQL_CLIENT_VER}-1.el7.x86_64.rpm a48d7489037bcc44a18b02f258b4d2961461d0de420261b1d560d68c249e8d05" \
+      "mysql-community-client-plugins-${MYSQL_CLIENT_VER}-1.el7.x86_64.rpm 402a569146cf2064c014e0cbd919e69ca60bd538b860139b0dd1ff2b156a978e" \
+      "mysql-community-libs-${MYSQL_CLIENT_VER}-1.el7.x86_64.rpm eb81c7b1ffe1271c95049e9e15c75f620f0bc19a152890d433326e0c84fc4451" \
+      "mysql-community-client-${MYSQL_CLIENT_VER}-1.el7.x86_64.rpm 498454c9f96384fdbe1c8edf837aa55dabbfe24117d2514dc80ffa80384e5935" \
     ; do \
       f=${pkg%% *}; h=${pkg##* }; \
       curl -fsSL --retry 3 --retry-delay 2 --connect-timeout 10 -m 300 \
