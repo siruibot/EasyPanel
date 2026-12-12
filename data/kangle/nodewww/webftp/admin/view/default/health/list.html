@@ -139,9 +139,9 @@
               <td>
                 <div class="btn-group">
                   <button type="button" class="btn btn-sm btn-edit"><i data-lucide="edit"></i> 编辑</button>
-                  <a href="javascript:testOne('{{$row.name|escape:'javascript'}}')" class="btn btn-sm"><i data-lucide="zap"></i> 测一次</a>
-                  <a href="javascript:toggleTarget('{{$row.name|escape:'javascript'}}',{{if $row.enabled==1}}0{{else}}1{{/if}})" class="btn btn-sm">{{if $row.enabled==1}}停用{{else}}启用{{/if}}</a>
-                  <a href="javascript:delTarget('{{$row.name|escape:'javascript'}}')" class="btn btn-sm btn-danger"><i data-lucide="trash"></i> 删除</a>
+                  <button type="button" class="btn btn-sm" data-ep-call="testOne" data-ep-arg0="{{$row.name|escape}}"><i data-lucide="zap"></i> 测一次</button>
+                  <button type="button" class="btn btn-sm" data-ep-call="toggleTarget" data-ep-arg0="{{$row.name|escape}}" data-ep-arg1="{{if $row.enabled==1}}0{{else}}1{{/if}}">{{if $row.enabled==1}}停用{{else}}启用{{/if}}</button>
+                  <button type="button" class="btn btn-sm btn-danger" data-ep-call="delTarget" data-ep-arg0="{{$row.name|escape}}"><i data-lucide="trash"></i> 删除</button>
                 </div>
               </td>
               <td>{{$row.name|escape}}</td>

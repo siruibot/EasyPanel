@@ -62,6 +62,12 @@
   只是 2013 年「定位浮层」实现的落点，留着会让人误以为页面还有第二种提示方式。
 
 ### Changed
+- 公共委托补齐 `data-ep-confirm` 与无 `common.js` 页面的兜底：确认文案从
+  `javascript:if(confirm(...)){epPost(...)}` 里搬进数据属性，提交走
+  `data-ep-post`；页面没加载 `common.js`（没有 `ep_post_go`）时退回
+  `public.js` 自带的 `epPost`。健康探测（`health/list`）、关键词过滤
+  （`filter/filter`）与 IP 黑名单（`access/ip`）三页的「测一次 / 启停 /
+  删除 / 清空」不再出现 `javascript:` 伪协议。
 - 行内动作统一交给 `style/public.js` 的 `[data-ep-call]` 委托：动作名写在
   `data-ep-call`，参数按顺序写 `data-ep-arg0`、`data-ep-arg1`…，都是数据属性
   而不是可执行代码；`data-ep-post` 则走 `ep_post_go` 提交空表单。文件管理器

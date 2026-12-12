@@ -4,13 +4,13 @@
     <div class="ep-card-header"><h3>访问内容过滤</h3></div>
     <div class="ep-card-body">
 
-      <!-- 功能开关与操作：保留 confirm() 原文，按 btn-group 分组 -->
+      <!-- 功能开关与操作：确认文案放在 data-ep-confirm，提交交给公共委托 -->
       <div class="table-toolbar">
         <div class="toolbar-left">
           <div class="btn-group">
-            {{if $name}}<a href='javascript:if(confirm("真的要禁用关键词过滤吗")){epPost("?c=access&a=startFilter&status=0")}'; class="btn btn-sm btn-danger">禁用功能</a>{{else}}
-            <a href='javascript:if(confirm("真的要启用关键词过滤吗")){epPost("?c=access&a=startFilter&status=1")}'; class="btn btn-sm btn-success">启用功能</a>{{/if}}
-            <a href='javascript:if(confirm("真的要清空所有设置吗")){epPost("?c=access&a=emptyFilter")}'; class="btn btn-sm"><i data-lucide="trash"></i> 清空设置</a>
+            {{if $name}}<button type="button" class="btn btn-sm btn-danger" data-ep-post="?c=access&amp;a=startFilter&amp;status=0" data-ep-confirm="真的要禁用关键词过滤吗">禁用功能</button>{{else}}
+            <button type="button" class="btn btn-sm btn-success" data-ep-post="?c=access&amp;a=startFilter&amp;status=1" data-ep-confirm="真的要启用关键词过滤吗">启用功能</button>{{/if}}
+            <button type="button" class="btn btn-sm" data-ep-post="?c=access&amp;a=emptyFilter" data-ep-confirm="真的要清空所有设置吗"><i data-lucide="trash"></i> 清空设置</button>
             <a href="?c=access&a=saveFile" class="btn btn-sm btn-secondary"><i data-lucide="upload"></i> 关键词导出</a>
           </div>
         </div>

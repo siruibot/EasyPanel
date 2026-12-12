@@ -679,7 +679,7 @@ function ajax_getdata(url,data)
 	}
 }(window, document));
 
-/* 行内动作分发：模板给元素加 data-ep-call="函数名"（参数按顺序放 data-ep-arg0、data-ep-arg1…）即可替代 javascript: 伪协议——参数是数据属性而不是代码，文件名 / 记录 ID 里出现引号也不会破坏属性或变成可执行内容。data-ep-post="url" 表示用 ep_post_go 提交一个空表单（粘贴、重建属性等）。 */
+/* 行内动作分发：模板给元素加 data-ep-call="函数名"（参数按顺序放 data-ep-arg0、data-ep-arg1…）即可替代 javascript: 伪协议——参数是数据属性而不是代码，文件名 / 记录 ID 里出现引号也不会破坏属性或变成可执行内容。data-ep-post="url" 表示提交一个空表单（粘贴、重建属性等），data-ep-confirm 可先弹确认。 */
 (function () {
 	'use strict';
 
@@ -691,13 +691,23 @@ function ajax_getdata(url,data)
 			return;
 		}
 
+		var ask = el.getAttribute('data-ep-confirm');
+
+		if (ask && !window.confirm(ask)) {
+			ev.preventDefault();
+			return;
+		}
+
 		var url = el.getAttribute('data-ep-post');
 
 		if (url) {
 			ev.preventDefault();
 
+			/* common.js 只在部分页面加载，没有 ep_post_go 时退回同文件的 epPost。 */
 			if (typeof ep_post_go === 'function') {
 				ep_post_go(url, {});
+			} else if (typeof epPost === 'function') {
+				epPost(url);
 			}
 
 			return;

@@ -410,6 +410,26 @@ else
   ok "已删除模板无残留引用"
 fi
 
+# 2.15) 公共委托补齐确认与无 common.js 页面的兜底：health / filter / access 三页
+#       原本把 confirm + epPost 整段塞进 javascript: URL，参数里出现引号就会
+#       闭合属性；现在确认文案放 data-ep-confirm，提交走 data-ep-post，没有
+#       ep_post_go 的页面退回 public.js 自带的 epPost。
+grep -Fq "data-ep-confirm" "$WEB/style/public.js" \
+  && grep -Fq "epPost(url)" "$WEB/style/public.js" \
+  && ok "公共委托支持确认与 epPost 兜底" || bad "公共委托缺少确认或 epPost 兜底"
+for f in admin/view/default/health/list.html admin/view/default/filter/filter.html \
+         admin/view/default/access/ip.html; do
+  if grep -q 'javascript:' "$WEB/$f"; then
+    bad "$f 仍使用 javascript: 伪协议"
+  else
+    ok "$f 改用数据属性动作"
+  fi
+done
+has admin/view/default/health/list.html 'data-ep-call="toggleTarget"' \
+  && has admin/view/default/filter/filter.html 'data-ep-confirm=' \
+  && has admin/view/default/access/ip.html 'data-ep-post=' \
+  && ok "健康/过滤/IP 三页动作参数走数据属性" || bad "三页动作尚未全部迁移"
+
 # 3) 主题静态化（可缓存）
 has admin/view/default/common/head.html 'link rel="stylesheet" href="{{$ep_theme_url}}"' \
   && ok "admin 主题走静态 link" || bad "admin 主题仍内联"
