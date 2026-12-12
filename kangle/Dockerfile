@@ -128,16 +128,16 @@ RUN yum install -y --setopt=tsflags=nodocs \
 # 版本选择（远端 mc7 一次性容器实测，对照生产 mysql8=MySQL 8.4.13）：
 #   - MySQL 5.5/5.6（vault os 仓库的 mysql-5.5.x）：客户端连 8.4 直接报
 #     Authentication plugin 'caching_sha2_password' cannot be loaded → 不可用；
-#   - MySQL 8.0.44 el7：connect 可用（native 账号 + caching_sha2 均通，
-#     mysql_native_password 在 el7 build 里带），但 --flush-logs 对 8.4 服务器报
+#   - MySQL 8.0.44 el7：connect 可用（native 账号 + caching_sha2 均通），但
+#     --flush-logs 对 8.4 服务器报
 #     "Got error: 1047: Unknown command when doing refresh"（客户端走旧 COM_REFRESH
 #     子命令，8.4 已移除），--master-data 则内部执行 SHOW MASTER STATUS → 1064；
 #   - MySQL 8.4.7 el7（官方仍为 el7 出 8.4 包）：以上路径全部 rc=0，dump 内容完整，
 #     --master-data 正确产出 CHANGE REPLICATION SOURCE TO 注释 → 选用。
 #     现固定到同系列 patch 8.4.10（仅修 bug，不改协议行为）；冒烟新增
 #     「容器内 mysqldump 实际连库导出」断言，升级后行为由集成步持续验证。
-#   注意 mysql 库系镜像（compose 注释）默认禁用 mysql_native_password 插件之外的
-#   兼容层，而面板 root 账号为 native，8.4 客户端对 native/caching_sha2 双通。
+#   本栈统一使用服务器默认认证插件（MySQL 8.4 = caching_sha2_password），面板
+#   root 账号同口径；8.4 客户端对 caching_sha2/native 双通，备份导出不受影响。
 #
 # 供应链：与 docker CLI 同一策略 —— 固定版本 + 官方域名 + sha256 fail-closed。
 #   sha256 于 2026-12-11 从 repo.mysql.com 实测下载计算（yum 会优先用本地文件，
@@ -171,8 +171,8 @@ RUN set -eux; \
     mysqldump --version | grep -q "Ver ${MYSQL_CLIENT_VER}"; \
     mysqlbinlog --version | grep -q "Ver ${MYSQL_CLIENT_VER}"
 
-# 停用的 mysql 认证插件（默认全部保留，8.4 客户端连 5.7 native 服务器只需
-# mysql_native_password，镜像内已带；此处不裁剪，仅备注）。
+# 认证插件（客户端侧）：8.4 客户端同时支持 caching_sha2_password 与
+# mysql_native_password（连旧版 5.7 服务器仍需后者），镜像内全部保留，不裁剪。
 # libmysqlclient.so.24 由 /etc/ld.so.conf.d/mysql-x86_64.conf + ldconfig 生效。
 
 # vendoring 的第三方库（libmcrypt 2.5.8，标准库；来自本仓库 kangle/vendor/）。

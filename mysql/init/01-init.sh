@@ -1,8 +1,9 @@
 #!/bin/bash
 # mysql/init/01-init.sh
 # 由 mysql 官方镜像在首次初始化后执行（docker-entrypoint-initdb.d）。
-# 目标：把 root 与 NextPanel 专用用户（easypanel）改为 mysql_native_password，
-#       以兼容 引擎核心 / NextPanel 使用的旧版 PHP mysql 驱动。
+# 目标：初始化 root 与 NextPanel 专用用户（easypanel），认证插件沿用服务器
+#       默认（MySQL 8.4 = caching_sha2_password）。mysql_native_password 自 8.4
+#       起默认关闭、9.x 移除，面板 PHP 7.4 的 mysqlnd 支持 caching_sha2 完整握手。
 set -e
 
 # 官方镜像没有该变量时本就不会进入初始化阶段；这里显式失败，避免回落到
@@ -17,18 +18,18 @@ PASS_SQL="${PASS//\\/\\\\}"
 PASS_SQL="${PASS_SQL//"'"/"''"}"
 
 MYSQL_PWD="$PASS" mysql -u root <<SQL
--- root 本地与远程均改为 native 密码
-CREATE USER IF NOT EXISTS 'root'@'%' IDENTIFIED WITH mysql_native_password BY '${PASS_SQL}';
+-- root 本地与远程均按服务器默认插件（8.4 = caching_sha2_password）
+CREATE USER IF NOT EXISTS 'root'@'%' IDENTIFIED BY '${PASS_SQL}';
 GRANT ALL PRIVILEGES ON *.* TO 'root'@'%' WITH GRANT OPTION;
-ALTER USER 'root'@'localhost' IDENTIFIED WITH mysql_native_password BY '${PASS_SQL}';
-ALTER USER 'root'@'%' IDENTIFIED WITH mysql_native_password BY '${PASS_SQL}';
+ALTER USER 'root'@'localhost' IDENTIFIED BY '${PASS_SQL}';
+ALTER USER 'root'@'%' IDENTIFIED BY '${PASS_SQL}';
 
--- NextPanel 专用库与用户（native 密码，允许从 compose 网络任意主机连接）
+-- NextPanel 专用库与用户（默认插件，允许从 compose 网络任意主机连接）
 CREATE DATABASE IF NOT EXISTS easypanel DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
-CREATE USER IF NOT EXISTS 'easypanel'@'%' IDENTIFIED WITH mysql_native_password BY '${PASS_SQL}';
+CREATE USER IF NOT EXISTS 'easypanel'@'%' IDENTIFIED BY '${PASS_SQL}';
 GRANT ALL PRIVILEGES ON *.* TO 'easypanel'@'%' WITH GRANT OPTION;
 
 FLUSH PRIVILEGES;
 SQL
 
-echo "[init] mysql native password + easypanel user ready"
+echo "[init] mysql default auth plugin + easypanel user ready"

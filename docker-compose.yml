@@ -1,7 +1,8 @@
 # docker-compose.yml
 # 干净的三容器编排：
 #   nextpanel (主)  引擎核心 + NextPanel，主容器内置 php7.4（local cmd:php74）
-#   mysql    (mysql8) 数据库，root 与 easypanel 用户均用 mysql_native_password
+#   mysql    (mysql8) 数据库，root 与 easypanel 用户使用服务器默认认证插件
+#            （MySQL 8.4 为 caching_sha2_password；mysql_native_password 已弃用）
 #   额外 PHP 版本通过项目根 add_php.sh 动态启动独立 phpX.X-fpm 容器接入
 #
 # ───────────────────────── 统一路径规范（所有容器必须遵守）─────────────────────────
@@ -131,12 +132,13 @@ services:
     stop_grace_period: 1m
     # 同上：MYSQL_ROOT_PASSWORD 仅来自 .env，避免静默弱口令兜底。
     env_file: .env
-    # 镜像为 mysql:8.4 LTS（见 mysql/Dockerfile）：8.4 默认禁用 mysql_native_password，
-    # 而 easypanel / 旧版 PHP mysqli 驱动仅支持该插件，必须以 --mysql-native-password=ON
-    # 显式启用，否则 native 账号登录报 "Plugin 'mysql_native_password' is not loaded"。
-    # 该选项 8.4.0 引入，与镜像版本匹配（8.0 镜像则不识别，勿混用）。
+    # 镜像为 mysql:8.4 LTS（见 mysql/Dockerfile）：不再传 --mysql-native-password=ON。
+    # MySQL 8.4 已弃用 mysql_native_password 且默认关闭（9.x 移除），本栈改为使用
+    # 服务器默认的 caching_sha2_password；面板运行时 PHP 7.4 走 mysqlnd
+    # （php.d/20-mysqlnd.ini 默认启用），自 PHP 7.2 起支持 caching_sha2 的完整握手，
+    # 因此无需再为该插件做兼容。该选项仅 8.4.0 起存在，8.0 镜像传入会直接拒启。
     # innodb-buffer-pool-size 压到 256M：3.5G 主机上给面板/内核留内存，实测足够面板负载。
-    command: ["mysqld", "--mysql-native-password=ON", "--innodb-buffer-pool-size=256M"]
+    command: ["mysqld", "--innodb-buffer-pool-size=256M"]
     mem_limit: 1073741824
     # MySQL 连接线程 + 后台线程，1024 足够且可防异常进程耗尽宿主 PID
     pids_limit: 1024

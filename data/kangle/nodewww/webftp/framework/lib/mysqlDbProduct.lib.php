@@ -43,29 +43,17 @@ class MysqlDbProduct extends DbProduct
 		$grant = 'GRANT ALL PRIVILEGES ON ' . $this->quoteIdent($user) . '.* TO '
 			. $this->quoteStr($user) . '@' . $this->quoteStr('%');
 
-		/* 本站栈以 mysql_native_password 为统一口径（init / grantPma / 改密均如此）：
-		 * MySQL 8.4 默认插件是 caching_sha2，旧版 PHP mysqli 无法握手，站点建好后
-		 * 应用会连不上库。先按 native 创建；外部库未启用该插件时退回默认插件，
-		 * 避免建站直接失败。 */
+		/* 认证插件不显式指定，沿用服务器默认值：MySQL 8.4 为 caching_sha2_password
+		 * （mysql_native_password 已弃用且默认关闭）。面板运行时 PHP 7.4 走 mysqlnd，
+		 * 自 7.2 起即可完成 caching_sha2 握手，与 init / grantPma / 改密同口径。 */
 		$sqls = array(
 			'CREATE USER ' . $this->quoteStr($user) . '@' . $this->quoteStr('%')
-				. ' IDENTIFIED WITH mysql_native_password BY ' . $this->quoteStr($passwd),
+				. ' IDENTIFIED BY ' . $this->quoteStr($passwd),
 			'CREATE DATABASE IF NOT EXISTS ' . $this->quoteIdent($user),
 			$grant
 		);
 
-		if (!$this->query($sqls)) {
-			$sqls = array(
-				'CREATE USER ' . $this->quoteStr($user) . '@' . $this->quoteStr('%')
-					. ' IDENTIFIED BY ' . $this->quoteStr($passwd),
-				'CREATE DATABASE IF NOT EXISTS ' . $this->quoteIdent($user),
-				$grant
-			);
-
-			return $this->query($sqls);
-		}
-
-		return true;
+		return $this->query($sqls);
 	}
 
 	public function change_quota($vhost)
@@ -129,12 +117,11 @@ class MysqlDbProduct extends DbProduct
 		}
 
 		/* MySQL 8.0.11 起已移除 PASSWORD() 函数，旧语句在 8.4 上必然报错，
-		 * 站点「修改数据库密码」会一直失败。改用 ALTER USER，并按本栈初始化
-		 * 口径固定 mysql_native_password（compose 以 --mysql-native-password=ON
-		 * 启用），与 grantPma() 保持一致，兼容旧版 PHP mysqli 驱动。 */
+		 * 站点「修改数据库密码」会一直失败。改用 ALTER USER，认证插件沿用
+		 * 服务器默认值（8.4 为 caching_sha2_password），与 grantPma() 同口径。 */
 		return $this->query(array(
 			'ALTER USER ' . $this->quoteStr($user) . '@' . $this->quoteStr('%')
-			. ' IDENTIFIED WITH mysql_native_password BY ' . $this->quoteStr($passwd)
+			. ' IDENTIFIED BY ' . $this->quoteStr($passwd)
 		));
 	}
 
@@ -161,15 +148,17 @@ class MysqlDbProduct extends DbProduct
 
 		$sqls = array(
 			'CREATE DATABASE IF NOT EXISTS ' . $this->quoteIdent($dbName),
-			/* 显式 mysql_native_password：与 mysqld --mysql-native-password=ON 及
-			 * easypanel 旧驱动生态一致，规避 MySQL 8.4 默认 caching_sha2_password
-			 * 在定制 php74 mysqlnd 上的兼容性不确定。CREATE 与 ALTER 同口径。 */
+			/* 不指定认证插件，交由服务器默认值：MySQL 8.4 为 caching_sha2_password
+			 * （native 已弃用且默认关闭），MySQL 5.7 及更早为 native。面板运行时
+			 * PHP 7.4 走 mysqlnd，自 7.2 起即可完成 caching_sha2 握手，两种默认
+			 * 都能连。显式锁死 native 会在 8.4 上依赖已弃用插件、在 9.x 直接失败。
+			 * CREATE 与 ALTER 同口径，避免轮换后插件不一致。 */
 			'CREATE USER IF NOT EXISTS ' . $this->quoteStr($pmaUser) . '@' . $this->quoteStr('%')
-				. ' IDENTIFIED WITH mysql_native_password BY ' . $this->quoteStr($pmaPass),
+				. ' IDENTIFIED BY ' . $this->quoteStr($pmaPass),
 			/* NP-02：密钥轮换后已存在账号的密码必须同步，CREATE USER IF NOT EXISTS
 			 * 不会更新密码，缺少本句会导致 SSO 凭据与 MySQL 侧不一致而登录失败。 */
 			'ALTER USER ' . $this->quoteStr($pmaUser) . '@' . $this->quoteStr('%')
-				. ' IDENTIFIED WITH mysql_native_password BY ' . $this->quoteStr($pmaPass),
+				. ' IDENTIFIED BY ' . $this->quoteStr($pmaPass),
 			'GRANT ALL PRIVILEGES ON ' . $this->quoteIdent($dbName) . '.* TO '
 				. $this->quoteStr($pmaUser) . '@' . $this->quoteStr('%'),
 			'FLUSH PRIVILEGES',

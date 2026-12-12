@@ -1223,7 +1223,7 @@ echo
 echo "  已安装组件："
 echo "    - 引擎核心 + NextPanel（内置 PHP 7.4，含 CDN 反向代理与缓存）"
 if [[ "$INSTALL_MODE" != "cdn" ]]; then
-  echo "    - MySQL 8（mysql_native_password）"
+  echo "    - MySQL 8（caching_sha2_password）"
   [[ "$PHPMYADMIN_OK" -eq 1 ]] && echo "    - phpMyAdmin（3313）"
 fi
 [[ ${#EXTRA_PHP[@]} -gt 0 ]] && echo "    - 额外 PHP 版本: $(IFS=,; echo "${EXTRA_PHP[*]}")"

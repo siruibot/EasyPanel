@@ -31,6 +31,14 @@
   「not found」即失败，并顺带验证备份依赖的 `busybox mkdir` 可用。
 
 ### Changed
+- MySQL 认证统一改用服务器默认插件（8.4 为 `caching_sha2_password`），移除对
+  已弃用的 `mysql_native_password` 的全部依赖：compose 不再传
+  `--mysql-native-password=ON`（该选项仅 8.4.0+ 存在，9.x 已移除），初始化、
+  库重置、建站建号、改密五处 SQL 一并去掉 `IDENTIFIED WITH ...` 固定插件。
+  面板运行时 PHP 7.4 走 mysqlnd，自 7.2 起即可完成 `caching_sha2` 握手
+  （含明文 TCP 下的 RSA 公钥交换），无需回退旧插件。离线门禁新增「不得再出现
+  固定 native 插件」断言，真实容器冒烟按面板同一运行时连库并回读
+  `mysql.user.plugin`，确认握手与插件口径一致。
 - 内置图标库 lucide 由 1.90.0 升级至 1.91.0（npm 官方包，`shasum` 与
   `integrity` 双重校验后取 UMD 构建），保留 `createIcons` 入口与全部既有
   图标名。ui-test 新增版本号与 `createIcons` 存在性断言，图标名覆盖断言

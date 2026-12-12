@@ -289,6 +289,25 @@ integration_check() {
     bad "mysql ping"
   fi
 
+  info "MySQL 认证插件"
+  # 面板 PHP 7.4 走 mysqlnd，自 7.2 起支持 caching_sha2_password 完整握手（含
+  # 明文 TCP 下的 RSA 公钥交换）。这里用面板同一运行时真实连库并读回
+  # mysql.user.plugin：compose 不再传 --mysql-native-password=ON 之后，若握手
+  # 失败，面板会整站连不上库，而离线门禁看不出来。
+  local mysql_auth_out
+  mysql_auth_out="$(MYSQL_PWD="$mysql_pass" docker exec -i -e MYSQL_PWD nextpanel php74 <<'PHPEOF' 2>&1
+<?php
+$pdo = @new PDO('mysql:host=mysql;dbname=easypanel', 'easypanel', getenv('MYSQL_PWD'), array(PDO::ATTR_TIMEOUT => 10));
+$row = $pdo->query("SELECT plugin FROM mysql.user WHERE user='easypanel' LIMIT 1")->fetch(PDO::FETCH_NUM);
+echo 'connected plugin=' . ($row ? $row[0] : 'unknown');
+PHPEOF
+)"
+  if [[ "$mysql_auth_out" == *"plugin=caching_sha2_password"* ]]; then
+    ok "面板运行时 mysqlnd 连通 caching_sha2_password 账号"
+  else
+    bad "面板运行时认证失败：${mysql_auth_out//$'\n'/ }"
+  fi
+
   info "备份客户端"
   # 面板备份走镜像内 mysqldump（data/kangle/bin/mysqldump 软链）。只校验
   # --version 不够：客户端与服务端的握手/参数兼容性才是真实风险（历史上

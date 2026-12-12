@@ -338,9 +338,10 @@ class UtilsAPI extends API
 			mysqli_query($connect, 'DELETE FROM `mysql`.`user` where `user`=\'\'');
 			/* MySQL 8 已移除 PASSWORD()，mysql.user 也变为只读视图：旧写法静默失败
 			 * 却仍返回 true，面板会把本地配置改成新口令、库内仍是旧口令，重启后
-			 * 彻底连不上。改用 ALTER USER（5.7.6+/8.x），并按本栈初始化口径固定
-			 * native 插件；两条都失败时返回 false，避免写入错误口令。 */
-			$alter_fmt = 'ALTER USER \'' . $safe_user . '\'@%s IDENTIFIED WITH mysql_native_password BY \'' . $safe_passwd . '\'';
+			 * 彻底连不上。改用 ALTER USER（5.7.6+/8.x），认证插件交由服务器默认值
+			 * （8.4 = caching_sha2_password，native 已弃用）；两条都失败时返回 false，
+			 * 避免写入错误口令。 */
+			$alter_fmt = 'ALTER USER \'' . $safe_user . '\'@%s IDENTIFIED BY \'' . $safe_passwd . '\'';
 
 			if (!mysqli_query($connect, sprintf($alter_fmt, '\'%\''))) {
 				if (!mysqli_query($connect, sprintf($alter_fmt, '\'localhost\''))) {

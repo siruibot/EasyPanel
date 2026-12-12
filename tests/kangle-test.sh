@@ -73,34 +73,40 @@ else
 fi
 has mysql/init/01-init.sh 'MYSQL_PWD' && ok "MySQL 初始化不经 argv" || bad "MySQL 初始化口令仍进 argv"
 has mysql/init/01-init.sh 'PASS_SQL' && ok "MySQL 初始化口令做 SQL 转义" || bad "MySQL 初始化口令未转义"
-# ── MySQL 镜像版本与认证插件参数必须匹配 ─────────────────
+# ── MySQL 认证插件口径：统一走服务器默认值 ────────────────
 # 历史故障（只有真起容器的集成步才暴露）：镜像回落 mysql:8.0，而 compose 仍传
 # --mysql-native-password=ON。8.0 不认识该选项，mysqld 启动即退出，随后
 # depends_on: service_healthy 让面板永远起不来，日志里只剩
-# 「container mysql8 is unhealthy」而看不到真实原因。这里把版本与参数的
-# 一致性前移到离线门禁：8.4+ 必须开启 native 插件（否则 init 建号失败），
-# 8.4 以下必须不传该参数（否则服务器拒绝启动）。
+# 「container mysql8 is unhealthy」而看不到真实原因。
+# 现在不再依赖该开关：mysql_native_password 在 8.4 已弃用且默认关闭、9.x 移除，
+# 硬编码 native 只是把版本兼容问题往后拖。面板运行时 PHP 7.4 走 mysqlnd
+# （7.2 起支持 caching_sha2 完整握手），直接沿用服务器默认插件即可。
 mysql_img="$(sed -n 's/^FROM[[:space:]]\+mysql:\([0-9][0-9.]*\).*/\1/p' "$ROOT/mysql/Dockerfile" | head -1)"
 if [[ -z "$mysql_img" ]]; then
   bad "mysql/Dockerfile 未锁定 mysql:<具体版本> 基础镜像"
 else
   ok "MySQL 基础镜像锁定 mysql:${mysql_img}"
-  img_major="${mysql_img%%.*}"
-  img_rest="${mysql_img#*.}"
-  img_minor="${img_rest%%.*}"
-  if (( img_major > 8 || (img_major == 8 && img_minor >= 4) )); then
-    if grep -Fq -- '--mysql-native-password=ON' "$ROOT/docker-compose.yml"; then
-      ok "mysql:${mysql_img} 与 --mysql-native-password=ON 匹配"
-    else
-      bad "mysql:${mysql_img} 缺少 --mysql-native-password=ON，native 账号将无法登录"
-    fi
-  else
-    if grep -Fq -- '--mysql-native-password=ON' "$ROOT/docker-compose.yml"; then
-      bad "mysql:${mysql_img} 不认识 --mysql-native-password=ON，容器会启动失败"
-    else
-      ok "mysql:${mysql_img} 未传不兼容的认证插件参数"
-    fi
-  fi
+fi
+if grep -En '^[[:space:]]*[^#[:space:]].*--mysql-native-password' "$ROOT/docker-compose.yml" >/dev/null 2>&1; then
+  bad "compose 仍传已弃用的 --mysql-native-password=ON（8.4 默认关闭、9.x 移除）"
+else
+  ok "compose 不再传已弃用的 mysql_native_password 开关"
+fi
+if grep -En '^[[:space:]]*[^#[:space:]].*mysql-native-password' "$ROOT/lib/mysql.sh" >/dev/null 2>&1; then
+  bad "lib/mysql.sh 重置流程仍传 mysql_native_password 开关"
+else
+  ok "lib/mysql.sh 重置流程沿用服务器默认插件"
+fi
+native_left=""
+for f in mysql/init/01-init.sh lib/mysql.sh \
+         data/kangle/nodewww/webftp/framework/lib/mysqlDbProduct.lib.php \
+         data/kangle/nodewww/webftp/framework/api/utils.api.php; do
+  grep -Fq 'IDENTIFIED WITH mysql_native_password' "$ROOT/$f" && native_left="$native_left $f"
+done
+if [[ -z "$native_left" ]]; then
+  ok "建号/改密 SQL 统一沿用服务器默认认证插件"
+else
+  bad "以下文件仍硬编码 mysql_native_password：${native_left# }"
 fi
 # ── 内置 Docker CLI 跟进受维护补丁，并锁定 tarball 供应链哈希 ──
 has kangle/Dockerfile 'docker-29.10.2.tgz' \
@@ -3933,12 +3939,14 @@ grep -Fq 'private function quoteStr' "$ROOT/data/kangle/nodewww/webftp/framework
 
 # MySQL 8.0.11 移除 PASSWORD()：改库口令必须走 ALTER USER，否则站点改密必然失败，
 # fixPriv 还会静默返回 true 把错误口令写进节点配置，重启后面板锁库。
-grep -Fq 'IDENTIFIED WITH mysql_native_password BY' "$ROOT/data/kangle/nodewww/webftp/framework/lib/mysqlDbProduct.lib.php" \
-  && grep -Fq 'IDENTIFIED WITH mysql_native_password BY' "$ROOT/data/kangle/nodewww/webftp/framework/api/utils.api.php" \
+grep -Fq 'ALTER USER ' "$ROOT/data/kangle/nodewww/webftp/framework/lib/mysqlDbProduct.lib.php" \
+  && grep -Fq 'ALTER USER ' "$ROOT/data/kangle/nodewww/webftp/framework/api/utils.api.php" \
+  && ! grep -Fq 'IDENTIFIED WITH mysql_native_password' "$ROOT/data/kangle/nodewww/webftp/framework/lib/mysqlDbProduct.lib.php" \
+  && ! grep -Fq 'IDENTIFIED WITH mysql_native_password' "$ROOT/data/kangle/nodewww/webftp/framework/api/utils.api.php" \
   && ! grep -Fq '= PASSWORD(' "$ROOT/data/kangle/nodewww/webftp/framework/lib/mysqlDbProduct.lib.php" \
   && ! grep -Fq '= PASSWORD(' "$ROOT/data/kangle/nodewww/webftp/framework/api/utils.api.php" \
-  && ok "改库口令改用 ALTER USER，兼容 MySQL 8.4" \
-  || bad "仍使用已移除的 PASSWORD()（MySQL 8 改密失败）"
+  && ok "改库口令改用 ALTER USER 并沿用默认认证插件（兼容 MySQL 8.4）" \
+  || bad "仍使用已移除的 PASSWORD() 或硬编码 native 插件（MySQL 8.4 改密失败）"
 
 # MySQL 8 的 mysql.user 只有 authentication_string；迁移必须回填哈希而不是当明文再哈希。
 grep -Fq "authentication_string AS Password" "$ROOT/data/kangle/nodewww/webftp/framework/lib/mysqlDbProduct.lib.php" \
@@ -4391,11 +4399,12 @@ grep -Fq "array('db_quota', 'uid', 'db_name', 'db_type')" "$WEBROOT/admin/contro
   && grep -Fq '$db->password($db_name, $passwd)' "$WEBROOT/admin/control/vhost.ctl.php" \
   && ok "重设数据库密码使用 db_name 与 db_type" \
   || bad "randDbPassword 仍拿 uid 当数据库账号/默认 MySQL"
-# 8.4 默认 caching_sha2 会让旧 PHP 驱动连不上：建站用户按 native 创建，外部库不支持时回退。
-grep -Fq 'IDENTIFIED WITH mysql_native_password BY' "$WEBROOT/framework/lib/mysqlDbProduct.lib.php" \
-  && grep -Fq 'if (!$this->query($sqls))' "$WEBROOT/framework/lib/mysqlDbProduct.lib.php" \
-  && ok "建站数据库账号优先 native 并带回退" \
-  || bad "建站仍只按默认插件创建库账号"
+# 建站数据库账号不再固定 native 插件：面板 PHP 7.4 走 mysqlnd，自 7.2 起支持
+# caching_sha2 握手；硬编码 native 会在 8.4 依赖已弃用插件、9.x 直接建号失败。
+grep -Fq "' IDENTIFIED BY '" "$WEBROOT/framework/lib/mysqlDbProduct.lib.php" \
+  && ! grep -Fq 'IDENTIFIED WITH mysql_native_password' "$WEBROOT/framework/lib/mysqlDbProduct.lib.php" \
+  && ok "建站数据库账号沿用服务器默认认证插件" \
+  || bad "建站仍硬编码 mysql_native_password"
 # 迁移导出需兼容 5.6(Password) 与 8.x(authentication_string) 两种系统表结构。
 grep -Fq "SELECT Password FROM user WHERE User=" "$WEBROOT/framework/lib/mysqlDbProduct.lib.php" \
   && ok "迁移导出兼容旧版 Password 列" \

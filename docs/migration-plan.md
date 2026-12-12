@@ -65,7 +65,9 @@ kangle 为闭源二进制，依赖 CentOS 7 的 glibc / libstdc++ / OpenSSL 组�
 3. **运行时**：在独立分支把面板 PHP 切到 8.2，跑真实站点回归清单：
    建站 / 文件管理 / FTP / 数据库 / 证书 / 计划任务 / 备份恢复。
 4. **扩展**：核对 `mysqli`、`gd`、`zip`、`openssl`、`sodium` 等扩展版本；
-   移除 `mysql_native_password` 依赖前，先确认 MySQL 用户认证方式。
+   已移除 `mysql_native_password` 依赖：全栈（compose / init / 重置 / 建站 /
+   改密）统一沿用服务器默认认证插件（8.4 = `caching_sha2_password`），面板
+   PHP 7.4 的 mysqlnd 自 7.2 起支持该握手，真实容器冒烟有连库断言。
 5. **切换**：镜像内置 PHP 版本作为 build arg，默认保持 7.4，验证通过后切默认。
 
 ### 2.3 验收

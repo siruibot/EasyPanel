@@ -92,13 +92,13 @@ mysql_ensure_root_password() {
   # 写失败（磁盘满/权限）时脚本处于 set -e，若不拦截会直接退出，
   # 而此时常驻 mysql8 已被 stop —— 数据库会一直停机。必须清理并拉回常驻容器。
   if ! cat >"$reset_sql" <<SQL
-ALTER USER 'root'@'localhost' IDENTIFIED WITH mysql_native_password BY '$esc';
-CREATE USER IF NOT EXISTS 'root'@'%' IDENTIFIED WITH mysql_native_password BY '$esc';
+ALTER USER 'root'@'localhost' IDENTIFIED BY '$esc';
+CREATE USER IF NOT EXISTS 'root'@'%' IDENTIFIED BY '$esc';
 GRANT ALL PRIVILEGES ON *.* TO 'root'@'%' WITH GRANT OPTION;
-ALTER USER 'root'@'%' IDENTIFIED WITH mysql_native_password BY '$esc';
+ALTER USER 'root'@'%' IDENTIFIED BY '$esc';
 CREATE DATABASE IF NOT EXISTS easypanel DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
-CREATE USER IF NOT EXISTS 'easypanel'@'%' IDENTIFIED WITH mysql_native_password BY '$esc';
-ALTER USER 'easypanel'@'%' IDENTIFIED WITH mysql_native_password BY '$esc';
+CREATE USER IF NOT EXISTS 'easypanel'@'%' IDENTIFIED BY '$esc';
+ALTER USER 'easypanel'@'%' IDENTIFIED BY '$esc';
 GRANT ALL PRIVILEGES ON *.* TO 'easypanel'@'%' WITH GRANT OPTION;
 FLUSH PRIVILEGES;
 SQL
@@ -116,13 +116,12 @@ SQL
   reset_image="$("${DC[@]+"${DC[@]}"}" "${COMPOSE_ARGS[@]+"${COMPOSE_ARGS[@]}"}" config --images 2>/dev/null | grep -m1 'mysql' || true)"
   [[ -n "$reset_image" ]] || reset_image="mysql:8.4"
 
-  # 与 compose 一致：镜像为 mysql:8.4，默认禁用 native 插件，重置实例同样需
-  # --mysql-native-password=ON 才能加载，否则重置 SQL 里的 ALTER USER ... WITH
-  # mysql_native_password 会因插件未加载而失败。
+  # 与 compose 一致：镜像为 mysql:8.4，认证插件走服务器默认 caching_sha2_password，
+  # 因此不再传已弃用的 --mysql-native-password=ON（8.0 镜像还会因未知选项拒启）。
   docker run --rm -d --name mysql_reset_tmp \
     -v "$PROJECT_DIR/data/mysql:/var/lib/mysql" \
     -v "$reset_sql:/reset.sql:ro" \
-    "$reset_image" mysqld --mysql-native-password=ON --init-file=/reset.sql >/dev/null 2>&1 || true
+    "$reset_image" mysqld --init-file=/reset.sql >/dev/null 2>&1 || true
 
   # 镜像缺失 / 数据目录被占用时 docker run 会立即失败；不提前退出会白等 80 秒，
   # 期间数据库一直停机。这里先探测临时容器是否真的创建成功，失败立刻恢复常驻容器。
@@ -153,7 +152,7 @@ SQL
     return 1
   fi
 
-  # 按 compose 定义重启常驻 mysql8（mysql:8.4 需 --mysql-native-password=ON 启用 native 插件）
+  # 按 compose 定义重启常驻 mysql8（与 compose 保持同一组启动参数）
   # 启动失败时不能继续等 120 秒再报「口令仍无法连接」：那是误导，
   # 实际是容器没起来，排查方向完全不同。
   if ! mysql_resume_resident; then
