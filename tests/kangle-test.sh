@@ -5431,6 +5431,53 @@ for f in admin/control/backup.ctl.php framework/api/remotestorage.api.php \
   fi
 done
 
+# 写操作必须只接受 POST：状态变更类动作若允许 GET，一个 <img src> 或预取就能
+# 触发删除 / 重启 / 重建。命名按动词识别，只读的查状态 / 取文件动作列入白名单。
+if command -v python3 >/dev/null 2>&1; then
+  get_writes="$(python3 - "$ROOT/data/kangle/nodewww/webftp" <<'PY'
+import re, sys, glob, os
+web = sys.argv[1]
+verbs = re.compile(r'(del|delete|remove|add|save|set|update|change|reset|clean|clear|apply|install|uninstall|start|stop|restart|enable|disable|import|upload|create|bind|unbind|kill|exec|run|reload|edit|modify|commit|send|push|renew|issue|revoke|upgrade|flush|purge|toggle|switch|move|rename|copy|mkdir|chmod|sync)', re.I)
+skip = re.compile(r'(From|Form)$')
+allow = {'admin/control/index.ctl.php:checkBind',        # 只查绑定状态，不改数据
+         'admin/control/bind.ctl.php:bindInstallSelect',  # 只判断 named 是否已安装
+         'admin/control/access.ctl.php:saveFile',         # 实为导出 filter.txt，名称里的 save 是历史遗留
+         'admin/control/session.ctl.php:upgrade',         # 升级引导页，浏览器地址栏直接进入，按版本号幂等
+         'vhost/control/phpset.ctl.php:phpset',           # 打开页面时幂等补齐 ini 强制项
+         'vhost/control/webapp.ctl.php:ajaxCheckAppinstall', # 只查询应用安装状态
+         'vhost/control/webftp.ctl.php:editfrom'}         # 只读取文件内容给编辑器
+out = []
+for ctl in sorted(glob.glob(os.path.join(web, 'admin/control/*.ctl.php')) +
+                  glob.glob(os.path.join(web, 'vhost/control/*.ctl.php'))):
+    rel = os.path.relpath(ctl, web).replace(os.sep, '/')
+    text = open(ctl, encoding='utf-8', errors='replace').read()
+    for m in re.finditer(r'public\s+function\s+([A-Za-z0-9_]+)\s*\(([^)]*)\)\s*\{', text):
+        name = m.group(1)
+        if not verbs.search(name) or skip.search(name) or (rel + ':' + name) in allow:
+            continue
+        # 方法体只截到下一个方法声明，否则会把后面 requirePost 辅助函数自身的
+        # 定义算进来，造成漏报。
+        end = len(text)
+        nxt = re.search(r'\n\t(public|private|protected)\s+function\s', text[m.end():])
+        if nxt:
+            end = m.end() + nxt.start()
+        end = min(end, m.end() + 1500)
+        body = text[m.end():end]
+        if 'requirePost' in body or 'require_post' in body:
+            continue
+        out.append('%s::%s' % (rel, name))
+print(' '.join(out))
+PY
+)"
+  if [[ -z "$get_writes" ]]; then
+    ok "写操作动作全部限定 POST"
+  else
+    bad "存在可用 GET 触发的写操作: $get_writes"
+  fi
+else
+  printf '\033[1;33m[SKIP]\033[0m 无 python3，跳过写操作 POST 扫描\n'
+fi
+
 printf '\n----------------------------------------------\n'
 printf 'PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [[ "$FAIL" -eq 0 ]] || exit 1
