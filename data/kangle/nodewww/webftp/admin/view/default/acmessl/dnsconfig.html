@@ -40,7 +40,8 @@ function epResetForm() {
   epShowProviderFields();
 }
 
-function epSaveCred(btn) {
+function epSaveCred() {
+  var btn = this;
   var p = document.getElementById('credProvider').value;
   var data = {
     id: epEditingId,
@@ -95,7 +96,8 @@ function epSetDefault(id) {
   }, 'json');
 }
 
-function epTestCred(id, btn) {
+function epTestCred(id) {
+  var btn = this;
   var out = document.getElementById('testResult-' + id);
   out.innerHTML = '测试中（真实调用 DNS 服务商 API，请稍候）…';
   btn.disabled = true;
@@ -110,7 +112,8 @@ function epHtml(s) {
   return $('<div>').text(String(s == null ? '' : s)).html();
 }
 
-function epApply(btn) {
+function epApply() {
+  var btn = this;
   var msg = document.getElementById('applyMsg');
   var data = {
     mode: 'dns',
@@ -152,7 +155,7 @@ function epApply(btn) {
   });
 }
 
-function epClearThrottle(domain, btn) {
+function epClearThrottle(domain) {
   if (!confirm('确定解除 ' + domain + ' 的签发节流？请确认 DNS 凭据已修复，否则会很快再次触发。')) return;
   $.post('?c=acmessl&a=throttleClear', {domain: domain}, function (r) {
     if (typeof r === 'string') { try { r = JSON.parse(r); } catch (e) {} }
@@ -193,10 +196,10 @@ document.addEventListener('DOMContentLoaded', function () {
               <td>{{if $c.upd_time}}{{$c.upd_time|date_format:"%Y-%m-%d %H:%M"}}{{/if}}</td>
               <td>
                 <div class="ep-flex ep-gap-2 ep-flex-wrap">
-                  <a href="javascript:void(0)" class="btn btn-sm btn-secondary" onclick="epTestCred({{$c.id}}, this)"><i data-lucide="plug"></i> 测试</a>
-                  <a href="javascript:void(0)" class="btn btn-sm btn-secondary" onclick="epFillEdit({{$c.id}})"><i data-lucide="pencil"></i> 编辑</a>
-                  {{if !$c.is_default}}<a href="javascript:void(0)" class="btn btn-sm btn-secondary" onclick="epSetDefault({{$c.id}})"><i data-lucide="star"></i> 设默认</a>{{/if}}
-                  <a href="javascript:void(0)" class="btn btn-sm btn-danger" onclick="epDelCred({{$c.id}}, '{{$c.name|escape:'javascript'}}')"><i data-lucide="trash"></i> 删除</a>
+                  <button type="button" class="btn btn-sm btn-secondary" data-ep-call="epTestCred" data-ep-arg0="{{$c.id}}"><i data-lucide="plug"></i> 测试</button>
+                  <button type="button" class="btn btn-sm btn-secondary" data-ep-call="epFillEdit" data-ep-arg0="{{$c.id}}"><i data-lucide="pencil"></i> 编辑</button>
+                  {{if !$c.is_default}}<button type="button" class="btn btn-sm btn-secondary" data-ep-call="epSetDefault" data-ep-arg0="{{$c.id}}"><i data-lucide="star"></i> 设默认</button>{{/if}}
+                  <button type="button" class="btn btn-sm btn-danger" data-ep-call="epDelCred" data-ep-arg0="{{$c.id}}" data-ep-arg1="{{$c.name|escape}}"><i data-lucide="trash"></i> 删除</button>
                 </div>
               </td>
             </tr>
@@ -218,7 +221,7 @@ document.addEventListener('DOMContentLoaded', function () {
   <div class="ep-card" id="credFormCard">
     <div class="ep-card-header">
       <h3 id="credFormTitle"><i data-lucide="plus-circle"></i> 添加凭据</h3>
-      <div class="actions"><a href="javascript:void(0)" class="btn btn-sm btn-secondary" onclick="epResetForm()">重填</a></div>
+      <div class="actions"><button type="button" class="btn btn-sm btn-secondary" data-ep-call="epResetForm">重填</button></div>
     </div>
     <div class="ep-card-body">
       <div class="ep-form" id="credForm">
@@ -227,7 +230,7 @@ document.addEventListener('DOMContentLoaded', function () {
           <div class="form-group">
             <label for="credProvider">DNS 平台</label>
             <div class="controls">
-              <select id="credProvider" onchange="epShowProviderFields();">
+              <select id="credProvider" data-ep-change="epShowProviderFields">
                 {{foreach from=$providers item=pd key=pk}}
                 <option value="{{$pk}}">{{$pd.label}}</option>
                 {{/foreach}}
@@ -271,7 +274,7 @@ document.addEventListener('DOMContentLoaded', function () {
           </div>
         </div>
         <div class="ep-flex ep-gap-2 ep-mt-4">
-          <button type="button" class="btn" onclick="epSaveCred(this)"><i data-lucide="save"></i> 保存凭据</button>
+          <button type="button" class="btn" data-ep-call="epSaveCred"><i data-lucide="save"></i> 保存凭据</button>
           <span id="credMsg"></span>
         </div>
       </div>
@@ -339,7 +342,7 @@ document.addEventListener('DOMContentLoaded', function () {
         </div>
       </div>
       <div class="ep-flex ep-gap-2 ep-mt-4">
-        <button type="button" class="btn" onclick="epApply(this)"><i data-lucide="shield-check"></i> 申请证书</button>
+        <button type="button" class="btn" data-ep-call="epApply"><i data-lucide="shield-check"></i> 申请证书</button>
         <a href="?c=acmessl&amp;a=applyForm" class="btn btn-secondary">HTTP-01 单域名（旧）</a>
         <span id="applyMsg"></span>
       </div>
@@ -349,7 +352,7 @@ document.addEventListener('DOMContentLoaded', function () {
   <div class="ep-card">
     <div class="ep-card-header">
       <h3><i data-lucide="timer-off"></i> 签发节流状态（连续失败保护）</h3>
-      <div class="actions"><a href="javascript:void(0)" class="btn btn-sm btn-secondary" onclick="if(confirm('清空全部节流记录？'))$.post('?c=acmessl&a=throttleClear',{domain:''},function(r){location.reload();},'json')">全部解除</a></div>
+      <div class="actions"><button type="button" class="btn btn-sm btn-secondary" data-ep-post="?c=acmessl&amp;a=throttleClear" data-ep-confirm="清空全部节流记录？">全部解除</button></div>
     </div>
     <div class="ep-card-body">
       <div class="ep-table-responsive">
@@ -363,7 +366,7 @@ document.addEventListener('DOMContentLoaded', function () {
               <td>{{$b.wait}} 秒</td>
               <td>{{$b.last_error|escape}}</td>
               <td>{{$b.provider|escape}} / {{$b.ca|escape}}</td>
-              <td><a href="javascript:void(0)" class="btn btn-sm btn-danger" onclick="epClearThrottle('{{$b.domain|escape:'javascript'}}', this)">解除</a></td>
+              <td><button type="button" class="btn btn-sm btn-danger" data-ep-call="epClearThrottle" data-ep-arg0="{{$b.domain|escape}}">解除</button></td>
             </tr>
             {{foreachelse}}
             <tr><td colspan="6"><div class="ep-empty"><p>无节流中的域名。同一域名连续失败 3 次（1 小时窗口）会出现在这里。</p></div></td></tr>

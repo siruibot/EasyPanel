@@ -62,6 +62,13 @@
   只是 2013 年「定位浮层」实现的落点，留着会让人误以为页面还有第二种提示方式。
 
 ### Changed
+- 网站列表页与 DNS 凭据页去掉伪协议与内联事件：`<a href='javascript:xxx(...)'>`
+  全部换成按钮 + `data-ep-call`，网站名不再拼进 URL 的可执行片段；状态下拉框
+  原来靠 `onChange="javascript:setStatus('名字',this.value)"`，现在声明
+  `data-ep-change="setStatus"`，网站名走 `data-ep-arg0`、当前选中值由委托作为
+  最后一个参数传入（新增 `change` 委托）；DNS 凭据页的「全部解除」从内联
+  `if(confirm(...))$.post(...)` 改为 `data-ep-post` + `data-ep-confirm`，
+  相关函数改用 `this` 取按钮，不再依赖 `onclick` 显式传 `this`。
 - 辅服务器页去掉伪协议与内联事件：弹层表单原来是
   `<form action='javascript:slave_add();'>` + 按钮 `onclick`，删除链接也把
   服务器名拼进 `javascript:` URL。现在提交 / 关闭按钮声明 `data-ep-call`，

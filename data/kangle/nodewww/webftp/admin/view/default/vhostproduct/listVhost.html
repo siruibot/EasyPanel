@@ -30,12 +30,12 @@
           </div>
         </div>
         <div class="ep-flex ep-items-center ep-gap-1" style="flex-wrap:wrap;">
-          <a href='javascript:select_all(1)' class="btn btn-sm btn-secondary">全选</a>
-          <a href='javascript:select_all(0)' class="btn btn-sm btn-secondary">反选</a>
-          <a href='javascript:del_checked()' class="btn btn-sm btn-danger"><i data-lucide="trash"></i> 删除</a>
-          <a href='javascript:sync_checked()' class="btn btn-sm btn-secondary"><i data-lucide="refresh-cw"></i> 重建</a>
-          <a href='javascript:change_checked_status(1)' class="btn btn-sm btn-warning">暂停</a>
-          <a href='javascript:change_checked_status(0)' class="btn btn-sm btn-success">正常</a>
+          <button type="button" class="btn btn-sm btn-secondary" data-ep-call="select_all" data-ep-arg0="1">全选</button>
+          <button type="button" class="btn btn-sm btn-secondary" data-ep-call="select_all" data-ep-arg0="0">反选</button>
+          <button type="button" class="btn btn-sm btn-danger" data-ep-call="del_checked"><i data-lucide="trash"></i> 删除</button>
+          <button type="button" class="btn btn-sm btn-secondary" data-ep-call="sync_checked"><i data-lucide="refresh-cw"></i> 重建</button>
+          <button type="button" class="btn btn-sm btn-warning" data-ep-call="change_checked_status" data-ep-arg0="1">暂停</button>
+          <button type="button" class="btn btn-sm btn-success" data-ep-call="change_checked_status" data-ep-arg0="0">正常</button>
           <span class="ep-text-danger" id="result"></span>
         </div>
       </div>
@@ -79,8 +79,8 @@
               <td>
                 <div class="btn-group">
                   <a href="?c=product&a=sellForm&name={{$row.name|escape:'url'}}&product=vhost&edit=1" class="btn btn-sm"><i data-lucide="settings"></i> 修改</a>
-                  <a href='javascript:changePw("{{$row.name|escape:'javascript'|escape}}")' class="btn btn-sm"><i data-lucide="key"></i> 密码</a>
-                  <a href='javascript:addMonth("{{$row.name|escape:'javascript'|escape}}")' class="btn btn-sm"><i data-lucide="clock"></i> 延时</a>
+                  <button type="button" class="btn btn-sm" data-ep-call="changePw" data-ep-arg0="{{$row.name|escape}}"><i data-lucide="key"></i> 密码</button>
+                  <button type="button" class="btn btn-sm" data-ep-call="addMonth" data-ep-arg0="{{$row.name|escape}}"><i data-lucide="clock"></i> 延时</button>
                 </div>
               </td>
               <td><input type='checkbox' value='{{$row.name|escape}}'></td>
@@ -94,7 +94,7 @@
               <td title="{{if $row.expire_time2 > 0}}{{date('Y-m-d H:i:s',$row.expire_time2)}}{{else}}不限{{/if}}">{{if $row.expire_time2 > 0}}{{date("Y-m-d",$row.expire_time2)}}{{else}}不限{{/if}}</td>
               <td>{{if $row.product_id == '0' || $row.product_id==0}}自由类型{{else}}{{$product[$row.product_id]['product_name']|escape}}{{/if}}</td>
               <td>
-                <select id='{{$row.uid}}' onChange="javascript:setStatus('{{$row.name|escape:'javascript'}}',this.value)" style="width:auto;">
+                <select id='{{$row.uid}}' data-ep-change="setStatus" data-ep-arg0="{{$row.name|escape}}" style="width:auto;">
                   {{for $i=0; $i<4; $i++}}
                   <option value='{{$i}}' {{if $i==$row.status}}selected{{/if}}>
                     {{if $i==3}}超数据库{{elseif $i==1}}暂停{{elseif $i==2}}超流量{{else}}正常{{/if}}</option>

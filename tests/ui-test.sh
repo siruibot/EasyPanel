@@ -439,6 +439,20 @@ has admin/view/default/slave/pagelist.html "data-ep-call='slave_add'" \
   && ! grep -q 'javascript:' "$WEB/admin/view/default/slave/pagelist.html" \
   && ok "辅服务器页动作全部改为数据属性" || bad "辅服务器页仍有伪协议或内联事件"
 
+# 2.17) 网站列表页与 DNS 凭据页的伪协议 / 内联事件：下拉框用 data-ep-change
+#       （当前值作为最后一个参数），按钮用 data-ep-call，清空节流改 data-ep-post。
+not_has admin/view/default/vhostproduct/listVhost.html 'javascript:' \
+  && not_has admin/view/default/vhostproduct/listVhost.html 'onChange=' \
+  && has admin/view/default/vhostproduct/listVhost.html 'data-ep-change="setStatus"' \
+  && ok "网站列表页动作改为数据属性" || bad "网站列表页仍有伪协议或内联事件"
+not_has admin/view/default/acmessl/dnsconfig.html 'javascript:' \
+  && not_has admin/view/default/acmessl/dnsconfig.html 'onclick=' \
+  && has admin/view/default/acmessl/dnsconfig.html 'data-ep-change="epShowProviderFields"' \
+  && has admin/view/default/acmessl/dnsconfig.html 'data-ep-confirm="清空全部节流记录？"' \
+  && ok "DNS 凭据页动作改为数据属性" || bad "DNS 凭据页仍有伪协议或内联事件"
+has style/public.js "closest('\[data-ep-change\]')" \
+  && ok "公共委托支持 data-ep-change" || bad "公共委托缺少 data-ep-change"
+
 # 3) 主题静态化（可缓存）
 has admin/view/default/common/head.html 'link rel="stylesheet" href="{{$ep_theme_url}}"' \
   && ok "admin 主题走静态 link" || bad "admin 主题仍内联"

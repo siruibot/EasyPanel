@@ -728,4 +728,28 @@ function ajax_getdata(url,data)
 		ev.preventDefault();
 		fn.apply(el, args);
 	});
+
+	/* 下拉选择：data-ep-change="函数名"，data-ep-arg* 按顺序在前，元素当前值作为最后一个参数。 */
+	document.addEventListener('change', function (ev) {
+		var el = ev.target && ev.target.closest ? ev.target.closest('[data-ep-change]') : null;
+
+		if (!el) {
+			return;
+		}
+
+		var fn = window[el.getAttribute('data-ep-change')];
+
+		if (typeof fn !== 'function') {
+			return;
+		}
+
+		var args = [];
+
+		for (var i = 0; el.hasAttribute('data-ep-arg' + i); i++) {
+			args.push(el.getAttribute('data-ep-arg' + i));
+		}
+
+		args.push(el.value);
+		fn.apply(el, args);
+	});
 })();
