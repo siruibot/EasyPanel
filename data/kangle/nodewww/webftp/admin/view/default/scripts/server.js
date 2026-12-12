@@ -11,7 +11,7 @@ function piao_server_add()
 	msg += "<div class='piao_submit piao_center'><input type='submit'  value='提交'></div>";
 	msg += "</form>";
 	
-	$("#aui_content").append(msg);
+	$(".epdlg-content").append(msg);
 	//document.getElementById("msg").style.display = 'block';
 }
 function server_add()
@@ -57,7 +57,7 @@ function piao_server_update(server,ns)
 			msg += "<div class='piao_div_1'>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;NS:</div><div class='piao_div_2'><input id='ns' name='ns' value=" + ns + "></div>";
 			msg += "<div class='piao_submit piao_center'><input type='submit'  value='提交'></div>";
 			msg += "</form>";
-			$("#aui_content").append(msg);
+			$(".epdlg-content").append(msg);
 			//document.getElementById("msg").style.display = 'block';
 		}	
 	});
@@ -160,13 +160,13 @@ function server_init()
 					url : '?c=bind&a=init',
 					data: {step: current}
 				}).done(function(out) {
-					$("#aui_content").append($('<span>').text(out)).append('<br>');
+					$(".epdlg-content").append($('<span>').text(out)).append('<br>');
 					if (out != "成功") {
 						return;
 					}
 					next();
 				}).fail(function() {
-					$("#aui_content").append('<span style="color:var(--color-danger)">请求失败</span><br>');
+					$(".epdlg-content").append('<span style="color:var(--color-danger)">请求失败</span><br>');
 				});
 			}
 			next();
@@ -177,25 +177,25 @@ function show_msg(setp)
 {
 	switch (setp) {
 		case 1:
-			$("#aui_content").append("正在生成线路安全码...");
+			$(".epdlg-content").append("正在生成线路安全码...");
 			break;
 		case 2:
-			$("#aui_content").append("正在创建所需目录...");
+			$(".epdlg-content").append("正在创建所需目录...");
 			break;
 		case 3:
-			$("#aui_content").append("正在生成bind配置文件...");
+			$(".epdlg-content").append("正在生成bind配置文件...");
 			break;
 		case 4:
-			$("#aui_content").append("正在生成域名解析文件...");
+			$(".epdlg-content").append("正在生成域名解析文件...");
 			break;
 		case 5:
-			$("#aui_content").append("正在重启域名服务...");
+			$(".epdlg-content").append("正在重启域名服务...");
 			break;
 		case 6:
-			$("#aui_content").append("正在同步配置...");
+			$(".epdlg-content").append("正在同步配置...");
 			break;
 		case 7:
-			$("#aui_content").append("正在生成域名配置文件...");
+			$(".epdlg-content").append("正在生成域名配置文件...");
 			break;
 		default :
 			break;
@@ -236,7 +236,7 @@ function piao_slave_add(server)
 		msg += "<div class='piao_div_1'>安全码:</div><div class='piao_div_2'><input id='skey' name='skey' ></div>";
 		msg += "<div class='piao_submit piao_center'><input type='submit'  value='提交'></div>";
 		msg += "</form>";
-	$("#aui_content").append(msg);
+	$(".epdlg-content").append(msg);
 	//document.getElementById("server").readOnly = true;
 	//document.getElementById("msg").style.display = 'block';
 }
@@ -252,7 +252,7 @@ function piao_slave_update(server,slave,ns,skey)
 		msg += "<div class='piao_div_1'>安全码:</div><div class='piao_div_2'><input id='skey' name='skey' value=" + skey + "></div>";
 		msg += "<div class='piao_submit'><input type='submit'  value='提交'></div>";
 		msg += "</form>";
-	$("#aui_content").append(msg);
+	$(".epdlg-content").append(msg);
 	//document.getElementById("server").readOnly = true;
 	//document.getElementById("msg").style.display = 'block';
 }

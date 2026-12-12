@@ -58,7 +58,7 @@ function domain_import()
 		}
 		var pd = art.dialog({id:'domain_import_msg',title:'批量导入',esc:false});
 		pd.content(addmsg);
-		$(".aui_close").bind("click",function(){
+		$(".epdlg-close").bind("click",function(){
 			window.location = window.location;
 		});
 	}

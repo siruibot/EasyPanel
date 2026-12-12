@@ -33,7 +33,7 @@
 - **运维安全**：升级 / 卸载备份创建即 `0600`（含 `.env` 与数据库文件）、`backups/` 目录 `700`；`config.xml` / `node.cfg.php` / `vhs.db` 启动后 `0600`，SQLite 启用 `secure_delete` 与 WAL；引擎核心 / MySQL / PHP-FPM 容器设置 `pids_limit` 防 fork 炸弹；MySQL 健康检查口令经 `MYSQL_PWD` 传递；`daemon.json` 与安装模式原子写；自动更新日志 `0600`；DNS 凭据主密钥 `0600` 且并发安全；远程备份 WebDAV 默认校验 TLS 证书，自签证书需显式开启；文件管理写入拒绝符号链接目标，面板临时缓存统一落在 `safe_dir/.ep-cache`（0700）；ACME / 上传 / 面板级证书私钥统一 `0600`；引擎核心会话目录改 `1777`（sticky）；各入口脚本统一日志与 `--help`，未知参数直接报错。
 - **运行时硬化**：模块加载增加名称白名单、会话目录自动兜底、错误日志 `0600`；升级检查与 MySQL 初始化改走 `MYSQL_PWD`，初始化 SQL 对单引号口令做转义；备份 / 恢复的数据库口令改由环境变量传递，请求结束即清理并还原进程工作目录，命令日志自动打码；额外 PHP-FPM 工作进程每 500 请求回收，连续崩溃自动重启，重载/停止平滑收尾。
 - **进一步轻量**：移除 phpMyAdmin 的 `doc/`、`js/src/` 与全部 source map，约减少 7MB 静态体积。
-- **界面与轻量化**：NextPanel Signature 视觉层、左右分栏登录页、artDialog 换肤；主题单一来源 `style/ep-theme.css`；移除 Highcharts/Bootstrap/旧模板图片等约 2.3MB 静态资源。
+- **界面与轻量化**：NextPanel Signature 视觉层、左右分栏登录页、原生 `<dialog>` 弹层；主题单一来源 `style/ep-theme.css`；移除 Highcharts/Bootstrap/旧模板图片等约 2.3MB 静态资源。
 
 ### 系统适配能力
 
@@ -328,8 +328,9 @@ make site-sync                 # Makefile 封装
 - 登录页为左右分栏：左侧品牌叙事与手绘弧线，右侧表单；移动端自动收成单列。
 - `ep-theme.css` 收敛为唯一来源 `style/ep-theme.css`，管理端/用户端共用；改为静态 `<link>` + mtime 版本号，浏览器可缓存，不再把约 50KB CSS 内联到每个响应。
 - 头部 JS/CSS 统一追加 `?v=` 资源版本号，配合 1 年静态缓存，升级后不会继续命中旧文件。
-- 登录页仅加载主题 CSS，跳过 jQuery/artDialog/Lucide 等约 500KB 脚本，首屏更轻。
-- 流量/性能图改用自研 `ep-chart.js`（约 7KB，SVG + 悬停提示），移除 Highcharts 及其 modules/adapters/themes；同时清理未引用的 Bootstrap、旧版模板图片/CSS、闲置 artDialog 皮肤，静态资源合计减少约 2.3MB。
+- 登录页仅加载主题 CSS，跳过 jQuery/弹层/Lucide 等约 500KB 脚本，首屏更轻。
+- 流量/性能图改用自研 `ep-chart.js`（约 7KB，SVG + 悬停提示），移除 Highcharts 及其 modules/adapters/themes；同时清理未引用的 Bootstrap、旧版模板图片/CSS、第三方弹层皮肤，静态资源合计减少约 2.3MB。
+- 弹层改用原生 `<dialog>`（`style/dialog.js`），替换 artDialog 4.1.7，去掉对 jQuery 与 IE 时代补丁的依赖。
 - Lucide 图标脚本改为 `defer`，不阻塞首屏；全部图标仍在 DOMContentLoaded 后渲染。
 
 ### 平台控制面（`np.sh`）

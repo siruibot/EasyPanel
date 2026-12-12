@@ -135,8 +135,6 @@ class TPL
 			// 否则维护者每次都要记得手改列表。
 			require_once SYS_ROOT . '/lib/assetver.php';
 			$asset_files = array(
-				dirname(APPLICATON_ROOT) . '/style/artdialog/artDialog.js',
-				dirname(APPLICATON_ROOT) . '/style/artdialog/skins/twitter.css',
 				$shared_theme,
 				APPLICATON_ROOT . '/view/' . $view_dir . '/common/csrf.js',
 				APPLICATON_ROOT . '/view/' . $view_dir . '/common/reauth.js'

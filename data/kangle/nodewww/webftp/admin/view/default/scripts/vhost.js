@@ -29,9 +29,9 @@ function change_checked_status(status) {
 			dataType : 'json'
 		}).done(function(ret) {
 			if (ret['code'] != 200) {
-				$("#aui_content").append($('<span class="ep-text-danger">').text(ret['msg'] ? ret['msg'] : status_name + name + ' 失败')).append('<br>');
+				$(".epdlg-content").append($('<span class="ep-text-danger">').text(ret['msg'] ? ret['msg'] : status_name + name + ' 失败')).append('<br>');
 			} else {
-				$("#aui_content").append($('<span>').text(status_name + name + ' 成功')).append('<br>');
+				$(".epdlg-content").append($('<span>').text(status_name + name + ' 成功')).append('<br>');
 			}
 		}).always(finish);
 	});
@@ -66,7 +66,7 @@ function del_checked() {
 			dataType : 'json'
 		}).done(function(ret) {
 			var ok = ret['code'] == 200;
-			$("#aui_content").append($('<span>').text('删除 ' + name + (ok ? ' 成功' : ' 失败'))).append('<br>');
+			$(".epdlg-content").append($('<span>').text('删除 ' + name + (ok ? ' 成功' : ' 失败'))).append('<br>');
 		}).always(finish);
 	});
 }
@@ -135,9 +135,9 @@ function sync_checked() {
 			dataType : 'json'
 		}).done(function(ret) {
 			if (ret['code'] != 200) {
-				$("#aui_content").append($('<span class="ep-text-danger">').text(ret['msg'] ? ret['msg'] : '重建' + name + '失败')).append('<br>');
+				$(".epdlg-content").append($('<span class="ep-text-danger">').text(ret['msg'] ? ret['msg'] : '重建' + name + '失败')).append('<br>');
 			} else {
-				$("#aui_content").append($('<span>').text('重建' + name + '成功')).append('<br>');
+				$(".epdlg-content").append($('<span>').text('重建' + name + '成功')).append('<br>');
 			}
 		}).always(finish);
 	});

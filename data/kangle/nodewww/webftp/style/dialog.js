@@ -1,0 +1,285 @@
+/*!
+ * NextPanel 弹层（dialog.js）
+ *
+ * 替代 artDialog 4.1.7（2011 年、IE6 时代实现、依赖 jQuery 与 filter/expression
+ * 补丁）。改为原生 <dialog>：顶层渲染（不受父级 overflow / z-index 影响）、
+ * 模态焦点圈定、Esc 关闭都由浏览器保证，不再自绘遮罩与拖拽层。
+ *
+ * 保留既有调用契约（模板与业务脚本共 60 余处）：
+ *   art.dialog({id,title,content,icon,time,lock,esc,show,width,height,left,top})
+ *   .content(html) / .title(text) / .time(sec) / .show(bool) / .position(l,t) / .close()
+ * 内容容器为 .epdlg-content，关闭按钮为 .epdlg-close。
+ *
+ * lock:true 走 showModal()（带遮罩、背景不可交互）；未设 lock 时走 show()，
+ * 行为与原 artDialog 默认（非模态、可同时操作页面）一致。
+ */
+(function (global, doc) {
+	'use strict';
+
+	var ICONS = {
+		'face-smile': '<circle cx="12" cy="12" r="9"/><path d="M8.6 14.4c1.7 1.5 5.1 1.5 6.8 0"/><path d="M9.2 9.6h.01M14.8 9.6h.01"/>',
+		'succeed': '<circle cx="12" cy="12" r="9"/><path d="m8.4 12.3 2.5 2.4 4.7-5"/>',
+		'error': '<circle cx="12" cy="12" r="9"/><path d="m9 9 6 6M15 9l-6 6"/>',
+		'warning': '<path d="M12 3.7 21 19H3z"/><path d="M12 9.6v4.1"/><path d="M12 16.6h.01"/>',
+		'question': '<circle cx="12" cy="12" r="9"/><path d="M9.7 9.5a2.4 2.4 0 1 1 3.4 2.2c-.8.4-1.1 1-1.1 1.8"/><path d="M12 16.6h.01"/>'
+	};
+
+	var seq = 0;
+	var dialogs = {};
+
+	function px(value) {
+		return typeof value === 'number' ? value + 'px' : String(value);
+	}
+
+	function Dialog(cfg) {
+		var self = this;
+
+		this.id = cfg.id ? String(cfg.id) : 'epdlg' + (++seq);
+		this.esc = cfg.esc !== false;
+		this.modal = !!cfg.lock;
+		this.timer = null;
+
+		this.el = doc.createElement('dialog');
+		this.el.className = 'epdlg';
+		this.el.innerHTML =
+			'<div class="epdlg-bar">' +
+				'<span class="epdlg-icon" hidden></span>' +
+				'<span class="epdlg-title"></span>' +
+				'<button type="button" class="epdlg-close" aria-label="关闭">' +
+					'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" ' +
+					'stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>' +
+				'</button>' +
+			'</div>' +
+			'<div class="epdlg-body"><div class="epdlg-content"></div></div>';
+
+		this.iconEl = this.el.querySelector('.epdlg-icon');
+		this.titleEl = this.el.querySelector('.epdlg-title');
+		this.bodyEl = this.el.querySelector('.epdlg-body');
+		this.contentEl = this.el.querySelector('.epdlg-content');
+
+		this.el.querySelector('.epdlg-close').addEventListener('click', function () {
+			self.close();
+		});
+		/* 模态弹层按 Esc 触发 cancel；非模态不触发，两条路径都要照顾 */
+		this.el.addEventListener('cancel', function (event) {
+			if (!self.esc) {
+				event.preventDefault();
+			}
+		});
+		this.el.addEventListener('keydown', function (event) {
+			if (event.key === 'Escape' && self.esc) {
+				self.close();
+			}
+		});
+		/* close 事件在 el.close() 之后异步派发，统一在这里回收节点 */
+		this.el.addEventListener('close', function () {
+			self.destroy();
+		});
+
+		(doc.body || doc.documentElement).appendChild(this.el);
+
+		this.title(cfg.title === undefined ? '消息' : cfg.title);
+		this.icon(cfg.icon);
+		this.content(cfg.content);
+
+		if (cfg.width && cfg.width !== 'auto') {
+			this.el.style.width = px(cfg.width);
+		}
+		if (cfg.height && cfg.height !== 'auto') {
+			this.bodyEl.style.height = px(cfg.height);
+		}
+	}
+
+	Dialog.prototype.title = function (text) {
+		if (text === undefined) {
+			return this.titleEl.textContent;
+		}
+
+		this.titleEl.textContent = text === null || text === '' ? '' : String(text);
+		/* 标题留空时只收起文字，关闭按钮仍需可见 */
+		this.titleEl.hidden = this.titleEl.textContent === '';
+
+		return this;
+	};
+
+	Dialog.prototype.icon = function (name) {
+		if (name === undefined) {
+			return this.iconEl.getAttribute('data-kind') || '';
+		}
+
+		if (!name || !ICONS[name]) {
+			this.iconEl.hidden = true;
+			this.iconEl.innerHTML = '';
+			this.iconEl.removeAttribute('data-kind');
+
+			return this;
+		}
+
+		this.iconEl.hidden = false;
+		this.iconEl.setAttribute('data-kind', name);
+		this.iconEl.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+			'stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+			ICONS[name] + '</svg>';
+
+		return this;
+	};
+
+	Dialog.prototype.content = function (html) {
+		if (html === undefined) {
+			return this.contentEl.innerHTML;
+		}
+
+		if (html && html.nodeType === 1) {
+			this.contentEl.innerHTML = '';
+			this.contentEl.appendChild(html);
+		} else {
+			this.contentEl.innerHTML = html === null || html === undefined ? '' : String(html);
+		}
+
+		return this;
+	};
+
+	Dialog.prototype.time = function (seconds) {
+		var self = this;
+
+		if (this.timer) {
+			clearTimeout(this.timer);
+			this.timer = null;
+		}
+
+		if (seconds > 0) {
+			this.timer = setTimeout(function () {
+				self.close();
+			}, seconds * 1000);
+		}
+
+		return this;
+	};
+
+	Dialog.prototype.position = function (left, top) {
+		if (left !== undefined && left !== null && left !== '') {
+			/* 百分比左侧沿用「水平居中于该比例」的语义 */
+			var byPercent = typeof left === 'string' && left.indexOf('%') > -1;
+			this.el.style.left = px(left);
+			this.el.style.transform = byPercent ? 'translateX(-50%)' : 'none';
+		}
+		if (top !== undefined && top !== null && top !== '') {
+			this.el.style.top = px(top);
+		}
+
+		return this;
+	};
+
+	Dialog.prototype.show = function (flag) {
+		if (flag === false) {
+			if (this.el.open) {
+				this.el.close();
+			}
+
+			return this;
+		}
+
+		if (!this.el.open) {
+			if (this.modal && typeof this.el.showModal === 'function') {
+				this.el.showModal();
+			} else {
+				this.el.show();
+			}
+			this.focus();
+		}
+
+		return this;
+	};
+
+	Dialog.prototype.focus = function () {
+		var target = this.contentEl.querySelector(
+			'input:not([type=hidden]):not([disabled]),select,textarea,button,a[href]'
+		) || this.el.querySelector('.epdlg-close');
+
+		if (target) {
+			try {
+				target.focus();
+			} catch (e) {
+				/* 隐藏或不可聚焦元素：保持默认焦点即可 */
+			}
+		}
+
+		return this;
+	};
+
+	Dialog.prototype.close = function () {
+		if (this.timer) {
+			clearTimeout(this.timer);
+			this.timer = null;
+		}
+
+		if (this.el.open) {
+			this.el.close();
+		} else {
+			this.destroy();
+		}
+
+		return this;
+	};
+
+	Dialog.prototype.destroy = function () {
+		if (this.el.parentNode) {
+			this.el.parentNode.removeChild(this.el);
+		}
+		if (dialogs[this.id] === this) {
+			delete dialogs[this.id];
+		}
+	};
+
+	function dialog(cfg) {
+		var instance;
+
+		if (typeof cfg === 'string' || (cfg && cfg.nodeType === 1)) {
+			cfg = { content: cfg };
+		}
+		cfg = cfg || {};
+
+		instance = cfg.id ? dialogs[String(cfg.id)] : null;
+
+		/* 同 id 再次调用：更新内容并重新聚焦，而不是叠出第二个弹层 */
+		if (instance) {
+			if (cfg.title !== undefined) {
+				instance.title(cfg.title);
+			}
+			if (cfg.icon !== undefined) {
+				instance.icon(cfg.icon);
+			}
+			if (cfg.content !== undefined) {
+				instance.content(cfg.content);
+			}
+			instance.esc = cfg.esc !== false;
+			instance.time(cfg.time);
+			instance.position(cfg.left, cfg.top);
+			instance.show(cfg.show);
+
+			return instance;
+		}
+
+		instance = new Dialog(cfg);
+		dialogs[instance.id] = instance;
+		instance.position(
+			cfg.left === undefined ? '50%' : cfg.left,
+			cfg.top === undefined ? '38.2%' : cfg.top
+		);
+		instance.time(cfg.time);
+		instance.show(cfg.show);
+
+		return instance;
+	}
+
+	dialog.get = function (id) {
+		return dialogs[String(id)];
+	};
+
+	dialog.list = dialogs;
+
+	global.art = global.art || {};
+	global.art.dialog = dialog;
+	/* 旧模板里还有少量 artDialog(...) 直接调用写法，保留同名入口 */
+	global.artDialog = dialog;
+})(window, document);

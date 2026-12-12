@@ -10,7 +10,7 @@ function view_sync()
 		dataType:'json'
 	}).done(function(msg) {
 		if (msg['code'] != 200) {
-			$("#aui_content").append($('<span>').text(msg['error'] || '获取版本失败')).append('<br>');
+			$(".epdlg-content").append($('<span>').text(msg['error'] || '获取版本失败')).append('<br>');
 			return;
 		}
 		var step = 1;
@@ -25,14 +25,14 @@ function view_sync()
 				url : '?c=views&a=viewsSync',
 				data: 'step=' + current
 			}).done(function(out) {
-				$("#aui_content").append($('<span style="color:var(--color-danger)">').text(out)).append('<br>');
+				$(".epdlg-content").append($('<span style="color:var(--color-danger)">').text(out)).append('<br>');
 				if (out != "成功") {
 					return;
 				}
 				step++;
 				next();
 			}).fail(function() {
-				$("#aui_content").append('<span style="color:var(--color-danger)">请求失败</span><br>');
+				$(".epdlg-content").append('<span style="color:var(--color-danger)">请求失败</span><br>');
 			});
 		}
 		next();
@@ -44,13 +44,13 @@ function show_msg(step)
 {
 	switch(step) {
 		case 1:
-			$("#aui_content").append("正在更新线路...");
+			$(".epdlg-content").append("正在更新线路...");
 			break;
 		case 2:
-			$("#aui_content").append("正在重新初始化...");
+			$(".epdlg-content").append("正在重新初始化...");
 			break;
 		case 3:
-			$("#aui_content").append("正在同步线路...");
+			$(".epdlg-content").append("正在同步线路...");
 			break;
 		default:
 			break;

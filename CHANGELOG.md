@@ -31,6 +31,11 @@
   「not found」即失败，并顺带验证备份依赖的 `busybox mkdir` 可用。
 
 ### Changed
+- 弹层改用原生 `<dialog>` 实现（`style/dialog.js`），整体替换 artDialog 4.1.7：
+  移除 2011 年实现、jQuery 依赖与 IE 时代的 `filter`/`expression` 补丁，遮罩、
+  模态焦点圈定与 Esc 关闭交由浏览器负责。模板与业务脚本原有的
+  `art.dialog({...})` 调用面（60 余处）保持可用，内容容器改为 `.epdlg-content`，
+  样式全部取自主题变量，深色模式不再需要单独覆盖。
 - MySQL 认证统一改用服务器默认插件（8.4 为 `caching_sha2_password`），移除对
   已弃用的 `mysql_native_password` 的全部依赖：compose 不再传
   `--mysql-native-password=ON`（该选项仅 8.4.0+ 存在，9.x 已移除），初始化、
@@ -74,8 +79,8 @@
   修复、Data 对象原型污染修复与 Trusted Types 支持；不再支持 IE10 及更早、
   Edge Legacy 等旧浏览器（IE11 仍受支持）。同步迁移 7 处已删除的
   `$.trim` / `jQuery.trim` 为原生 `String.prototype.trim`，ui-test 锁定版本并
-  扫描 4.0 移除的工具函数调用；artDialog 4.1.7 保持原版本，已通过真实 DOM
-  加载、渲染、按钮事件与关闭验证。官方 CDN 与 npm 包构建逐字节一致。
+  扫描 4.0 移除的工具函数调用；原先依赖其 `bind` 别名的 artDialog 4.1.7
+  已在同轮替换为原生 `<dialog>` 实现。官方 CDN 与 npm 包构建逐字节一致。
 - 可选 Docker Socket 代理镜像由 `docker-socket-proxy:0.2.0`（2021 年的旧
   HAProxy）升级到上游受支持的 `:3.4` 标签；上游自 v0.5.0 起已弃用
   `:<版本号>` 标签，继续使用不会获得任何安全更新。`INFO/VERSION/PING/

@@ -63,8 +63,7 @@ for p in style/js/highcharts.js style/js/modules style/js/themes style/js/adapte
          admin/view/default/style vhost/view/default/style \
          admin/view/default/images vhost/view/default/images vhost/view/default/imgs \
          vhost/view/default/js/jquery.js \
-         style/artdialog/skins/aero style/artdialog/skins/black style/artdialog/skins/blue \
-         style/artdialog/skins/green style/artdialog/skins/idialog style/artdialog/skins/opera; do
+         style/artdialog; do
   [[ ! -e "$WEB/$p" ]] && ok "已移除: $p" || bad "仍存在: $p"
 done
 if grep -rq 'highcharts\|style2\.css\|gray\.css\|style/bootstrap' "$WEB/admin/view" "$WEB/vhost/view" 2>/dev/null; then
@@ -90,13 +89,21 @@ else
   bad "仍存在 jQuery 4 已删除的工具函数调用"
   printf '%s\n' "$legacy_jquery" | head -12
 fi
-# artDialog 4.1.7 内部用 $(...).bind()/unbind() 绑定 resize、mousemove、keydown，
-# 一旦 jQuery 去掉这两个别名，所有弹层会静默失效（点击/拖拽/尺寸复位全抛
-# TypeError），而静态页面看不出异常。此断言锁住“弹层依赖仍被满足”这一前提。
-if grep -Fq 'bind:function(e,t,n){return this.on(e,null,t,n)},unbind:function' "$WEB/style/jquery.js"; then
-  ok "jQuery 保留 artDialog 依赖的 bind/unbind 别名"
+# 弹层由 style/dialog.js 提供：原生 <dialog> 实现，不再依赖 jQuery 的
+# bind/unbind 别名，也不需要 IE 时代的 filter/expression 补丁。
+if [[ -f "$WEB/style/dialog.js" ]] \
+    && has style/dialog.js 'showModal' \
+    && has style/dialog.js "createElement('dialog')" \
+    && has style/dialog.js 'art.dialog = dialog' \
+    && ! grep -qE '\$\(|jQuery\.' "$WEB/style/dialog.js"; then
+  ok "弹层使用原生 dialog 实现且不依赖 jQuery"
 else
-  bad "jQuery 去掉了 bind/unbind，artDialog 弹层会静默失效，需先迁移 artDialog"
+  bad "style/dialog.js 缺失，或仍依赖 jQuery/旧弹层实现"
+fi
+if grep -rq 'artdialog' "$WEB/admin/view" "$WEB/vhost/view" 2>/dev/null; then
+  bad "模板仍引用已移除的 artdialog 资源"
+else
+  ok "模板不再引用 artdialog"
 fi
 
 # 2.1b) MD5 使用经过广泛验证的 blueimp 实现，同时保留旧全局接口。
@@ -301,8 +308,10 @@ has admin/view/default/login_error.html 'class="login-form-wrap"' \
   && ok "登录失败页复用完整登录布局" || bad "登录失败页仍是半宽空布局"
 has admin/view/default/login.html 'autocomplete="username"' \
   && ok "登录表单支持浏览器自动填充" || bad "登录表单缺少 autocomplete"
-grep -q '\[data-theme="dark"\] \.aui_dialog' "$WEB/style/ep-theme.css" \
-  && ok "artDialog 适配深色主题" || bad "artDialog 深色下仍白底"
+grep -q '^\.epdlg {' "$WEB/style/ep-theme.css" \
+  && grep -q '^\.epdlg::backdrop' "$WEB/style/ep-theme.css" \
+  && not_has style/ep-theme.css '.aui_' \
+  && ok "弹层样式走原生 dialog 且无旧皮肤残留" || bad "弹层仍是第三方皮肤或缺少原生 dialog 样式"
 grep -q '^\.zip {' "$WEB/style/ep-theme.css" \
   && grep -A8 '^\.zip {' "$WEB/style/ep-theme.css" | grep -q 'max-height: 86vh' \
   && ok "备份恢复浮层居中自适应" || bad "备份恢复浮层会超出移动端视口"
