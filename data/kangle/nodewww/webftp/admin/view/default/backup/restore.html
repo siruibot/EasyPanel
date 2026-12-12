@@ -10,37 +10,22 @@ function show_vhost()
 		url:'?c=backup&a=getVhosts',
 		dataType:'json',
 		success:function(ret) {
-			var vhs = ret['vhs'];
-			var count = ret['count'];
-			if (count > 0) {
-				var z = document.getElementById('zip');
-				var zd = document.getElementById('zip_div');
-				if (z == null) {
-					return alert('id=zip的div不存在');
-				}
-				$("#zip_div").html("");
-				var zstr = '';
-				zstr += "<p style='color:var(--color-danger);'><a href='javascript:close_zip();'>关闭</a>";
-				zstr += "<p></p>";
-				zzstr = zstr;
-					for (var i in vhs) {
-						zstr += "<p><a href=?c=backup&a=restore&dir=" + dir + "&vhost=" + vhs[i]['name'] +">" + vhs[i]['name'] +"</a></p>";
-					}
-				
-				$("#zip_div").html(zstr);
-				z.style.display = 'block';
-			}else {
+			var vhs = ret['vhs'] || [];
+			if (vhs.length === 0) {
 				alert("没有网站");
+				return;
 			}
+			var html = '<ul class="epdlg-list">';
+			for (var i = 0; i < vhs.length; i++) {
+				var name = String(vhs[i]['name']);
+				html += '<li><a href="?c=backup&a=restore&dir=' + encodeURIComponent(dir) +
+					'&vhost=' + encodeURIComponent(name) + '">' +
+					$('<div>').text(name).html() + '</a></li>';
+			}
+			html += '</ul>';
+			art.dialog({id:'restore_vhost', title:'选择要恢复的网站', content: html, icon: 'question', lock: true});
 		}
-		
 	});
-	
-}
-function close_zip()
-{
-	$("#zip_div").val("");
-	$("#zip").hide();
 }
 </script>
 <div class="ep-content">
@@ -80,5 +65,4 @@ function close_zip()
   </div>
   <div id='cmd'>{{$cmd}}</div>
 </div>
-<div id='zip' class='zip' style='display:none'><div id='zip_div' class='zip_div'></div></div>
 {{include file='common/foot.html'}}

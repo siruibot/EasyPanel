@@ -288,9 +288,11 @@ else
 fi
 has admin/view/default/common/reauth.js 'var(--color-bg-elevated,#fff)' \
   && ok "二次确认弹层适配深色主题" || bad "二次确认弹层仍硬编码白底"
-grep -A6 '^\.piao_slave' "$WEB/style/ep-theme.css" | grep -q 'max-height: 86vh' \
-  && ok "辅节点新增弹层可滚动" || bad "辅节点新增弹层仍固定高度裁切"
-grep -q '^\.piao_ul' "$WEB/style/ep-theme.css" \
+has admin/view/default/slave/pagelist.html "art.dialog({id:'slave_add'" \
+  && not_has admin/view/default/slave/pagelist.html "class='piao_slave'" \
+  && ok "辅节点新增弹层改用统一组件" || bad "辅节点新增仍是自绘固定浮层"
+has admin/view/default/scripts/func.js 'epdlg-list' \
+  && grep -q '^\.epdlg-list' "$WEB/style/ep-theme.css" \
   && ok "旧版对话框列表样式已收敛到主题" || bad "旧版对话框列表仍无样式"
 not_has admin/view/default/vhostproduct/listVhost.html '\.show_msg' \
   && ok "网站列表移除旧消息浮层" || bad "网站列表仍有旧消息浮层"
@@ -313,8 +315,19 @@ grep -q '^\.epdlg {' "$WEB/style/ep-theme.css" \
   && not_has style/ep-theme.css '.aui_' \
   && ok "弹层样式走原生 dialog 且无旧皮肤残留" || bad "弹层仍是第三方皮肤或缺少原生 dialog 样式"
 grep -q '^\.zip {' "$WEB/style/ep-theme.css" \
-  && grep -A8 '^\.zip {' "$WEB/style/ep-theme.css" | grep -q 'max-height: 86vh' \
-  && ok "备份恢复浮层居中自适应" || bad "备份恢复浮层会超出移动端视口"
+  && bad "备份恢复仍需自绘浮层样式" || ok "备份恢复浮层已收敛到统一弹层"
+has admin/view/default/backup/restore.html "art.dialog({id:'restore_vhost'" \
+  && not_has admin/view/default/backup/restore.html "id='zip'" \
+  && ok "单站恢复选择改用统一弹层" || bad "单站恢复仍是自绘浮层"
+has admin/view/default/backup/index.html "art.dialog({" \
+  && not_has admin/view/default/backup/index.html 'xsnazzy' \
+  && not_has admin/view/default/backup/remote.html 'xsnazzy' \
+  && ok "备份结果改用弹层反馈" || bad "备份结果仍写进隐藏块"
+has style/dialog.js 'Dialog.prototype.follow' \
+  && has admin/view/default/scripts/func.js 'dlog.follow(' \
+  && ok "弹层支持 follow 定位（快捷操作挂载点）" || bad "快捷操作调用的 follow 未实现"
+grep -q '\.piao_' "$WEB/style/ep-theme.css" \
+  && bad "旧 piao 布局类仍在主题中" || ok "旧 piao 布局类已清除"
 has admin/view/default/admincron/list.html 'class="modal-overlay" id="logModal"' \
   && ok "任务日志弹层使用统一组件" || bad "任务日志弹层仍是内联浮层"
 has admin/view/default/admincron/list.html "e.key === 'Escape'" \
@@ -407,8 +420,9 @@ not_has admin/view/default/kpanel.html "location.href='?c=index&amp;a=main'" \
 not_has vhost/view/default/kpanel.html "location.href='?c=index&amp;a=main'" \
   && ok "用户端 kpanel 跳转地址正确" || bad "用户端 kpanel 跳转含 &amp;"
 
-# 旧版脚本动态渲染的弹层表单/结果块必须落到主题样式，不能是浏览器默认样式
-grep -q '^\.piao_div_1' "$WEB/style/ep-theme.css" \
+# 旧版脚本动态渲染的弹层表单必须落到主题两列表单，不能是浏览器默认样式
+has admin/view/default/scripts/server.js "class='ep-form'" \
+  && grep -q '^\.epdlg \.form-group' "$WEB/style/ep-theme.css" \
   && ok "服务器弹层表单已纳入主题样式" || bad "服务器弹层表单无样式"
 has vhost/view/default/js/connection.js 'class="ep-table"' \
   && ok "连接信息表格使用统一表格样式" || bad "连接信息表格仍是旧 table 样式"
@@ -729,8 +743,8 @@ if grep -q "assign('scr'" "$WEB/admin/control/migrate.ctl.php"; then
 else
   ok "migrate 控制器已清理未使用的 scr"
 fi
-grep -q '^\.zip {' "$WEB/style/ep-theme.css" \
-  && ok "备份恢复浮层样式已收敛主题" || bad "备份恢复浮层样式仍在页面内联"
+has admin/view/default/backup/restore.html "art.dialog({id:'restore_vhost'" \
+  && ok "备份恢复浮层已收敛到统一弹层" || bad "备份恢复仍在页面内联浮层"
 grep -q '^tr\.ep-expired {' "$WEB/style/ep-theme.css" \
   && ok "证书过期行样式已收敛主题" || bad "证书过期行样式仍在页面内联"
 if grep -Fq '<style>' "$WEB/admin/view/default/backup/restore.html"; then

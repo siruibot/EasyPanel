@@ -1007,52 +1007,7 @@ input[type="file"]:hover {
 .ep-status-warning::before { background: var(--color-warning); }
 .ep-status-info::before { background: var(--color-info); }
 
-/* 旧版脚本（artDialog / 辅服务器 / 备份测试）动态输出的表单与结果块，
-   统一到主题两列表单与表面卡片，避免这些弹层仍是浏览器默认样式。 */
-.piao_div_1 {
-  float: left;
-  width: 96px;
-  padding: 9px 12px 0 0;
-  box-sizing: border-box;
-  text-align: right;
-  color: var(--color-font-secondary);
-  font-size: var(--font-size-sm);
-}
-.piao_div_2 { padding-top: 4px; overflow: hidden; }
-.piao_div_2 input { width: 100%; }
-.piao_submit { display: flex; gap: 8px; padding-top: 14px; justify-content: flex-end; }
-.piao_center { justify-content: center; }
-.piao_ul { list-style: none; margin: 0; padding: 0; text-align: left; }
-.piao_ul li { margin: 6px 0; }
-.piao_ul li a { color: var(--color-brand); }
-.piao_slave {
-  position: fixed; left: 50%; top: 50%;
-  transform: translate(-50%, -50%);
-  z-index: 9000;
-  width: min(420px, 92vw);
-  max-height: 86vh;
-  overflow-y: auto;
-  margin: 0;
-  padding: 20px 22px;
-  background: var(--color-bg-elevated);
-  color: var(--color-font-primary);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-lg);
-  text-align: left;
-  font-size: var(--font-size-base);
-}
-.xboxcontent {
-  margin-top: 16px;
-  padding: 14px 16px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-bg-muted);
-  color: var(--color-font-secondary);
-  font-size: var(--font-size-sm);
-  line-height: 1.7;
-  word-break: break-word;
-}
+/* 旧版脚本动态输出的表单已改用 .ep-form，自绘浮层统一切到 .epdlg */
 
 /* ---------- 15. Badges ---------- */
 .badge {
@@ -2043,6 +1998,19 @@ input:focus, select:focus, textarea:focus {
   overflow-wrap: anywhere;
 }
 .epdlg-content .btn { margin: 0 6px 6px 0; }
+/* 弹层内的紧凑两列表单：正文区域较窄，标签列不占满 180px */
+.epdlg .form-group {
+  grid-template-columns: 104px 1fr;
+  gap: 8px;
+}
+/* 弹层内的链接列表（恢复向导选址 / htaccess 开关） */
+.epdlg-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.epdlg-list li { margin: 6px 0; }
+.epdlg-list li a { color: var(--color-brand); }
 
 /* ── 通用工具 / 组件补齐 ──────────────────────────────────────────
    模板里长期使用但主题缺少定义的类：工具栏、辅助文字、状态色、
@@ -3761,32 +3729,6 @@ tr.ep-expired {
 tr.ep-expired td {
   color: var(--color-danger);
   font-weight: 600;
-}
-
-/* 备份恢复向导：单站恢复浮层（原先内联在 backup/restore.html） */
-.zip {
-  position: fixed;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  width: min(340px, 92vw);
-  max-height: 86vh;
-  z-index: 9000;
-  background-color: var(--color-bg-elevated);
-  border: 1px solid var(--color-border);
-  box-shadow: var(--shadow-lg);
-  border-radius: 12px;
-}
-.zip_div {
-  margin: 16px;
-  max-height: calc(86vh - 32px);
-  background-color: var(--color-bg-muted);
-  color: var(--color-font-primary);
-  overflow: auto;
-  border-radius: 8px;
-  text-align: left;
-  padding: 12px 20px;
-  box-sizing: border-box;
 }
 
 /* 品牌副标题：CDN / 引擎核心等完整品牌名较长，取消全大写与宽字距并允许换行 */

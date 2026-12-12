@@ -95,10 +95,24 @@ function backup_now_remote()
 {
   if (!confirm('确定现在触发一次全量备份（含远程推送）?')) return;
 
+  var dlog = art.dialog({
+    id: 'backup_now_remote',
+    title: '正在备份',
+    content: '<p>正在执行全量备份并推送远程，请稍候…</p>',
+    lock: true,
+    esc: false
+  });
+
   $.post('?c=backupremote&a=backupNow', {}, function(msg){
-    $("#cmd").html(msg);
-    $("#xsnazzy").css('display','block');
-  }, 'json').fail(function(){ alert('请求失败'); });
+    dlog.esc = true;
+    dlog.title('备份结果');
+    dlog.content((msg && msg.msg ? msg.msg : '已触发备份') +
+      '<div class="ep-flex ep-gap-2 ep-mt-4"><button type="button" class="btn btn-primary" onclick="art.dialog.get(\'backup_now_remote\').close()">关闭</button></div>');
+  }, 'json').fail(function(){
+    dlog.esc = true;
+    dlog.title('备份失败');
+    dlog.content('请求失败，请稍后重试。');
+  });
 }
 </script>
 <div class="ep-content">
@@ -228,9 +242,6 @@ function backup_now_remote()
     </div>
   </div>
 
-  <div id="xsnazzy" style="display:none">
-    <div class="xboxcontent" style="text-align:center;"><div id="cmd"></div></div>
-  </div>
 </div>
 <script>
 $(function(){

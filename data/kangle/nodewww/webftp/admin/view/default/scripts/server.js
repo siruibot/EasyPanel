@@ -4,11 +4,11 @@ function piao_server_add()
 	//$("#msg").html("");
 	var dlog = art.dialog({id:'id22',content:'', icon: 'face-smile',left:'50%',top:'20%',background:'#FF6347'});
 	dlog.content('');
-	var msg = "<form name='server' action='javascript:server_add();' method='post'>";
-	msg += "<div class='piao_div_1'>服务器名称:</div><div class='piao_div_2'><input id='server' name='server' ></div>";
-	//msg += "<div class='piao_div_1'>服务器IP:</div><div class='piao_div_2'><input id='ip' name='ip' ></div>";
-	msg += "<div class='piao_div_1'>NS:</div><div class='piao_div_2'><input id='ns' name='ns' ></div>";
-	msg += "<div class='piao_submit piao_center'><input type='submit'  value='提交'></div>";
+	var msg = "<form name='server' action='javascript:server_add();' method='post' class='ep-form'>";
+	msg += "<div class='form-group'><label>服务器名称</label><div class='controls'><input id='server' name='server'></div></div>";
+	//msg += "<div class='form-group'><label>服务器IP</label><div class='controls'><input id='ip' name='ip'></div></div>";
+	msg += "<div class='form-group'><label>NS</label><div class='controls'><input id='ns' name='ns'></div></div>";
+	msg += "<div class='ep-flex ep-gap-2 ep-mt-4'><input type='submit' class='btn btn-primary' value='提交'></div>";
 	msg += "</form>";
 	
 	$(".epdlg-content").append(msg);
@@ -50,12 +50,12 @@ function piao_server_update(server,ns)
 		dataType:'json',
 		success:function(msg){
 			var count = msg['count'];
-		 	var msg = "<form name='server' action='javascript:server_update(\"" + server + "\",\"" + ns + "\" );' method='post'>";
+		 	var msg = "<form name='server' action='javascript:server_update(\"" + server + "\",\"" + ns + "\" );' method='post' class='ep-form'>";
 		 	if (count <= 0) {
-				msg += "<div class='piao_div_1'>服务器名称:</div><div class='piao_div_2'><input id='server' name='server' value=" + server + "></div>";
+				msg += "<div class='form-group'><label>服务器名称</label><div class='controls'><input id='server' name='server' value='" + server + "'></div></div>";
 		 	}
-			msg += "<div class='piao_div_1'>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;NS:</div><div class='piao_div_2'><input id='ns' name='ns' value=" + ns + "></div>";
-			msg += "<div class='piao_submit piao_center'><input type='submit'  value='提交'></div>";
+			msg += "<div class='form-group'><label>NS</label><div class='controls'><input id='ns' name='ns' value='" + ns + "'></div></div>";
+			msg += "<div class='ep-flex ep-gap-2 ep-mt-4'><input type='submit' class='btn btn-primary' value='提交'></div>";
 			msg += "</form>";
 			$(".epdlg-content").append(msg);
 			//document.getElementById("msg").style.display = 'block';
@@ -96,7 +96,10 @@ function server_update(oldserver,oldns)
 
 function close_piao(id)
 {
-	document.getElementById(id).style.display = 'none';
+	var el = document.getElementById(id);
+	if (el) {
+		el.style.display = 'none';
+	}
 }
 
 function server_del(s)
@@ -229,12 +232,12 @@ function piao_slave_add(server)
 	//$("#msg").html("");
 	var dlog = art.dialog({id:'id22',content:'', icon: 'face-smile',left:'50%',top:'20%'});
 	dlog.content('');
-	var msg = "<form name='slave' action='javascript:slave_add();' method='post'>";
-		msg += "<div class='piao_div_1'>服务器名称:</div><div class='piao_div_2'><input id='server' name='server' value=" + server + "></div>";
-		msg += "<div class='piao_div_1'>服务器IP:</div><div class='piao_div_2' ><input name='slave' id='slave'></div>";
-		msg += "<div class='piao_div_1'>NS:</div><div class='piao_div_2'><input id='ns' name='ns'></div>";
-		msg += "<div class='piao_div_1'>安全码:</div><div class='piao_div_2'><input id='skey' name='skey' ></div>";
-		msg += "<div class='piao_submit piao_center'><input type='submit'  value='提交'></div>";
+	var msg = "<form name='slave' action='javascript:slave_add();' method='post' class='ep-form'>";
+		msg += "<div class='form-group'><label>服务器名称</label><div class='controls'><input id='server' name='server' value='" + server + "'></div></div>";
+		msg += "<div class='form-group'><label>服务器IP</label><div class='controls'><input name='slave' id='slave'></div></div>";
+		msg += "<div class='form-group'><label>NS</label><div class='controls'><input id='ns' name='ns'></div></div>";
+		msg += "<div class='form-group'><label>安全码</label><div class='controls'><input id='skey' name='skey'></div></div>";
+		msg += "<div class='ep-flex ep-gap-2 ep-mt-4'><input type='submit' class='btn btn-primary' value='提交'></div>";
 		msg += "</form>";
 	$(".epdlg-content").append(msg);
 	//document.getElementById("server").readOnly = true;
@@ -246,11 +249,11 @@ function piao_slave_update(server,slave,ns,skey)
 	//$("#msg").html("");
 	var dlog = art.dialog({id:'id22',content:'', icon: 'face-smile',left:'50%',top:'20%'});
 	dlog.content('');
-	var msg = "<form name='slave' action='javascript:slave_update(\"" + server + "\",\"" + slave + "\");' method='post'>";
-		msg += "<div class='piao_div_1'>服务器IP:</div><div class='piao_div_2' ><input name='slave' id='slave' value=" + slave + "> </div>";
-		msg += "<div class='piao_div_1'>NS:</div><div class='piao_div_2'><input id='ns' name='ns' value=" + ns + "></div>";
-		msg += "<div class='piao_div_1'>安全码:</div><div class='piao_div_2'><input id='skey' name='skey' value=" + skey + "></div>";
-		msg += "<div class='piao_submit'><input type='submit'  value='提交'></div>";
+	var msg = "<form name='slave' action='javascript:slave_update(\"" + server + "\",\"" + slave + "\");' method='post' class='ep-form'>";
+		msg += "<div class='form-group'><label>服务器IP</label><div class='controls'><input name='slave' id='slave' value='" + slave + "'></div></div>";
+		msg += "<div class='form-group'><label>NS</label><div class='controls'><input id='ns' name='ns' value='" + ns + "'></div></div>";
+		msg += "<div class='form-group'><label>安全码</label><div class='controls'><input id='skey' name='skey' value='" + skey + "'></div></div>";
+		msg += "<div class='ep-flex ep-gap-2 ep-mt-4'><input type='submit' class='btn btn-primary' value='提交'></div>";
 		msg += "</form>";
 	$(".epdlg-content").append(msg);
 	//document.getElementById("server").readOnly = true;

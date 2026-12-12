@@ -2,21 +2,14 @@
 <script >
 function piao_slave_add()
 {
-	$("#msg").html("");
 	var msg = "<form name='slave' action='javascript:slave_add();' method='post' class='ep-form'>";
-		msg += "<div class='form-group'><label>服务器名称:</label><div class='controls'><input id='server' name='server' value='{{$server|escape}}'></div></div>";
-		msg += "<div class='form-group'><label>服务器IP:</label><div class='controls'><input name='slave' id='slave'></div></div>";
-		msg += "<div class='form-group'><label>NS:</label><div class='controls'><input id='ns' name='ns'></div></div>";
-		msg += "<div class='form-group'><label>安全码:</label><div class='controls'><input id='skey' name='skey'></div></div>";
-		msg += "<div class='piao_submit'><button type='submit' class='btn btn-sm'>提交</button><button type='button' class='btn btn-sm btn-secondary' onclick=close_piao('msg')>关闭</button></div>";
+		msg += "<div class='form-group'><label>服务器名称</label><div class='controls'><input id='server' name='server' value='{{$server|escape}}' readonly></div></div>";
+		msg += "<div class='form-group'><label>服务器IP</label><div class='controls'><input name='slave' id='slave'></div></div>";
+		msg += "<div class='form-group'><label>NS</label><div class='controls'><input id='ns' name='ns'></div></div>";
+		msg += "<div class='form-group'><label>安全码</label><div class='controls'><input id='skey' name='skey'></div></div>";
+		msg += "<div class='ep-flex ep-gap-2 ep-mt-4'><button type='submit' class='btn btn-primary'>提交</button><button type='button' class='btn btn-secondary' onclick=\"art.dialog.get('slave_add').close()\">关闭</button></div>";
 		msg += "</form>";
-	$("#msg").append(msg);
-	document.getElementById("server").readOnly = true;
-	document.getElementById("msg").style.display = 'block';
-}
-function close_piao(id)
-{
-	document.getElementById(id).style.display = 'none';
+	art.dialog({id:'slave_add', title:'添加域名辅助服务器', content: msg, icon: 'face-smile'});
 }
 function slave_add()
 {
@@ -54,7 +47,6 @@ function slave_del(s,sl)
 	});
 }
 </script>
-<div id='msg' class='piao_slave' style='display:none'></div>
 <div class="ep-content">
   <div class="ep-card">
     <div class="ep-card-header">

@@ -265,9 +265,13 @@ class BackupControl extends control
 			$cmd .= ' &';
 		}
 
-		$cmd .= '</font>';
-		$cmd .= '<script>$("#backup").hide();$("#hid").html("显示");$("#xsnazzy").css(\'display\',\'block\');$("#cmdt").html("\\<font color=\'red\'>请在命令行下运行以下命令备份\\<br\\>");</script>';
-		exit($cmd);
+		/* 旧实现把命令与 <script> 一起 echo 回前端，靠 jQuery .html() 执行脚本
+		   去显示隐藏块；现在统一返回 JSON，由弹层负责渲染。 */
+		exit(json_encode(array(
+			'result' => true,
+			'code' => 'OK',
+			'msg' => '请在容器内命令行执行以下命令开始一次全量备份：<pre>' . htmlspecialchars($cmd) . '</pre>',
+		)));
 	}
 
 	/**

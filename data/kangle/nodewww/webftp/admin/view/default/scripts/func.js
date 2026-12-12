@@ -117,7 +117,7 @@ function piao_htaccess(obj)
 	//close_piao('msg');
 	//var id = obj.id;
 	//use_msg_id = id;
-	var html = "<div class='piao_ul'><li><a href='javascript:change_htaccess(1)'>开启</></li><br><li><a href='javascript:change_htaccess(0)'>关闭</a></li></div>"; 
+	var html = "<ul class='epdlg-list'><li><a href='javascript:change_htaccess(1)'>开启</a></li><li><a href='javascript:change_htaccess(0)'>关闭</a></li></ul>";
 	//piao_msg(id,html);
 	dlog.content(html);
 }

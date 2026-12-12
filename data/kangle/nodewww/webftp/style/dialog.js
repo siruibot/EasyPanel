@@ -41,6 +41,8 @@
 
 		this.el = doc.createElement('dialog');
 		this.el.className = 'epdlg';
+		this.anchor = null;
+		this.anchorHandler = null;
 		this.el.innerHTML =
 			'<div class="epdlg-bar">' +
 				'<span class="epdlg-icon" hidden></span>' +
@@ -136,6 +138,11 @@
 			this.contentEl.innerHTML = html === null || html === undefined ? '' : String(html);
 		}
 
+		/* 内容变化会改变尺寸，跟随锚点的弹层需要重新贴合 */
+		if (this.anchor) {
+			this.place();
+		}
+
 		return this;
 	};
 
@@ -162,10 +169,79 @@
 			var byPercent = typeof left === 'string' && left.indexOf('%') > -1;
 			this.el.style.left = px(left);
 			this.el.style.transform = byPercent ? 'translateX(-50%)' : 'none';
+			if (this.anchor) {
+				this.follow(null);
+			}
 		}
 		if (top !== undefined && top !== null && top !== '') {
 			this.el.style.top = px(top);
+			if (this.anchor) {
+				this.follow(null);
+			}
 		}
+
+		return this;
+	};
+
+	/* 贴合锚点元素：旧 artDialog 的 .follow() 在快捷操作里用于把弹层挂在按钮下方。
+	   原生 dialog 没有这个概念，这里按锚点矩形计算并夹取到视口内，
+	   窗口尺寸变化或页面滚动时重新贴合。 */
+	Dialog.prototype.follow = function (selector) {
+		var self = this;
+
+		if (selector === undefined) {
+			return this.anchor || '';
+		}
+
+		if (this.anchorHandler) {
+			window.removeEventListener('resize', this.anchorHandler);
+			window.removeEventListener('scroll', this.anchorHandler, true);
+			this.anchorHandler = null;
+		}
+
+		this.anchor = selector || null;
+
+		if (!this.anchor) {
+			return this;
+		}
+
+		this.anchorHandler = function () {
+			self.place();
+		};
+		window.addEventListener('resize', this.anchorHandler);
+		window.addEventListener('scroll', this.anchorHandler, true);
+
+		return this.place();
+	};
+
+	Dialog.prototype.place = function () {
+		var target = this.anchor
+			? (typeof this.anchor === 'string' ? doc.querySelector(this.anchor) : this.anchor)
+			: null;
+
+		if (!target || !target.getBoundingClientRect) {
+			return this;
+		}
+
+		var rect = target.getBoundingClientRect();
+		var vw = doc.documentElement.clientWidth || window.innerWidth;
+		var vh = doc.documentElement.clientHeight || window.innerHeight;
+		var gap = 8;
+		var width = this.el.offsetWidth || 260;
+		var height = this.el.offsetHeight;
+
+		var left = rect.left + (rect.width - width) / 2;
+		left = Math.max(12, Math.min(left, vw - width - 12));
+
+		var top = rect.bottom + gap;
+		if (height && top + height > vh - 12) {
+			var above = rect.top - gap - height;
+			top = above >= 12 ? above : Math.max(12, vh - height - 12);
+		}
+
+		this.el.style.left = left + 'px';
+		this.el.style.top = top + 'px';
+		this.el.style.transform = 'none';
 
 		return this;
 	};
@@ -186,6 +262,10 @@
 				this.el.show();
 			}
 			this.focus();
+			/* 打开后尺寸才可测量，跟随锚点的弹层此时再定位一次 */
+			if (this.anchor) {
+				this.place();
+			}
 		}
 
 		return this;
@@ -223,6 +303,11 @@
 	};
 
 	Dialog.prototype.destroy = function () {
+		if (this.anchorHandler) {
+			window.removeEventListener('resize', this.anchorHandler);
+			window.removeEventListener('scroll', this.anchorHandler, true);
+			this.anchorHandler = null;
+		}
 		if (this.el.parentNode) {
 			this.el.parentNode.removeChild(this.el);
 		}
@@ -243,6 +328,9 @@
 
 		/* 同 id 再次调用：更新内容并重新聚焦，而不是叠出第二个弹层 */
 		if (instance) {
+			/* 上一次可能挂在某个按钮下方，新一次调用默认回到居中定位，
+			   需要贴合锚点的调用方会在之后重新 .follow() */
+			instance.follow(null);
 			if (cfg.title !== undefined) {
 				instance.title(cfg.title);
 			}

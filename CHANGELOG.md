@@ -31,6 +31,11 @@
   「not found」即失败，并顺带验证备份依赖的 `busybox mkdir` 可用。
 
 ### Changed
+- 剩余自绘浮层统一收敛到 `style/dialog.js`：备份「现在备份」结果、远程备份结果、
+  单站恢复的网站选择、辅节点新增表单不再各自维护 `position:fixed` 遮罩与
+  显示/隐藏逻辑；删除 `.zip` / `.piao_slave` / `.xboxcontent` 样式与
+  `#xsnazzy`、`#cmdt`、`#msg` 等隐藏结果块。`backupNow` 后端不再回吐
+  `<script>` + `<font>` 片段去操作 DOM，改为返回 JSON 由弹层渲染。
 - 弹层改用原生 `<dialog>` 实现（`style/dialog.js`），整体替换 artDialog 4.1.7：
   移除 2011 年实现、jQuery 依赖与 IE 时代的 `filter`/`expression` 补丁，遮罩、
   模态焦点圈定与 Esc 关闭交由浏览器负责。模板与业务脚本原有的
