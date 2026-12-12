@@ -8,7 +8,23 @@ function show_sync()
 	return;
 }
 
-/* 以 POST 提交到指定 URL：把「删除 / 重置 / 开关」这类 GET 写操作改为 POST，
+/* 关闭 art.dialog 弹层：动态拼的「关闭」按钮不再写 onclick="art.dialog.get('x').close()"，
+   改成 data-ep-call="ep_dialog_close" data-ep-arg0="弹层 id"。 */
+function ep_dialog_close(id)
+{
+	if (!window.art || !art.dialog || typeof art.dialog.get !== 'function') {
+		return;
+	}
+
+	var dlog = art.dialog.get(id);
+
+	if (dlog && typeof dlog.close === 'function') {
+		dlog.close();
+	}
+}
+
+/**
+ * 以 POST 提交到指定 URL：把「删除 / 重置 / 开关」这类 GET 写操作改为 POST，
    显式携带 CSRF token。注意：form.submit() 不会触发 submit 事件，csrf.js 的
    捕获注入对它无效，必须在这里自己补 _csrf，否则 enforce 档会 403。
    data 为可选的对象字段，用于口令确认等附加参数（如 reauth_pass）。 */

@@ -46,7 +46,7 @@ function backup_now()
 	$.post('?c=backup&a=backupNow', function(ret){
 		dlog.esc = true;
 		dlog.title('备份结果');
-		dlog.content((ret && ret.msg ? ret.msg : '已触发备份') + '<div class="ep-flex ep-gap-2 ep-mt-4"><button type="button" class="btn btn-primary" onclick="art.dialog.get(\'backup_now\').close()">关闭</button></div>');
+		dlog.content((ret && ret.msg ? ret.msg : '已触发备份') + '<div class="ep-flex ep-gap-2 ep-mt-4"><button type="button" class="btn btn-primary" data-ep-call="ep_dialog_close" data-ep-arg0="backup_now">关闭</button></div>');
 	}, 'json').fail(function(){
 		dlog.esc = true;
 		dlog.title('备份失败');
@@ -79,7 +79,7 @@ function view_ftp(val)
     <div class="ep-card-header">
       <h3>自动备份设置</h3>
       <div class="actions">
-        <a href="javascript:hidediv();" class="btn btn-sm btn-secondary"><span id="hid">隐藏</span></a>
+        <button type="button" class="btn btn-sm btn-secondary" data-ep-call="hidediv"><span id="hid">隐藏</span></button>
       </div>
     </div>
   </div>
@@ -99,7 +99,7 @@ function view_ftp(val)
             <label>上次备份时间</label>
     <div class="controls">
     {{if $setting.backup_last_time>0}}上次备份时间:{{date('Y-m-d H:i:s',$setting.backup_last_time)}}{{/if}}
-    <a href='javascript:if(confirm("确认重置吗？这将导致备份时间重新计算")){ epPost("?c=backup&a=resetTime");}'>重置备份时间</a>
+    <button type="button" class="ep-linklike" data-ep-post="?c=backup&amp;a=resetTime" data-ep-confirm="确认重置吗？这将导致备份时间重新计算">重置备份时间</button>
   </div>
   </div>
         </div>
@@ -109,7 +109,7 @@ function view_ftp(val)
           <div class="form-group">
             <label>数据库备份</label>
     <div class="controls">
-    <label class="checkbox-inline"><input name="backup_mysql" id='mm' onclick='check_binlog();' type="checkbox" value="1" {{if $setting.backup_mysql}}checked{{/if}}>mysql 备份</label>
+    <label class="checkbox-inline"><input name="backup_mysql" id='mm' data-ep-change="check_binlog" type="checkbox" value="1" {{if $setting.backup_mysql}}checked{{/if}}>mysql 备份</label>
     <label class="checkbox-inline"><input name='backup_mysql_single' type='checkbox' value='1' {{if $setting.backup_mysql_single}}checked{{/if}}>数据库独立备份</label>
     <div id="logbin">
   </div></div>
@@ -140,7 +140,7 @@ function view_ftp(val)
             <label>保存位置</label>
     <div class="controls">
     {{foreach from=$backup_save_place item=row}}
-    <label class="radio-inline"><input name="backup_save_place" type="radio" onclick="view_ftp(this.value);" value="{{$row[0]}}" {{if $setting.backup_save_place==$row[0]}}checked{{/if}}>{{$row[1]}}</label>
+    <label class="radio-inline"><input name="backup_save_place" type="radio" data-ep-change="view_ftp" value="{{$row[0]}}" {{if $setting.backup_save_place==$row[0]}}checked{{/if}}>{{$row[1]}}</label>
     {{/foreach}}
   </div>
   </div>
@@ -152,7 +152,7 @@ function view_ftp(val)
               <span class="inline-item"><label>FTP账号:</label><input name="ftp_user" id='user' value="{{if $setting.ftp_user}}{{$setting.ftp_user|escape}}{{/if}}"></span>
               <span class="inline-item"><label>FTP密码:</label><input name="ftp_passwd" id='passwd' value="{{if $setting.ftp_passwd}}{{$setting.ftp_passwd|escape}}{{/if}}"></span>
               <span class="inline-item"><label>FTP目录:</label><input name="ftp_dir" id='dir' value="{{if $setting.ftp_dir}}{{$setting.ftp_dir|escape}}{{/if}}"></span>
-              <button type='button' class="btn btn-sm" onclick="test_ftp();"><i data-lucide="activity"></i> 测试连接</button>
+              <button type="button" class="btn btn-sm" data-ep-call="test_ftp"><i data-lucide="activity"></i> 测试连接</button>
             </div>
           </div>
         </div>
@@ -200,7 +200,7 @@ function view_ftp(val)
 
         <div class="ep-flex ep-gap-2 ep-mt-4">
           <button type="submit" class="btn"><i data-lucide="check"></i> 确认提交</button>
-          <button type="button" class="btn btn-secondary" onclick='backup_now();'><i data-lucide="archive"></i> 现在备份</button>
+          <button type="button" class="btn btn-secondary" data-ep-call="backup_now"><i data-lucide="archive"></i> 现在备份</button>
         </div>
       </form>
     </div>

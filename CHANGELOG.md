@@ -62,6 +62,12 @@
   只是 2013 年「定位浮层」实现的落点，留着会让人误以为页面还有第二种提示方式。
 
 ### Changed
+- 备份两页（`backup/index`、`backup/remote`）迁移完成：表单里的复选框与单选
+  从 `onclick="fn(this.value)"` 改为 `data-ep-change`（委托把控件当前值作为
+  最后一个参数），「测试连接 / 现在备份 / 立即备份」改 `data-ep-call`，「重置
+  备份时间」改为 `data-ep-post` + `data-ep-confirm`；备份完成弹层动态拼的
+  「关闭」按钮不再写 `onclick="art.dialog.get('x').close()"`，改走新增的公共
+  函数 `ep_dialog_close(id)`。
 - 后台快捷操作面板（`virtualhost`）与面板证书页（`security/ssl`）迁移完成：
   快捷按钮由 `<a onclick='fn(this)'>` 改为 `<button data-ep-call="fn">`（`this`
   仍指向被点元素，`#lis`、`#htaccess` 等 id 保留，弹层的 `follow()` 定位不变），

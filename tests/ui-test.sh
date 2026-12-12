@@ -512,6 +512,23 @@ else
   bad "quick-action-btn 未适配 button"
 fi
 
+# 2.22) 备份两页：表单控件的 onclick 改 data-ep-change（当前值作为末参），
+#       重置备份时间改 data-ep-post + data-ep-confirm，弹层关闭不再写 onclick。
+for f in admin/view/default/backup/index.html admin/view/default/backup/remote.html; do
+  if grep -qE 'javascript:|onclick=' "$WEB/$f"; then
+    bad "$f 仍有伪协议或内联事件"
+  elif ! grep -q 'data-ep-call=' "$WEB/$f"; then
+    bad "$f 未接入行内动作委托"
+  else
+    ok "$f 动作改为数据属性"
+  fi
+done
+has admin/view/default/backup/index.html 'data-ep-change="view_ftp"' \
+  && has admin/view/default/backup/index.html 'data-ep-confirm="确认重置吗？这将导致备份时间重新计算"' \
+  && ok "备份页表单控件与重置确认走数据属性" || bad "备份页仍有内联处理"
+has style/public.js 'function ep_dialog_close' \
+  && ok "弹层关闭提供公共函数" || bad "缺少弹层关闭公共函数"
+
 # 3) 主题静态化（可缓存）
 has admin/view/default/common/head.html 'link rel="stylesheet" href="{{$ep_theme_url}}"' \
   && ok "admin 主题走静态 link" || bad "admin 主题仍内联"
