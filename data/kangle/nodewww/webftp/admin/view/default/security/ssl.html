@@ -14,7 +14,7 @@
     <div class="ep-card-header">
       <h3>面板SSL证书配置 ({{if $ssl==1}}<span class="badge badge-success">状态成功</span>{{else}}<span class="badge badge-danger">状态失败</span>{{/if}}) [<a href='https://bkssl.com/ssl/selfsign' target='_blank' rel='noreferrer'>自签名SSL证书生成</a>]</h3>
       <div class="actions">
-        <button type="button" class="btn btn-sm btn-secondary" onclick="showCert()">查看当前证书</button>
+        <button type="button" class="btn btn-sm btn-secondary" data-ep-call="showCert">查看当前证书</button>
       </div>
     </div>
     <div class="ep-card-body">
@@ -67,7 +67,7 @@
               <td>{{$row.expire|escape}}</td>
               <td>
                 <span class="btn-group">
-                  <button type="button" class="btn btn-sm" onclick="showCert('{{$row.domain|escape:'javascript'|default:'证书'}}')">详情</button>
+                  <button type="button" class="btn btn-sm" data-ep-call="showCert" data-ep-arg0="{{$row.domain|escape|default:'证书'}}">详情</button>
                 </span>
               </td>
             </tr>
@@ -94,7 +94,7 @@
   <div class="modal-content">
     <div class="modal-header">
       <span id="certModalTitle">证书详情</span>
-      <button type="button" class="btn btn-sm btn-secondary" onclick="hideCert()">关闭</button>
+      <button type="button" class="btn btn-sm btn-secondary" data-ep-call="hideCert">关闭</button>
     </div>
     <div class="modal-body">
       <div class="form-group">
@@ -117,7 +117,7 @@
   </div>
     </div>
     <div class="modal-footer">
-      <button type="button" class="btn btn-secondary" onclick="hideCert()">关闭</button>
+      <button type="button" class="btn btn-secondary" data-ep-call="hideCert">关闭</button>
     </div>
   </div>
 </div>

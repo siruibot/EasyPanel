@@ -32,18 +32,18 @@
           <span class="qa-icon"><i data-lucide="globe"></i></span>
           <span class="qa-label">域名设置</span>
         </a>
-        <a href='javascript:if(confirm("当有域名绑定不了时可运行，确定要执行?")){ epPost("?c=vhost&a=delExpireDomain");}' title="当有域名绑定不上,或删除的空间已很久时可运行此处" class="quick-action-btn">
+        <button type="button" class="quick-action-btn" data-ep-post="?c=vhost&amp;a=delExpireDomain" data-ep-confirm="当有域名绑定不了时可运行，确定要执行?" title="当有域名绑定不上,或删除的空间已很久时可运行此处">
           <span class="qa-icon"><i data-lucide="eraser"></i></span>
           <span class="qa-label">清理无主域名</span>
-        </a>
+        </button>
         <a href='?c=hostcdn&a=hostcdn' class="quick-action-btn">
           <span class="qa-icon"><i data-lucide="refresh-cw"></i></span>
           <span class="qa-label">反向代理设置</span>
         </a>
-        <a href='javascript:reset_cron()' class="quick-action-btn">
+        <button type="button" class="quick-action-btn" data-ep-call="reset_cron">
           <span class="qa-icon"><i data-lucide="clock"></i></span>
           <span class="qa-label">重置计划任务</span>
-        </a>
+        </button>
       </div>
     </div>
   </div>
@@ -54,34 +54,34 @@
     </div>
     <div class="ep-card-body">
       <div class="quick-action-grid">
-        <a href='javascript:del_cache()' class="quick-action-btn">
+        <button type="button" class="quick-action-btn" data-ep-call="del_cache">
           <span class="qa-icon"><i data-lucide="trash"></i></span>
           <span class="qa-label">清理模板缓存</span>
-        </a>
-        <a href='#' id='lis' onclick='ep_log_handle(this)' class="quick-action-btn">
+        </button>
+        <button type="button" id='lis' data-ep-call="ep_log_handle" class="quick-action-btn">
           <span class="qa-icon"><i data-lucide="bar-chart"></i></span>
           <span class="qa-label">日志分析</span>
-        </a>
-        <a href='#' id='ftp' onclick='ep_ftp_toggle(this)' class="quick-action-btn">
+        </button>
+        <button type="button" id='ftp' data-ep-call="ep_ftp_toggle" class="quick-action-btn">
           <span class="qa-icon"><i data-lucide="folder"></i></span>
           <span class="qa-label">ftp开关</span>
-        </a>
-        <a href='#' id='ftp_connect' onclick='ep_ftp_connect(this)' class="quick-action-btn">
+        </button>
+        <button type="button" id='ftp_connect' data-ep-call="ep_ftp_connect" class="quick-action-btn">
           <span class="qa-icon"><i data-lucide="link"></i></span>
           <span class="qa-label">ftp连接数</span>
-        </a>
-        <a href='#' id='ftp_usl' onclick='ep_ftp_usl(this)' class="quick-action-btn">
+        </button>
+        <button type="button" id='ftp_usl' data-ep-call="ep_ftp_usl" class="quick-action-btn">
           <span class="qa-icon"><i data-lucide="arrow-up"></i></span>
           <span class="qa-label">ftp上传速度</span>
-        </a>
-        <a href='#' id='ftp_dsl' onclick='ep_ftp_dsl(this)' class="quick-action-btn">
+        </button>
+        <button type="button" id='ftp_dsl' data-ep-call="ep_ftp_dsl" class="quick-action-btn">
           <span class="qa-icon"><i data-lucide="arrow-down"></i></span>
           <span class="qa-label">ftp下载速度</span>
-        </a>
-        <a href='#' id='htaccess' onclick='ep_htaccess_toggle(this)' class="quick-action-btn">
+        </button>
+        <button type="button" id='htaccess' data-ep-call="ep_htaccess_toggle" class="quick-action-btn">
           <span class="qa-icon"><i data-lucide="lock"></i></span>
           <span class="qa-label">htaccess开关</span>
-        </a>
+        </button>
       </div>
     </div>
   </div>

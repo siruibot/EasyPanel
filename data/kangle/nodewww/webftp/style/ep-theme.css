@@ -2170,6 +2170,10 @@ input:focus, select:focus, textarea:focus {
   border-radius: var(--radius-lg);
   color: var(--color-font-secondary);
   text-decoration: none;
+  /* 这些按钮有的是 <a>、有的是 <button>：统一字体与指针，避免同一排里字号不一致 */
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
   transition: all 0.15s ease;
 }
 .quick-action-btn:hover {

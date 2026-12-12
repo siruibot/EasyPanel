@@ -105,7 +105,7 @@ function ep_htaccess_toggle(obj)
 	var dlog = art.dialog({id:'id22', icon: 'face-smile',left:'50%',top:'20%',background:'#FF6347'});
 	dlog.follow("#"+obj.id);
 	ddlog = dlog;
-	var html = "<ul class='epdlg-list'><li><a href='javascript:change_htaccess(1)'>开启</a></li><li><a href='javascript:change_htaccess(0)'>关闭</a></li></ul>";
+	var html = "<ul class='epdlg-list'><li><a href='#' data-ep-call='change_htaccess' data-ep-arg0='1'>开启</a></li><li><a href='#' data-ep-call='change_htaccess' data-ep-arg0='0'>关闭</a></li></ul>";
 	dlog.content(html);
 }
 function change_htaccess(val)
@@ -161,7 +161,7 @@ function ep_ftp_toggle(obj)
 	var dlog = art.dialog({id:'id22', icon: 'face-smile',left:'50%',top:'20%',background:'#FF6347'});
 	dlog.follow("#"+obj.id);
 	ddlog = dlog;
-	var html = "<ul class='epdlg-list'><li><a href='javascript:change_ftp(1)'>开启</a></li><li><a href='javascript:change_ftp(0)'>关闭</a></li></ul>";
+	var html = "<ul class='epdlg-list'><li><a href='#' data-ep-call='change_ftp' data-ep-arg0='1'>开启</a></li><li><a href='#' data-ep-call='change_ftp' data-ep-arg0='0'>关闭</a></li></ul>";
 	dlog.content(html);
 }
 function change_ftp(val)
@@ -187,7 +187,7 @@ function ep_log_handle(obj)
 	var dlog = art.dialog({id:'id22', icon: 'face-smile',left:'50%',top:'20%',background:'#FF6347'});
 	dlog.follow("#"+obj.id);
 	ddlog = dlog;
-	var html = "<ul class='epdlg-list'><li><a href='javascript:change_loghanle(1)'>开启</a></li><li><a href='javascript:change_loghanle(0)'>关闭</a></li></ul>";
+	var html = "<ul class='epdlg-list'><li><a href='#' data-ep-call='change_loghanle' data-ep-arg0='1'>开启</a></li><li><a href='#' data-ep-call='change_loghanle' data-ep-arg0='0'>关闭</a></li></ul>";
 	dlog.content(html);
 }
 function change_loghanle(val) {

@@ -494,6 +494,24 @@ done
 has vhost/view/default/httpauth/index.html 'data-ep-confirm="确定删除该用户？"' \
   && ok "HTTP 认证删除确认走数据属性" || bad "HTTP 认证删除仍内联确认"
 
+# 2.21) 后台快捷操作面板（virtualhost）与面板证书页（security/ssl）：快捷按钮
+#       由 <a onclick> 改为 <button data-ep-call>，弹层里的「开启/关闭」也不再拼
+#       javascript:；.quick-action-btn 同时适配 <a> 与 <button>。
+not_has admin/view/default/virtualhost/virtualhost.html 'onclick=' \
+  && not_has admin/view/default/virtualhost/virtualhost.html 'javascript:' \
+  && has admin/view/default/virtualhost/virtualhost.html 'data-ep-call="ep_htaccess_toggle"' \
+  && ok "快捷操作面板动作改为数据属性" || bad "快捷操作面板仍有内联事件"
+not_has admin/view/default/scripts/func.js 'javascript:' \
+  && ok "弹层开关不再使用伪协议" || bad "弹层开关仍有伪协议"
+not_has admin/view/default/security/ssl.html 'onclick=' \
+  && has admin/view/default/security/ssl.html 'data-ep-call="showCert"' \
+  && ok "面板证书页动作改为数据属性" || bad "面板证书页仍有内联事件"
+if grep -A16 '^\.quick-action-btn {' "$WEB/style/ep-theme.css" | grep -q 'font: inherit'; then
+  ok "quick-action-btn 适配 button 元素"
+else
+  bad "quick-action-btn 未适配 button"
+fi
+
 # 3) 主题静态化（可缓存）
 has admin/view/default/common/head.html 'link rel="stylesheet" href="{{$ep_theme_url}}"' \
   && ok "admin 主题走静态 link" || bad "admin 主题仍内联"

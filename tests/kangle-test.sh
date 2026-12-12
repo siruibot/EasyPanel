@@ -3702,7 +3702,7 @@ ASCRIPT="$ROOT/data/kangle/nodewww/webftp/admin/view/default/scripts"
   && ok "管理端 AJAX 写操作（改状态/DNS 删除/删服务器）改用 POST" \
   || bad "仍有管理端 AJAX 写操作使用 GET"
 AVDIR="$ROOT/data/kangle/nodewww/webftp/admin/view/default"
-grep -Fq "epPost(\"?c=vhost&a=delExpireDomain\")" "$AVDIR/virtualhost/virtualhost.html" \
+grep -Fq 'data-ep-post="?c=vhost&amp;a=delExpireDomain"' "$AVDIR/virtualhost/virtualhost.html" \
   && grep -Fq 'data-ep-post="?c=access&amp;a=delip' "$AVDIR/access/ip.html" \
   && grep -Fq "epPost('?c=hostcdn&a=delHostcdn" "$AVDIR/hostcdn/hostcdn.html" \
   && ok "管理端删除/清理入口改用 POST 表单（epPost / data-ep-post）" || bad "管理端仍有删除入口走 GET"

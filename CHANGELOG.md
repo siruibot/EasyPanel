@@ -62,6 +62,12 @@
   只是 2013 年「定位浮层」实现的落点，留着会让人误以为页面还有第二种提示方式。
 
 ### Changed
+- 后台快捷操作面板（`virtualhost`）与面板证书页（`security/ssl`）迁移完成：
+  快捷按钮由 `<a onclick='fn(this)'>` 改为 `<button data-ep-call="fn">`（`this`
+  仍指向被点元素，`#lis`、`#htaccess` 等 id 保留，弹层的 `follow()` 定位不变），
+  「清理无主域名」的确认搬到 `data-ep-confirm` + `data-ep-post`；`func.js` 里
+  动态生成的「开启/关闭」弹层链接也不再拼 `javascript:`。`.quick-action-btn`
+  补充 `font: inherit; cursor: pointer`，`<a>` 与 `<button>` 外观一致。
 - 域名绑定、CDN 禁 IP、防盗链、HTTP 认证四页迁移完成：`domain/show.html` 的
   表单原本把 `action` 写成 `javascript:domain_add();`（回车提交等于执行脚本），
   改为普通表单 + 按钮 `data-ep-call`；行内「删除 / 修改 / 修改密码」改按钮并把
