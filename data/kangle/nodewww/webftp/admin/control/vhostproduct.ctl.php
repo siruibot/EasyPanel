@@ -90,18 +90,15 @@ class VhostproductControl extends Control
 		$tpl_name = ep_request_str('templete');
 		$templete = apicall('nodes', 'listSubTemplete', array($node, $tpl_name));
 		$templete = is_array($templete) ? $templete : array();
-		header('Content-Type: text/xml; charset=utf-8');
-		$str = '<?xml version="1.0" encoding="utf-8"?>';
-		$str .= '<result node=\'' . htmlspecialchars($node, ENT_QUOTES | ENT_XML1, 'UTF-8') . '\'>';
-		$i = 0;
-
-		while ($i < count($templete)) {
-			$str .= '<subtemplete>' . htmlspecialchars(strval($templete[$i]), ENT_QUOTES | ENT_XML1, 'UTF-8') . '</subtemplete>';
-			++$i;
-		}
-
-		$str .= '</result>';
-		return $str;
+		header('Content-Type: application/json; charset=utf-8');
+		/* 返回 JSON 列表：前端按 DOM 接口生成 <option>。旧实现把节点上的模板名
+		 * 拼进 XML 再被前端写进 innerHTML，模板名里带引号或标签时会被当成
+		 * HTML 执行，且 XML 属性转义一旦漏掉整段响应就解析失败。 */
+		return json_encode(array(
+			'code' => 0,
+			'node' => $node,
+			'items' => array_map('strval', array_values($templete)),
+		));
 	}
 
 	public function ajaxListTemplete()
@@ -109,18 +106,13 @@ class VhostproductControl extends Control
 		$node = ep_request_str('node');
 		$templete = apicall('nodes', 'listTemplete', array($node));
 		$templete = is_array($templete) ? $templete : array();
-		header('Content-Type: text/xml; charset=utf-8');
-		$str = '<?xml version="1.0" encoding="utf-8"?>';
-		$str .= '<result node=\'' . htmlspecialchars($node, ENT_QUOTES | ENT_XML1, 'UTF-8') . '\'>';
-		$i = 0;
-
-		while ($i < count($templete)) {
-			$str .= '<templete>' . htmlspecialchars(strval($templete[$i]), ENT_QUOTES | ENT_XML1, 'UTF-8') . '</templete>';
-			++$i;
-		}
-
-		$str .= '</result>';
-		return $str;
+		header('Content-Type: application/json; charset=utf-8');
+		/* 同 ajaxListSubTemplete：统一 JSON，前端不再解析 XML。 */
+		return json_encode(array(
+			'code' => 0,
+			'node' => $node,
+			'items' => array_map('strval', array_values($templete)),
+		));
 	}
 
 	public function ajaxCheckUser()

@@ -1,88 +1,88 @@
 <script src='/style/common.js?v={{$ep_asset_ver}}'></script>
 <script>
-function list_subtemplete_result() {
-  var recv_msg=false;
-  try{
-   if (xmlhttp.readyState==4) {
-    if(xmlhttp.status==200){
-      var dataArray = xmlhttp.responseXML.getElementsByTagName('subtemplete');
-      var dataArrayLen = dataArray.length;
-      var templeteMatched = false;
-      var i=0;
-      var insertData = '';
-      if(dataArrayLen>0){
-        insertData = "默认引擎:<select name='subtemplete'>";
-        for(i=0;i<dataArrayLen;i++){
-        if(dataArray[i].firstChild==null){
-          continue;
-        }
-        var templete = dataArray[i].firstChild.data;
-        insertData += "<option value='" + templete + "' ";
-        if(templete == '{{$vhost.subtemplete|escape}}'){
-          insertData += 'selected';
-          templeteMatched = true;
-        }
-        insertData += ">" + templete + "</option>\n";
-         }
-         insertData += "</select>";
-      }
-      xxkf_obj('subtemplete').innerHTML = insertData;
-    }
-    }
-  }catch(e){
-    alert(e);
+/* 模板列表接口返回 JSON：用 fetch 读取，按 DOM 接口生成 <option>。
+   旧实现解析 XML 响应后把节点上的模板名拼进 innerHTML，名字里
+   出现引号或标签时会被当成 HTML 执行；共用全局 xmlhttp 时，模板列表与子
+   模板列表两个请求并发回调会互相读到对方的响应。 */
+function ep_fill_select(id, name, items, current, onchange)
+{
+  var box = ep_id(id);
+  if (!box) {
+    return false;
   }
+  box.textContent = '';
+  if (items.length === 0) {
+    /* 节点上没有任何模板：保持旧行为不渲染空下拉框 */
+    return false;
+  }
+  var sel = document.createElement('select');
+  if (name) {
+    sel.name = name;
+  }
+  if (typeof onchange === 'function') {
+    sel.addEventListener('change', function () { onchange(sel.value); });
+  }
+  var matched = false;
+  for (var i = 0; i < items.length; i++) {
+    var opt = document.createElement('option');
+    opt.value = items[i];
+    opt.textContent = items[i];
+    if (items[i] === current) {
+      opt.selected = true;
+      matched = true;
+    }
+    sel.appendChild(opt);
+  }
+  box.appendChild(sel);
+  return matched;
+}
+/* 读取模板列表并填充下拉框：成功返回「是否命中当前值」，失败返回 null，
+   调用方才区分得开「节点上确实没有这个模板」与「请求失败」。 */
+function ep_load_templete(id, name, url, current, onchange)
+{
+  var box = ep_id(id);
+  if (box) {
+    box.textContent = '加载中...';
+  }
+  return fetch(url, {headers: {'Accept': 'application/json'}, credentials: 'same-origin'})
+    .then(function (res) { return res.ok ? res.json() : null; })
+    .then(function (data) {
+      if (!data || data.code !== 0) {
+        return null;
+      }
+      return ep_fill_select(id, name, data.items || [], current, onchange);
+    })
+    .catch(function () { return null; })
+    .then(function (matched) {
+      if (matched === null && box) {
+        box.textContent = '加载失败';
+      }
+      return matched;
+    });
 }
 function changeTemplete(templete)
 {
-  //alert('templete='+templete);
-  xxkf_obj('subtemplete').innerHTML="<span class='badge badge-info'>加载中...</span>";
-  var url = '?c=vhostproduct&a=ajaxListSubTemplete&node=localhost&templete=' + templete;
-  ajax_open_url(url,list_subtemplete_result);
-}
-var template_html = '';
-var subtemplate_html = '';
-function list_templete_result() {
-  var recv_msg=false;
-  try{
-   if (xmlhttp.readyState==4) {
-    if(xmlhttp.status==200){
-      var dataArray = xmlhttp.responseXML.getElementsByTagName('templete');
-      var dataArrayLen = dataArray.length;
-      var templeteMatched = false;
-      var i=0;
-      var insertData = "<select name='templete' onChange='changeTemplete(this.value)'>";
-      for(i=0;i<dataArrayLen;i++){
-        var templete = dataArray[i].firstChild.data;
-        insertData += "<option value='" + templete + "' ";
-        if(templete == '{{$vhost.templete|escape}}'){
-          insertData += 'selected';
-          templeteMatched = true;
-        }
-        insertData += ">" + templete + "</option>\n";
-      }
-      insertData += "</select>";
-      xxkf_obj('templete').innerHTML = insertData;
-      template_html = insertData;
-      {{if $vhost.templete!=''}}
-      if(!templeteMatched){
-       alert('Warning: The node have not templete : {{$vhost.templete|escape}}');
-      }
-      {{/if}}
-      if(nodeform.templete.selectedIndex>=0){
-        changeTemplete(nodeform.templete.options[nodeform.templete.selectedIndex].value);
-      }
-    }
-    }
-  }catch(e){
-    alert(e);
-  }
+  ep_load_templete('subtemplete', 'subtemplete',
+    '?c=vhostproduct&a=ajaxListSubTemplete&node=localhost&templete=' + encodeURIComponent(templete),
+    '{{$vhost.subtemplete|escape}}', null);
 }
 function changeNode()
 {
-  xxkf_obj('templete').innerHTML="<span class='badge badge-info'>加载中...</span>";
-  var url = '?c=vhostproduct&a=ajaxListTemplete&node=localhost';
-  ajax_open_url(url,list_templete_result);
+  ep_load_templete('templete', 'templete',
+    '?c=vhostproduct&a=ajaxListTemplete&node=localhost',
+    '{{$vhost.templete|escape}}', changeTemplete)
+    .then(function (matched) {
+      {{if $vhost.templete!=''}}
+      if (matched === false) {
+        alert('Warning: The node have not templete : {{$vhost.templete|escape}}');
+      }
+      {{/if}}
+      var host = ep_id('templete');
+      var sel = host ? host.querySelector('select') : null;
+      if (sel && sel.selectedIndex >= 0) {
+        changeTemplete(sel.value);
+      }
+    });
 }
 function change_cdn(val)
 {

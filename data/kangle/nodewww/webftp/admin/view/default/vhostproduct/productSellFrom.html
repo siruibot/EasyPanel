@@ -25,35 +25,27 @@ function product_input()
 {
 	document.getElementById("product").style.display="inline";
 }
-function check_user_result()
-{
-	if (xmlhttp.readyState==4) {
-		var msg='';
-		var ret=0;
-		try{
-			if(xmlhttp.status == 200){
-				var dataArray=xmlhttp.responseXML.getElementsByTagName('result');
-				ret = dataArray[0].getAttribute('ret');
-				if(ret=='1'){
-					msg="用户名可用";
-					document.getElementById('check_user_result').innerHTML=msg;
-					return;
-				}else{
-					msg="用户名不可用";
-					document.getElementById('check_user_result').innerHTML=msg;
-					return;
-				}
-			}
-		}catch(e){alert(e)}
-	}
-}
+/* 用户名检测接口返回纯文本：'1' 表示不可用，'0' 表示可用。
+   旧实现按 XML 解析，而这个接口从来不是 XML，回调里
+   必然抛异常后弹出解析错误，检测结果永远显示不出来。 */
 function check_user(va)
 {
-	if(va==""){
-		return false;
+	if (va == '') {
+		return;
 	}
-	var url='?c=vhostproduct&a=ajaxCheckUser&name='+va;
-	ajax_open_url(url,check_user_result);
+	var box = document.getElementById('check_user_result');
+	fetch('?c=vhostproduct&a=ajaxCheckUser&name=' + encodeURIComponent(va), {
+		headers: {'Accept': 'text/plain'},
+		credentials: 'same-origin'
+	})
+		.then(function (res) { return res.ok ? res.text() : null; })
+		.then(function (msg) {
+			if (msg === null || !box) {
+				return;
+			}
+			box.textContent = msg.trim() == '1' ? '用户名不可用' : '用户名可用';
+		})
+		.catch(function () {});
 }
 </script>
 <div class="ep-content">

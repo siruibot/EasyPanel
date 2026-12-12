@@ -1,48 +1,52 @@
 {{include file='common/head.html'}}
 <script src='/style/common.js?v={{$ep_asset_ver}}'></script>
 <script>
-var xmlhttp2=[];
-function checkNodeResult(node)
+/* 节点状态检测：接口返回 JSON，用 fetch 读取后按 DOM 接口拼装徽标。
+   旧实现把 XHR 存进全局数组、解析 XML 响应，并把节点名
+   同时当作数组下标和页面元素 id：节点名重复时结果互相覆盖，含空格或引号时
+   请求 URL 未编码、状态显示也会错位。 */
+function ep_node_badge(ok, text)
 {
-	if (xmlhttp2[node].readyState==4) {
-		var whm = 0;
-		var db = 0;
-		try{
-			if(xmlhttp2[node].status == 200){		
-				var dataArray = xmlhttp2[node].responseXML.getElementsByTagName('result');
-				whm = dataArray[0].getAttribute('whm');		
-				db = dataArray[0].getAttribute('db');	
-			}
-			var msg = "web:";
-			if(whm==1){
-				msg += "<span class='badge badge-success'>正常</span>";
-			}else{
-				msg += "<span class='badge badge-danger'>异常</span>";
-			}
-			if(db!=2){
-				msg += " db:";
-				if(db==1){
-					msg += "<span class='badge badge-success'>正常</span>";
-				}else{
-					msg += "<span class='badge badge-danger'>异常</span>";
-				}
-			}
-		}catch(e){
-			msg = "查询出错";
-		}
-		xxkf_obj(node).innerHTML = msg;
-	}
+	var span = document.createElement('span');
+	span.className = 'badge ' + (ok ? 'badge-success' : 'badge-danger');
+	span.textContent = text;
+	return span;
 }
 function checkNode(node)
 {
-	var url = '?c=nodes&a=ajaxCheckNode&node=' + node;
-	xxkf_obj(node).innerHTML="<div class='skeleton' style='width:90px;height:16px;border-radius:4px;'></div>";
-	xmlhttp2[node] = create_xmlhttp();	
-	xmlhttp2[node].open("GET",url,true);
-	xmlhttp2[node].onreadystatechange=function (){
-		checkNodeResult(node);
-	};
-	xmlhttp2[node].send(null);
+	var box = ep_id(node);
+	if (!box) {
+		return;
+	}
+	var loading = document.createElement('div');
+	loading.className = 'skeleton';
+	loading.style.width = '90px';
+	loading.style.height = '16px';
+	loading.style.borderRadius = '4px';
+	box.textContent = '';
+	box.appendChild(loading);
+
+	fetch('?c=nodes&a=ajaxCheckNode&node=' + encodeURIComponent(node), {
+		headers: {'Accept': 'application/json'},
+		credentials: 'same-origin'
+	})
+		.then(function (res) { return res.ok ? res.json() : null; })
+		.then(function (data) {
+			box.textContent = '';
+			if (!data || data.code !== 0) {
+				box.textContent = '查询出错';
+				return;
+			}
+			box.appendChild(document.createTextNode('web:'));
+			box.appendChild(ep_node_badge(data.whm == 1, data.whm == 1 ? '正常' : '异常'));
+			if (data.db != 2) {
+				box.appendChild(document.createTextNode(' db:'));
+				box.appendChild(ep_node_badge(data.db == 1, data.db == 1 ? '正常' : '异常'));
+			}
+		})
+		.catch(function () {
+			box.textContent = '查询出错';
+		});
 }
 function checkAllNode()
 {

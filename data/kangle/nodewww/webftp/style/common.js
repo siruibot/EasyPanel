@@ -1,7 +1,8 @@
 /* 公共 XHR / DOM 辅助。
-   注意：这里不再定义全局 $，避免覆盖 jQuery；需要按 id 取元素请用 ep_id()。 */
+   注意：这里不再定义全局 $，避免覆盖 jQuery；需要按 id 取元素请用 ep_id()。
+   只读接口请直接用 fetch（管理端节点状态、模板列表等已改用 fetch + JSON），
+   这里仅保留写操作与文件管理器需要的全局 xmlhttp 通道。 */
 var xmlhttp = false;
-var xmlhttp2 = false;
 
 function xxkf_obj(id)
 {
@@ -20,17 +21,6 @@ function create_xmlhttp()
 	} catch (e) {
 		return false;
 	}
-}
-
-function ajax_open_url(url, result_func)
-{
-	xmlhttp = create_xmlhttp();
-	if (!xmlhttp) {
-		return;
-	}
-	xmlhttp.open('GET', url, true);
-	xmlhttp.onreadystatechange = result_func;
-	xmlhttp.send(null);
 }
 
 /**
@@ -106,7 +96,7 @@ function ep_post_go(url, fields)
 }
 
 /**
- * 以原生 XHR 发 POST；回调约定与 ajax_open_url 一致（读取全局 xmlhttp）。
+ * 以原生 XHR 发 POST；回调读取全局 xmlhttp 的 readyState / responseText。
  * 原生 XHR 不在 csrf.js 的 $.ajaxPrefilter 覆盖范围内，需手动带 token 头/字段。
  */
 function ep_ajax_post(url, fields, result_func)

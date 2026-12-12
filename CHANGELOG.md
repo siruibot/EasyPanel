@@ -21,6 +21,15 @@
   渲染；此前只有静态 grep，证明的是「代码写了」而非「真的发出来了」。
 
 ### Removed
+- 删除 `style/common.js` 里的 `ajax_open_url()` 与全局 `xmlhttp2` 声明：前者只
+  为四处「读一个 XML 接口」存在（节点状态、模板列表、用户名检测），随本轮接口
+  改 JSON 后已无调用方；后者与 `vhost` 各页面自己声明的同名变量重复，
+  `common.js` 这一份从来没有被读取过。
+- 删除新增网站页的 `display_productinfo()`：它请求的
+  `?c=product&a=ajaxGetProductInfo` 在控制器里并不存在，回调 `get_product_result`
+  也没有定义，页面更没有 `#product_info` 元素，一旦被调用必然 ReferenceError。
+  同页按 XML 解析用户名的 `check_user_result()` 一并删除（真正的检测走另一条
+  请求）。
 - 删除 `data/kangle/bin/` 下三个永远无法运行的遗留程序 `webalizer`、
   `webazolver`、`wcmgr`：它们都依赖 `libdb-4.7.so`（另有 webalizer 依赖
   `libgd.so.2`/`libpng12.so.0`），而 CentOS 7 只提供 libdb-5.3，镜像内也没有
@@ -39,6 +48,21 @@
   只是 2013 年「定位浮层」实现的落点，留着会让人误以为页面还有第二种提示方式。
 
 ### Changed
+- 管理端最后三处 XML 异步接口改为 JSON：节点状态检测
+  （`?c=nodes&a=ajaxCheckNode`）、模板列表与子模板列表（`ajaxListTemplete` /
+  `ajaxListSubTemplete`）。面板其余接口（证书部署、远程备份、通知、文件列表）
+  早已返回 JSON，只有这几处还在手工拼 `<result>`，前端再用 `responseXML` 解析：
+  节点名或模板名里出现引号就会让整段响应不可解析，XML 属性转义漏一处就是把服务端
+  数据拼进标记。现在统一 `json_encode` 输出，前端改用 `fetch` 读取，管理端视图
+  与控制器不再出现 `responseXML` / `text/xml`。
+- 节点列表页与首页节点状态改按 DOM 接口渲染：不再用 `innerHTML` 拼接状态字符串，
+  也不再以节点名同时充当 XHR 数组下标与页面元素 id（同名节点会互相覆盖，含空格
+  或引号的节点名没做 `encodeURIComponent` 就拼进 URL）。状态徽标改为
+  `createElement` / `textContent` 写入。
+- 模板下拉框（`common/product.html`）改为按 DOM 生成 `<option>`：旧实现把节点
+  返回的模板名直接拼进 `innerHTML`，模板名带引号或标签时会被浏览器当作 HTML
+  执行；同时不再共用全局 `xmlhttp`——模板列表与子模板列表两个请求并发时，回调
+  会读到后一个请求的响应。
 - 前端废弃写法清零：`.substr()`（Annex B 遗留 API，新代码不应再使用）统一改为
   `slice()`，`new Array(...)` 改为数组字面量，`attr('checked')` /
   `attr('disabled')` 读写布尔属性改为 `prop()`，覆盖备份、迁移、MIME、多节点、
@@ -124,6 +148,10 @@
   经冒烟往返验证；静态链接避免依赖宿主 glibc/OpenSSL 版本。
 
 ### Fixed
+- 新增网站页的用户名可用性检测一直失效：`check_user()` 把纯文本响应（可用返回
+  `0`、不可用返回 `1`）当 XML 解析，`responseXML` 为空后回调必然抛 `TypeError`
+  并弹出解析错误，检测结果永远显示不出来。改为 `fetch` 读取文本后按
+  `textContent` 写入提示，与同页 `sell.html` 走 jQuery 的实现口径一致。
 - 复选框联动读错属性，导致按页面初始值提交：备份页「MySQL 备份」开关用
   `attr('checked')` 判断，用户取消勾选后 attribute 仍是 `checked`，bin-log
   增量备份照旧被启用并弹出「bin-log 未开启」提示；备份页 bin-log 检查、

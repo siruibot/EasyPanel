@@ -48,27 +48,6 @@ function open_advance()
 		if (link) { link.innerHTML = '展开'; }
 	}
 }
-function check_user_result()
-{
-	if (xmlhttp.readyState==4) {
-		var msg='';
-		var ret=0;
-		try{
-			if(xmlhttp.status == 200){
-				var dataArray=xmlhttp.responseXML.getElementsByTagName('result');
-				ret = dataArray[0].getAttribute('ret');
-				if(ret=='1'){
-					msg="用户名可用";
-					document.getElementById('check_user_result').innerHTML=msg;
-					return false;
-				}else{
-					msg="用户名不可用";
-					document.getElementById('check_user_result').innerHTML=msg;
-				}
-			}
-		}catch(e){}
-	}
-}
 function getFirstElementsByName(name)
 {
 	var x=document.getElementsByName(name);
@@ -93,13 +72,6 @@ function check_user(va)
 		}
 		jQuery("#check_user_result").html("用户名可用");
 	});
-}
-function display_productinfo()
-{
-	var id=document.getElementById('product_ids').selectedIndex;
-	var url="?c=product&a=ajaxGetProductInfo&id="+id;
-	ajax_open_url(url,get_product_result);
-	document.getElementById('product_info').style.display="";
 }
 function display_product(va)
 {

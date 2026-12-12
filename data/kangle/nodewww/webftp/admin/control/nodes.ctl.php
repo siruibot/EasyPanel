@@ -94,17 +94,19 @@ class NodesControl extends Control
 			exit(json_encode(array('code' => 500, 'msg' => '节点检测返回异常')));
 		}
 
-		header('Content-Type: text/xml; charset=utf-8');
-		/* node 来自请求参数，必须转义后再拼进 XML 属性，避免引号截断 / XML 注入；
-		 * whm/db/sqlsrv 缺键时按 0 处理，避免 PHP 8 未定义键告警。 */
-		$node_xml = htmlspecialchars($node, ENT_QUOTES | ENT_XML1, 'UTF-8');
-		$whm = isset($result['whm']) ? intval($result['whm']) : 0;
-		$db = isset($result['db']) ? intval($result['db']) : 0;
-		$sqlsrv = isset($result['sqlsrv']) ? intval($result['sqlsrv']) : 0;
-		$str = '<?xml version="1.0" encoding="utf-8"?>';
-		$str .= '<result node=\'' . $node_xml . '\' whm=\'' . $whm
-			. '\' db=\'' . $db . '\' sqlsrv=\'' . $sqlsrv . '\'/>';
-		return $str;
+		header('Content-Type: application/json; charset=utf-8');
+		/* 与面板其余异步接口（证书部署、远程备份、通知等）一致返回 JSON：
+		 * 前端改用 fetch 读取，不再解析 XML 响应。XML 版本要求把节点名
+		 * 转义后拼进属性，名字里出现单引号或控制字符就会让整段响应不可解析；
+		 * JSON 由 json_encode 负责转义。whm/db/sqlsrv 缺键时按 0 处理，
+		 * 避免 PHP 8 未定义键告警。 */
+		return json_encode(array(
+			'code' => 0,
+			'node' => $node,
+			'whm' => isset($result['whm']) ? intval($result['whm']) : 0,
+			'db' => isset($result['db']) ? intval($result['db']) : 0,
+			'sqlsrv' => isset($result['sqlsrv']) ? intval($result['sqlsrv']) : 0,
+		));
 	}
 
 	/**

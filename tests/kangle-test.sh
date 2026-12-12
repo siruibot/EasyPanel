@@ -1126,8 +1126,17 @@ grep -Fq '0 < $expire ? $expire : 0' "$BANIP_CTL" \
 # ── 控制器会话 / 输出健壮性 ──────────────────────────────
 grep -Fq "!empty(\$_SESSION['setup_wizard'])" "$ROOT/data/kangle/nodewww/webftp/admin/control/index.ctl.php" \
   && ok "安装向导状态读取不告警" || bad "安装向导状态可能未定义就读取"
-has data/kangle/nodewww/webftp/admin/control/nodes.ctl.php 'ENT_XML1' \
-  && ok "节点检测 XML 对节点名转义" || bad "节点名可能注入 XML 属性"
+# 节点状态接口已由 XML 改为 JSON：注入面从「拼 XML 属性」变成 json_encode，
+# 因此校验点改为「没有任何 XML 组装残留，且节点名经过 json_encode 输出」。
+NODES_CTL="$ROOT/data/kangle/nodewww/webftp/admin/control/nodes.ctl.php"
+if grep -Fq 'text/xml' "$NODES_CTL" || grep -Fq 'ENT_XML1' "$NODES_CTL"; then
+  bad "节点检测接口仍拼 XML 响应"
+elif grep -Fq "'node' => \$node," "$NODES_CTL" \
+  && grep -Fq "'Content-Type: application/json; charset=utf-8'" "$NODES_CTL"; then
+  ok "节点检测接口返回 JSON，节点名由 json_encode 转义"
+else
+  bad "节点检测接口未按 JSON 返回节点名"
+fi
 if grep -Fq 'function whm_xml_escape' "$ROOT/data/kangle/nodewww/webftp/api/index.php" \
   && grep -Fq 'whm_xml_escape($ret)' "$ROOT/data/kangle/nodewww/webftp/api/index.php" \
   && grep -Fq 'whm_xml_tag($k)' "$ROOT/data/kangle/nodewww/webftp/api/index.php"; then
@@ -3431,9 +3440,16 @@ if grep -Fq 'showTemplete()' "$ROOT/data/kangle/nodewww/webftp/admin/control/vho
 else
   ok "refreshTemplete 不再调用不存在的 showTemplete()"
 fi
-grep -Fq "htmlspecialchars(\$node, ENT_QUOTES | ENT_XML1" "$ROOT/data/kangle/nodewww/webftp/admin/control/vhostproduct.ctl.php" \
-  && ok "模板列表 XML 对 node/模板名做 XML 转义" \
-  || bad "模板列表 XML 可被请求参数注入"
+# 模板列表接口同样改为 JSON：模板名不再拼进 XML 属性 / 前端 innerHTML，
+# 转义责任交给 json_encode，这里锁定「无 XML 组装 + 走 JSON 列表输出」。
+VP_CTL="$ROOT/data/kangle/nodewww/webftp/admin/control/vhostproduct.ctl.php"
+if grep -Eq 'text/xml|ENT_XML1' "$VP_CTL"; then
+  bad "模板列表接口仍拼 XML 响应"
+elif [[ "$(grep -Fc "'items' => array_map('strval', array_values(\$templete))" "$VP_CTL")" -ge 2 ]]; then
+  ok "模板列表接口返回 JSON 列表，模板名由 json_encode 转义"
+else
+  bad "模板列表接口未按 JSON 返回模板名"
+fi
 
 grep -Fq "preg_replace('/[\x00-\x1F\x7F]/', '', ep_request_str('name'))" "$ROOT/data/kangle/nodewww/webftp/admin/control/nodes.ctl.php" \
   && ok "nodes edit 的 name 拒绝数组并剔除控制字符" \

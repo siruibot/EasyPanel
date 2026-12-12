@@ -265,6 +265,41 @@ done
 not_has vhost/view/default/js/rewrite.js 'close_msg' \
   && ok "伪静态脚本不再维护失效的 close_msg" || bad "伪静态脚本仍保留 close_msg"
 
+# 2.9) 管理端异步接口统一 JSON：证书部署、远程备份、通知等早已返回 JSON，
+#      只剩节点状态与模板列表还在拼 XML，前端再用 responseXML 解析。XML 要求把
+#      节点名 / 模板名转义进属性，名字里出现引号整段响应就解析失败；模板名还会
+#      被拼进 innerHTML 当 HTML 执行。现在统一 JSON + fetch + DOM 构建，
+#      并去掉只为这些请求存在的 ajax_open_url 与全局 xmlhttp2。
+if grep -rq 'text/xml' "$WEB/admin/control" 2>/dev/null; then
+  bad "管理端仍有接口返回 text/xml"
+else
+  ok "管理端接口全部返回 JSON"
+fi
+if grep -rq 'responseXML' "$WEB/admin/view" 2>/dev/null; then
+  bad "管理端视图仍用 responseXML 解析 XML"
+else
+  ok "管理端视图不再解析 XML 响应"
+fi
+grep -Fq "'Content-Type: application/json; charset=utf-8'" "$WEB/admin/control/nodes.ctl.php" \
+  && grep -Fq "'code' => 0" "$WEB/admin/control/nodes.ctl.php" \
+  && ok "节点状态接口返回 JSON" || bad "节点状态接口仍是 XML"
+has admin/view/default/nodes/listnode.html 'fetch(' \
+  && not_has admin/view/default/nodes/listnode.html 'xmlhttp2' \
+  && not_has admin/view/default/nodes/listnode.html 'innerHTML' \
+  && ok "节点列表页用 fetch 读状态并按 DOM 拼装" || bad "节点列表页仍是 XHR + innerHTML"
+has admin/view/default/main.html 'fetch(' \
+  && not_has admin/view/default/main.html "dataType: 'xml'" \
+  && ok "首页节点状态改用 fetch + JSON" || bad "首页节点状态仍走 jQuery XML"
+grep -Fq "'items' => array_map('strval', array_values(\$templete))" \
+  "$WEB/admin/control/vhostproduct.ctl.php" \
+  && ok "模板列表接口返回 JSON 列表" || bad "模板列表接口仍是 XML"
+has admin/view/default/common/product.html "createElement('option')" \
+  && not_has admin/view/default/common/product.html 'insertData' \
+  && ok "模板下拉框按 DOM 接口生成 option" || bad "模板下拉框仍拼 HTML 字符串"
+not_has style/common.js 'function ajax_open_url' \
+  && not_has style/common.js 'var xmlhttp2' \
+  && ok "公共脚本不再提供 XML 时代的 ajax_open_url" || bad "公共脚本仍保留 ajax_open_url"
+
 # 3) 主题静态化（可缓存）
 has admin/view/default/common/head.html 'link rel="stylesheet" href="{{$ep_theme_url}}"' \
   && ok "admin 主题走静态 link" || bad "admin 主题仍内联"

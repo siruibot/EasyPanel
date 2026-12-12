@@ -174,29 +174,38 @@
   </div>
 </div>
 <script>
+	/* 节点状态接口返回 JSON（与面板其余异步接口一致），用 fetch 读取；
+	   旧实现让 jQuery 把响应当 XML 解析。 */
+	function mainNodeBadge(ok) {
+		return '<span class="badge ' + (ok ? 'badge-success' : 'badge-danger') + '">'
+			+ (ok ? mainStatusOk : mainStatusError) + '</span>';
+	}
 	function checkNode(node) {
-		$('#node-status').html('<span class="badge badge-warning">' + mainStatusChecking + '</span>');
-		$.ajax({
-			url: '?c=nodes&a=ajaxCheckNode&node=' + encodeURIComponent(node),
-			type: 'GET',
-			dataType: 'xml',
-			success: function(xml) {
-				var whm = 0, db = 0;
-				try {
-					var $result = $(xml).find('result');
-					whm = $result.attr('whm') || 0;
-					db = $result.attr('db') || 0;
-				} catch (e) {}
-				var msg = 'web:' + (whm == 1 ? '<span class="badge badge-success">' + mainStatusOk + '</span>' : '<span class="badge badge-danger">' + mainStatusError + '</span>');
-				if (db != 2) {
-					msg += ' mysql:' + (db == 1 ? '<span class="badge badge-success">' + mainStatusOk + '</span>' : '<span class="badge badge-danger">' + mainStatusError + '</span>');
+		var box = document.getElementById('node-status');
+		if (!box) {
+			return;
+		}
+		box.innerHTML = '<span class="badge badge-warning">' + mainStatusChecking + '</span>';
+		var fail = function () {
+			box.innerHTML = '<span class="badge badge-danger">' + mainQueryFailed + '</span>';
+		};
+		fetch('?c=nodes&a=ajaxCheckNode&node=' + encodeURIComponent(node), {
+			headers: {'Accept': 'application/json'},
+			credentials: 'same-origin'
+		})
+			.then(function (res) { return res.ok ? res.json() : null; })
+			.then(function (data) {
+				if (!data || data.code !== 0) {
+					fail();
+					return;
 				}
-				$('#node-status').html(msg);
-			},
-			error: function() {
-				$('#node-status').html('<span class="badge badge-danger">' + mainQueryFailed + '</span>');
-			}
-		});
+				var msg = 'web:' + mainNodeBadge(data.whm == 1);
+				if (data.db != 2) {
+					msg += ' mysql:' + mainNodeBadge(data.db == 1);
+				}
+				box.innerHTML = msg;
+			})
+			.catch(fail);
 	}
 	checkNode('localhost');
 	getSysInfo();
