@@ -10,13 +10,13 @@
           <label>过滤开关:</label>
           <div class="controls">
             {{if $at==0}}
-            <a href="javascript:antisql_checkon(1)" title='开启功能'>
+            <button type="button" class="ep-action" data-ep-call="antisql_checkon" data-ep-arg0="1" title='开启功能'>
               <span class="ep-switch is-off"><span class="track"></span><span>已关闭</span></span>
-            </a>
+            </button>
             {{else}}
-            <a href="javascript:antisql_checkon(2)" title='禁用功能'>
+            <button type="button" class="ep-action" data-ep-call="antisql_checkon" data-ep-arg0="2" title='禁用功能'>
               <span class="ep-switch is-on"><span class="track"></span><span>已开启</span></span>
-            </a>
+            </button>
             {{/if}}
           </div>
         </div>
@@ -25,13 +25,13 @@
           <div class="controls">
             <input name='param_value' id='param' placeholder="参数值正则">
             <span class="inline-item"><label>编码:</label><input name='charset' value='utf-8' id='charset'></span>
-            <a href='javascript:ep_antisql_help();' class="ep-text-danger">帮助?</a>
+            <button type="button" class="ep-linklike ep-text-danger" data-ep-call="ep_antisql_help">帮助?</button>
           </div>
         </div>
         <div class="form-group">
           <label></label>
           <div class="controls">
-            <input type='button' onclick='antisql_add();' value='提交' class="btn">
+            <button type="button" class="btn" data-ep-call="antisql_add">提交</button>
           </div>
         </div>
       </form>
@@ -48,7 +48,7 @@
         <tbody>
           {{foreach from=$sql item=row}}
           <tr>
-            <td><a href="javascript:antisql_del({{$row.id}})">删除</a></td>
+            <td><button type="button" class="ep-linklike ep-text-danger" data-ep-call="antisql_del" data-ep-arg0="{{$row.id}}">删除</button></td>
             <td>{{$row.value|escape}}</td>
             <td>{{$row.charset|escape}}</td>
             <td>{{if $row.get==1}}get&nbsp;{{/if}}{{if $row.post==1}}post{{/if}}</td>

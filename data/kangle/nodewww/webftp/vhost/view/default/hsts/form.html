@@ -50,9 +50,9 @@
         <label>全站开关</label>
         <div class="controls">
           <div>
-            <a href="javascript:hsts_off();" title="禁用功能">
+            <button type="button" class="ep-action" data-ep-call="hsts_off" title="禁用功能">
               <span class="ep-switch is-on"><span class="track"></span><span>已开启</span></span>
-            </a>
+            </button>
           </div>
           {{if $current_value}}
           <p class="help-text">当前生效头值：{{$current_value|escape}}</p>
@@ -64,9 +64,9 @@
         <label>全站开关</label>
         <div class="controls">
           <div>
-            <a href="javascript:hsts_submit();" title="开启功能">
+            <button type="button" class="ep-action" data-ep-call="hsts_submit" title="开启功能">
               <span class="ep-switch is-off"><span class="track"></span><span>已关闭</span></span>
-            </a>
+            </button>
           </div>
         </div>
       </div>
@@ -96,9 +96,9 @@
       <div class="form-group">
         <label></label>
         <div class="controls">
-          <input type="button" value="{{if $enabled==1}}保存并开启{{else}}开启{{/if}}" class="btn" onclick="hsts_submit();" />
+          <button type="button" class="btn" data-ep-call="hsts_submit">{{if $enabled==1}}保存并开启{{else}}开启{{/if}}</button>
           {{if $enabled==1}}
-          <input type="button" value="关闭" class="btn btn-danger" onclick="hsts_off();" />
+          <button type="button" class="btn btn-danger" data-ep-call="hsts_off">关闭</button>
           {{/if}}
         </div>
       </div>
@@ -134,9 +134,9 @@
             <td>{{if $row.value}}{{$row.value|escape}}{{else}}-{{/if}}</td>
             <td>
               {{if $row.enabled==0}}
-              <a href="javascript:hsts_domain_toggle('{{$row.domain|escape:'javascript'}}',1);" class="btn btn-sm">开启</a>
+              <button type="button" class="btn btn-sm" data-ep-call="hsts_domain_toggle" data-ep-arg0="{{$row.domain|escape}}" data-ep-arg1="1">开启</button>
               {{else}}
-              <a href="javascript:hsts_domain_toggle('{{$row.domain|escape:'javascript'}}',0);" class="ep-text-danger">关闭</a>
+              <button type="button" class="ep-linklike ep-text-danger" data-ep-call="hsts_domain_toggle" data-ep-arg0="{{$row.domain|escape}}" data-ep-arg1="0">关闭</button>
               {{/if}}
             </td>
           </tr>

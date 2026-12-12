@@ -62,6 +62,10 @@
   只是 2013 年「定位浮层」实现的落点，留着会让人误以为页面还有第二种提示方式。
 
 ### Changed
+- 站点端四个特性开关页（Web 安全防护、HSTS、HTTP/3、参数过滤）的开关不再用
+  `<a href="javascript:xxx(1)">`，改为 `<button class="ep-action">` + `data-ep-call`；
+  「重新检测」「帮助」「删除过滤规则」等动作同样改为数据属性，HSTS 的
+  「保存并开启 / 关闭」也从 `input[type=button] onclick=` 换成按钮。
 - 网站列表页与 DNS 凭据页去掉伪协议与内联事件：`<a href='javascript:xxx(...)'>`
   全部换成按钮 + `data-ep-call`，网站名不再拼进 URL 的可执行片段；状态下拉框
   原来靠 `onChange="javascript:setStatus('名字',this.value)"`，现在声明

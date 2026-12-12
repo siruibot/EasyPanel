@@ -453,6 +453,19 @@ not_has admin/view/default/acmessl/dnsconfig.html 'javascript:' \
 has style/public.js "closest('\[data-ep-change\]')" \
   && ok "公共委托支持 data-ep-change" || bad "公共委托缺少 data-ep-change"
 
+# 2.18) 站点端四个特性开关页（Web 防护 / HSTS / HTTP/3 / 参数过滤）的开关与
+#       动作原来是 javascript: 伪协议，现改为 button + data-ep-call。
+for f in vhost/view/default/webwaf/form.html vhost/view/default/hsts/form.html \
+         vhost/view/default/http3/form.html vhost/view/default/antisql/antisqlfrom.html; do
+  if grep -qE 'javascript:|onclick=' "$WEB/$f"; then
+    bad "$f 仍有伪协议或内联事件"
+  elif ! grep -q 'data-ep-call=' "$WEB/$f"; then
+    bad "$f 未接入 data-ep-call"
+  else
+    ok "$f 动作改为数据属性"
+  fi
+done
+
 # 3) 主题静态化（可缓存）
 has admin/view/default/common/head.html 'link rel="stylesheet" href="{{$ep_theme_url}}"' \
   && ok "admin 主题走静态 link" || bad "admin 主题仍内联"

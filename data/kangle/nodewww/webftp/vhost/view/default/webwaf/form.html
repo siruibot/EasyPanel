@@ -21,13 +21,13 @@
         <div class="controls">
           <div>
             {{if $enabled==0}}
-            <a href="javascript:webwaf_switch(1)" title='开启'>
+            <button type="button" class="ep-action" data-ep-call="webwaf_switch" data-ep-arg0="1" title='开启'>
               <span class="ep-switch is-off"><span class="track"></span><span>已关闭</span></span>
-            </a>
+            </button>
             {{else}}
-            <a href="javascript:webwaf_switch(2)" title='关闭'>
+            <button type="button" class="ep-action" data-ep-call="webwaf_switch" data-ep-arg0="2" title='关闭'>
               <span class="ep-switch is-on"><span class="track"></span><span>已开启</span></span>
-            </a>
+            </button>
             {{/if}}
           </div>
         </div>
@@ -35,7 +35,7 @@
       <div class="form-group">
         <label></label>
         <div class="controls">
-          <a href="javascript:webwaf_recheck();" class="btn btn-sm btn-secondary"><i data-lucide="refresh-cw"></i> 重新检测</a>
+          <button type="button" class="btn btn-sm btn-secondary" data-ep-call="webwaf_recheck"><i data-lucide="refresh-cw"></i> 重新检测</button>
         </div>
       </div>
       {{else}}
@@ -46,7 +46,7 @@
       <div class="form-group">
         <label></label>
         <div class="controls">
-          <a href="javascript:webwaf_recheck();" class="btn btn-sm btn-secondary"><i data-lucide="refresh-cw"></i> 重新检测</a>
+          <button type="button" class="btn btn-sm btn-secondary" data-ep-call="webwaf_recheck"><i data-lucide="refresh-cw"></i> 重新检测</button>
           <a href="?c=index&amp;a=main" class="btn btn-sm"><i data-lucide="arrow-left"></i> 返回</a>
         </div>
       </div>
