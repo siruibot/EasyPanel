@@ -24,6 +24,10 @@
   「not found」即失败，并顺带验证备份依赖的 `busybox mkdir` 可用。
 
 ### Changed
+- 内置图标库 lucide 由 1.90.0 升级至 1.91.0（npm 官方包，`shasum` 与
+  `integrity` 双重校验后取 UMD 构建），保留 `createIcons` 入口与全部既有
+  图标名。ui-test 新增版本号与 `createIcons` 存在性断言，图标名覆盖断言
+  继续锁定模板与文件管理器用到的每个名字。
 - 多节点页的 MD5 实现由 2002 年的 MD5 2.0.0 替换为 blueimp-md5 2.19.0
   （npm 与 GitHub v2.19.0 双源逐字节一致，附 MIT 许可证），保留
   `MD5_hash` / `MD5_hexhash` 全局接口。旧实现按 UTF-16 码元计算，非 ASCII

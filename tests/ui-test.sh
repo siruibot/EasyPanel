@@ -90,6 +90,14 @@ else
   bad "仍存在 jQuery 4 已删除的工具函数调用"
   printf '%s\n' "$legacy_jquery" | head -12
 fi
+# artDialog 4.1.7 内部用 $(...).bind()/unbind() 绑定 resize、mousemove、keydown，
+# 一旦 jQuery 去掉这两个别名，所有弹层会静默失效（点击/拖拽/尺寸复位全抛
+# TypeError），而静态页面看不出异常。此断言锁住“弹层依赖仍被满足”这一前提。
+if grep -Fq 'bind:function(e,t,n){return this.on(e,null,t,n)},unbind:function' "$WEB/style/jquery.js"; then
+  ok "jQuery 保留 artDialog 依赖的 bind/unbind 别名"
+else
+  bad "jQuery 去掉了 bind/unbind，artDialog 弹层会静默失效，需先迁移 artDialog"
+fi
 
 # 2.1b) MD5 使用经过广泛验证的 blueimp 实现，同时保留旧全局接口。
 if has style/md5.js 'JavaScript MD5 2.19.0 (blueimp)' \
@@ -137,6 +145,9 @@ fi
 
 # 2.2) 图标库升级必须保持图标名兼容：createIcons 找不到名字时只打一条
 #      console.warn，页面静默变成空白占位，回归测试很难发现。
+has style/lucide.min.js '@license lucide v1.91.0 - ISC' \
+  && ok "lucide 已升级到 1.91.0" || bad "lucide 版本不是 1.91.0"
+has style/lucide.min.js 'createIcons' && ok "lucide 保留 createIcons 入口" || bad "lucide 缺少 createIcons"
 missing_icons=0
 check_icon() {
   local name="$1" pascal="" p
