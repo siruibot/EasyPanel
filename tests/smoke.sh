@@ -191,6 +191,31 @@ integration_check() {
     printf '%s\n' "$ftp_out" | sed 's/^/    /' || true
   fi
 
+  info "内置二进制依赖完整"
+  # 仓里随旧发行版带进来的 webalizer / wcmgr 依赖 libdb-4.7，而 CentOS 7 只有
+  # libdb-5.3，直到运行时才炸；这里对镜像内所有 ELF 逐个 ldd，任何 "not found"
+  # 都算缺陷。同时验证备份用的 busybox mkdir 真的能建目录（shell.whm 依赖它）。
+  local elf_out
+  if elf_out="$(docker exec nextpanel sh -c '
+      rc=0
+      for f in /vhs/kangle/bin/* /vhs/pure-ftpd/sbin/*; do
+        [ -f "$f" ] || continue
+        [ "$(head -c 4 "$f" | od -An -tx1 | tr -d " \n")" = "7f454c46" ] || continue
+        miss="$(ldd "$f" 2>/dev/null | grep "not found")"
+        if [ -n "$miss" ]; then echo "$(basename "$f"): $miss"; rc=1; fi
+      done
+      cd /tmp && rm -rf np-mk && mkdir np-mk && cd np-mk || exit 1
+      /vhs/kangle/bin/busybox mkdir backup || { echo "busybox mkdir 失败"; exit 1; }
+      [ -d backup ] || { echo "busybox 未建出 backup 目录"; exit 1; }
+      rm -rf /tmp/np-mk
+      exit $rc
+    ' 2>&1)"; then
+    ok "镜像内 ELF 依赖完整且 busybox mkdir 可用"
+  else
+    bad "镜像内存在依赖缺失的二进制或 busybox mkdir 失败"
+    printf '%s\n' "$elf_out" | sed 's/^/    /' || true
+  fi
+
   info "静态资源缓存策略"
   # 面板站点 _webftp 在 admin/template_config/php_config.xml 里是 inherit='off'，
   # 不继承全局 vhs 的 mime_type/mark_cache_control，所以面板自己的 js/css

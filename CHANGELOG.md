@@ -13,6 +13,16 @@
   Deutsch、Português、Русский、English；新增语言注册表与标签归一化，
   未翻译词条自动回退英文，后台顶栏与登录页提供多语言下拉切换。
 
+### Removed
+- 删除 `data/kangle/bin/` 下三个永远无法运行的遗留程序 `webalizer`、
+  `webazolver`、`wcmgr`：它们都依赖 `libdb-4.7.so`（另有 webalizer 依赖
+  `libgd.so.2`/`libpng12.so.0`），而 CentOS 7 只提供 libdb-5.3，镜像内也没有
+  这两套图形库，面板与引擎均不调用（`webalizer.ctl.php` 直接
+  `exit('not suppor')`）。留着只会让「访问统计」看起来可用却在执行时因缺库
+  失败。新增静态断言禁止 `libdb-4.7.so` 依赖回流，真实容器冒烟对
+  `/vhs/kangle/bin`、`/vhs/pure-ftpd/sbin` 下所有 ELF 逐个 `ldd`，任何
+  「not found」即失败，并顺带验证备份依赖的 `busybox mkdir` 可用。
+
 ### Changed
 - 多节点页的 MD5 实现由 2002 年的 MD5 2.0.0 替换为 blueimp-md5 2.19.0
   （npm 与 GitHub v2.19.0 双源逐字节一致，附 MIT 许可证），保留

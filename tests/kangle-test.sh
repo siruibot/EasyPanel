@@ -121,6 +121,24 @@ has kangle/Dockerfile 'FROM centos:7.9.2009 AS pureftpd-build' \
   && ok "pure-ftpd 1.0.54 固定源码构建并保留 extauth" \
   || bad "pure-ftpd 未完整迁移到 1.0.54 可复现源码构建"
 
+# ── bin/ 下不得残留 CentOS 7 无法加载的二进制 ──
+# webalizer / webazolver / wcmgr 是随旧发行版带进来的预编译程序，均依赖
+# libdb-4.7.so，而 CentOS 7 只有 libdb-5.3，面板与引擎也不调用它们
+# （webalizer.ctl.php 直接 exit('not suppor')）——留在镜像里只会让
+# 「访问统计」看起来存在却永远跑不起来。
+if [[ ! -e "$ROOT/data/kangle/bin/webalizer" \
+   && ! -e "$ROOT/data/kangle/bin/webazolver" \
+   && ! -e "$ROOT/data/kangle/bin/wcmgr" ]]; then
+  ok "bin/ 已移除依赖 libdb-4.7 的不可执行遗留程序"
+else
+  bad "bin/ 仍含 CentOS 7 无法加载的遗留程序（缺 libdb-4.7）"
+fi
+if grep -rla 'libdb-4\.7\.so' "$ROOT/data/kangle/bin" >/dev/null 2>&1; then
+  bad "bin/ 仍有二进制声明 libdb-4.7.so 依赖"
+else
+  ok "bin/ 无二进制声明 libdb-4.7.so 依赖"
+fi
+
 # 口令不得进入命令行参数：容器入口注入 / 首次登录自检 / 冒烟探活统一走 stdin
 # 或 docker 客户端环境变量，否则宿主机 ps 与 /proc/*/cmdline 可短暂读到明文。
 if grep -Fq '$argv[3]' "$ROOT/kangle/entrypoint.sh"; then
