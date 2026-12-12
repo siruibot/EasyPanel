@@ -3822,9 +3822,9 @@ grep -Fq '!data/kangle/nodewww/webftp/vhost/view/default/cache/' "$ROOT/.gitigno
   || bad "页面缓存视图目录仍被忽略，安装包缺模板"
 CACHE_TPL="$ROOT/data/kangle/nodewww/webftp/vhost/view/default/cache/cachefrom.html"
 if [[ -f "$CACHE_TPL" ]] \
-  && grep -Fq 'cache_switch(1)' "$CACHE_TPL" \
-  && grep -Fq 'cache_add()' "$CACHE_TPL" \
-  && grep -Fq 'cache_del(' "$CACHE_TPL"; then
+  && grep -Fq 'data-ep-call="cache_switch" data-ep-arg0="1"' "$CACHE_TPL" \
+  && grep -Fq 'data-ep-call="cache_add"' "$CACHE_TPL" \
+  && grep -Fq 'data-ep-call="cache_del"' "$CACHE_TPL"; then
   ok "页面缓存视图存在且接线开关/新增/删除"
 else
   bad "页面缓存视图缺失或未接线操作"

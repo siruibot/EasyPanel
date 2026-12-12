@@ -62,6 +62,11 @@
   只是 2013 年「定位浮层」实现的落点，留着会让人误以为页面还有第二种提示方式。
 
 ### Changed
+- 连接视图（`js/connection.js`）与页面缓存、上传保护两页迁移完成：连接列表
+  的表头排序与「禁止」链接是动态拼进 `innerHTML` 的字符串，原本写成
+  `javascript:sortrq(3)` 与 `onclick="banip(this.getAttribute('data-ip'))"`；
+  现在改 `data-ep-call` + `data-ep-arg0`（IP 仍经 `epEsc` 转义后放属性），
+  由公共委托分发。缓存 / 上传保护的开关、提交、删除同样改数据属性。
 - 备份两页（`backup/index`、`backup/remote`）迁移完成：表单里的复选框与单选
   从 `onclick="fn(this.value)"` 改为 `data-ep-change`（委托把控件当前值作为
   最后一个参数），「测试连接 / 现在备份 / 立即备份」改 `data-ep-call`，「重置

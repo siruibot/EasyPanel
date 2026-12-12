@@ -529,6 +529,21 @@ has admin/view/default/backup/index.html 'data-ep-change="view_ftp"' \
 has style/public.js 'function ep_dialog_close' \
   && ok "弹层关闭提供公共函数" || bad "缺少弹层关闭公共函数"
 
+# 2.23) 连接视图（connection.js）动态拼的表头排序与「禁止」链接原本是
+#       javascript: 伪协议 / 内联 onclick 带 data-ip；改数据属性后由委托分发。
+not_has vhost/view/default/js/connection.js 'javascript:' \
+  && not_has vhost/view/default/js/connection.js 'onclick=' \
+  && has vhost/view/default/js/connection.js 'data-ep-call="sortrq"' \
+  && has vhost/view/default/js/connection.js 'data-ep-call="banip"' \
+  && ok "连接视图动态链接改为数据属性" || bad "连接视图仍有伪协议或内联事件"
+for f in vhost/view/default/cache/cachefrom.html vhost/view/default/antiupload/antiuploadfrom.html; do
+  if grep -qE 'javascript:|onclick=' "$WEB/$f"; then
+    bad "$f 仍有伪协议或内联事件"
+  else
+    ok "$f 动作改为数据属性"
+  fi
+done
+
 # 3) 主题静态化（可缓存）
 has admin/view/default/common/head.html 'link rel="stylesheet" href="{{$ep_theme_url}}"' \
   && ok "admin 主题走静态 link" || bad "admin 主题仍内联"

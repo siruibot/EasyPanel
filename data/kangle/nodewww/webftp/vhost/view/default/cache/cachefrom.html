@@ -10,13 +10,13 @@
           <label>缓存开关</label>
     <div class="controls"><div>
             {{if $at==0}}
-            <a href="javascript:cache_switch(1)" title='点击开启功能'>
+            <button type="button" class="ep-action" data-ep-call="cache_switch" data-ep-arg0="1" title='点击开启功能'>
               <span class="ep-switch is-off"><span class="track"></span><span>已关闭</span></span>
-            </a>
+            </button>
             {{else}}
-            <a href="javascript:cache_switch(2)" title='点击禁用功能'>
+            <button type="button" class="ep-action" data-ep-call="cache_switch" data-ep-arg0="2" title='点击禁用功能'>
               <span class="ep-switch is-on"><span class="track"></span><span>已开启</span></span>
-            </a>
+            </button>
             {{/if}}</div>
           <p class="help-text">开启即缓存优先：系统会自动为常见静态资源（图片 / CSS / JS / 字体 / 音视频）创建 3600 秒缓存规则，无需逐条添加；关闭即调试优先，所有请求直接回源。</p>
         </div>
@@ -47,7 +47,7 @@
   </div>
         <div class="form-group">
           <label></label>
-    <div class="controls"><input type='button' value='提交' onclick='cache_add();' class="btn" /></div>
+    <div class="controls"><button type="button" class="btn" data-ep-call="cache_add">提交</button></div>
   </div>
       </form>
 
@@ -64,7 +64,7 @@
         <tbody>
           {{foreach from=$header item=row}}
           <tr>
-            <td><a href="javascript:cache_del('{{$row.id}}')">删除</a></td>
+            <td><button type="button" class="ep-linklike ep-text-danger" data-ep-call="cache_del" data-ep-arg0="{{$row.id}}">删除</button></td>
             <td>{{if $row.name=='header'}}Content-Type{{elseif $row.name=='url'}}URL 路径{{elseif $row.name=='file_ext'}}文件后缀{{else}}{{$row.name|escape}}{{/if}}</td>
             <td>{{$row.val|escape}}</td>
             <td>{{$row.max_age|escape}}</td>

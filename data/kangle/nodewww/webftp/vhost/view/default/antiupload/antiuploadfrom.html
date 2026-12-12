@@ -10,16 +10,16 @@
           <label>上传保护开关</label>
     <div class="controls"><div>
             {{if $autiupload_start}}
-            <a href='javascript:antiupload_checkon(1)' title="禁用功能">
+            <button type="button" class="ep-action" data-ep-call="antiupload_checkon" data-ep-arg0="1" title="禁用功能">
               <span class="ep-switch is-on"><span class="track"></span><span>已开启</span></span>
-            </a>
+            </button>
             {{else}}
-            <a href='javascript:antiupload_checkon(0)' title="启用功能">
+            <button type="button" class="ep-action" data-ep-call="antiupload_checkon" data-ep-arg0="0" title="启用功能">
               <span class="ep-switch is-off"><span class="track"></span><span>已关闭</span></span>
-            </a>
+            </button>
             {{/if}}
             &nbsp;
-            <button type="button" class="btn btn-sm btn-danger" onclick='antiupload_empty();'><i data-lucide="trash"></i> 清空</button></div>
+            <button type="button" class="btn btn-sm btn-danger" data-ep-call="antiupload_empty"><i data-lucide="trash"></i> 清空</button></div>
         </div>
   </div>
         <div class="form-group">
@@ -27,7 +27,7 @@
     <div class="controls">
             <input name='filename' value='php' id='filename' />
             <span class="help-text">的文件上传，多个请用逗号分隔，例：php,asp,jsp</span>
-            <input type='button' onclick='antiupload_add();' value='提交' class="btn" /></div>
+            <button type="button" class="btn" data-ep-call="antiupload_add">提交</button></div>
   </div>
       </form>
 
@@ -41,7 +41,7 @@
         <tbody>
           {{foreach from=$filenames item=row}}
           <tr>
-            <td><a href="javascript:antiupload_del({{$row.id}})">删除</a></td>
+            <td><button type="button" class="ep-linklike ep-text-danger" data-ep-call="antiupload_del" data-ep-arg0="{{$row.id}}">删除</button></td>
             <td>{{$row.filename|escape}}</td>
           </tr>
           {{/foreach}}

@@ -21,13 +21,13 @@
 	{
 		var s = '<div class="ep-table-responsive"><table class="ep-table"><thead>';
 			s += '<tr >';
-			s += '	  <th ><a href=\'javascript:sortrq(1)\'>源地址</a></th>';
-			s += '	  <th ><a href=\'javascript:sortrq(2)\'>时间</a></th>';
-			s += '	  <th><a href=\'javascript:sortrq(3)\'>状态</a></th>';
-			s += '	  <th><a href=\'javascript:sortrq(4)\'>请求</a></th>';
-			s += '	  <th><a href=\'javascript:sortrq(5)\'>网址</a></th>';
-			s += '	  <th><a href=\'javascript:sortrq(6)\'>目标地址</a></th>';
-			s += '	  <th><a href=\'javascript:sortrq(7)\'>referer</a></th>';
+			s += '	  <th><a href="#" data-ep-call="sortrq" data-ep-arg0="1">源地址</a></th>';
+			s += '	  <th><a href="#" data-ep-call="sortrq" data-ep-arg0="2">时间</a></th>';
+			s += '	  <th><a href="#" data-ep-call="sortrq" data-ep-arg0="3">状态</a></th>';
+			s += '	  <th><a href="#" data-ep-call="sortrq" data-ep-arg0="4">请求</a></th>';
+			s += '	  <th><a href="#" data-ep-call="sortrq" data-ep-arg0="5">网址</a></th>';
+			s += '	  <th><a href="#" data-ep-call="sortrq" data-ep-arg0="6">目标地址</a></th>';
+			s += '	  <th><a href="#" data-ep-call="sortrq" data-ep-arg0="7">referer</a></th>';
 			s += '	  <th>HTTP</th>';
 			s += '	  <th>Cache</th>';
 			s += '</tr></thead>';
@@ -35,7 +35,7 @@
 			s +='<tr>';
 			for(var j=1;j<rqs[i].length;j++){
 				if (j==1) {
-					s += '<td>'+epEsc(rqs[i][j])+'<a href="javascript:void(0)" data-ip="'+epEsc(rqs[i][j])+'" onclick="banip(this.getAttribute(\'data-ip\'))">&nbsp;禁止</a></td>';
+					s += '<td>'+epEsc(rqs[i][j])+'<a href="#" data-ep-call="banip" data-ep-arg0="'+epEsc(rqs[i][j])+'">&nbsp;禁止</a></td>';
 				}else{
 					s += '<td>'+epEsc(rqs[i][j])+'</td>';
 				}
