@@ -352,6 +352,27 @@ has style/common.js 'function ep_post_json' \
   && has style/common.js 'function ep_serialize_fields' \
   && ok "公共脚本保留表单 POST 与 JSON POST 两条通道" || bad "公共脚本请求辅助函数缺失"
 
+# 2.12) 站点文件管理页去掉 javascript: 伪协议：动作名与参数改放 data-*，由一次
+#       事件委托分发；文件名不再拼进 URL（旧写法只做 JS 字符串转义，文件名里
+#       出现双引号就会闭合 HTML 属性）。同时删除只为克隆「功能列表」浮层存在
+#       的 art.dialog + mousemove 逻辑，以及行内 setbgcolor hover（主题已有
+#       table.table tbody tr:hover）。
+if grep -q 'javascript:' "$WEB/vhost/view/default/webftp/ls.html"; then
+  bad "文件管理页仍使用 javascript: 伪协议"
+else
+  ok "文件管理页不再使用 javascript: 伪协议"
+fi
+has vhost/view/default/webftp/ls.html 'data-ep-call=' \
+  && has vhost/view/default/webftp/ls.html "addEventListener('click'" \
+  && ok "文件管理页行内操作走事件委托" || bad "文件管理页仍依赖内联 JS 调用"
+not_has vhost/view/default/webftp/ls.html 'setbgcolor' \
+  && not_has vhost/view/default/webftp/ls.html 'mousemove' \
+  && not_has vhost/view/default/webftp/ls.html "id='panel'" \
+  && ok "文件管理页移除了浮动功能面板与行内 hover" || bad "文件管理页仍保留浮动功能面板"
+has vhost/view/default/webftp/ls.html 'ep-linklike' \
+  && has style/ep-theme.css '.ep-linklike' \
+  && ok "行内操作按钮有对应样式" || bad "行内操作按钮缺少样式"
+
 # 3) 主题静态化（可缓存）
 has admin/view/default/common/head.html 'link rel="stylesheet" href="{{$ep_theme_url}}"' \
   && ok "admin 主题走静态 link" || bad "admin 主题仍内联"

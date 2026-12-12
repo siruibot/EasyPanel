@@ -4986,14 +4986,22 @@ grep -Fq "\$this->_tpl->assign('domain', array('domain' => ''));" \
   && ok "站点域名页初始化 domain/ssl/proto（深链不再未定义变量告警）" \
   || bad "域名页仍可能读取未定义的 domain/ssl/proto"
 
-# 站点文件管理：ls.html 成功分支也读 $msg（JS 弹窗）并用 $tr 编号；原实现只在
-# 列目录失败时赋 msg、从不初始化 tr，首次正常列目录即产生未定义变量告警。
+# 站点文件管理：ls.html 成功分支也读 $msg（JS 弹窗）；原实现只在列目录失败时
+# 赋 msg，首次正常列目录即产生未定义变量告警。
 grep -Fq "\$this->assign('msg', '');" \
   "$WEBROOT/vhost/control/webftp.ctl.php" \
-  && grep -Fq "\$this->assign('tr', 0);" \
-  "$WEBROOT/vhost/control/webftp.ctl.php" \
-  && ok "文件管理首次列目录前初始化 msg/tr" \
-  || bad "文件管理模板仍读取未初始化的 msg/tr"
+  && ok "文件管理首次列目录前初始化 msg" \
+  || bad "文件管理模板仍读取未初始化的 msg"
+
+# getfile 的 dir 参数是 stat 模式位与 S_IFDIR 的结果（目录 16384、文件 0）。
+# 用 `$dir !== ''` 判断时字符串 '0' 非空，点文件名会被当成进入目录，文件永远
+# 下载不下来；必须按整数判断。
+grep -A12 'public function getfile()' "$WEBROOT/vhost/control/webftp.ctl.php" \
+  | grep -Fq "intval(\$_REQUEST['dir'])" \
+  && ! grep -A12 'public function getfile()' "$WEBROOT/vhost/control/webftp.ctl.php" \
+    | grep -Fq "if (\$dir !== '')" \
+  && ok "getfile 按整数区分下载与进入目录" \
+  || bad "getfile 仍把 dir=0 当成目录"
 
 # 域名编辑弹窗通过 ?c=domain&a=info 回填 subdir/proto。回源串不完整时
 # strpos 返回 false，原实现直接算 substr 长度，会把编辑框填成「:erver」等

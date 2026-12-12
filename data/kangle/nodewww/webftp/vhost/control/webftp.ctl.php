@@ -240,10 +240,9 @@ class WebftpControl extends Control
 		$this->assign('wgetdir', $wgetdir);
 		$this->assign('cwds', $cwds);
 		$this->assign('cwd', $cwd);
-		/* 模板在成功分支也会读 $msg（用于 JS 弹窗），并用 $tr 给行编号；
-		 * 仅在失败分支赋值会让首次列目录产生未定义变量告警。 */
+		/* 模板在成功分支也会读 $msg（用于 JS 弹窗）；仅在失败分支赋值
+		 * 会让首次列目录产生未定义变量告警。 */
 		$this->assign('msg', '');
-		$this->assign('tr', 0);
 		$fa = new FileAccess(false);
 		$files = ls($this->getphyfile(''), $this->getcwd(), $fa->list_files(), $this->file_encoding);
 
@@ -492,9 +491,12 @@ class WebftpControl extends Control
 
 	public function getfile()
 	{
-		$dir = isset($_REQUEST['dir']) ? filterParam($_REQUEST['dir'], 'param') : '';
+		/* dir 传的是 stat 的模式位与 S_IFDIR 的结果：目录为 16384，文件为 0。
+		 * 旧实现用 `$dir !== ''` 判断，字符串 '0' 非空，于是点文件名也被当成
+		 * 「进入目录」，文件永远下载不下来。按整数判断才区分得开。 */
+		$dir = isset($_REQUEST['dir']) ? intval($_REQUEST['dir']) : 0;
 
-		if ($dir !== '') {
+		if ($dir > 0) {
 			return $this->cd();
 		}
 

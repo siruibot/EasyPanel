@@ -2,62 +2,70 @@
 <script src='/style/common.js?v={{$ep_asset_ver}}'></script>
 <script>
 var cwd = '{{$cwd|escape:'javascript'}}';
-var dflog = null;
-var left = null;
 </script>
 <script src='{{$STATIC}}webftp/utils.js?v={{$ep_asset_ver}}'></script>
 <script>
-  function setbgcolor(id, color) {
-    document.getElementById(id).style.backgroundColor = color;
-  }
-  var jq = jQuery.noConflict();
-  var msg = '{{$msg|escape}}';
-  var defaulttop = '252px';
-  jq(document).ready(function(){
-    if (msg != '') {
-      var dlog = art.dialog({id:'id22',content:msg,title:'提示'});
-      dlog.title("两秒后自动消失");
-      dlog.time(2);
-    }
-    var content = jq('#panel').html();
-    left = jq("#fileblock").width() + ((jq("body").width() - jq("#fileblock").width())/2);
-    if (parseInt(jq("body").width()) <= 1024) {
-      left -= 40;
-    }
-    var windowheight = window.screen.height;
-    if (windowheight < 900) {
-      defaulttop = '60px';
-      left -= 40;
-    }
-    var bodyHeight = jQuery("body").height();
-    var windowHeight = jQuery(window).height();
-    if (bodyHeight > windowHeight) {
-      dflog = art.dialog({id:'id232',content:content,title:'功能列表',icon: '',top:defaulttop,left:left});
-    }
-  });
-  jq(document).mousemove(function(){
-    var scrolltop = document.documentElement.scrollTop;
-    if (dflog) {
-      dflog.position(left,scrolltop + parseInt(defaulttop) + 'px');
-    }
-  });
-</script>
+/* 行内操作统一走事件委托：动作名与参数放 data-*，由这里分发到 utils.js 的函数。
+   旧实现把文件名拼进伪协议 href，只做 JS 字符串转义：文件名里出现双引号就会
+   闭合 HTML 属性，等于把站点上的文件名当代码执行；伪协议本身也会被收紧后的
+   CSP 直接拦掉。 */
+(function () {
+  var msg = '{{$msg|escape:'javascript'}}';
 
-<div id='panel' class='webftp_left' style='display:none'>
-  <div>[<a href='javascript:refresh()'>刷新</a>]</div><br>
-  <div>[<a href='javascript:reversSelectAll()'>反选</a>]</div><br>
-  <div>[<a href='javascript:upload()'>上传文件</a>]</div><br>
-  <div>[<a href='javascript:addwget("{{$wgetdir|escape:'javascript'|escape}}")'>远程下载</a>]</div><br>
-  <div>[<a href='javascript:mkdir()'>新建目录</a>]</div><br>
-  <div>[<a href='javascript:rmall()'>删除</a>]</div><br>
-  <div>[<a href='javascript:cutall()'>剪切</a>]</div><br>
-  <div>[<a href='javascript:copyall()'>复制</a>]</div><br>
-  <div>[<a href='javascript:ep_post_go("?c=webftp&a=parse", {})'>粘贴</a>]</div><br>
-  <div>[<a href='javascript:compress("{{basename($cwd)|escape:'javascript'|escape}}")'>压缩</a>]</div><br>
-  <div>[<a href='javascript:readonly(1)'>只读</a>]</div><br>
-  <div>[<a href='javascript:readonly(0)'>可写</a>]</div><br>
-  <div>[<a href='javascript:ep_post_go("?c=webftp&a=syncaccess", {})'>重建属性</a>]</div>
-</div>
+  var rowOps = {
+    file_access: function (el) {
+      file_access(el.getAttribute('data-file'), el.getAttribute('data-dir'), el.getAttribute('data-propty'));
+    },
+    rmfile: function (el) { rmfile(el.getAttribute('data-file')); },
+    rename: function (el) { rename(el.getAttribute('data-file')); },
+    editfrom: function (el) { editfrom(el.getAttribute('data-file')); },
+    decompress: function (el) { decompress(el.getAttribute('data-file')); },
+    mysqldumpin: function (el) { mysqldumpin(el.getAttribute('data-file')); },
+    restoreweb: function (el) { restoreweb(el.getAttribute('data-file')); }
+  };
+  var barOps = {
+    refresh: function () { refresh(); },
+    reversSelectAll: function () { reversSelectAll(); },
+    mkdir: function () { mkdir(); },
+    upload: function () { upload(); },
+    rmall: function () { rmall(); },
+    cutall: function () { cutall(); },
+    copyall: function () { copyall(); },
+    compress: function () { compress(); },
+    addwget: function () { addwget(cwd); },
+    readonly: function (el) { readonly(el.getAttribute('data-ep-ro') === '1' ? 1 : 0); }
+  };
+
+  document.addEventListener('click', function (ev) {
+    var el = ev.target.closest ? ev.target.closest('[data-ep-call],[data-ep-post]') : null;
+
+    if (!el) {
+      return;
+    }
+
+    var post = el.getAttribute('data-ep-post');
+
+    if (post) {
+      ev.preventDefault();
+      ep_post_go(post, {});
+      return;
+    }
+
+    var fn = rowOps[el.getAttribute('data-ep-call')] || barOps[el.getAttribute('data-ep-call')];
+
+    if (fn) {
+      ev.preventDefault();
+      fn(el);
+    }
+  });
+
+  if (msg !== '') {
+    var dlog = art.dialog({id:'id22',content:msg,title:'提示'});
+    dlog.title('两秒后自动消失');
+    dlog.time(2);
+  }
+})();
+</script>
 
 <div class="ep-content">
   <div class="ep-card">
@@ -73,18 +81,19 @@ var left = null;
       </div>
 
       <div class="ep-flex ep-flex-wrap ep-gap-2 ep-mb-3">
-        <a href="javascript:refresh()" class="btn btn-sm btn-secondary"><i data-lucide="refresh-cw"></i> 刷新</a>
-        <a href="javascript:reversSelectAll()" class="btn btn-sm btn-secondary"><i data-lucide="check-square"></i> 反选</a>
-        <a href="javascript:mkdir()" class="btn btn-sm btn-secondary"><i data-lucide="folder-plus"></i> 新建目录</a>
-        <a href="javascript:upload()" class="btn btn-sm btn-secondary"><i data-lucide="upload"></i> 上传文件</a>
-        <a href="javascript:rmall()" class="btn btn-sm btn-danger"><i data-lucide="trash"></i> 删除</a>
-        <a href="javascript:cutall()" class="btn btn-sm btn-secondary"><i data-lucide="scissors"></i> 剪切</a>
-        <a href="javascript:copyall()" class="btn btn-sm btn-secondary"><i data-lucide="copy"></i> 复制</a>
-        <a href="javascript:ep_post_go('?c=webftp&a=parse', {})" class="btn btn-sm btn-secondary"><i data-lucide="clipboard-paste"></i> 粘贴</a>
-        <a href="javascript:compress('{{basename($cwd)|escape:'javascript'}}')" class="btn btn-sm btn-secondary"><i data-lucide="file-archive"></i> 压缩</a>
-        <a href="javascript:readonly(1)" class="btn btn-sm btn-secondary"><i data-lucide="eye-off"></i> 只读</a>
-        <a href="javascript:readonly(0)" class="btn btn-sm btn-secondary"><i data-lucide="pencil"></i> 可写</a>
-        <a href="javascript:addwget('{{$wgetdir|escape:'javascript'|escape}}')" class="btn btn-sm btn-secondary"><i data-lucide="download-cloud"></i> 远程下载</a>
+        <button type="button" class="btn btn-sm btn-secondary" data-ep-call="refresh"><i data-lucide="refresh-cw"></i> 刷新</button>
+        <button type="button" class="btn btn-sm btn-secondary" data-ep-call="reversSelectAll"><i data-lucide="check-square"></i> 反选</button>
+        <button type="button" class="btn btn-sm btn-secondary" data-ep-call="mkdir"><i data-lucide="folder-plus"></i> 新建目录</button>
+        <button type="button" class="btn btn-sm btn-secondary" data-ep-call="upload"><i data-lucide="upload"></i> 上传文件</button>
+        <button type="button" class="btn btn-sm btn-danger" data-ep-call="rmall"><i data-lucide="trash"></i> 删除</button>
+        <button type="button" class="btn btn-sm btn-secondary" data-ep-call="cutall"><i data-lucide="scissors"></i> 剪切</button>
+        <button type="button" class="btn btn-sm btn-secondary" data-ep-call="copyall"><i data-lucide="copy"></i> 复制</button>
+        <button type="button" class="btn btn-sm btn-secondary" data-ep-post="?c=webftp&amp;a=parse"><i data-lucide="clipboard-paste"></i> 粘贴</button>
+        <button type="button" class="btn btn-sm btn-secondary" data-ep-call="compress"><i data-lucide="file-archive"></i> 压缩</button>
+        <button type="button" class="btn btn-sm btn-secondary" data-ep-call="readonly" data-ep-ro="1"><i data-lucide="eye-off"></i> 只读</button>
+        <button type="button" class="btn btn-sm btn-secondary" data-ep-call="readonly" data-ep-ro="0"><i data-lucide="pencil"></i> 可写</button>
+        <button type="button" class="btn btn-sm btn-secondary" data-ep-call="addwget"><i data-lucide="download-cloud"></i> 远程下载</button>
+        <button type="button" class="btn btn-sm btn-secondary" data-ep-post="?c=webftp&amp;a=syncaccess"><i data-lucide="wrench"></i> 重建属性</button>
       </div>
 
       <div class="ep-table-responsive"><table class="table">
@@ -102,23 +111,27 @@ var left = null;
           <tr>
             <td colspan='6'>
               <a href='?c=webftp&a=cd&file=..' class="btn btn-sm btn-secondary"><i data-lucide="arrow-up"></i> 上级目录</a>
-              <span class="ep-text-muted ep-ml-4">如无法操作，请更换 Chrome 或 Firefox 浏览器。上传后缀为 sql、zip 格式的文件，文件后面会自动显示导入、解压按钮。</span>
+              <span class="ep-text-muted ep-ml-4">上传 zip / 7z 压缩包后，文件后面会出现解压按钮；上传 .sql 文件可直接导入数据库。</span>
             </td>
           </tr>
-          {{foreach from=$files item=file}} {{$tr=$tr+1}}
-          <tr id='tr{{$tr}}' onMouseOver="setbgcolor('tr{{$tr}}','var(--color-bg-muted)')" onMouseOut="setbgcolor('tr{{$tr}}','transparent')">
+          {{foreach from=$files item=file}}
+          <tr>
             <td>
               <input name='files[]' type='checkbox' value='{{$cwd|escape}}/{{$file.filename|escape}}'>
               <span class="badge badge-info">{{$file.type|escape}}</span>
-              <a href="javascript:getfile('{{$cwd|escape:'javascript'}}/{{$file.filename|escape:'javascript'}}',{{$file.dir}})">{{$file.filename|escape}}</a>
+              {{if $file.dir}}
+              <a href="?c=webftp&amp;a=cd&amp;file={{$cwd|cat:'/'|cat:$file.filename|urlencode}}">{{$file.filename|escape}}</a>
+              {{else}}
+              <a href="?c=webftp&amp;a=getfile&amp;file={{$cwd|cat:'/'|cat:$file.filename|urlencode}}">{{$file.filename|escape}}</a>
+              {{/if}}
               {{if $file.type=='zip'}}
-              <a href="javascript:decompress('{{$cwd|escape:'javascript'}}/{{$file.filename|escape:'javascript'}}')">解压</a>
+              <button type="button" class="ep-linklike" data-ep-call="decompress" data-file="{{$cwd|escape}}/{{$file.filename|escape}}">解压</button>
               {{/if}}
               {{if substr($file.filename,-7)=='.sql.7z' || substr($file.filename,-4)=='.sql'}}
-              <a href="javascript:mysqldumpin('{{$cwd|escape:'javascript'}}/{{$file.filename|escape:'javascript'}}')">导入</a>
+              <button type="button" class="ep-linklike" data-ep-call="mysqldumpin" data-file="{{$cwd|escape}}/{{$file.filename|escape}}">导入</button>
               {{/if}}
               {{if substr($file.filename,-7)=='.web.7z'}}
-              <a href="javascript:restoreweb('{{$cwd|escape:'javascript'}}/{{$file.filename|escape:'javascript'}}')">恢复</a>
+              <button type="button" class="ep-linklike" data-ep-call="restoreweb" data-file="{{$cwd|escape}}/{{$file.filename|escape}}">恢复</button>
               {{/if}}
             </td>
             <td>
@@ -129,7 +142,7 @@ var left = null;
               {{/if}}
             </td>
             <td>
-              [<a href="javascript:file_access('{{$cwd|escape:'javascript'}}/{{$file.filename|escape:'javascript'}}',{{$file.dir}},'{{$file.propty|escape:'javascript'}}')">属性</a>]
+              <button type="button" class="ep-linklike" data-ep-call="file_access" data-file="{{$cwd|escape}}/{{$file.filename|escape}}" data-dir="{{$file.dir}}" data-propty="{{$file.propty|escape}}">属性</button>
               {{if $file.propty=='deny'}}
               <span class="badge badge-danger">锁定</span>
               {{/if}}
@@ -143,13 +156,13 @@ var left = null;
               <span class="badge badge-danger">IP限制</span>
               {{/if}}
             </td>
-            <td>
-              [<a href="javascript:rmfile('{{$cwd|escape:'javascript'}}/{{$file.filename|escape:'javascript'}}')">删除</a>]
-              [<a href="javascript:rename('{{$cwd|escape:'javascript'}}/{{$file.filename|escape:'javascript'}}')">改名</a>]
+            <td><span class="ep-flex ep-gap-2">
+              <button type="button" class="ep-linklike" data-ep-call="rmfile" data-file="{{$cwd|escape}}/{{$file.filename|escape}}">删除</button>
+              <button type="button" class="ep-linklike" data-ep-call="rename" data-file="{{$cwd|escape}}/{{$file.filename|escape}}">改名</button>
               {{if !$file.dir}}
-              [<a href="javascript:editfrom('{{$cwd|escape:'javascript'}}/{{$file.filename|escape:'javascript'}}')">编辑</a>]
+              <button type="button" class="ep-linklike" data-ep-call="editfrom" data-file="{{$cwd|escape}}/{{$file.filename|escape}}">编辑</button>
               {{/if}}
-            </td>
+            </span></td>
             <td>
               {{if $file.dir}}
               &lt;DIR&gt;
