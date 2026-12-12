@@ -46,7 +46,7 @@ chmod 640 "$PHP_ERR_LOG" 2>/dev/null || true
 # ── /vhs/kangle/bin MySQL 客户端与 wget 软链自愈（备份空壳缺陷修复的一部分）──
 # data/kangle/bin/{mysqldump,mysql,mysqlbinlog,wget} 是指向 /usr/bin/… 的绝对软链
 # （backup/restore/cron API 以 kangle_bin_dir 拼路径调用它们），真实二进制由镜像层
-# 提供：MySQL 8.4.7 community client RPM（Dockerfile）+ yum wget。
+# 提供：MySQL 8.4.10 community client RPM（Dockerfile）+ yum wget。
 # 历史镜像未装 mysql 客户端 → 软链悬空 → mysqldump 127 被管道吞 → .sql.7z 全为空壳。
 # 此处每次启动按镜像实际存在性重建缺失/悬空的链接（ln 幂等），镜像缺二进制时仅告警，
 # 不阻断启动（备份属尽力而为功能）。老部署若 bin/ 目录被手工放过真实文件则不动。

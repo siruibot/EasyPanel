@@ -110,6 +110,28 @@ has kangle/Dockerfile 'docker-29.10.2.tgz' \
   && ok "Docker CLI 29.10.2 固定版本与 sha256 完整" \
   || bad "Docker CLI 版本或 29.10.2 供应链校验未同步"
 
+# ── acme.sh 版本描述守卫 ─────────────────────────────────
+# 面板里对 acme.sh 行为的断言（dns_xinnet / dns_dnsla 插件缺失、--eab-* 选项名、
+# dnsapi 脚本数量）都以具体版本为前提。升级 acme.sh 后这些前提会静默失真：
+# 本轮即是升到 3.1.8 之后，代码注释仍写 3.1.4、dnsapi 脚本数仍写 192（实际 214）。
+# 这里以两处版本固定点为准，要求面板 PHP 中出现的 acme.sh 版本号必须与之一致，
+# 让「升版本但忘改前提」在离线门禁就失败，而不是等 DNS-01 签发时才暴露。
+acme_ver_container="$(sed -n 's/^ACME_VERSION="\([0-9][0-9.]*\)".*/\1/p' "$ROOT/kangle/entrypoint.sh" | head -1)"
+acme_ver_install="$(sed -n 's/^ACME_VERSION="\([0-9][0-9.]*\)".*/\1/p' "$ROOT/lib/acme.sh" | head -1)"
+if [[ -n "$acme_ver_container" && "$acme_ver_container" == "$acme_ver_install" ]]; then
+  ok "acme.sh 两处固定版本一致：${acme_ver_container}"
+else
+  bad "acme.sh 固定版本不一致（container=${acme_ver_container:-空} install=${acme_ver_install:-空}）"
+fi
+
+acme_stale="$(grep -rhoE 'acme\.sh [0-9]+\.[0-9]+\.[0-9]+' "$ROOT/data/kangle/nodewww/webftp" 2>/dev/null \
+  | awk '{print $2}' | sort -u | grep -vxF "${acme_ver_container:-__none__}" || true)"
+if [[ -n "$acme_ver_container" && -z "$acme_stale" ]]; then
+  ok "面板内 acme.sh 版本描述与固定版本一致"
+else
+  bad "面板内 acme.sh 版本描述滞后：$(tr '\n' ' ' <<<"${acme_stale:-无法解析}")（固定 ${acme_ver_container:-无法解析}）"
+fi
+
 # ── pure-ftpd 从固定官方源码构建，替换不可复现的旧预编译二进制 ──
 has kangle/Dockerfile 'FROM centos:7.9.2009 AS pureftpd-build' \
   && has kangle/Dockerfile 'ARG PURE_FTPD_VERSION=1.0.54' \

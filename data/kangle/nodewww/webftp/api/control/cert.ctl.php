@@ -35,7 +35,7 @@
  * 存储 + bridge hook）、framework/api/acmethrottle.api.php（同域连续失败节流）；
  * 行为对齐 admin 端 acmessl.ctl.php（webroot=doc_root+subdir、三重 PEM 校验、
  * change_to_user 写 ssl.crt/ssl.key、setSystemFile 0600、补 443s 端口、
- * noticeChange + notice_cdn_changed 同步链、acme.sh 3.1.4 参数）。
+ * noticeChange + notice_cdn_changed 同步链、acme.sh 3.1.8 参数）。
  *
  * 审计：终态一律走全局 audit()（runtime.php:1464，module=cert，失败静默）。
  * 红线：不回显 vhost 行原始数据（passwd/gid），只回 name/port/domain/证书摘要。
@@ -87,11 +87,12 @@ class CertControl extends Control
 	 *   server|ca  可选；白名单 CA（letsencrypt/zerossl/google/buypass/staging）
 	 *              或 https:// 完整 ACME directory URL；默认 letsencrypt
 	 *   email      可选；--accountemail
-	 *   keytype    ecc|rsa；默认 ecc（acme.sh 3.1.4 --keylength ec-256/2048）
+	 *   keytype    ecc|rsa；默认 ecc（acme.sh 3.1.8 --keylength ec-256/2048）
 	 *   no_root    可选 1；泛域名签发时不附带裸域 SAN
 	 *   force      可选 1；acme.sh --force 重签
 	 *   eab_kid, eab_hmac  可选；外部账户绑定（--eab-kid/--eab-hmac-key，
-	 *              acme.sh 3.1.4 选项名已在容器内实测：acme.sh:8035-8036）
+	 *              选项名已在容器内实测（acme.sh 3.1.8 主脚本 arg 解析段）；
+	 *              行号随版本漂移，故只锚定选项名，勿再写死 acme.sh:N）
 	 */
 	public function apply()
 	{
@@ -694,7 +695,7 @@ class CertControl extends Control
 		$hookToken = '';
 
 		if (empty($providers[$provider]['env'])) {
-			// bridge 平台（xinnet/dnsla：acme.sh 3.1.4 无原生插件，容器实测）
+			// bridge 平台（xinnet/dnsla：acme.sh 3.1.8 无原生插件，容器实测）
 			if (!$this->dnsapiCall('installBridgePlugins', array($this->acmeHome))) {
 				return array('status' => 500, 'error' => 'bridge_install_failed', 'msg' => '无法写入 acme.sh bridge 插件目录 ' . $this->acmeHome . '/dnsapi', 'provider' => $provider);
 			}

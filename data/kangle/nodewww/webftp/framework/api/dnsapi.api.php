@@ -27,7 +27,7 @@ if (PHP_SAPI === 'cli' && isset($argv) && strpos(basename((string) $argv[0]), 'd
  *   2. 凭据加密落盘（vhs.db 表 dns_credential，密钥在 safe_dir/dns_cred.key）；
  *   3. 对 11 家平台执行 TXT 记录的 add/remove/list/delete 与连通性探测；
  *   4. 为 acme.sh 中不存在的插件（dns_xinnet、dns_dnsla，远端容器实测
- *      /root/.acme.sh/dnsapi 192 个脚本里均无）生成 bridge 脚本 + 一次性
+ *      acme.sh 3.1.8 的 dnsapi 目录 214 个脚本里均无）生成 bridge 脚本 + 一次性
  *      hook token，acme.sh source bridge 后回调本文件（CLI）。
  *
  * 支持列表（provider key 与面板/验收一致，共 11 家）：
@@ -35,7 +35,7 @@ if (PHP_SAPI === 'cli' && isset($argv) && strpos(basename((string) $argv[0]), 'd
  *   xinnet 新网 / volcengine 火山引擎 / dnsla(DNS.LA) / cloudflare /
  *   route53(AWS) / namesilo / powerdns
  *
- * acme.sh 原生插件与所需环境变量（以远端 kangle 容器内 acme.sh 3.1.4
+ * acme.sh 原生插件与所需环境变量（以远端 kangle 容器内 acme.sh 3.1.8
  * 的 /root/.acme.sh/dnsapi/*.sh 源码为实测依据）：
  *   dns_ali        : Ali_Key / Ali_Secret
  *   dns_dp         : DP_Id / DP_Key
@@ -721,7 +721,7 @@ class DnsapiApi extends API
 
 	/**
 	 * 在 acme.sh 的 dnsapi 目录里安装/覆盖 bridge 脚本（dns_xinnet.sh、
-	 * dns_dnsla.sh）。acme.sh 3.1.4 不带这两家插件（远端容器 192 个
+	 * dns_dnsla.sh）。acme.sh 3.1.8 不带这两家插件（远端容器 214 个
 	 * dnsapi/*.sh 实测缺失），bridge 通过环境变量 EP_ACME_* 回调本 API。
 	 * @return bool
 	 */

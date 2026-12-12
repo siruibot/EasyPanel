@@ -659,7 +659,7 @@ class AcmesslControl extends control
 		$env = array();
 		$bridge = in_array($provider, array('xinnet', 'dnsla'), true) || !$providers[$provider]['env'];
 		if ($bridge) {
-			// acme.sh 3.1.4 无 dns_xinnet / dns_dnsla 原生插件（远端容器实测），
+			// acme.sh 3.1.8 无 dns_xinnet / dns_dnsla 原生插件（远端容器实测），
 			// 用面板 bridge：写插件脚本 + 一次性 hook token 回调 dnsapi.api.php
 			if (!apicall('dnsapi', 'installBridgePlugins', array($this->acmeHome))) {
 				$this->failAttempt($guard_domain, '无法写入 acme.sh bridge 插件目录（' . $this->acmeHome . '/dnsapi）', $provider, $ca);

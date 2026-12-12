@@ -80,6 +80,15 @@
   经冒烟往返验证；静态链接避免依赖宿主 glibc/OpenSSL 版本。
 
 ### Fixed
+- 修正 acme.sh 升级到 3.1.8 后遗留的**前提描述漂移**：面板中 6 处注释仍以
+  「acme.sh 3.1.4」为前提，声明 `dns_xinnet` / `dns_dnsla` 无原生插件、`--eab-kid`
+  选项名行号（3.1.4 的 `acme.sh:8035-8036`，3.1.8 已移到 9110），dnsapi 插件数
+  仍写 192（实际 214）。这些前提直接决定 DNS-01 是否走 bridge 兜底与 EAB 参数
+  拼装，版本失真会误导后续维护。已核对 3.1.8：两家插件**确实仍缺失**、`--eab-kid/
+  --eab-hmac-key` 与 `--keylength ec-256/2048` **仍在**，故签发逻辑无需改动，只
+  修正描述并去掉易漂移的行号锚点。新增 kangle-test 守卫：以 `entrypoint.sh` 与
+  `lib/acme.sh` 两处固定版本为准，面板内出现的 acme.sh 版本号必须一致，否则离线
+  门禁即失败（该守卫当场又抓出一处漏改的第 6 处）。
 - 静态资源缓存白名单补齐：kangle 只对白名单扩展名下发的
   `Cache-Control: max-age=31536000`，原列表缺少 `woff/woff2/eot/webp/avif/
   wasm/webmanifest`，用户站点的字体与 WebP/AVIF 图片只能走浏览器启发式
