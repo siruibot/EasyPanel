@@ -4,7 +4,7 @@
 	var unzip_target = '';
 	// 当前待重命名文件，同上
 	var rename_target = '';
-	var xxkf_ftlObj=new Array();
+	var xxkf_ftlObj=[];
 	function UrlEncode(str) {
 		// encodeURIComponent 输出 UTF-8 百分号编码；旧的 escape 编码产生 %uXXXX，
 		// 中文/日文文件名在服务端 urldecode 后无法还原。
@@ -286,12 +286,12 @@
 			document.getElementById('deny').checked = true;
 		} else if (action=='static') {
 			document.getElementById('static').checked = true;
-		} else 	if (action.substr(0,5)=='auth:') {
+		} else 	if (action.slice(0,5)=='auth:') {
 			document.getElementById('authuser').checked = true;
-			document.getElementById('auth_user').value = action.substr(5);
-		} else 	if (action.substr(0,3)=='ip:') {
+			document.getElementById('auth_user').value = action.slice(5);
+		} else 	if (action.slice(0,3)=='ip:') {
 			document.getElementById('ip').checked = true;
-			document.getElementById('ip_value').value = action.substr(3);
+			document.getElementById('ip_value').value = action.slice(3);
 		}
 		//show_div('file_access', true);
 	}

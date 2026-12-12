@@ -29,7 +29,7 @@ var run_status = 0;
 var run_code = 0;
 var run_vh = null;
 var error_count = 0;
-var msg = new Array();
+var msg = [];
 var last_line = '';
 var total_step = 7;
 var total_line = 20;
@@ -44,7 +44,7 @@ function migrate()
 		return;
 	} 
 	run_status = 1;
-	vhs = new Array();
+	vhs = [];
 	$(":checked").each(function(index,dom){
 		 if (this.name=='vh') {
 			vhs.push(this.value);
@@ -121,7 +121,7 @@ function convert_line(line)
 }
 function push_line(line)
 {	
-	var patten = new Array('Extracting ','Compressing ','..........');
+	var patten = ['Extracting ','Compressing ','..........'];
 	if (msg.length>0) {
 		var last_index = msg.length - 1;
 		var last = msg[last_index];
@@ -185,11 +185,7 @@ function all_check()
 { 
 	$(":input").each(function(index,dom){
 		if (this.name=='vh') {		
-			if($(this).attr('checked') =='checked') {
-				$(this).attr('checked',false);
-			} else {
-				$(this).attr('checked',true);
-			}
+			$(this).prop('checked', !$(this).prop('checked'));
 		}
 	});
 }

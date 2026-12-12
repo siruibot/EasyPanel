@@ -232,6 +232,39 @@ has vhost/view/default/js/domain.js 'function ep_domain_import()' \
   && ok "批量导入改用统一表单且不再用 .bind()" || bad "批量导入仍是旧标记"
 not_has style/public.js 'close_piao' && ok "全局脚本不再导出 close_piao" || bad "public.js 仍导出 close_piao"
 
+# 2.6) 废弃 JS 写法清零：`.substr()` 属于 Annex B 遗留 API，`new Array()` 与
+#      `attr()` 读写布尔属性都是 IE 时代的习惯。`attr('checked')` 读的是 HTML
+#      初始属性值，用户点过之后不再跟随，拿到的永远是页面渲染时的状态。
+legacy_js="$(grep -rn --exclude='jquery.js' --exclude='lucide.min.js' --exclude='md5.js' \
+  -E "\.substr\(|new Array\(|attr\(['\"](checked|disabled|selected)['\"]" \
+  --include='*.js' --include='*.html' \
+  "$WEB/admin/view" "$WEB/vhost/view" "$WEB/style" 2>/dev/null || true)"
+if [[ -z "$legacy_js" ]]; then
+  ok "前端已无 substr / new Array() / attr 读写布尔属性"
+else
+  bad "仍存在废弃 JS 写法"
+  printf '%s\n' "$legacy_js" | head -10
+fi
+
+# 2.7) 复选框联动必须读 property：备份页的 MySQL 备份开关决定是否启用 bin-log
+#      增量备份，migrate 全选与 MIME 的 gzip 开关同理，读错属性会照旧值提交。
+grep -Fq '$("#mm").prop(' "$WEB/admin/view/default/backup/index.html" \
+  && grep -Fq '$("#backup").prop(' "$WEB/admin/view/default/backup/index.html" \
+  && ok "备份页复选框联动改读 property" || bad "备份页仍用 attr 读复选框"
+grep -Fq '$("#gzip").prop(' "$WEB/vhost/view/default/js/mime.js" \
+  && ok "MIME gzip 开关读 property" || bad "MIME gzip 仍用 attr 读复选框"
+grep -Fq "\$(this).prop('checked', !\$(this).prop('checked'))" "$WEB/admin/view/default/migrate/product.html" \
+  && ok "迁移全选改用 property 取反" || bad "迁移全选仍是 attr 写法"
+
+# 2.8) vhost 四个页面顶部用于承载旧浮层输出的 #msg 块已删除：这些块从未被写入
+#      内容，只是 2013 年「定位浮层」实现的落点。
+for f in vhost/view/default/rewrite.html vhost/view/default/anticc/anticcfrom.html \
+         vhost/view/default/cache/cachefrom.html vhost/view/default/cacheclean/cachecleanfrom.html; do
+  not_has "$f" 'pro_msg' && ok "$f 已移除旧的 pro_msg 浮层块" || bad "$f 仍残留 pro_msg 浮层块"
+done
+not_has vhost/view/default/js/rewrite.js 'close_msg' \
+  && ok "伪静态脚本不再维护失效的 close_msg" || bad "伪静态脚本仍保留 close_msg"
+
 # 3) 主题静态化（可缓存）
 has admin/view/default/common/head.html 'link rel="stylesheet" href="{{$ep_theme_url}}"' \
   && ok "admin 主题走静态 link" || bad "admin 主题仍内联"

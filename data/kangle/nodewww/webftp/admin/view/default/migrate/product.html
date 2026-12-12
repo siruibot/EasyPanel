@@ -4,11 +4,7 @@ function all_check()
 { 
 	$(":input").each(function(index,dom){
 		if (this.name=='vh') {		
-			if($(this).attr('checked') =='checked') {
-				$(this).attr('checked',false);
-			} else {
-				$(this).attr('checked',true);
-			}
+			$(this).prop('checked', !$(this).prop('checked'));
 		}
 	});
 }

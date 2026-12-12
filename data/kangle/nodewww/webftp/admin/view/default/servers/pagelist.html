@@ -41,7 +41,7 @@ function check_slave(server,slave) {
 			}
 			img += ">状态</span>";
 			var md5 = MD5_hexhash(slave);
-			var id = md5.substr(0,6);
+			var id = md5.slice(0,6);
 			$("#" + id).html(img);
 		}
 	});

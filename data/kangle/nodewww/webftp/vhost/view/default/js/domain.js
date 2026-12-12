@@ -121,7 +121,7 @@ function domain_edit(val)
 		success:function(data){
 			if(data.code == 0){
 				$("#domain").val(val);
-				$("#domain").attr("disabled", true);
+				$("#domain").prop("disabled", true);
 				$("#subdir").val(data.subdir);
 				$("#proto").val(data.proto);
 				$("#button_import").hide();
@@ -136,7 +136,7 @@ function domain_edit(val)
 function cancel_edit(val)
 {
 	$("#domain").val("");
-	$("#domain").attr("disabled", false);
+	$("#domain").prop("disabled", false);
 	if($("#proto").length>0){
 		$("#subdir").val("");
 		$("#proto").val('http');

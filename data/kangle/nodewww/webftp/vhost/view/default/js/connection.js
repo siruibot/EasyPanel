@@ -1,6 +1,6 @@
 	var sortIndex = 2;
 	var sortDesc = false;
-	var rqs=new Array();
+	var rqs=[];
 		
 	function ep_id(id)
 	{
@@ -48,7 +48,7 @@
 	function banip(ip)
 	{
 		if(ip.indexOf(":")>0){
-			ip = ip.substr(0,ip.indexOf(":"));
+			ip = ip.slice(0, ip.indexOf(":"));
 		}
 		var life_time = prompt("禁止时间:分钟(0为永久)",'0');
 		if (life_time == "") {

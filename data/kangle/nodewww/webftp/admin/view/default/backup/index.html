@@ -12,17 +12,13 @@ function test_ftp()
 }
 function checked_mysql()
 {
-	var val = $("#backup").attr('checked');
-	if(val=='checked'){
-		$("#mm").attr('checked',true);
-	}else{
-		$("#mm").attr('checked',false);
-	}
+	// 复选框状态必须读 property：用户点过之后 attribute 不再跟随，
+	// 用 attr() 会永远停在 HTML 里的初始值。
+	$("#mm").prop('checked', $("#backup").prop('checked'));
 }
 function check_binlog()
 {
-	var ch = $("#mm").attr('checked');
-	if (ch != 'checked'){
+	if (!$("#mm").prop('checked')) {
 		$("#logbin").html("");
 		return;
 	}

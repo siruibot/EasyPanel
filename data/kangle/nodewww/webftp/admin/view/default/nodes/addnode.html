@@ -62,7 +62,7 @@ function testDnsdun()
 	}
 	if (dnsdundomain != vhost_domain) {
 		var vl = vhost_domain.length;
-		if( vhost_domain.substr(vl - dnsdundomain.length) != dnsdundomain ) {
+		if( vhost_domain.slice(vl - dnsdundomain.length) != dnsdundomain ) {
 			alert('dnsdun的域名必需为赠送域名的主域名');
 			return;
 		}

@@ -10,7 +10,7 @@ function mime_add()
 	}
 	var cache_time = $("#cache_time").val();
 	var gzip = 0;
-	if ($("#gzip").attr('checked') == 'checked') {
+	if ($("#gzip").prop('checked')) {
 		gzip = 1;
 	}
 	$.ajax({

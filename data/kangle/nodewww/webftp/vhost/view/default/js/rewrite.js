@@ -53,9 +53,4 @@ function example()
 {
 	document.getElementById('host').value = 'www.example.com';
 	document.getElementById('dst').value = 'example.com';
-	close_msg();
-}
-function close_msg()
-{
-	document.getElementById('msg').style.display='none';
 }

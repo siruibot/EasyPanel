@@ -34,8 +34,15 @@
   `piao_msg()` 定位函数和各页重复定义的 `close_piao`/`close_msg`。这些块从不
   被写入内容（写结果的代码早已改走弹层），却让每页多出一次无意义的 DOM 写入，
   并让 `server.js` 里未使用的 `step`/`s` 之类的死变量长期留存。
+- 删除 vhost 剩余四个页面（伪静态、防 CC、缓存、缓存清理）顶部的 `.pro_msg`
+  `#msg` 空块，以及伪静态脚本里的 `close_msg()`。这些块从来没有被写入内容，
+  只是 2013 年「定位浮层」实现的落点，留着会让人误以为页面还有第二种提示方式。
 
 ### Changed
+- 前端废弃写法清零：`.substr()`（Annex B 遗留 API，新代码不应再使用）统一改为
+  `slice()`，`new Array(...)` 改为数组字面量，`attr('checked')` /
+  `attr('disabled')` 读写布尔属性改为 `prop()`，覆盖备份、迁移、MIME、多节点、
+  伪静态、文件管理器与缓存清理等 16 个文件。
 - 面板前端命名统一：早期模板遗留的 `piao_*` 前缀（`piao_add`、`piao_server_add`、
   `piao_server_update`、`piao_slave_add`、`piao_slave_update`、`piao_ftp`、
   `piao_ftpconnect`、`piao_ftpusl`、`piao_ftpdsl`、`piao_htaccess`、`piao_loghanle`、
@@ -117,6 +124,10 @@
   经冒烟往返验证；静态链接避免依赖宿主 glibc/OpenSSL 版本。
 
 ### Fixed
+- 复选框联动读错属性，导致按页面初始值提交：备份页「MySQL 备份」开关用
+  `attr('checked')` 判断，用户取消勾选后 attribute 仍是 `checked`，bin-log
+  增量备份照旧被启用并弹出「bin-log 未开启」提示；备份页 bin-log 检查、
+  迁移页「全选」与 MIME 的 gzip 开关是同一类问题，全部改为读 property。
 - DNS 域名列表页「添加域名」后再点「删除 / 重建」会抛 TypeError：旧代码在弹层
   建好后执行 `dlog.show = false`，把实例上的 `show` 方法直接覆盖成布尔值，而
   随后 `art.dialog({id:'id22'})` 复用同一实例时会调用 `instance.show()`。改用

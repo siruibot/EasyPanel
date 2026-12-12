@@ -30,7 +30,7 @@ function server_add()
 				dlog.content(msg);
 				return ;
 			}
-			dlog.content("添加成功,请解析"+ n.substr(0,n.length-1)+ "记录");
+			dlog.content("添加成功,请解析"+ n.slice(0,-1)+ "记录");
 		}
 	});
 	setTimeout(function(){
@@ -284,7 +284,6 @@ function slave_add()
 				dlog.content(msg);
 				return;
 			}
-			//alert("添加成功,请解析" + n.substr(0,n.length-1) + "记录");
 		}
 	});
 	setTimeout(function(){

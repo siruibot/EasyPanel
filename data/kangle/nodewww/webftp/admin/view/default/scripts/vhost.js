@@ -144,7 +144,7 @@ function sync_checked() {
 }
 function select_all(checked) {
 	if (checked == 1) {
-		$(":checkbox").attr('checked', true);
+		$(":checkbox").prop('checked', true);
 	} else {
 		$.each($(":checkbox"), function(key, val) {
 			val.checked = !val.checked;
