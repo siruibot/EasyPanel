@@ -799,6 +799,55 @@ else
   printf '\033[1;33m[SKIP]\033[0m 无 python3，跳过语言包一致性扫描\n'
 fi
 
+# 2.32) 委托动作必须有定义：data-ep-call / change / submit / blur 指向的函数名必须
+#       能在页面脚本或模板内联脚本里找到，否则分发器拿到 undefined 会直接 return，
+#       点击看上去「没反应」且控制台无报错。
+if command -v python3 >/dev/null 2>&1; then
+  ep_missing="$(python3 - "$WEB" <<'PY'
+import re, os, sys
+web = sys.argv[1]
+attrs = ('data-ep-call', 'data-ep-change', 'data-ep-submit', 'data-ep-blur')
+refs = {}
+defs = set()
+for base in ('admin/view', 'vhost/view', 'style'):
+    for dp, dn, fn in os.walk(os.path.join(web, base)):
+        for f in fn:
+            if not f.endswith(('.js', '.html')):
+                continue
+            p = os.path.join(dp, f)
+            text = open(p, encoding='utf-8', errors='replace').read()
+            defs |= set(re.findall(r'function\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*\(', text))
+            defs |= set(re.findall(r'window\.([A-Za-z_$][A-Za-z0-9_$]*)\s*=', text))
+            for a in attrs:
+                for m in re.finditer(a + r"""\s*=\s*["']([A-Za-z_$][A-Za-z0-9_$]*)["']""", text):
+                    refs.setdefault(m.group(1), set()).add(p.replace(web + '/', ''))
+for name in sorted(set(refs) - defs):
+    print('%s <- %s' % (name, ', '.join(sorted(refs[name])[:2])))
+PY
+)"
+  if [[ -z "$ep_missing" ]]; then
+    ok "委托动作全部有定义"
+  else
+    bad "存在无定义的委托动作"
+    printf '%s\n' "$ep_missing" | head -6
+  fi
+else
+  printf '\033[1;33m[SKIP]\033[0m 无 python3，跳过委托动作扫描\n'
+fi
+
+# 2.33) 委托属性名与取值合法：只允许分发器与 reauth.js 认识的属性名（防止批量
+#       替换留下 data-ep-clik 这类拼写错误），且动作属性不允许空值。
+unknown_ep="$(grep -rhoE 'data-ep-[a-z0-9-]+' "$WEB/admin/view" "$WEB/vhost/view" | sort -u \
+  | grep -vE '^data-ep-(call|change|submit|blur|post|confirm|reauth|reauth-title|reauth-done|arg[0-9])$' || true)"
+empty_ep="$(grep -rnE "data-ep-(call|change|submit|blur)=(\"\"|'')" "$WEB/admin/view" "$WEB/vhost/view" || true)"
+if [[ -z "$unknown_ep" && -z "$empty_ep" ]]; then
+  ok "委托属性名与取值合法"
+else
+  bad "委托属性名或取值异常"
+  [[ -n "$unknown_ep" ]] && printf '%s\n' "$unknown_ep" | head -4
+  [[ -n "$empty_ep" ]] && printf '%s\n' "$empty_ep" | head -4
+fi
+
 # 3) 主题静态化（可缓存）
 has admin/view/default/common/head.html 'link rel="stylesheet" href="{{$ep_theme_url}}"' \
   && ok "admin 主题走静态 link" || bad "admin 主题仍内联"

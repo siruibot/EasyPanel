@@ -98,6 +98,11 @@
   `.lng.php` 各减 4 行。`ui-test` 新增语言包总闸：10 个包键集必须完全一致，
   模板与 PHP 引用的 key 必须存在（缺 key 会原样显示标识符），包里的 key 必须
   有使用方（`page_*` 由 `ep_page_title('page_' . $c)` 动态拼接，按前缀放行）。
+- `ui-test` 新增委托门禁：模板里 `data-ep-call` / `change` / `submit` / `blur`
+  指向的函数必须能在页面脚本或模板内联脚本里找到定义（分发器拿到 undefined 会
+  静默 return，点击表现为「没反应」且控制台无报错，靠人工极难发现）；同时校验
+  `data-ep-*` 属性名只能是分发器与 `reauth.js` 认识的那几个，且动作属性不得为空
+  （防止批量替换留下 `data-ep-clik` 一类拼写错误）。
 
 ### Changed
 - 伪协议收尾，模板与页面脚本中已无 `javascript:`：
