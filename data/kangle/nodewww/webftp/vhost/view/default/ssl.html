@@ -33,13 +33,13 @@
           <label>HTTP跳转HTTPS</label>
     <div class="controls"><div>
             {{if $ssl_rewrite==0}}
-            <a href="javascript:ssl_checkon(1)" title='开启'>
+            <button type="button" class="ep-action" data-ep-call="ssl_checkon" data-ep-arg0="1" title='开启'>
               <span class="ep-switch is-off"><span class="track"></span><span>已关闭</span></span>
-            </a>
+            </button>
             {{else}}
-            <a href="javascript:ssl_checkon(2)" title='关闭'>
+            <button type="button" class="ep-action" data-ep-call="ssl_checkon" data-ep-arg0="2" title='关闭'>
               <span class="ep-switch is-on"><span class="track"></span><span>已开启</span></span>
-            </a>
+            </button>
             {{/if}}</div>
         </div>
   </div>
@@ -49,13 +49,13 @@
           <label>HTTP2</label>
     <div class="controls"><div>
             {{if $http2==0}}
-            <a href="javascript:http2_checkon(1)" title='开启'>
+            <button type="button" class="ep-action" data-ep-call="http2_checkon" data-ep-arg0="1" title='开启'>
               <span class="ep-switch is-off"><span class="track"></span><span>已关闭</span></span>
-            </a>
+            </button>
             {{else}}
-            <a href="javascript:http2_checkon(0)" title='关闭'>
+            <button type="button" class="ep-action" data-ep-call="http2_checkon" data-ep-arg0="0" title='关闭'>
               <span class="ep-switch is-on"><span class="track"></span><span>已开启</span></span>
-            </a>
+            </button>
             {{/if}}</div>
         </div>
   </div>

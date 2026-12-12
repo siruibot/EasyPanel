@@ -10,13 +10,13 @@
           <label>带宽限制开关</label>
     <div class="controls"><div>
             {{if $at==0}}
-            <a href="javascript:speed_checkon(1)" title='开启功能'>
+            <button type="button" class="ep-action" data-ep-call="speed_checkon" data-ep-arg0="1" title='开启功能'>
               <span class="ep-switch is-off"><span class="track"></span><span>已关闭</span></span>
-            </a>
+            </button>
             {{else}}
-            <a href="javascript:speed_checkon(2)" title='禁用功能'>
+            <button type="button" class="ep-action" data-ep-call="speed_checkon" data-ep-arg0="2" title='禁用功能'>
               <span class="ep-switch is-on"><span class="track"></span><span>已开启</span></span>
-            </a>
+            </button>
             {{/if}}</div>
         </div>
   </div>
@@ -39,7 +39,7 @@
   </div>
         <div class="form-group">
           <label></label>
-    <div class="controls"><input type='button' value='增加' onclick='speed_add();' class="btn" /></div>
+    <div class="controls"><button type="button" class="btn" data-ep-call="speed_add">增加</button></div>
   </div>
       </form>
 
@@ -55,7 +55,7 @@
         <tbody>
           {{foreach from=$sp item=row}}
           <tr>
-            <td><a href="javascript:speed_del({{$row.id}})">删除</a></td>
+            <td><button type="button" class="ep-linklike ep-text-danger" data-ep-call="speed_del" data-ep-arg0="{{$row.id}}">删除</button></td>
             <td>{{if $row.mode=='s'}}每个请求限制{{elseif $row.mode=='i'}}每IP限制{{else}}分组限制{{/if}}</td>
             <td>{{$row.limit/1024}}KB/秒</td>
             <td>{{$row.path|escape}}</td>

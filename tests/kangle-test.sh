@@ -2844,7 +2844,7 @@ for pair in \
 done
 grep -Fq "epPost('?c=cache&a=cacheCheckOn" "$ROOT/data/kangle/nodewww/webftp/vhost/view/default/cache/cachefrom.html" \
   && ok "缓存开关前端改用 POST" || bad "缓存开关仍走 GET 跳转"
-grep -Fq "epPost('?c=rewrite&a=rewriteCheckOn" "$ROOT/data/kangle/nodewww/webftp/vhost/view/default/rewrite/rewritefrom.html" \
+grep -Fq 'data-ep-post="?c=rewrite&amp;a=rewriteCheckOn&amp;status=1"' "$ROOT/data/kangle/nodewww/webftp/vhost/view/default/rewrite/rewritefrom.html" \
   && ok "伪静态开关前端改用 POST" || bad "伪静态开关仍走 GET 链接"
 
 # .htaccess 直接写会在短写/中途失败时留下半截规则，站点伪静态立即异常。

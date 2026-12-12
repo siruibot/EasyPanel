@@ -10,13 +10,13 @@
           <label>跳转开关</label>
     <div class="controls"><div>
             {{if $at==0}}
-            <a href="javascript:epPost('?c=rewrite&a=rewriteCheckOn&status=1');" title='点击开启功能'>
+            <button type="button" class="ep-action" data-ep-post="?c=rewrite&amp;a=rewriteCheckOn&amp;status=1" title='点击开启功能'>
               <span class="ep-switch is-off"><span class="track"></span><span>已关闭</span></span>
-            </a>
+            </button>
             {{else}}
-            <a href="javascript:epPost('?c=rewrite&a=rewriteCheckOn&status=2');" title='点击禁用功能'>
+            <button type="button" class="ep-action" data-ep-post="?c=rewrite&amp;a=rewriteCheckOn&amp;status=2" title='点击禁用功能'>
               <span class="ep-switch is-on"><span class="track"></span><span>已开启</span></span>
-            </a>
+            </button>
             {{/if}}</div>
         </div>
   </div>
@@ -35,11 +35,11 @@
             <option value="302">302临时跳转</option>
             {{if $user.cdn}}<option value="0">改写回源域名</option>{{/if}}
           </select>
-          <a href='javascript:help();' class="ep-text-danger">帮助?</a></div>
+          <button type="button" class="ep-linklike ep-text-danger" data-ep-call="help">帮助?</button></div>
   </div>
         <div class="form-group">
           <label></label>
-    <div class="controls"><input type='button' value='提交' onclick='rewrite_add();' class="btn" /></div>
+    <div class="controls"><button type="button" class="btn" data-ep-call="rewrite_add">提交</button></div>
   </div>
       </form>
 
@@ -56,7 +56,7 @@
         <tbody>
           {{foreach from=$res item=row}}
           <tr>
-            <td><a href="javascript:rewrite_del('{{$row.id}}')">删除</a></td>
+            <td><button type="button" class="ep-linklike ep-text-danger" data-ep-call="rewrite_del" data-ep-arg0="{{$row.id}}">删除</button></td>
             <td>{{$row.id}}</td>
             <td>{{$row.host|escape}}</td>
             <td>{{$row.dst|escape}}</td>

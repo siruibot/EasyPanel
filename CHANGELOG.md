@@ -62,6 +62,12 @@
   只是 2013 年「定位浮层」实现的落点，留着会让人误以为页面还有第二种提示方式。
 
 ### Changed
+- SSL / 域名 SSL / 伪静态 / 限速四页的开关与动作改数据属性：`javascript:ssl_checkon(1)`
+  之类换成 `<button class="ep-action" data-ep-call>`，伪静态开关原本是
+  `javascript:epPost('…&status=1')`，改 `data-ep-post`；"提交 / 增加 / 删除 / 帮助"
+  一并迁移，规则 ID 走 `data-ep-arg0`。后台域名服务器页（`servers/pagelist`）
+  的增删改与辅服务器增删改同样改为 `data-ep-call` + `data-ep-arg*`，删除不再
+  使用 `href="#"`。
 - 站点端四个特性开关页（Web 安全防护、HSTS、HTTP/3、参数过滤）的开关不再用
   `<a href="javascript:xxx(1)">`，改为 `<button class="ep-action">` + `data-ep-call`；
   「重新检测」「帮助」「删除过滤规则」等动作同样改为数据属性，HSTS 的
