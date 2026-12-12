@@ -61,11 +61,9 @@ $GLOBALS['lang']['zh'] = array(
 	'nav_page_cache' => '页面缓存',
 	'nav_cache_clean' => '缓存清理',
 	'nav_cdn' => '下一代智能CDN',
-	'nav_http3' => 'HTTP/3',
 	'nav_rewrite' => 'URL 重写',
 	'nav_mime' => 'MIME 类型',
 	'nav_response_headers' => '响应头',
-	'nav_hsts' => 'HSTS',
 	'nav_shell' => '在线 Shell',
 	'nav_change_pwd' => '修改密码',
 
@@ -87,8 +85,6 @@ $GLOBALS['lang']['zh'] = array(
 
 	/* 语言切换 */
 	'lang_switch' => '语言',
-	'lang_en' => 'English',
-	'lang_zh' => '中文',
 
 	/* 后台登录 */
 	'login_admin_title' => '下一代智能面板 管理后台',

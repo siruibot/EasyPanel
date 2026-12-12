@@ -58,11 +58,9 @@ $GLOBALS['lang']['ko'] = array(
 	'nav_page_cache' => '페이지 캐시',
 	'nav_cache_clean' => '캐시 정리',
 	'nav_cdn' => '차세대 지능형 CDN',
-	'nav_http3' => 'HTTP/3',
 	'nav_rewrite' => 'URL 리라이트',
 	'nav_mime' => 'MIME 유형',
 	'nav_response_headers' => '응답 헤더',
-	'nav_hsts' => 'HSTS',
 	'nav_shell' => '웹 셸',
 	'nav_change_pwd' => '비밀번호 변경',
 
@@ -82,8 +80,6 @@ $GLOBALS['lang']['ko'] = array(
 	'role_vhost_user' => '호스팅 사용자',
 
 	'lang_switch' => '언어',
-	'lang_en' => 'English',
-	'lang_zh' => '中文',
 
 	'login_admin_title' => 'NextPanel 관리자',
 	'login_admin_eyebrow' => '조용한 작업대',

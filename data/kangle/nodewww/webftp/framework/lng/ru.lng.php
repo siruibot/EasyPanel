@@ -58,11 +58,9 @@ $GLOBALS['lang']['ru'] = array(
 	'nav_page_cache' => 'Кэш страниц',
 	'nav_cache_clean' => 'Очистить кэш',
 	'nav_cdn' => 'Интеллектуальный CDN нового поколения',
-	'nav_http3' => 'HTTP/3',
 	'nav_rewrite' => 'Перезапись URL',
 	'nav_mime' => 'Типы MIME',
 	'nav_response_headers' => 'Заголовки ответа',
-	'nav_hsts' => 'HSTS',
 	'nav_shell' => 'Веб-оболочка',
 	'nav_change_pwd' => 'Сменить пароль',
 
@@ -82,8 +80,6 @@ $GLOBALS['lang']['ru'] = array(
 	'role_vhost_user' => 'Пользователь хостинга',
 
 	'lang_switch' => 'Язык',
-	'lang_en' => 'English',
-	'lang_zh' => '中文',
 
 	'login_admin_title' => 'NextPanel Администрирование',
 	'login_admin_eyebrow' => 'Тихий рабочий стол',

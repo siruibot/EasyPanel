@@ -92,6 +92,12 @@
   - `ui-test` 新增模板双向门禁：控制器 `fetch/display` 的模板必须存在
     （含 `admin/template_config`），`view/default` 下每个模板都必须被
     `include` / `fetch` / `display` / `extends` 引用，任一方向不成立即失败。
+- 语言包瘦身与对齐：删除 4 个没有任何引用方的 key——`nav_http3`、`nav_hsts`
+  （这两个页面在侧边栏直接使用 `HTTP/3` / `HSTS` 专有名词）与 `lang_en`、
+  `lang_zh`（语言名取自 `ep_locale_registry()` 的原生名称），10 个
+  `.lng.php` 各减 4 行。`ui-test` 新增语言包总闸：10 个包键集必须完全一致，
+  模板与 PHP 引用的 key 必须存在（缺 key 会原样显示标识符），包里的 key 必须
+  有使用方（`page_*` 由 `ep_page_title('page_' . $c)` 动态拼接，按前缀放行）。
 
 ### Changed
 - 伪协议收尾，模板与页面脚本中已无 `javascript:`：

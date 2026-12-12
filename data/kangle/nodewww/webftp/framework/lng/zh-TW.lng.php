@@ -61,11 +61,9 @@ $GLOBALS['lang']['zh-TW'] = array(
 	'nav_page_cache' => '頁面快取',
 	'nav_cache_clean' => '快取清理',
 	'nav_cdn' => '下一代智能CDN',
-	'nav_http3' => 'HTTP/3',
 	'nav_rewrite' => 'URL 重寫',
 	'nav_mime' => 'MIME 類型',
 	'nav_response_headers' => '回應標頭',
-	'nav_hsts' => 'HSTS',
 	'nav_shell' => '線上 Shell',
 	'nav_change_pwd' => '修改密碼',
 
@@ -87,8 +85,6 @@ $GLOBALS['lang']['zh-TW'] = array(
 
 	/* 語言切換 */
 	'lang_switch' => '語言',
-	'lang_en' => 'English',
-	'lang_zh' => '中文',
 
 	/* 後台登入 */
 	'login_admin_title' => '下一代智能面板 管理後台',

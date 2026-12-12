@@ -61,11 +61,9 @@ $GLOBALS['lang']['en'] = array(
 	'nav_page_cache' => 'Page Cache',
 	'nav_cache_clean' => 'Purge Cache',
 	'nav_cdn' => 'Intelligent CDN',
-	'nav_http3' => 'HTTP/3',
 	'nav_rewrite' => 'URL Rewrite',
 	'nav_mime' => 'MIME Types',
 	'nav_response_headers' => 'Response Headers',
-	'nav_hsts' => 'HSTS',
 	'nav_shell' => 'Web Shell',
 	'nav_change_pwd' => 'Change Password',
 
@@ -87,8 +85,6 @@ $GLOBALS['lang']['en'] = array(
 
 	/* Language switcher */
 	'lang_switch' => 'Language',
-	'lang_en' => 'English',
-	'lang_zh' => '中文',
 
 	/* Admin login */
 	'login_admin_title' => 'NextPanel Admin',

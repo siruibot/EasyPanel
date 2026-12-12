@@ -750,6 +750,55 @@ else
   printf '\033[1;33m[SKIP]\033[0m 无 python3，跳过模板双向扫描\n'
 fi
 
+# 2.31) 语言包一致性：10 个包的键集必须完全相同（模板按 key 取值，缺 key 会原样
+#       显示 key），模板/PHP 引用的 key 必须存在，包里的 key 必须有使用方
+#       （page_* 由 ep_page_title('page_' . $c) 动态拼接，按前缀放行）。
+if command -v python3 >/dev/null 2>&1; then
+  lng_issues="$(python3 - "$WEB" <<'PY'
+import re, os, glob, sys
+web = sys.argv[1]
+packs = {}
+for p in sorted(glob.glob(os.path.join(web, 'framework/lng/*.lng.php'))):
+    packs[os.path.basename(p)] = set(re.findall(r"'([a-z0-9_]+)'\s*=>", open(p, encoding='utf-8', errors='replace').read()))
+out = []
+if not packs:
+    out.append('未找到语言包')
+else:
+    ref = 'en.lng.php' if 'en.lng.php' in packs else sorted(packs)[0]
+    base = packs[ref]
+    for name, ks in packs.items():
+        diff = base.symmetric_difference(ks)
+        if diff:
+            out.append('%s 与 %s 键集不一致: %s' % (name, ref, ','.join(sorted(diff)[:6])))
+    text = ''
+    for d in ('admin/view', 'vhost/view', 'admin/control', 'vhost/control', 'framework'):
+        for dp, dn, fn in os.walk(os.path.join(web, d)):
+            if 'lng' in dp.split(os.sep):
+                continue
+            for f in fn:
+                if f.endswith(('.php', '.html', '.js')):
+                    text += '\n' + open(os.path.join(dp, f), encoding='utf-8', errors='replace').read()
+    used = set(re.findall(r'\$lang\.([a-z0-9_]+)', text))
+    used |= set(re.findall(r"""ep_t\(\s*['"]([a-z0-9_]+)['"]""", text))
+    for k in sorted(used - base):
+        out.append('模板/PHP 引用了不存在的 key: ' + k)
+    for k in sorted(base - used):
+        if k.startswith('page_'):
+            continue
+        out.append('语言包里有无人使用的 key: ' + k)
+print('\n'.join(out))
+PY
+)"
+  if [[ -z "$lng_issues" ]]; then
+    ok "语言包键集一致且与模板引用对齐"
+  else
+    bad "语言包不一致"
+    printf '%s\n' "$lng_issues" | head -6
+  fi
+else
+  printf '\033[1;33m[SKIP]\033[0m 无 python3，跳过语言包一致性扫描\n'
+fi
+
 # 3) 主题静态化（可缓存）
 has admin/view/default/common/head.html 'link rel="stylesheet" href="{{$ep_theme_url}}"' \
   && ok "admin 主题走静态 link" || bad "admin 主题仍内联"
