@@ -5,6 +5,12 @@
 	$(document).ready(function() {
 		form1.name.focus();
 	});
+	// 每页行数写回 setting（page_count），保存后整页刷新让分页重新计算
+	function set_pagecount(n) {
+		$.post('?c=vhost&a=setPageCount', {pagecount: n}, function () {
+			window.location.reload();
+		});
+	}
 </script>
 <div class="ep-content">
   <div class="ep-card">
@@ -21,7 +27,7 @@
           </form>
           <div class="ep-search-form">
             <label>选择显示:</label>
-            <select name='pagecount' onchange='set_pagecount(this.value)' style="width:70px;">
+            <select name='pagecount' data-ep-change="set_pagecount" style="width:70px;">
               {{for $i=10;$i <= 60;$i++}} {{if $i%5==0}}
               <option value='{{$i}}' {{if $page_count==$i}}selected{{/if}}>{{$i}}</option>
               {{/if}} {{/for}}

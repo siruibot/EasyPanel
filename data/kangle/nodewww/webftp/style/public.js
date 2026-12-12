@@ -62,6 +62,84 @@ function ep_copy_value(srcId, dstId)
 	}
 }
 
+/* 安装向导期间锁定复选框：公共分发器已取消 click 默认行为，这里再显式回写
+   defaultChecked 到 DOM 属性，等价于旧的 onclick="this.checked=!this.checked"。 */
+function ep_keep_checked()
+{
+	this.checked = this.defaultChecked;
+}
+
+/* 重新加载当前页：替代内联 window.location.reload()。 */
+function ep_reload()
+{
+	window.location.reload();
+}
+
+/* 刷新验证码：this 指向被点击的 <img>，替代 onclick="this.src='…'+Math.random()"。 */
+function ep_captcha_refresh()
+{
+	if (this && this.nodeName === 'IMG') {
+		this.src = '?c=session&a=initImg&action=init&r=' + Math.random();
+	}
+}
+
+/* 点输入框即勾选表单里的同名单选：data-ep-arg0=单选 name，data-ep-arg1=下标。 */
+function ep_check_radio(name, idx)
+{
+	if (!this || !this.form) {
+		return;
+	}
+
+	var list = this.form.elements[name];
+
+	if (!list) {
+		return;
+	}
+
+	if (list.length === undefined) {
+		list.checked = true;
+		return;
+	}
+
+	if (list[idx]) {
+		list[idx].checked = true;
+	}
+}
+
+/* 取同表单里某个字段的值，转交给另一个函数：替代 onclick='fn(this.form.x.value)'。 */
+function ep_call_field(fnName, fieldName)
+{
+	var fn = window[fnName];
+
+	if (typeof fn !== 'function') {
+		return;
+	}
+
+	var field = (this && this.form) ? this.form.elements[fieldName] : null;
+
+	fn.call(this, field ? field.value : '');
+}
+
+/* 按顺序调用多个无参函数：替代 onchange="a();b()"。 */
+function ep_call_multi()
+{
+	for (var i = 0; i < arguments.length; i++) {
+		var fn = window[arguments[i]];
+
+		if (typeof fn === 'function') {
+			fn.call(this, this ? this.value : undefined);
+		}
+	}
+}
+
+/* 提交自己所在的表单：替代 onchange="this.form.submit()"。 */
+function ep_submit_form()
+{
+	if (this && this.form) {
+		this.form.submit();
+	}
+}
+
 /**
  * 以 POST 提交到指定 URL：把「删除 / 重置 / 开关」这类 GET 写操作改为 POST，
    显式携带 CSRF token。注意：form.submit() 不会触发 submit 事件，csrf.js 的
@@ -807,4 +885,65 @@ function ajax_getdata(url,data)
 		args.push(el.value);
 		fn.apply(el, args);
 	});
+
+	/* 失焦校验：blur 不冒泡，用捕获阶段。data-ep-blur="函数名"，元素当前值作为最后一个参数。 */
+	document.addEventListener('blur', function (ev) {
+		var el = ev.target && ev.target.closest ? ev.target.closest('[data-ep-blur]') : null;
+
+		if (!el) {
+			return;
+		}
+
+		var fn = window[el.getAttribute('data-ep-blur')];
+
+		if (typeof fn !== 'function') {
+			return;
+		}
+
+		/* blur 期间用户可能正在提交表单：先让 DOM 完成失焦相关处理，避免
+		 * 校验弹窗打断点击流程。 */
+		var value = el.value;
+
+		window.setTimeout(function () {
+			fn.call(el, value);
+		}, 0);
+	}, true);
+
+	/* 表单提交前的校验与确认：
+	     data-ep-submit="函数名"  —— 返回 false 则中止提交（等价 onsubmit="return fn()"）；
+	     data-ep-confirm="文案"   —— 先弹确认，通过后才真正提交。
+	   csrf.js 重写了 prototype.submit，原生提交前会注入 _csrf，这里直接调用即可。 */
+	document.addEventListener('submit', function (ev) {
+		var form = ev.target;
+
+		if (!form || form.nodeName !== 'FORM' || form.getAttribute('data-ep-confirmed')) {
+			return;
+		}
+
+		var fnName = form.getAttribute('data-ep-submit');
+
+		if (fnName) {
+			var fn = window[fnName];
+
+			if (typeof fn === 'function' && fn.call(form, form) === false) {
+				ev.preventDefault();
+				return;
+			}
+		}
+
+		var ask = form.getAttribute('data-ep-confirm');
+
+		if (!ask) {
+			return;
+		}
+
+		ev.preventDefault();
+
+		if (!window.confirm(ask)) {
+			return;
+		}
+
+		form.setAttribute('data-ep-confirmed', '1');
+		form.submit();
+	}, true);
 })();

@@ -200,8 +200,8 @@ function all_check()
         {{/foreach}}
       </div>
       <div style="margin-bottom:12px;">
-        <button type='button' class="btn btn-sm btn-secondary" onclick="all_check();"><i data-lucide="check-square"></i> 全选/反选</button>
-        <button type='button' class="btn btn-sm" onclick="migrate();"><i data-lucide="play"></i> 开始迁移</button>
+        <button type='button' class="btn btn-sm btn-secondary" data-ep-call="all_check"><i data-lucide="check-square"></i> 全选/反选</button>
+        <button type='button' class="btn btn-sm" data-ep-call="migrate"><i data-lucide="play"></i> 开始迁移</button>
       </div>
       <div id='progress'></div>
       <div id='out'></div>

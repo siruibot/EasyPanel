@@ -1,6 +1,7 @@
 {{include file='common/head.html'}}
 <script>
 function copyText(id, btn){
+	btn = btn || this;
 	var el = document.getElementById(id);
 	if (!el) return;
 	el.select();
@@ -41,7 +42,7 @@ function copyText(id, btn){
           <div class="controls">
             <textarea id="certCrt" readonly rows="10">{{$certificate|escape}}</textarea>
             <div class="ep-flex ep-gap-2 ep-mt-2">
-              <button type="button" class="btn btn-sm btn-secondary" onclick="copyText('certCrt', this);"><i data-lucide="copy"></i> 复制公钥</button>
+              <button type="button" class="btn btn-sm btn-secondary" data-ep-call="copyText" data-ep-arg0="certCrt"><i data-lucide="copy"></i> 复制公钥</button>
             </div>
           </div>
         </div>
@@ -53,7 +54,7 @@ function copyText(id, btn){
           <div class="controls">
             <textarea id="certKey" readonly rows="8">{{$certificate_key|escape}}</textarea>
             <div class="ep-flex ep-gap-2 ep-mt-2">
-              <button type="button" class="btn btn-sm btn-secondary" onclick="copyText('certKey', this);"><i data-lucide="copy"></i> 复制私钥</button>
+              <button type="button" class="btn btn-sm btn-secondary" data-ep-call="copyText" data-ep-arg0="certKey"><i data-lucide="copy"></i> 复制私钥</button>
             </div>
           </div>
         </div>

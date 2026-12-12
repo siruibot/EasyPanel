@@ -63,8 +63,8 @@
   </div>
         <div class="form-group">
           <label></label>
-    <div class="controls"><input type='button' value='保存设置' class="btn" onclick='anticc_add();'>
-          {{if $cc!=null}}&nbsp;&nbsp;<input type='button' value='删除设置' class="btn btn-danger" onclick='anticc_del();'>{{/if}}</div>
+    <div class="controls"><input type='button' value='保存设置' class="btn" data-ep-call="anticc_add">
+          {{if $cc!=null}}&nbsp;&nbsp;<input type='button' value='删除设置' class="btn btn-danger" data-ep-call="anticc_del">{{/if}}</div>
   </div>
       </form>
     </div>

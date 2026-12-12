@@ -23,7 +23,7 @@
         <div class="form-group">
           <label>渠道类型:</label>
           <div class="controls">
-            <select name="type" id="notifyType" onchange="epNotifySwitchType(this.value)">
+            <select name="type" id="notifyType" data-ep-change="epNotifySwitchType">
               <option value="webhook" {{if $channel.type=='webhook'}}selected{{/if}}>Webhook（自定义 HTTP 回调）</option>
               <option value="smtp" {{if $channel.type=='smtp'}}selected{{/if}}>SMTP 邮件</option>
               <option value="telegram" {{if $channel.type=='telegram'}}selected{{/if}}>Telegram Bot</option>

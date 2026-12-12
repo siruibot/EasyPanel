@@ -20,7 +20,7 @@
 		var posturl = "file=" + UrlEncode(files);
 		var msg = '<div class="main webftp"  id="editfile" >';
 		msg += '<textarea name="content" id="content" >正在载入...</textarea>';
-		msg += '<br><input align="center" class="btn btn-warning" value="保存" style="width:160px;height:28px;" onClick="editsave(\'on\')" type="button">';
+		msg += '<br><input align="center" class="btn btn-warning" value="保存" style="width:160px;height:28px;" data-ep-call="editsave" data-ep-arg0="on" type="button">';
 		msg += '</div>';
 		var dlog = art.dialog({id:'id22',content:'',title:'编辑'+files+'文件',width:'800px',height:'auto',lock:true,top:'0px'});
 		//dlog.position("200px",0);
@@ -95,9 +95,9 @@
 	 */
 	function mkdir() 
 	{
-		var msg = '<form name="mkdir" onSubmit="return addmkdir()">';
+		var msg = '<form name="mkdir" data-ep-submit="addmkdir">';
 			msg += '目录名: <input name="dir" id="mkdirvalue" size="20">';
-		msg += '<input value="确定" style="width:100px"	onClick="addmkdir()" type="button">';
+		msg += '<input value="确定" style="width:100px"	data-ep-call="addmkdir" type="button">';
 		msg += '</form>';
 		var dlog = art.dialog({id:'id22',content:'',title:'创建目录',lock:true});
 		dlog.content(msg);
@@ -114,6 +114,7 @@
 			return ;
 		}
 		ep_post_go('?c=webftp&a=mkdir', {dir: dirvalue});
+		return false;
 	}
 	/**
 	 * 文件重命名
@@ -139,7 +140,7 @@
 		rename_target = file;
 		var msg = '<form name="rename" action="?">';
 			msg += '新文件名:<input style="height:32px;line-height:32px;padding:0px;font-size:16px" name="newname" id="renamefile" >';
-			msg += '<input value="确定" style="width:80px;height:32px;" onClick="addrename()" type="button">';
+			msg += '<input value="确定" style="width:80px;height:32px;" data-ep-call="addrename" type="button">';
 			msg += '</form>';
 		var dlog = art.dialog({id:'id22',content:msg,title:'',lock:true});
 		dlog.title('重命名文件' + file);
@@ -161,7 +162,7 @@
 		var msg = '<div id="upload" style="padding:4px 0;">';
 		msg += "<p style='margin-bottom:10px;color:var(--color-font-muted);'><i>可以上传压缩包文件后解压，当前支持格式为<b>.7z</b>和<b>.zip</b></i></p>";
 		// 未选择文件时拦截提交，避免后端返回“成功上传文件数:0”
-		msg += '<form name="upform" enctype="multipart/form-data" action="?c=webftp&a=upsave" method="post" onsubmit="if(!this.myfile.value){alert(\'请先选择要上传的文件\');return false;}return true;">';
+		msg += '<form name="upform" enctype="multipart/form-data" action="?c=webftp&a=upsave" method="post" data-ep-submit="ep_upload_ok">';
 		msg += '<div style="margin-bottom:8px;display:flex;align-items:center;gap:8px;">';
 		msg += '<label>本地文件：</label><input name="myfile" type="file" style="flex:1;">';
 		msg += '</div>';
@@ -217,7 +218,7 @@
 		var msg = '<form name="compress" action="?">';
 		msg += '文件:<input name="dst" id="compressdst"><br><br>';
 		msg += '密码:<input name="password" id="compresspassword" ><br><br>';
-		msg += '<input style="width:100px;" value="压缩" onClick="addzipfile()" type="button">';
+		msg += '<input style="width:100px;" value="压缩" data-ep-call="addzipfile" type="button">';
 		msg += '</form>';
 		art.dialog({id:'id22',content:msg,title:'压缩文件',lock:true});
 		// 默认包名在弹层渲染后赋值：文件名含空格/引号时不会破坏 HTML 属性
@@ -234,10 +235,10 @@
 		// 文件名走变量传递，不拼进 HTML 的 onclick 字符串：
 		// 含单引号（如 it's.zip）会截断表达式，含标签还会被当作 HTML 解析。
 		unzip_target = file;
-		var msg = '<form name="decompress" onSubmit="return addunzipfile()">';
+		var msg = '<form name="decompress" data-ep-submit="addunzipfile">';
 			msg += '<div >解压目录:<input name="dst" id="decompressdst"></div>';
 			msg += '<div style="margin-top:10px;">密&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;码:<input name="password" id="decompresspassword" placeholder="没有请留空"></div>';
-			msg += '<div style="margin-top:10px;"><input value="解压" style="margin-left:60px;width:160px;" onClick="addunzipfile()" type="button">';
+			msg += '<div style="margin-top:10px;"><input value="解压" style="margin-left:60px;width:160px;" data-ep-call="addunzipfile" type="button">';
 			msg += '</form>';
 		art.dialog({id:'id22',content:msg,title:'',lock:true});
 		document.getElementById('decompressdst').value = cwd ? cwd : '/'; 
@@ -271,9 +272,9 @@
 			msg += '<p><input type="radio"	name="act" id="deny" value="deny"/>锁定</p>';
 			msg += '<p><input type="radio"	name="act" id="static" value="static"/>静态</p>';
 			msg += '<p><input type="radio"  name="act" id="authuser" value="auth"/>http认证';
-			msg += '<input size=32 name="auth_user"  id="auth_user" onclick="file_access_form.act[3].checked=true">(允许用户,正则)</p>';
+			msg += '<input size=32 name="auth_user"  id="auth_user" data-ep-call="ep_check_radio" data-ep-arg0="act" data-ep-arg1="3">(允许用户,正则)</p>';
 			msg += '<p><input type="radio" name="act" id="ip" value="ip" >允许ip段';
-			msg += '<input size=32 name="ip" id="ip_value" onclick="file_access_form.act[4].checked=true">(cidr格式,多个由,分开)</p>';
+			msg += '<input size=32 name="ip" id="ip_value" data-ep-call="ep_check_radio" data-ep-arg0="act" data-ep-arg1="4">(cidr格式,多个由,分开)</p>';
 			msg += '<p><input type="submit" value="设置" style="width:100px;"></p>';
 			msg += '</form>';
 		art.dialog({id:'id22',content:msg,title:'设置文件或目录属性',lock:true});	
@@ -420,5 +421,19 @@
 	}
 	var xxkf_oncaptured = false;
 	var xxkf_moved=false;
+
+	/* 上传前校验：未选择文件时拦截提交，避免后端返回“成功上传文件数:0”。
+	   由 data-ep-submit="ep_upload_ok" 调用，this 指向表单。 */
+	function ep_upload_ok()
+	{
+		var f = this && this.elements ? this.elements['myfile'] : null;
+
+		if (!f || !f.value) {
+			alert('请先选择要上传的文件');
+			return false;
+		}
+
+		return true;
+	}
 	
 	

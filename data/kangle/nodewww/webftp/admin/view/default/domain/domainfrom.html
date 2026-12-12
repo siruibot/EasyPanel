@@ -22,7 +22,7 @@
         <tbody>
           {{foreach from=$domains item=row}}
           <tr><td style="width:300px;">{{$row|escape}}</td><td>
-            <form action='?c=domain&a=domainDel' method='post' style="display:inline;" onsubmit="return confirm('确认删除该保留域名？');">
+            <form action='?c=domain&a=domainDel' method='post' style="display:inline;" data-ep-confirm="确认删除该保留域名？">
               <input type='hidden' name='domain_name' value='{{$row|escape}}'>
               <button type='submit' class="btn btn-sm btn-danger">删除</button>
             </form>

@@ -61,8 +61,8 @@ function migrate(val)
         </div>
         <div class="ep-flex ep-gap-2 ep-mt-4">
           <input type='hidden' name='type' id='type' value=''>
-          <button type="button" class="btn" onclick='migrate(1);'>迁移产品</button>
-          <button type="button" class="btn" onclick='migrate(2);'>迁移虚拟主机</button>
+          <button type="button" class="btn" data-ep-call="migrate" data-ep-arg0="1">迁移产品</button>
+          <button type="button" class="btn" data-ep-call="migrate" data-ep-arg0="2">迁移虚拟主机</button>
         </div>
       </form>
     </div>

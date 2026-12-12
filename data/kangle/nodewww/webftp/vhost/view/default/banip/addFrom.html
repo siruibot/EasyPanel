@@ -5,7 +5,7 @@
   <div class="ep-card">
     <div class="ep-card-header">
       <h3>IP黑名单</h3>
-      <button type="button" class="btn btn-sm btn-danger" onclick='banip_del_all()'><i data-lucide="trash"></i> 清空全部</button>
+      <button type="button" class="btn btn-sm btn-danger" data-ep-call="banip_del_all"><i data-lucide="trash"></i> 清空全部</button>
     </div>
     <div class="ep-card-body">
       <form action='?c=banip&a=addBanip' method='post' class="ep-form">
@@ -28,7 +28,7 @@
     <div class="controls">
             <input name='ip' id='ip' placeholder="192.168.0.1 或 192.168.0.1/24" />
             <span class="help-text">禁止单个IP：192.168.0.1；禁止IP段：192.168.0.1/24</span>
-            <input type='button' onclick='banip_add();' value='增加' class="btn" /></div>
+            <input type='button' data-ep-call="banip_add" value='增加' class="btn" /></div>
   </div>
       </form>
 
@@ -37,7 +37,7 @@
         <div class="controls">
           <textarea id="ip_batch" rows="3" placeholder="每行一个 IP 或网段，最多 500 条；支持换行 / 逗号 / 分号 / 空格分隔"></textarea>
           <span class="help-text">自动去重、跳过非法项；点「一键导入」后立即启用黑名单，无需再点开关</span>
-          <input type='button' onclick='banip_batch();' value='一键导入并启用' class="btn btn-danger" />
+          <input type='button' data-ep-call="banip_batch" value='一键导入并启用' class="btn btn-danger" />
         </div>
       </div>
 
@@ -64,7 +64,7 @@
   <div class="ep-card">
     <div class="ep-card-header">
       <h3>URL黑名单</h3>
-      <button type="button" class="btn btn-sm btn-danger" onclick='banurl_del_all()'><i data-lucide="trash"></i> 清空全部</button>
+      <button type="button" class="btn btn-sm btn-danger" data-ep-call="banurl_del_all"><i data-lucide="trash"></i> 清空全部</button>
     </div>
     <div class="ep-card-body">
       <form action='?c=banip&a=addBanip' method='post' class="ep-form">
@@ -102,7 +102,7 @@
   </div>
         <div class="form-group">
           <label></label>
-    <div class="controls"><input type='button' onclick='banurl_add();' value='增加' class="btn" /></div>
+    <div class="controls"><input type='button' data-ep-call="banurl_add" value='增加' class="btn" /></div>
   </div>
       </form>
 

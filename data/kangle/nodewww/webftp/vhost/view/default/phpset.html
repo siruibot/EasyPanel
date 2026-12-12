@@ -4,7 +4,7 @@
   <div class="ep-card">
     <div class="ep-card-header"><h3>切换PHP版本</h3></div>
     <div class="ep-card-body">
-      <form action="?c=phpset&a=change" method="POST" onsubmit="return change_version()" class="ep-form">
+      <form action="?c=phpset&a=change" method="POST" data-ep-submit="change_version" class="ep-form">
         <div class="form-group">
           <label>当前版本</label>
     <div class="controls"><div>{{$version|escape}}</div>
@@ -31,7 +31,7 @@
   <div class="ep-card">
     <div class="ep-card-header"><h3>{{$version|escape}} 环境设置</h3></div>
     <div class="ep-card-body">
-      <form action='?c=phpset&a=edit' method='post' onsubmit="return edit_submit()" id="form-store" class="ep-form">
+      <form action='?c=phpset&a=edit' method='post' data-ep-submit="edit_submit" id="form-store" class="ep-form">
         <h4 class="ep-mb-3 ep-text-danger">PHP扩展开关</h4>
         <div class="ep-table-responsive"><table class="table ep-mb-4">
           <thead>
@@ -90,7 +90,7 @@
           <label></label>
     <div class="controls">
             <button type='submit' class="btn"><i data-lucide="send"></i> 提交</button>
-            <button type="button" class="btn btn-danger" onclick="reset_ini()"><i data-lucide="rotate-ccw"></i> 重置</button>
+            <button type="button" class="btn btn-danger" data-ep-call="reset_ini"><i data-lucide="rotate-ccw"></i> 重置</button>
           </div>
   </div>
       </form>

@@ -22,7 +22,7 @@
   </div>
         <div class="form-group">
           <label>限制模式</label>
-    <div class="controls"><select name='mode' id='mode' onchange='ep_speed_notice(this.value);' class="span2">
+    <div class="controls"><select name='mode' id='mode' data-ep-change="ep_speed_notice" class="span2">
             <option value="speed_limit">每个请求限制</option>
             <option value="ip_speed_limit">每IP限制</option>
             <option value='gspeed_limit'>分组限制</option>

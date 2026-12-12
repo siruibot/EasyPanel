@@ -5,7 +5,7 @@
   <div class="ep-card">
     <div class="ep-card-header">
       <h3>IP白名单</h3>
-      <button type="button" class="btn btn-sm btn-danger" onclick='wl_ip_del_all()'><i data-lucide="trash"></i> 清空全部</button>
+      <button type="button" class="btn btn-sm btn-danger" data-ep-call="wl_ip_del_all"><i data-lucide="trash"></i> 清空全部</button>
     </div>
     <div class="ep-card-body">
       <form action='?c=whitelist&a=addBanip' method='post' class="ep-form">
@@ -29,7 +29,7 @@
             <input name='ip' id='ip' placeholder="192.168.0.1 或 192.168.0.1/24" />
             <span class="help-text">放行单个IP：192.168.0.1；放行IP段：192.168.0.1/24。白名单链优先于黑名单命中，可用于防CC误杀后放行</span>
             <input name='life_time' id='life_time' style="width:80px" placeholder="0" /> <span class="help-text">分钟（0=永久）</span>
-            <input type='button' onclick='wl_ip_add();' value='增加' class="btn" /></div>
+            <input type='button' data-ep-call="wl_ip_add" value='增加' class="btn" /></div>
   </div>
       </form>
 
@@ -38,7 +38,7 @@
         <div class="controls">
           <textarea id="wl_ip_batch" rows="3" placeholder="每行一个 IP 或网段，最多 500 条；支持换行 / 逗号 / 分号 / 空格分隔"></textarea>
           <span class="help-text">自动去重、跳过非法项；点「一键导入」后立即启用白名单</span>
-          <input type='button' onclick='wl_ip_batch();' value='一键导入并启用' class="btn btn-success" />
+          <input type='button' data-ep-call="wl_ip_batch" value='一键导入并启用' class="btn btn-success" />
         </div>
       </div>
 
@@ -65,7 +65,7 @@
   <div class="ep-card">
     <div class="ep-card-header">
       <h3>URL白名单</h3>
-      <button type="button" class="btn btn-sm btn-danger" onclick='wl_url_del_all()'><i data-lucide="trash"></i> 清空全部</button>
+      <button type="button" class="btn btn-sm btn-danger" data-ep-call="wl_url_del_all"><i data-lucide="trash"></i> 清空全部</button>
     </div>
     <div class="ep-card-body">
       <form action='?c=whitelist&a=addBanurl' method='post' class="ep-form">
@@ -104,7 +104,7 @@
   </div>
         <div class="form-group">
           <label></label>
-    <div class="controls"><input type='button' onclick='wl_url_add();' value='增加' class="btn" /></div>
+    <div class="controls"><input type='button' data-ep-call="wl_url_add" value='增加' class="btn" /></div>
   </div>
       </form>
 

@@ -45,7 +45,7 @@
                     <input type="hidden" name="id" value="{{$row.id}}">
                     <button type="submit" class="btn btn-sm {{if $row.enabled==1}}btn-secondary{{else}}btn-success{{/if}}"><i data-lucide="power"></i> {{if $row.enabled==1}}停用{{else}}启用{{/if}}</button>
                   </form>
-                  <form action="?c=notify&amp;a=del" method="post" style="display:inline;" onsubmit="return confirm('确定删除渠道 「{{$row.name|escape}}」？依赖它的告警将不再投递。');">
+                  <form action="?c=notify&amp;a=del" method="post" style="display:inline;" data-ep-confirm="确定删除渠道 「{{$row.name|escape}}」？依赖它的告警将不再投递。">
                     <input type="hidden" name="id" value="{{$row.id}}">
                     <button type="submit" class="btn btn-sm btn-danger"><i data-lucide="trash"></i> 删除</button>
                   </form>

@@ -81,7 +81,7 @@
           <label for="imgnumber">{{$lang.login_captcha|default:'Captcha'}}</label>
           <div class="controls">
             <input id="imgnumber" type="text" name="imgnumber" placeholder="{{$lang.login_captcha_ph|escape|default:'Captcha'}}" autocomplete="off" />
-            <img class="ep-captcha-img" src="?c=session&amp;a=initImg&amp;action=init" onclick="this.src='?c=session&amp;a=initImg&amp;action=init&amp;r='+Math.random()" alt="{{$lang.login_captcha|escape|default:'Captcha'}}" />
+            <img class="ep-captcha-img" src="?c=session&amp;a=initImg&amp;action=init" data-ep-call="ep_captcha_refresh" alt="{{$lang.login_captcha|escape|default:'Captcha'}}" />
           </div>
         </div>
         {{/if}}

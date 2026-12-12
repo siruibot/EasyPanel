@@ -152,8 +152,8 @@ function check_db(status)
   <div class="form-group">
     <label>产品类型:</label>
     <div class="controls">
-      <label class="ep-radio-label"><input name='cdn' type='radio' value='0' {{if !$vhost || $vhost.cdn==0}} checked {{/if}} onClick="change_cdn(0);"/>虚拟主机</label>
-      <label class="ep-radio-label"><input name='cdn' type='radio' id='cdncheck' value='1' {{if $vhost.cdn==1}} checked {{/if}} onClick="change_cdn(1);"/>cdn</label>
+      <label class="ep-radio-label"><input name='cdn' type='radio' value='0' {{if !$vhost || $vhost.cdn==0}} checked {{/if}} data-ep-call="change_cdn" data-ep-arg0="0"/>虚拟主机</label>
+      <label class="ep-radio-label"><input name='cdn' type='radio' id='cdncheck' value='1' {{if $vhost.cdn==1}} checked {{/if}} data-ep-call="change_cdn" data-ep-arg0="1"/>cdn</label>
     </div>
   </div>
 </div>
@@ -162,9 +162,9 @@ function check_db(status)
   <div class="form-group cdnpanel">
     <label>模块</label>
     <div class="controls">
-      <label class="ep-radio-label"><input name='module' type='radio' value='' {{if $vhost.name && $vhost.module==""}}checked{{/if}} onClick="change_module('');"/>无(旧格式)</label>
+      <label class="ep-radio-label"><input name='module' type='radio' value='' {{if $vhost.name && $vhost.module==""}}checked{{/if}} data-ep-call="change_module" data-ep-arg0=""/>无(旧格式)</label>
       {{foreach from=$modules item=module}}
-      <label class="ep-radio-label"><input name='module' type='radio' value='{{$module|escape}}' {{if !$vhost.name || $vhost.module==$module}}checked{{/if}} onClick="change_module('{{$module|escape:'javascript'}}');"/>{{$module|escape}}</label>
+      <label class="ep-radio-label"><input name='module' type='radio' value='{{$module|escape}}' {{if !$vhost.name || $vhost.module==$module}}checked{{/if}} data-ep-call="change_module" data-ep-arg0="{{$module|escape}}"/>{{$module|escape}}</label>
       {{/foreach}}
     </div>
   </div>
@@ -185,7 +185,7 @@ function check_db(status)
   <div class="form-group cdnpanel">
     <label>数据库大小(M):</label>
     <div class="controls">
-      <input name="db_quota" id='db_quota' value="{{if $vhost}}{{$vhost.db_quota}}{{else}}0{{/if}}" style="width:120px;" onchange="check_db(this.value)">
+      <input name="db_quota" id='db_quota' value="{{if $vhost}}{{$vhost.db_quota}}{{else}}0{{/if}}" style="width:120px;" data-ep-change="check_db">
       <span class="help-text danger">*数据库开通后不能修改为0或留空，否则会清除数据库数据</span>
     </div>
   </div>

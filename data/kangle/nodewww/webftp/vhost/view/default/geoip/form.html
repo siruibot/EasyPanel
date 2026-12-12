@@ -7,7 +7,7 @@
   <div class="ep-card">
     <div class="ep-card-header">
       <h3>地区数据库未就绪</h3>
-      <button type="button" class="btn btn-sm btn-secondary" onclick="geo_recheck()"><i data-lucide="refresh-cw"></i> 重新检测</button>
+      <button type="button" class="btn btn-sm btn-secondary" data-ep-call="geo_recheck"><i data-lucide="refresh-cw"></i> 重新检测</button>
     </div>
     <div class="ep-card-body">
       <p class="help-text" style="margin-bottom:12px">{{if $geo_hint}}{{$geo_hint|escape}}{{else}}无法读取地区数据源状态，请点击“重新检测”。{{/if}}</p>
@@ -33,8 +33,8 @@
     <div class="ep-card-header">
       <h3>按地区封禁</h3>
       <div class="actions">
-        <button type="button" class="btn btn-sm btn-warning" onclick="geo_preset('overseas')"><i data-lucide="globe-2"></i> 一键屏蔽境外（亚洲除外）</button>
-        <button type="button" class="btn btn-sm btn-danger" onclick="geo_del_all('deny')"><i data-lucide="trash"></i> 清空全部</button>
+        <button type="button" class="btn btn-sm btn-warning" data-ep-call="geo_preset" data-ep-arg0="overseas"><i data-lucide="globe-2"></i> 一键屏蔽境外（亚洲除外）</button>
+        <button type="button" class="btn btn-sm btn-danger" data-ep-call="geo_del_all" data-ep-arg0="deny"><i data-lucide="trash"></i> 清空全部</button>
       </div>
     </div>
     <div class="ep-card-body">
@@ -52,14 +52,14 @@
           {{/if}}
         </div></div>
       </div>
-      <form onsubmit="return false;" class="ep-form">
+      <form  class="ep-form">
         <div class="form-group">
           <label>选择地区</label>
           <div class="controls">
-            <select id="bangeo-continent-d" onchange="geo_fill_country('d')"><option value="">请选择大洲</option></select>
-            <select id="bangeo-country-d" onchange="geo_fill_province('d')"><option value="">国家/地区（整洲则留空）</option></select>
+            <select id="bangeo-continent-d" data-ep-change="geo_fill_country" data-ep-arg0="d"><option value="">请选择大洲</option></select>
+            <select id="bangeo-country-d" data-ep-change="geo_fill_province" data-ep-arg0="d"><option value="">国家/地区（整洲则留空）</option></select>
             <select id="bangeo-province-d"><option value="">省份（全国则留空）</option></select>
-            <button type="button" class="btn" onclick="geo_add('deny')">增加封禁</button>
+            <button type="button" class="btn" data-ep-call="geo_add" data-ep-arg0="deny">增加封禁</button>
           </div>
         </div>
       </form>
@@ -86,7 +86,7 @@
   <div class="ep-card">
     <div class="ep-card-header">
       <h3>按地区放行（白名单）</h3>
-      <button type="button" class="btn btn-sm btn-danger" onclick="geo_del_all('allow')"><i data-lucide="trash"></i> 清空全部</button>
+      <button type="button" class="btn btn-sm btn-danger" data-ep-call="geo_del_all" data-ep-arg0="allow"><i data-lucide="trash"></i> 清空全部</button>
     </div>
     <div class="ep-card-body">
       <div class="form-group">
@@ -104,14 +104,14 @@
         </div></div>
       </div>
       <p class="help-text">开启后放行列表内的地区一律允许访问（优先于封禁与其他黑名单）；放行列表为空时开启本开关会拦截所有请求，请谨慎。</p>
-      <form onsubmit="return false;" class="ep-form">
+      <form  class="ep-form">
         <div class="form-group">
           <label>选择地区</label>
           <div class="controls">
-            <select id="bangeo-continent-a" onchange="geo_fill_country('a')"><option value="">请选择大洲</option></select>
-            <select id="bangeo-country-a" onchange="geo_fill_province('a')"><option value="">国家/地区（整洲则留空）</option></select>
+            <select id="bangeo-continent-a" data-ep-change="geo_fill_country" data-ep-arg0="a"><option value="">请选择大洲</option></select>
+            <select id="bangeo-country-a" data-ep-change="geo_fill_province" data-ep-arg0="a"><option value="">国家/地区（整洲则留空）</option></select>
             <select id="bangeo-province-a"><option value="">省份（全国则留空）</option></select>
-            <button type="button" class="btn" onclick="geo_add('allow')">增加放行</button>
+            <button type="button" class="btn" data-ep-call="geo_add" data-ep-arg0="allow">增加放行</button>
           </div>
         </div>
       </form>

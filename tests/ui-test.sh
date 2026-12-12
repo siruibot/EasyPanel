@@ -186,15 +186,15 @@ else
   printf '%s\n' "$legacy_piao" | head -10
 fi
 
-# 工具操作按钮的 onclick 必须能对上 func.js 里的函数：改名漏改一处就是
+# 工具操作按钮的 data-ep-call 必须能对上 func.js 里的函数：改名漏改一处就是
 # 点击即 ReferenceError，而页面加载阶段没有任何报错。
 missing_handler=0
 while IFS= read -r fn; do
   has admin/view/default/scripts/func.js "function $fn(" \
     || { bad "工具操作缺少函数: $fn"; missing_handler=$((missing_handler + 1)); }
-done < <(grep -o "onclick='ep_[a-z_]*(this)'" "$WEB/admin/view/default/virtualhost/virtualhost.html" \
-  | sed "s/onclick='//; s/(this)'//" | sort -u)
-[[ "$missing_handler" -eq 0 ]] && ok "工具操作按钮的 onclick 均指向已定义函数"
+done < <(grep -o 'data-ep-call="[A-Za-z_0-9]*"' "$WEB/admin/view/default/virtualhost/virtualhost.html" \
+  | sed 's/data-ep-call="//; s/"$//' | sort -u)
+[[ "$missing_handler" -eq 0 ]] && ok "工具操作按钮的 data-ep-call 均指向已定义函数"
 
 # 2.4) DNS 模块：添加域名弹层用统一表单标记；解析查询结果不再塞进页面顶部
 #      的 display:none <pre>（用户看不到），改为弹层里按纯文本展示。
@@ -599,6 +599,31 @@ else
 fi
 has style/public.js "test(href)" \
   && ok "公共委托保留伪协议链接拦截" || bad "缺少伪协议链接拦截"
+
+# 2.27) 收官：模板与页面脚本里不再有任何内联事件属性（onclick / onchange /
+#       onsubmit / onblur…），全部改由 /style/public.js 的 click / change /
+#       blur / submit 四类委托分发。只排除函数入参名 `typeof onchange` 这种非属性写法。
+inline_evt="$(grep -rniE "\bon(click|change|submit|blur|focus|mouseover|mouseout|keyup|keydown|dblclick|input)[[:space:]]*=[[:space:]]*[\"']" \
+  "$WEB/admin/view" "$WEB/vhost/view" 2>/dev/null | grep -v 'typeof onchange' || true)"
+if [[ -z "$inline_evt" ]]; then
+  ok "模板与页面脚本已无内联事件属性"
+else
+  bad "仍有内联事件属性残留"
+  printf '%s\n' "$inline_evt" | head -6
+fi
+for fn in ep_keep_checked ep_reload ep_captcha_refresh ep_call_field ep_call_multi ep_submit_form; do
+  has style/public.js "function $fn(" \
+    && ok "公共脚本提供 $fn" || bad "公共脚本缺少 $fn"
+done
+has vhost/view/default/webftp/utils.js 'function ep_upload_ok(' \
+  && ok "文件管理器上传前校验函数存在" || bad "上传前校验函数缺失"
+has vhost/view/default/js/domain.js 'function proto_notice(' \
+  && ok "回源协议提示函数存在" || bad "回源协议提示函数缺失"
+has admin/view/default/acmessl/view.html 'btn = btn || this;' \
+  && ok "证书复制按钮适配委托调用" || bad "证书复制按钮未适配委托调用"
+has admin/view/default/vhostproduct/listVhost.html 'function set_pagecount(n)' \
+  && has admin/control/vhost.ctl.php 'function setPageCount()' \
+  && ok "每页行数选择器已接入后端" || bad "每页行数选择器仍是死控件"
 
 # 3) 主题静态化（可缓存）
 has admin/view/default/common/head.html 'link rel="stylesheet" href="{{$ep_theme_url}}"' \
@@ -1047,8 +1072,9 @@ hasf admin/view/default/acmessl/view.html '{{$certificate|escape}}' \
   && ok "ACME 证书详情已转义" || bad "ACME 证书详情仍原样输出"
 hasf vhost/view/default/domainSsl.html '{{$certificate_key|escape}}' \
   && ok "域名 SSL 私钥文本域已转义" || bad "域名 SSL 私钥文本域仍原样输出"
-hasf admin/view/default/common/product.html "\$module|escape:'javascript'" \
-  && ok "产品模块名写入 onclick 前已转义" || bad "产品模块名仍直接拼进 onclick"
+hasf admin/view/default/common/product.html 'data-ep-call="change_module" data-ep-arg0="{{$module|escape}}"' \
+  && not_has admin/view/default/common/product.html 'onClick=' \
+  && ok "产品模块名改为数据属性并做 HTML 转义" || bad "产品模块名仍拼进内联事件"
 hasf admin/view/default/vhostproduct/addProduct.html "\$error|escape:'javascript'" \
   && ok "新增产品错误写入 JS 前已转义" || bad "新增产品错误仍直接拼进 JS"
 hasf vhost/view/default/rewrite.html '{{$content|escape}}' \

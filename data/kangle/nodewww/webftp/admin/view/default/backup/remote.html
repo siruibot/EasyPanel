@@ -156,7 +156,7 @@ function backup_now_remote()
           <div class="form-group">
             <label>存储类型</label>
             <div class="controls">
-              <select name="backup_remote_type" id="backup_remote_type" onchange="view_remote_type(this.value);">
+              <select name="backup_remote_type" id="backup_remote_type" data-ep-change="view_remote_type">
                 <option value="ftp" {{if $remote_type=='ftp'}}selected{{/if}}>FTP（旧配置）</option>
                 <option value="sftp" {{if $remote_type=='sftp'}}selected{{/if}}>SFTP（curl/libssh2）</option>
                 <option value="webdav" {{if $remote_type=='webdav'}}selected{{/if}}>WebDAV</option>

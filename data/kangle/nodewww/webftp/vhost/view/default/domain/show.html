@@ -43,7 +43,7 @@
         {{if $user.cdn}}
         <div class="form-group">
           <label>回源协议</label>
-    <div class="controls"><select name="proto" id="proto" onchange="if(this.value=='https'||this.value=='follow')alert('选择此项必须先在源站配置好SSL证书')">
+    <div class="controls"><select name="proto" id="proto" data-ep-change="proto_notice">
             <option value="http">http</option>
             <option value="https">https</option>
             <option value="follow">协议跟随</option>

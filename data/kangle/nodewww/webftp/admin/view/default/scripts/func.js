@@ -50,7 +50,7 @@ function ep_ftp_usl(obj)
 	dlog.follow("#"+obj.id);
 	var html = "<form action='' method='post' class='ep-form'>";
 		html += "<div class='form-group'><label>上传限制</label><div class='controls'><input name='ftpusl' size='5'> KB</div></div>";
-		html += "<div class='ep-flex ep-gap-2 ep-mt-4'><input type='button' class='btn btn-primary' value='确定' onclick='change_ftpusl(this.form.ftpusl.value)'></div>";
+		html += "<div class='ep-flex ep-gap-2 ep-mt-4'><input type='button' class='btn btn-primary' value='确定' data-ep-call='ep_call_field' data-ep-arg0='change_ftpusl' data-ep-arg1='ftpusl'></div>";
 		html += "</form>";
 	dlog.content(html);
 }
@@ -80,7 +80,7 @@ function ep_ftp_dsl(obj)
 	dlog.follow("#"+obj.id);
 	var html = "<form action='' method='post' class='ep-form'>";
 		html += "<div class='form-group'><label>下载限制</label><div class='controls'><input name='ftpdsl' size='5'> KB</div></div>";
-		html += "<div class='ep-flex ep-gap-2 ep-mt-4'><input type='button' class='btn btn-primary' value='确定' onclick='change_ftpdsl(this.form.ftpdsl.value)'></div>";
+		html += "<div class='ep-flex ep-gap-2 ep-mt-4'><input type='button' class='btn btn-primary' value='确定' data-ep-call='ep_call_field' data-ep-arg0='change_ftpdsl' data-ep-arg1='ftpdsl'></div>";
 		html += "</form>";
 	dlog.content(html);
 }
@@ -136,7 +136,7 @@ function ep_ftp_connect(obj)
 	ddlog = dlog;
 	var html = "<form action='' method='post' class='ep-form'>";
 		html += "<div class='form-group'><label>连接数</label><div class='controls'><input name='ftpconnect' size='5'> 个</div></div>";
-		html += "<div class='ep-flex ep-gap-2 ep-mt-4'><input type='button' class='btn btn-primary' value='确定' onclick='change_ftpconnect(this.form.ftpconnect.value)'></div>";
+		html += "<div class='ep-flex ep-gap-2 ep-mt-4'><input type='button' class='btn btn-primary' value='确定' data-ep-call='ep_call_field' data-ep-arg0='change_ftpconnect' data-ep-arg1='ftpconnect'></div>";
 		html += "</form>";
 	dlog.content(html);
 }

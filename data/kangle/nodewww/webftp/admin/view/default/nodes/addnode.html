@@ -1,6 +1,14 @@
 {{include file='common/head.html'}}
 <script>
 function rand_skey(passwd_id) {
+    // 兼容两种调用：data-ep-call + ep_call_field 传进来的是字段值字符串，
+    // 需要从按钮所属表单里取回 input 元素后再写值。
+    if (typeof passwd_id !== 'object' || passwd_id === null) {
+        passwd_id = (this && this.form) ? this.form.elements['skey'] : null;
+    }
+    if (!passwd_id) {
+        return false;
+    }
     var pwchars = "abcdefhjmnpqrstuvwxyz23456789ABCDEFGHJKLMNPQRSTUVWYXZ";
     var passwordlength = 16;
     passwd_id.value = '';
@@ -113,7 +121,7 @@ function testDnsdun()
           <div class="form-group">
             <label>面板通信安全码:</label>
     <div class="controls">
-              <input name='skey' value="{{$setting.skey|escape}}"><button type="button" class="btn btn-sm" onclick='rand_skey(this.form.skey)'><i data-lucide="refresh-cw"></i> 随机</button>
+              <input name='skey' value="{{$setting.skey|escape}}"><button type="button" class="btn btn-sm" data-ep-call="ep_call_field" data-ep-arg0="rand_skey" data-ep-arg1="skey"><i data-lucide="refresh-cw"></i> 随机</button>
             </div>
   </div>
           <div class="form-group">

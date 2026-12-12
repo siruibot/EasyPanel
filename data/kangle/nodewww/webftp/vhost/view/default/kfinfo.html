@@ -353,7 +353,7 @@ if (webmit > 0) {
                   <div class="form-group form-group-compact">
                     <label></label>
     <div class="controls">
-                      <select name='subtemplete' onChange='frm.submit()'>
+                      <select name='subtemplete' data-ep-change="ep_submit_form">
                         <option value=''>--请选择版本--</option>
                         {{foreach from=$subtempletes item=subtemplete}}
                         <option value='{{$subtemplete}}'{{if $subtemplete==$user.subtemplete}}selected{{/if}}>{{$subtemplete}}</option>

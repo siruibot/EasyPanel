@@ -31,7 +31,7 @@ function ep_domain_import()
 	var html = '<div class="ep-form">';
 		html += '<div class="form-group"><label>覆盖</label><div class="controls"><input id="replace" name="replace" type="checkbox" value="1" checked> 覆盖同名记录</div></div>';
 		html += '<div class="form-group"><label>批量内容</label><div class="controls"><textarea id="domain_import_value" rows="10" cols="60" placeholder="www.cdn.com 192.168.1.2"></textarea><span class="form-hint">一行一个，域名和 IP(或目录) 用空格分割</span></div></div>';
-		html += '<div class="ep-flex ep-gap-2 ep-mt-4"><input type="button" class="btn btn-primary" value="导入" onclick="domain_import()"></div>';
+		html += '<div class="ep-flex ep-gap-2 ep-mt-4"><input type="button" class="btn btn-primary" value="导入" data-ep-call="domain_import"></div>';
 		html += '</div>';
 	domain_import_dlg = art.dialog({id:'domain_import', title:'批量添加域名绑定', content: html, icon: 'face-smile'});
 }
@@ -54,7 +54,7 @@ function domain_import()
 		if (!addmsg) {
 			return;
 		}
-		addmsg += '<div class="ep-flex ep-gap-2 ep-mt-4"><input type="button" class="btn btn-primary" value="关闭" onclick="window.location.reload()"></div>';
+		addmsg += '<div class="ep-flex ep-gap-2 ep-mt-4"><input type="button" class="btn btn-primary" value="关闭" data-ep-call="ep_reload"></div>';
 		art.dialog({id:'domain_import_msg', title:'批量导入', content: addmsg, icon: 'face-smile', esc:false});
 	}
 	function next() {
@@ -144,4 +144,12 @@ function cancel_edit(val)
 	$("#button_import").show();
 	$("#button_cancel").hide();
 	replace = 0;
+}
+/* 回源协议提示：选 https 或协议跟随时，源站必须先配好 SSL 证书。
+   由 data-ep-change="proto_notice" 调用，选中值作为参数传入。 */
+function proto_notice(proto)
+{
+	if (proto === 'https' || proto === 'follow') {
+		alert('选择此项必须先在源站配置好SSL证书');
+	}
 }

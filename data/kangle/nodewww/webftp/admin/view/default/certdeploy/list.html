@@ -4,7 +4,7 @@
     <div class="ep-card-header">
       <h3><i data-lucide="send"></i> 证书分发（续签 → {{$ep_brand_cdn|escape|default:'下一代智能CDN'}} 辅节点）</h3>
       <div class="actions">
-        <form action="?c=certdeploy&amp;a=runNow" method="post" style="display:inline;" onsubmit="return confirm('立即执行一轮分发任务？到期任务将马上推送。');">
+        <form action="?c=certdeploy&amp;a=runNow" method="post" style="display:inline;" data-ep-confirm="立即执行一轮分发任务？到期任务将马上推送。">
           <button type="submit" class="btn btn-sm"><i data-lucide="play"></i> 立即执行一轮</button>
         </form>
         <form action="?c=certdeploy&amp;a=installCron" method="post" style="display:inline;margin-left:8px;">

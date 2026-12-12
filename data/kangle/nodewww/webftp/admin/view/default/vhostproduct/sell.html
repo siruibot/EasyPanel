@@ -71,7 +71,7 @@ function display_product(va)
         <div class="form-group">
           <label>网站名:</label>
     <div class="controls">
-      <input name="name" type="text" id="name" {{if $edit}}readonly{{/if}} onblur="check_user(this.value)" value="{{$vhost.name|escape}}" style="width:260px;" required>
+      <input name="name" type="text" id="name" {{if $edit}}readonly{{/if}} data-ep-blur="check_user" value="{{$vhost.name|escape}}" style="width:260px;" required>
             <span style="color:var(--color-danger);" id='check_user_result'>{{if !$edit}}*必填,不支持中文{{/if}}</span>
     </div>
   </div>
@@ -108,7 +108,7 @@ function display_product(va)
         <div class="form-group">
           <label>产品名称:</label>
     <div class="controls">
-      <select name="product_id" id='product_ids' onchange='display_product(this.value);' style="width:260px;">
+      <select name="product_id" id='product_ids' data-ep-change="display_product" style="width:260px;">
               <option value="null">自由类型</option>
               {{foreach from=$products item=product}}
               <option value="{{$product.id}}" {{if $product_id==$product.id}} selected {{/if}}>

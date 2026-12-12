@@ -20,7 +20,7 @@
         <div class="form-group">
           <label for="type">任务类型</label>
           <div class="controls">
-            <select id="type" name="type" class="ep-select" onchange="switchType();">
+            <select id="type" name="type" class="ep-select" data-ep-change="switchType">
               <option value="url" {{if $task.type == 'url'}}selected{{/if}}>URL（定时访问网址）</option>
               <option value="shell" {{if $task.type == 'shell'}}selected{{/if}}>Shell（容器内执行命令）</option>
             </select>
@@ -38,7 +38,7 @@
         <div class="form-group">
           <label for="period_type">执行周期</label>
           <div class="controls">
-            <select id="period_type" class="ep-select" onchange="updateVisibility();buildCron();">
+            <select id="period_type" class="ep-select" data-ep-change="ep_call_multi" data-ep-arg0="updateVisibility" data-ep-arg1="buildCron">
               <option value="every-minute">每分钟</option>
               <option value="every-n-minutes">每 N 分钟</option>
               <option value="hourly">每小时第 N 分钟</option>

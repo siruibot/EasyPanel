@@ -259,6 +259,26 @@
 - 内置归档工具 7z 由 p7zip 9.20（2010）升级至 7-Zip 26.06 静态版，
   备份/恢复的分卷（`-v`）、头加密（`-mhe`）与文件管理 zip 打包行为
   经冒烟往返验证；静态链接避免依赖宿主 glibc/OpenSSL 版本。
+- 内联事件彻底清零，模板与页面脚本里不再出现任何 `onclick` / `onchange` /
+  `onsubmit` / `onblur`（含 `onClick`、`onSubmit` 这类驼峰写法）：
+  - 公共委托补齐 `blur`（捕获阶段，失焦后取值再校验）与 `submit`
+    （`data-ep-submit` 返回 `false` 才中止，`data-ep-confirm` 先弹确认再
+    `form.submit()`，仍经 `csrf.js` 注入 `_csrf`）两路分发；
+  - 新增 `ep_keep_checked()`（安装向导期间锁定复选框，回写 `defaultChecked`）、
+    `ep_reload()`、`ep_check_radio(name, idx)`、`ep_call_field(fn, field)`、
+    `ep_call_multi(...)`、`ep_submit_form()`，动态拼的弹层也不再带内联事件；
+  - 文件管理器的上传前校验、在线编辑、新建目录、重命名、压缩、解压、文件
+    权限单选全部改数据属性；`addmkdir()` 显式 `return false`，回车提交与
+    按钮点击行为一致；
+  - 证书详情页「复制公钥 / 私钥」的 `copyText(id, this)` 改为
+    `data-ep-call` + `btn = btn || this`；节点页「随机安全码」的
+    `rand_skey(this.form.skey)` 改为按字段名取值后在函数内回取 input；
+  - 产品表单的 `change_cdn` / `change_module`、域名回源协议提示、模板版本
+    下拉自动提交同样迁移，模块名从 `escape:'javascript'` 改为按属性上下文转义。
+- 后台网站列表「选择显示 N 行」不再是死控件：补上 `?c=vhost&a=setPageCount`
+  写入 `setting.page_count`（强制 POST，值钳制 5–100）与页面侧
+  `set_pagecount()`，此前该下拉框调用的函数在整仓库中并不存在，选了也不会
+  生效。
 
 ### Fixed
 - 站点文件管理器里点文件名无法下载：`getfile()` 的 `dir` 参数传的是

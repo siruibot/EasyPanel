@@ -20,7 +20,7 @@
         <div class="form-group">
           <label>真实 IP Header</label>
           <div class="controls">
-            <select name="header" id="realip_header" onchange="realip_header_changed();">
+            <select name="header" id="realip_header" data-ep-change="realip_header_changed">
               <option value="">不开启</option>
               {{foreach from=$realip_headers item=hdr}}
               <option value="{{$hdr|escape:'html'}}" {{if $realip.enabled && $realip.header==$hdr}}selected="selected"{{/if}}>{{$hdr|escape:'html'}}</option>
@@ -42,7 +42,7 @@
         <div class="form-group">
           <label></label>
           <div class="controls">
-            <input type="button" id="realip_save_btn" onclick="realip_save();" value="保存设置" class="btn" />
+            <input type="button" id="realip_save_btn" data-ep-call="realip_save" value="保存设置" class="btn" />
             {{if $realip.enabled}}
             <span class="help-text">当前生效：REMOTE_ADDR 取自 <b>{{$realip.header|escape:'html'}}</b></span>
             {{/if}}

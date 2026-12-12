@@ -12,7 +12,7 @@
     </div>
     <div class="ep-card-body">
       <div id="hpMsg" class="ep-alert" style="display:none;"></div>
-      <form action="?c=health&amp;a=setEnabled" method="post" class="ep-form" style="margin-bottom:12px;" onsubmit="return confirm({{if $hp_enabled}}'确认禁用健康探测？将删除 /etc/cron.d/ep_healthprobe，停止全部自动探测。'{{else}}'确认开启健康探测？将安装 /etc/cron.d/ep_healthprobe，每分钟自动探测一次。'{{/if}});">
+      <form action="?c=health&amp;a=setEnabled" method="post" class="ep-form" style="margin-bottom:12px;" data-ep-confirm="{{if $hp_enabled}}确认禁用健康探测？将删除 /etc/cron.d/ep_healthprobe，停止全部自动探测。{{else}}确认开启健康探测？将安装 /etc/cron.d/ep_healthprobe，每分钟自动探测一次。{{/if}}">
         <div class="form-group">
           <label>自动探测（1 分钟 cron）</label>
           <div class="controls">

@@ -107,6 +107,31 @@ class VhostControl extends Control
 	}
 
 	/**
+	 * 保存「每页显示行数」
+	 *
+	 * 页面上的下拉框一直调用 set_pagecount()，但该函数与后端动作都不存在，
+	 * 选择后既不落库也不刷新，属于死控件。这里补上写入动作：pageVhost()
+	 * 读取的正是 setting 表的 page_count。值统一钳制到 5-100，避免被构造成
+	 * 0 或极大值导致分页计算异常 / 一次查询整表。
+	 */
+	public function setPageCount()
+	{
+		$this->require_post();
+		$page_count = intval(ep_request_str('pagecount'));
+
+		if ($page_count < 5) {
+			$page_count = 5;
+		}
+
+		if ($page_count > 100) {
+			$page_count = 100;
+		}
+
+		daocall('setting', 'add', array('page_count', $page_count));
+		exit('成功');
+	}
+
+	/**
 	 * 查找虚拟主机（管理员按 FTP 用户名 / #uid / 域名检索）
 	 *
 	 * 上游只保留了视图与调用点，方法体缺失：SSO 免密登录后跳转到这里会白屏，
