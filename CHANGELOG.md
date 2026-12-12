@@ -62,6 +62,12 @@
   只是 2013 年「定位浮层」实现的落点，留着会让人误以为页面还有第二种提示方式。
 
 ### Changed
+- 第二批页面收尾：线路更新、产品表单折叠、多节点同步与状态查询、检测结果
+  「返回」、面板 HTTP/HTTPS 切换、同步视图帮助、产品高级选项展开、证书续签、
+  证书删除（二次确认）与 TXT 记录删除，全部去掉 `javascript:` 与内联 `onclick`。
+  新增两个公共函数兜住无法写成属性的写法：`ep_back()`（替代
+  `javascript:history.go(-1)`）与 `ep_reauth_go(title, message, url)`
+  （替代 `javascript:epReauthGo({...}, url)` 的对象字面量）。
 - 后台网站详情、产品列表、反向代理、域名服务器、解析记录五页的删除/重设
   动作改 `data-ep-post` + `data-ep-confirm`（删除空间、重设 FTP/数据库密码、
   删产品、删反代、删域名、重建解析、删解析记录），逐行参数改 `data-ep-arg*`；

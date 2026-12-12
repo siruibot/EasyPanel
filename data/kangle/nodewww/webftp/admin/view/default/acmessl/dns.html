@@ -34,7 +34,7 @@ function epLoad() {
         + '<td style="word-break:break-all;">' + epHtml(x.value) + '</td>'
         + '<td>' + epHtml(x.ttl) + '</td>'
         + '<td>' + epHtml(x.id) + '</td>'
-        + '<td><a href="javascript:void(0)" class="btn btn-sm btn-danger" data-rid="' + epHtml(x.id) + '" data-zone="' + epHtml(r.zone_id || r.zone || domain) + '" onclick="epDel(this)">删除</a></td>'
+        + '<td><button type="button" class="btn btn-sm btn-danger" data-ep-call="epDel" data-rid="' + epHtml(x.id) + '" data-zone="' + epHtml(r.zone_id || r.zone || domain) + '">删除</button></td>'
         + '</tr>';
     }
     box.innerHTML = html;
@@ -109,7 +109,7 @@ function epDel(btn) {
         </div>
       </div>
       <div class="ep-flex ep-gap-2 ep-mt-4">
-        <button type="button" class="btn" onclick="epLoad()"><i data-lucide="search"></i> 查询记录</button>
+        <button type="button" class="btn" data-ep-call="epLoad"><i data-lucide="search"></i> 查询记录</button>
       </div>
       <div class="ep-table-responsive ep-mt-4">
         <table class="table" cellpadding="0" cellspacing="0">

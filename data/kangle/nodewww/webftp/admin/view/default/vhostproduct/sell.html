@@ -97,7 +97,7 @@ function display_product(va)
         <div class="form-group">
           <label>高级(为空系统自动完成):</label>
     <div class="controls">
-      [<a href='javascript:open_advance()' id='advance_link'>展开</a>]
+      [<button type="button" class="ep-linklike" id='advance_link' data-ep-call="open_advance">展开</button>]
             <div style='display:none' id='advance'>
             运行用户:<input type='text' name='uid' value='{{$vhost.uid}}' style="width:120px;"><br>
             组/密码:<input type='text' name='gid' value='{{$vhost.gid}}' style="width:120px;"><br>

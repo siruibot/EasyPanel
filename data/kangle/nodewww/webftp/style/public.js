@@ -34,6 +34,23 @@ function ep_form_submit(name)
 	}
 }
 
+/* 返回上一页：替代 <a href="javascript:history.go(-1)">。 */
+function ep_back()
+{
+	window.history.back();
+}
+
+/* 敏感操作的二次确认（reauth.js 提供 epReauthGo(opts, url)）：模板改用数据属性后，
+   title / message / url 三个参数按顺序传入，不再把对象字面量写进 href。 */
+function ep_reauth_go(title, message, url)
+{
+	if (typeof window.epReauthGo !== 'function') {
+		return;
+	}
+
+	window.epReauthGo({title: title, message: message}, url);
+}
+
 /**
  * 以 POST 提交到指定 URL：把「删除 / 重置 / 开关」这类 GET 写操作改为 POST，
    显式携带 CSRF token。注意：form.submit() 不会触发 submit 事件，csrf.js 的

@@ -38,7 +38,7 @@
         <div class="form-group">
           <label>其他设置:</label>
     <div class="controls">
-    <b>{{if is_https()}}<a href="javascript:change_https(0)">使用HTTP访问面板</a>{{else}}<a href="javascript:change_https(1)">使用HTTPS访问面板</a>{{/if}}</b>
+    <b>{{if is_https()}}<button type="button" class="ep-linklike" data-ep-call="change_https" data-ep-arg0="0">使用HTTP访问面板</button>{{else}}<button type="button" class="ep-linklike" data-ep-call="change_https" data-ep-arg0="1">使用HTTPS访问面板</button>{{/if}}</b>
     &nbsp;&nbsp;
     <b><a href="?c=security&a=sslForm">面板SSL证书配置</a></b>
   </div>

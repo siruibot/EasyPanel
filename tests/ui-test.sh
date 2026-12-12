@@ -563,6 +563,30 @@ has admin/view/default/vhostproduct/showVhost.html 'data-ep-change="ep_form_subm
   && has style/public.js 'function ep_form_submit' \
   && ok "状态下拉改用公共表单提交" || bad "状态下拉仍内联提交"
 
+# 2.25) 第二批页面收尾：线路、产品折叠、多节点、检测结果返回、面板协议切换、
+#       同步视图帮助、产品展开、证书续签/删除、TXT 记录删除均改数据属性；
+#       「返回上一页」与二次确认分别走 ep_back / ep_reauth_go 两个公共函数。
+for f in admin/view/default/views/pagelist.html \
+         admin/view/default/common/product.html \
+         admin/view/default/manynode/pagelist.html \
+         admin/view/default/product/product_check_result.html \
+         admin/view/default/security/add.html \
+         admin/view/default/func/syncvhost.html \
+         admin/view/default/vhostproduct/sell.html \
+         admin/view/default/acmessl/list.html \
+         admin/view/default/acmessl/dns.html; do
+  if grep -qE 'javascript:|onclick=' "$WEB/$f"; then
+    bad "$f 仍有伪协议或内联事件"
+  elif ! grep -qE 'data-ep-call=|data-ep-post=' "$WEB/$f"; then
+    bad "$f 未接入行内动作委托"
+  else
+    ok "$f 动作改为数据属性"
+  fi
+done
+has style/public.js 'function ep_back' \
+  && has style/public.js 'function ep_reauth_go' \
+  && ok "返回与二次确认提供公共函数" || bad "缺少返回/二次确认公共函数"
+
 # 3) 主题静态化（可缓存）
 has admin/view/default/common/head.html 'link rel="stylesheet" href="{{$ep_theme_url}}"' \
   && ok "admin 主题走静态 link" || bad "admin 主题仍内联"

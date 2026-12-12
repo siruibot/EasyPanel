@@ -5,7 +5,7 @@
     <div class="ep-card-header">
       <h3>{{$ep_brand_dns|escape|default:'下一代智能DNS'}}线路列表</h3>
       <div class="actions">
-        <a href='javascript:;' onclick='view_sync();' class="btn btn-sm btn-secondary">更新线路</a>
+        <button type="button" class="btn btn-sm btn-secondary" data-ep-call="view_sync">更新线路</button>
       </div>
     </div>
     <div class="ep-card-body">

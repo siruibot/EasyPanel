@@ -47,7 +47,7 @@ function help()
   </div>
         <div class="ep-flex ep-gap-2 ep-mt-4">
           <button type='submit' class="btn" style="width:200px;"><i data-lucide="check"></i> 确定</button>
-          <a href="javascript:help();">帮助?</a>
+          <button type="button" class="ep-linklike" data-ep-call="help">帮助?</button>
         </div>
       </form>
     </div>
@@ -56,7 +56,7 @@ function help()
     <p>当本节点(NextPanel)连接主控(vhms),作为主控的一个被控时本节点已存在网站</p>
     <p>可以使用本功能，将本节点已存在的网站导入到主控，从而使主控不能注</p>
     <p>册本节点已存在的网站名,避免网站重叠&nbsp;
-    <a href="javascript:help();">关闭</a></p>
+    <button type="button" class="ep-linklike" data-ep-call="help">关闭</button></p>
   </div>
 </div>
 {{include file='common/foot.html'}}
