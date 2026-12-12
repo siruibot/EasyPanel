@@ -11,11 +11,11 @@
           <label>防CC开关</label>
     <div class="controls"><div>
             {{if $at==0}}
-            <a href="javascript:anticc_checkon(1)" title='开启功能'>
+            <button type="button" class="ep-action" data-ep-call="anticc_checkon" data-ep-arg0="1" title='开启功能'>
               <span class="ep-switch is-off"><span class="track"></span><span>已关闭</span></span>
             </a>
             {{else}}
-            <a href="javascript:anticc_checkon(2)" title='禁用功能'>
+            <button type="button" class="ep-action" data-ep-call="anticc_checkon" data-ep-arg0="2" title='禁用功能'>
               <span class="ep-switch is-on"><span class="track"></span><span>已开启</span></span>
             </a>
             {{/if}}</div>

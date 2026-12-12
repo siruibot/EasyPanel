@@ -33,7 +33,7 @@
         <tbody>
           {{foreach from=$mime item=row}}
           <tr>
-            <td><a href="javascript:del_mime('{{$row.file_ext|escape:'javascript'}}')">删除</a></td>
+            <td><button type="button" class="ep-linklike ep-text-danger" data-ep-call="del_mime" data-ep-arg0="{{$row.file_ext|escape}}">删除</button></td>
             <td>{{$row.file_ext|escape}}</td>
             <td>{{$row.mime_type|escape}}</td>
             <td>{{$row.cache_time}} 秒</td>

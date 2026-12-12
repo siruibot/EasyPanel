@@ -70,13 +70,13 @@ function ep_domain_add()
 {
 	var dlog = art.dialog({id:'id22', content:'', icon: 'face-smile', left:'50%', top:'20%'});
 	dlog.content('');
-	var msg = "<form name='domain' action='javascript:domain_add();' method='post' class='ep-form'>";
+	var msg = "<form name='domain' action='?' method='post' class='ep-form'>";
 	msg += "<div class='form-group'><label>主域名</label><div class='controls'><input name='domain' id='domain'></div></div>";
 	msg += "<div class='form-group'><label>域名密码</label><div class='controls'><input id='passwd' name='passwd'></div></div>";
 	msg += "<div class='form-group'><label>解析条数</label><div class='controls'><input id='max_record' name='max_record'></div></div>";
 	msg += "<div class='form-group'><label>随机值</label><div class='controls'><input id='salt' name='salt'></div></div>";
 	msg += "<div class='form-group'><label>解析服务器</label><div class='controls'><span id='select_server'></span></div></div>";
-	msg += "<div class='ep-flex ep-gap-2 ep-mt-4'><input type='submit' class='btn btn-primary' value='提交'></div>";
+	msg += "<div class='ep-flex ep-gap-2 ep-mt-4'><button type='button' class='btn btn-primary' data-ep-call='domain_add'>提交</button></div>";
 	msg += "</form>";
 	dlog.content(msg);
 	$.ajax({

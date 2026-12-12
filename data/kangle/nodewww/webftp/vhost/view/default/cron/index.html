@@ -4,7 +4,7 @@
   <div class="ep-card">
     <div class="ep-card-header">
       <h3>计划任务设置</h3>
-      <a href='javascript:epPost("?c=cron&a=sync")' class="btn btn-sm btn-secondary"><i data-lucide="refresh-cw"></i> 重建计划任务</a>
+      <button type="button" class="btn btn-sm btn-secondary" data-ep-post="?c=cron&amp;a=sync"><i data-lucide="refresh-cw"></i> 重建计划任务</button>
     </div>
     <div class="ep-card-body">
       <div class="ep-table-responsive"><table class="table ep-mb-4">
@@ -18,7 +18,7 @@
         <tbody>
           {{foreach from=$crons item=cron}}
           <tr>
-            <td>[<a href='javascript:if(confirm("确定删除该计划任务？")){epPost("?c=cron&a=del&id={{$cron.id}}");}'>删除</a>]</td>
+            <td>[<button type="button" class="ep-linklike ep-text-danger" data-ep-post="?c=cron&amp;a=del&amp;id={{$cron.id}}" data-ep-confirm="确定删除该计划任务？">删除</button>]</td>
             <td>{{$cron.min|escape}} {{$cron.hour|escape}} {{$cron.day|escape}} {{$cron.month|escape}} {{$cron.mday|escape}}</td>
             <td>{{$cron.cmd|escape}}</td>
           </tr>

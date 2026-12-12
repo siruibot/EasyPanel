@@ -3,11 +3,11 @@ function ep_server_add()
 {
 	var dlog = art.dialog({id:'id22',content:'', icon: 'face-smile',left:'50%',top:'20%',background:'#FF6347'});
 	dlog.content('');
-	var msg = "<form name='server' action='javascript:server_add();' method='post' class='ep-form'>";
+	var msg = "<form name='server' action='?' method='post' class='ep-form'>";
 	msg += "<div class='form-group'><label>服务器名称</label><div class='controls'><input id='server' name='server'></div></div>";
 	//msg += "<div class='form-group'><label>服务器IP</label><div class='controls'><input id='ip' name='ip'></div></div>";
 	msg += "<div class='form-group'><label>NS</label><div class='controls'><input id='ns' name='ns'></div></div>";
-	msg += "<div class='ep-flex ep-gap-2 ep-mt-4'><input type='submit' class='btn btn-primary' value='提交'></div>";
+	msg += "<div class='ep-flex ep-gap-2 ep-mt-4'><button type='button' class='btn btn-primary' data-ep-call='server_add'>提交</button></div>";
 	msg += "</form>";
 	
 	$(".epdlg-content").append(msg);
@@ -48,12 +48,12 @@ function ep_server_update(server,ns)
 		dataType:'json',
 		success:function(msg){
 			var count = msg['count'];
-		 	var msg = "<form name='server' action='javascript:server_update(\"" + server + "\",\"" + ns + "\" );' method='post' class='ep-form'>";
+		 	var msg = "<form name='server' action='?' method='post' class='ep-form'>";
 		 	if (count <= 0) {
 				msg += "<div class='form-group'><label>服务器名称</label><div class='controls'><input id='server' name='server' value='" + server + "'></div></div>";
 		 	}
 			msg += "<div class='form-group'><label>NS</label><div class='controls'><input id='ns' name='ns' value='" + ns + "'></div></div>";
-			msg += "<div class='ep-flex ep-gap-2 ep-mt-4'><input type='submit' class='btn btn-primary' value='提交'></div>";
+			msg += "<div class='ep-flex ep-gap-2 ep-mt-4'><button type='button' class='btn btn-primary' data-ep-call='server_update' data-ep-arg0='" + server + "' data-ep-arg1='" + ns + "'>提交</button></div>";
 			msg += "</form>";
 			$(".epdlg-content").append(msg);
 		}	
@@ -210,12 +210,12 @@ function ep_slave_add(server)
 {
 	var dlog = art.dialog({id:'id22',content:'', icon: 'face-smile',left:'50%',top:'20%'});
 	dlog.content('');
-	var msg = "<form name='slave' action='javascript:slave_add();' method='post' class='ep-form'>";
+	var msg = "<form name='slave' action='?' method='post' class='ep-form'>";
 		msg += "<div class='form-group'><label>服务器名称</label><div class='controls'><input id='server' name='server' value='" + server + "'></div></div>";
 		msg += "<div class='form-group'><label>服务器IP</label><div class='controls'><input name='slave' id='slave'></div></div>";
 		msg += "<div class='form-group'><label>NS</label><div class='controls'><input id='ns' name='ns'></div></div>";
 		msg += "<div class='form-group'><label>安全码</label><div class='controls'><input id='skey' name='skey'></div></div>";
-		msg += "<div class='ep-flex ep-gap-2 ep-mt-4'><input type='submit' class='btn btn-primary' value='提交'></div>";
+		msg += "<div class='ep-flex ep-gap-2 ep-mt-4'><button type='button' class='btn btn-primary' data-ep-call='slave_add'>提交</button></div>";
 		msg += "</form>";
 	$(".epdlg-content").append(msg);
 }
@@ -224,11 +224,11 @@ function ep_slave_update(server,slave,ns,skey)
 {
 	var dlog = art.dialog({id:'id22',content:'', icon: 'face-smile',left:'50%',top:'20%'});
 	dlog.content('');
-	var msg = "<form name='slave' action='javascript:slave_update(\"" + server + "\",\"" + slave + "\");' method='post' class='ep-form'>";
+	var msg = "<form name='slave' action='?' method='post' class='ep-form'>";
 		msg += "<div class='form-group'><label>服务器IP</label><div class='controls'><input name='slave' id='slave' value='" + slave + "'></div></div>";
 		msg += "<div class='form-group'><label>NS</label><div class='controls'><input id='ns' name='ns' value='" + ns + "'></div></div>";
 		msg += "<div class='form-group'><label>安全码</label><div class='controls'><input id='skey' name='skey' value='" + skey + "'></div></div>";
-		msg += "<div class='ep-flex ep-gap-2 ep-mt-4'><input type='submit' class='btn btn-primary' value='提交'></div>";
+		msg += "<div class='ep-flex ep-gap-2 ep-mt-4'><button type='button' class='btn btn-primary' data-ep-call='slave_update' data-ep-arg0='" + server + "' data-ep-arg1='" + slave + "'>提交</button></div>";
 		msg += "</form>";
 	$(".epdlg-content").append(msg);
 }

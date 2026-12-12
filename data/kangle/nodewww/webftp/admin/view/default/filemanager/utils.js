@@ -114,10 +114,10 @@
 		$.each(segs, function (i, seg) {
 			acc += '/' + seg;
 			trail.append($('<span> / </span>').css('color', 'var(--color-font-secondary,#94a3b8)'));
-			trail.append($('<a href="javascript:;"></a>')
+			trail.append($('<a href="#"></a>')
 				.text(seg)
 				.css('color', 'var(--color-brand,#7c3aed)')
-				.on('click', function () { load(acc); }));
+				.on('click', function (e) { e.preventDefault(); load(acc); }));
 		});
 	}
 
@@ -175,16 +175,17 @@
 
 			// 名称（目录可进入；文件可下载/编辑）
 			var nameCell = $('<td></td>');
-			var nameLink = $('<a href="javascript:;" style="display:inline-flex;align-items:center;gap:6px;color:inherit;text-decoration:none;"></a>');
+			var nameLink = $('<a href="#" style="display:inline-flex;align-items:center;gap:6px;color:inherit;text-decoration:none;"></a>');
 			nameLink.append($('<i data-lucide="' + icon + '" style="width:16px;height:16px;color:var(--color-font-secondary,#94a3b8);"></i>'));
 			nameLink.append($('<span></span>').text(name));
 
 			if (isDir) {
-				nameLink.css('font-weight', '600').on('click', function () {
+				nameLink.css('font-weight', '600').on('click', function (e) {
+					e.preventDefault();
 					load((cur === '/' ? '' : cur) + '/' + name);
 				});
 			} else {
-				nameLink.css('color', 'var(--color-brand,#7c3aed)').on('click', function () { download(name); });
+				nameLink.css('color', 'var(--color-brand,#7c3aed)').on('click', function (e) { e.preventDefault(); download(name); });
 			}
 
 			nameCell.append(nameLink);

@@ -3648,8 +3648,8 @@ grep -Fq 'protected function require_post()' "$ROOT/data/kangle/nodewww/webftp/f
   && ok "程序安装/卸载/完成写操作强制 POST（GET 不再能改状态）" \
   || bad "程序管理写操作仍可经 GET 触发（CSRF）"
 grep -Fq 'function epPost' "$ROOT/data/kangle/nodewww/webftp/style/public.js" \
-  && grep -Fq "epPost('?c=webapp&a=uninstall" "$ROOT/data/kangle/nodewww/webftp/vhost/view/default/webapp/show.html" \
-  && grep -Fq "epPost('?c=webapp&a=install&step=1" "$ROOT/data/kangle/nodewww/webftp/vhost/view/default/webapp/show.html" \
+  && grep -Fq 'data-ep-post="?c=webapp&amp;a=uninstall' "$ROOT/data/kangle/nodewww/webftp/vhost/view/default/webapp/show.html" \
+  && grep -Fq 'data-ep-post="?c=webapp&amp;a=install&amp;step=1' "$ROOT/data/kangle/nodewww/webftp/vhost/view/default/webapp/show.html" \
   && ok "程序卸载/重新安装入口改用 POST 表单（epPost）" || bad "程序管理入口仍是 GET 链接"
 grep -Fq ", 'POST')" "$ROOT/data/kangle/nodewww/webftp/vhost/view/default/webapp/downinstall.html" \
   && grep -Fq 'X-CSRF-Token' "$ROOT/data/kangle/nodewww/webftp/vhost/view/default/webapp/downinstall.html" \
@@ -3679,8 +3679,8 @@ VDIR="$ROOT/data/kangle/nodewww/webftp/vhost/view/default"
 grep -Fq "\$.post('?c=phpset&a=reset'" "$VDIR/phpset.html" \
   && grep -Fq '$.post("?c=index&a=rebootProcess"' "$VDIR/kfinfo.html" \
   && ok "phpset 重置 / 站点重启改用 POST" || bad "phpset 重置或站点重启仍走 GET"
-grep -Fq 'epPost("?c=ssi&a=del' "$VDIR/ssi.html" \
-  && grep -Fq "epPost('?c=info&a=delErrorPage" "$VDIR/info/showErrorPage.html" \
+grep -Fq 'data-ep-call="ssi_del"' "$VDIR/ssi.html" \
+  && grep -Fq 'data-ep-post="?c=info&amp;a=delErrorPage' "$VDIR/info/showErrorPage.html" \
   && grep -Fq 'data-ep-post="?c=banip&amp;a=delBanip' "$VDIR/cdn/addFrom.html" \
   && grep -Fq 'data-ep-post="?c=banip&amp;a=switchIp' "$VDIR/cdn/addFrom.html" \
   && ok "SSI 删除 / 错误页删除 / 禁 IP 开关与删除改用 POST 表单" \
@@ -3785,7 +3785,7 @@ grep -Fq '{{$row.value|escape}}' "$ROOT/data/kangle/nodewww/webftp/admin/view/de
   && grep -Fq '{{$row.sans|escape}}' "$ROOT/data/kangle/nodewww/webftp/vhost/view/default/certledger/list.html" \
   && ok "列表页自由文本字段已按 HTML 上下文转义" || bad "仍有数据库字段原样输出到 HTML"
 grep -Fq 'data-ep-arg1="{{$row.domain|escape}}"' "$ROOT/data/kangle/nodewww/webftp/admin/view/default/record/pagelist.html" \
-  && grep -Fq '{{$row.name|escape:'"'"'javascript'"'"'}}' "$ROOT/data/kangle/nodewww/webftp/vhost/view/default/info/showErrorPage.html" \
+  && grep -Fq 'data-ep-confirm="确定删除{{$row.name|escape}}？"' "$ROOT/data/kangle/nodewww/webftp/vhost/view/default/info/showErrorPage.html" \
   && grep -Fq '{{$file.filename|escape}}' "$ROOT/data/kangle/nodewww/webftp/vhost/view/default/webftp/ls.html" \
   && ok "列表页 JS 字符串与文件名按上下文转义" || bad "JS 上下文中的数据库字段仍可能闭合字符串"
 
@@ -4083,7 +4083,7 @@ grep -B3 'a=testNode' "$WEBROOT/admin/view/default/scripts/manynode.js" | grep -
   && ! grep -Eq "type:\s*'get'" "$WEBROOT/vhost/view/default/js/domain.js" \
   && grep -Fq "jQuery.post('?c=banip&a=addBanip&ajax=1'" "$WEBROOT/vhost/view/default/js/connection.js" \
   && grep -Fq 'data-ep-post="?c=httpauth&amp;a=sync"' "$WEBROOT/vhost/view/default/httpauth/index.html" \
-  && grep -Fq 'epPost("?c=cron&a=sync")' "$WEBROOT/vhost/view/default/cron/index.html" \
+  && grep -Fq 'data-ep-post="?c=cron&amp;a=sync"' "$WEBROOT/vhost/view/default/cron/index.html" \
   && ok "前端写操作全部改为 POST（含连接页封禁/HTTP认证/计划任务）" \
   || bad "前端仍有 GET 写请求"
 grep -A10 'public function install()' "$WEBROOT/vhost/control/webapp.ctl.php" | grep -Fq 'require_post();' \

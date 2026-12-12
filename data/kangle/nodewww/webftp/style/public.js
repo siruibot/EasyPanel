@@ -23,7 +23,7 @@ function ep_dialog_close(id)
 	}
 }
 
-/* 按 name 提交表单：下拉框「选完即提交」这类动作不再写 onChange="javascript:xxx_form.submit()"。
+/* 按 name 提交表单：下拉框「选完即提交」这类动作不再把 submit() 写进内联事件。
    csrf.js 重写了 prototype.submit，原生提交前会注入 _csrf，因此这里直接调用即可。 */
 function ep_form_submit(name)
 {
@@ -34,7 +34,7 @@ function ep_form_submit(name)
 	}
 }
 
-/* 返回上一页：替代 <a href="javascript:history.go(-1)">。 */
+/* 返回上一页：替代历史上的 history.go(-1) 伪协议链接。 */
 function ep_back()
 {
 	window.history.back();
@@ -49,6 +49,17 @@ function ep_reauth_go(title, message, url)
 	}
 
 	window.epReauthGo({title: title, message: message}, url);
+}
+
+/* 把源输入框的值复制到目标输入框：替代内联 `onclick="a.value=b.value"` 这类赋值表达式。 */
+function ep_copy_value(srcId, dstId)
+{
+	var src = document.getElementById(srcId);
+	var dst = document.getElementById(dstId);
+
+	if (src && dst) {
+		dst.value = src.value;
+	}
 }
 
 /**

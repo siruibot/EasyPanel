@@ -59,7 +59,7 @@
               <span id="w_day" style="display:none;">日 <input type="text" id="p_day" value="1" size="3"> (1-31)</span>
               <span id="w_weekday" style="display:none;">星期 <select id="p_weekday" class="ep-select"></select></span>
               <span id="w_month" style="display:none;">月份 <select id="p_month" class="ep-select"></select></span>
-              <span id="w_custom" style="display:none;"><input type="text" id="p_custom" size="24" placeholder="分 时 日 月 周"> <a href="javascript:void(0)" onclick="pEl('p_custom').value=pEl('cron').value;">使用当前表达式</a></span>
+              <span id="w_custom" style="display:none;"><input type="text" id="p_custom" size="24" placeholder="分 时 日 月 周"> <button type="button" class="ep-linklike" data-ep-call="ep_copy_value" data-ep-arg0="cron" data-ep-arg1="p_custom">使用当前表达式</button></span>
             </div>
             <div style="font-size:12px;color:var(--color-font-secondary);margin-top:8px;">
               生成表达式：<code id="cron_preview">* * * * *</code>　<span id="cron_desc"></span>

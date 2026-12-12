@@ -137,7 +137,7 @@
 	{
 		// 文件名走变量传递，避免含单引号时破坏内联 JS（如 it's.txt）
 		rename_target = file;
-		var msg = '<form name="rename" action="javascript:addrename()">';
+		var msg = '<form name="rename" action="?">';
 			msg += '新文件名:<input style="height:32px;line-height:32px;padding:0px;font-size:16px" name="newname" id="renamefile" >';
 			msg += '<input value="确定" style="width:80px;height:32px;" onClick="addrename()" type="button">';
 			msg += '</form>';
@@ -214,7 +214,7 @@
 			return;
 		}
 		var zipfilename = last_file + ".zip";
-		var msg = '<form name="compress" action="javascript:addzipfile()">';
+		var msg = '<form name="compress" action="?">';
 		msg += '文件:<input name="dst" id="compressdst"><br><br>';
 		msg += '密码:<input name="password" id="compresspassword" ><br><br>';
 		msg += '<input style="width:100px;" value="压缩" onClick="addzipfile()" type="button">';

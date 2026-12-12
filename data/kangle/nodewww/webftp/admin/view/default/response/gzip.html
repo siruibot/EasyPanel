@@ -16,17 +16,17 @@ function del()
   <div class="ep-card">
     <div class="ep-card-header"><h3>开启gzip压缩</h3></div>
     <div class="ep-card-body">
-      <form action='javascript:submit();' method='post' class="ep-form">
+      <div class="ep-form">
         <div class="form-group">
           <label>匹配Content-Type:</label>
           <div class="controls">
             <input name='gzip' id='gzip' value='(text/css)|(text/ht*)|(javascript)'>
             <span class="help-text">注：支持正则表达式，如果不熟悉设置，默认即可</span>
-            <button type='submit' class="btn btn-sm">开启</button>
-            <button type="button" class="btn btn-sm btn-danger" onclick="javascript:del();">清除设置</button>
+            <button type="button" class="btn btn-sm" data-ep-call="submit">开启</button>
+            <button type="button" class="btn btn-sm btn-danger" data-ep-call="del">清除设置</button>
           </div>
         </div>
-      </form>
+      </div>
     </div>
   </div>
 </div>

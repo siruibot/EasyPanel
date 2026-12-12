@@ -3,7 +3,7 @@
 <script>
 /* 应用卸载进度轮询：接口返回 JSON，fetch 读取后按 DOM 拼提示。
    返回按钮必须走 POST（uninstallComplete 要求 POST + CSRF），因此用
-   <button> 交给 epPost，而不是拼一段 javascript: 伪链接。 */
+   <button> 交给 epPost，而不是拼一段伪协议链接。 */
 var uninstall_url = '{{$appinfo.uninstall|escape:'javascript'}}';
 
 function epUninstallMsg(text) {

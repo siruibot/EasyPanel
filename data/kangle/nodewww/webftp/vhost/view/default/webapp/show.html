@@ -22,9 +22,9 @@
         <tbody>
           {{foreach from=$list item=row}}
           <tr>
-            <td>[<a href="javascript:if(confirm('确定删除{{$row.appname|escape:'javascript'}} V{{$row.appver|escape:'javascript'}}?')){epPost('?c=webapp&a=uninstall&id={{$row.id}}');}">删除</a>]</td>
+            <td>[<button type="button" class="ep-linklike ep-text-danger" data-ep-post="?c=webapp&amp;a=uninstall&amp;id={{$row.id}}" data-ep-confirm="确定删除{{$row.appname|escape}} V{{$row.appver|escape}}?">删除</button>]</td>
             <td>
-              {{if $row.status==0}}<a href="javascript:epPost('?c=webapp&a=install&step=1&appid={{$row.appid|escape:'javascript'}}&appname={{$row.appname|escape:'javascript'}}&appver={{$row.appver|escape:'javascript'}}&id={{$row.id}}&domain={{$row.domain|escape:'javascript'}}&dir={{$row.dir|escape:'javascript'}}')">未完成，重新安装</a>{{else}}<span class="badge badge-success">成功</span>{{/if}}
+              {{if $row.status==0}}<button type="button" class="ep-linklike" data-ep-post="?c=webapp&amp;a=install&amp;step=1&amp;appid={{$row.appid|escape:'url'}}&amp;appname={{$row.appname|escape:'url'}}&amp;appver={{$row.appver|escape:'url'}}&amp;id={{$row.id}}&amp;domain={{$row.domain|escape:'url'}}&amp;dir={{$row.dir|escape:'url'}}">未完成，重新安装</button>{{else}}<span class="badge badge-success">成功</span>{{/if}}
             </td>
             <td>{{$row.appname|escape}} V{{$row.appver|escape}}</td>
             <td>{{$row.domain|escape}}</td>

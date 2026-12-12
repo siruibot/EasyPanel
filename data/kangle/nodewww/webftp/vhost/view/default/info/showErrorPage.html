@@ -15,7 +15,7 @@
         <tbody>
           {{foreach from=$list item=row}}
           <tr>
-            <td>[<a href="javascript:if(confirm('确定删除{{$row.name|escape:'javascript'}}？')){epPost('?c=info&a=delErrorPage&name={{$row.name|escape:'javascript'}}');}" title="删除域名">删除</a>]</td>
+            <td>[<button type="button" class="ep-linklike ep-text-danger" data-ep-post="?c=info&amp;a=delErrorPage&amp;name={{$row.name|escape:'url'}}" data-ep-confirm="确定删除{{$row.name|escape}}？" title="删除域名">删除</button>]</td>
             <td>{{$row.name|escape}}</td>
             <td>{{$row.value|escape}}</td>
           </tr>

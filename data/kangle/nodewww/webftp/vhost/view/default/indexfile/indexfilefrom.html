@@ -29,7 +29,7 @@
         <tbody>
           {{foreach from=$in item=row}}
           <tr>
-            <td><a href="javascript:indexfile_del('{{$row.name|escape:'javascript'}}')">删除</a></td>
+            <td><button type="button" class="ep-linklike ep-text-danger" data-ep-call="indexfile_del" data-ep-arg0="{{$row.name|escape}}">删除</button></td>
             <td>{{$row.name|escape}}</td>
             <td>{{$row.value|escape}}</td>
           </tr>

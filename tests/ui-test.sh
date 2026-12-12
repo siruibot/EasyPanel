@@ -587,6 +587,19 @@ has style/public.js 'function ep_back' \
   && has style/public.js 'function ep_reauth_go' \
   && ok "返回与二次确认提供公共函数" || bad "缺少返回/二次确认公共函数"
 
+# 2.26) 收口：模板与页面脚本里不再出现 javascript: 伪协议。
+#       例外只有 style/public.js 的一处守卫（识别并拦截遗留的 javascript: 链接），
+#       所以这里只扫模板目录与 admin/vhost 的页面脚本。
+leftover="$(grep -rn 'javascript:' "$WEB/admin/view" "$WEB/vhost/view" 2>/dev/null || true)"
+if [[ -z "$leftover" ]]; then
+  ok "模板与页面脚本已无 javascript: 伪协议"
+else
+  bad "仍有伪协议残留"
+  printf '%s\n' "$leftover" | head -6
+fi
+has style/public.js "test(href)" \
+  && ok "公共委托保留伪协议链接拦截" || bad "缺少伪协议链接拦截"
+
 # 3) 主题静态化（可缓存）
 has admin/view/default/common/head.html 'link rel="stylesheet" href="{{$ep_theme_url}}"' \
   && ok "admin 主题走静态 link" || bad "admin 主题仍内联"

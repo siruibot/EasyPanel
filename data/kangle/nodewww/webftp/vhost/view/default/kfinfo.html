@@ -289,7 +289,7 @@ if (webmit > 0) {
         {{/if}}
 
         {{if $user.cdn==0}}
-        <a class="ep-big-card" href='javascript:rebootProcess();'>
+        <a class="ep-big-card" href="#" data-ep-call="rebootProcess">
           <div class="ep-big-icon"><i data-lucide="refresh-cw"></i></div>
           <div class="ep-big-label">重启进程</div>
           <div class="ep-big-hint">网站进程</div>
@@ -317,7 +317,7 @@ if (webmit > 0) {
             <tr>
               <td>主机状态</td>
               <td>
-                {{if $user.status==3}}<span class="badge badge-danger">数据库超限</span> [<a href="javascript:refreshDbUsed()">刷新</a>]
+                {{if $user.status==3}}<span class="badge badge-danger">数据库超限</span> [<a href="#" data-ep-call="refreshDbUsed">刷新</a>]
                 {{elseif $user.status==2}}<span class="badge badge-danger">超流量</span>
                 {{elseif $user.status==1}}<span class="badge badge-warning">暂停</span>
                 {{else}}<span class="badge badge-success">正常</span>{{/if}}

@@ -22,7 +22,7 @@
       <div class="ep-alert ep-alert-info ep-mb-4">
         注：此功能将服务器数据压缩后发送给浏览者，这将有助于提高您的网页打开速度！
       </div>
-      <form action='javascript:submit();' method='post' class="ep-form">
+      <div class="ep-form">
         <div class="form-group">
           <label>匹配Content-Type</label>
     <div class="controls">
@@ -31,10 +31,10 @@
   </div>
         <div class="form-group">
           <label></label>
-    <div class="controls"><input type='submit' value='开启' class="btn" />
-          <input type="button" onclick="javascript:del();" value="清除设置" class="btn btn-danger" /></div>
+    <div class="controls"><button type="button" class="btn" data-ep-call="submit">开启</button>
+          <button type="button" class="btn btn-danger" data-ep-call="del">清除设置</button></div>
   </div>
-      </form>
+      </div>
     </div>
   </div>
 </div>

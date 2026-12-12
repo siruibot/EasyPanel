@@ -62,6 +62,15 @@
   只是 2013 年「定位浮层」实现的落点，留着会让人误以为页面还有第二种提示方式。
 
 ### Changed
+- 伪协议收尾，模板与页面脚本中已无 `javascript:`：
+  - 弹层表单 `action="javascript:fn()"` 全部去掉（`server.js`、`dnsdomain.js`、`gzip`、
+    `webftp/utils.js`、`changePassword`），提交按钮改 `data-ep-call`；口令页的
+    `<form>` 直接换成普通容器，避免回车把口令带进查询串。
+  - `filemanager` 的占位锚点 `href="javascript:;"` 改 `href="#"` 并在处理函数里
+    `preventDefault()`；`kfinfo` 的大卡片入口同样处理。
+  - 应用卸载/重装、错误页删除、计划任务、SSI、MIME、默认首页、证书台账、防盗链
+    开关、TXT 记录等入口改 `data-ep-post` / `data-ep-call`。
+  - 新增 `ep_copy_value(srcId, dstId)`，替代 `onclick="p_custom.value=…"` 赋值表达式。
 - 第二批页面收尾：线路更新、产品表单折叠、多节点同步与状态查询、检测结果
   「返回」、面板 HTTP/HTTPS 切换、同步视图帮助、产品高级选项展开、证书续签、
   证书删除（二次确认）与 TXT 记录删除，全部去掉 `javascript:` 与内联 `onclick`。

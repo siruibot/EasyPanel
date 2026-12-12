@@ -57,7 +57,7 @@
             </td>
             <td>{{$row.source_label|escape}}</td>
             <td>{{$row.note|escape}}</td>
-            <td><a href="javascript:certledger_del({{$row.id}})">删除</a></td>
+            <td><button type="button" class="ep-linklike ep-text-danger" data-ep-call="certledger_del" data-ep-arg0="{{$row.id}}">删除</button></td>
           </tr>
           {{/foreach}}
         </tbody>
