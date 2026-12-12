@@ -2,7 +2,7 @@
 <script>
 /* 模板列表接口返回 JSON：用 fetch 读取，按 DOM 接口生成 <option>。
    旧实现解析 XML 响应后把节点上的模板名拼进 innerHTML，名字里
-   出现引号或标签时会被当成 HTML 执行；共用全局 xmlhttp 时，模板列表与子
+   出现引号或标签时会被当成 HTML 执行；共用一个全局请求对象时，模板列表与子
    模板列表两个请求并发回调会互相读到对方的响应。 */
 function ep_fill_select(id, name, items, current, onchange)
 {

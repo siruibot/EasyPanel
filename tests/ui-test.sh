@@ -325,6 +325,33 @@ has vhost/view/default/webapp/downinstall.html "'POST'" \
   && has vhost/view/default/webapp/downinstall.html 'X-CSRF-Token' \
   && ok "应用安装 POST 仍携带 CSRF 头" || bad "应用安装 POST 丢了 CSRF 头"
 
+# 2.11) 站点端文件管理器的压缩/解压与剪切/复制是最后四个 XML 接口：它们共用
+#       全局 xmlhttp 变量，两个请求并发时回调会读到对方的响应；结果码还要从
+#       responseXML 里取。改为 JSON + fetch 后公共脚本里的原生 XHR 通道才可下线。
+if grep -q 'text/xml' "$WEB/vhost/control/webftp.ctl.php"; then
+  bad "文件管理器仍有接口返回 text/xml"
+else
+  ok "文件管理器接口全部返回 JSON"
+fi
+grep -Fq 'private function exitJson' "$WEB/vhost/control/webftp.ctl.php" \
+  && ok "文件管理器统一走 JSON 输出" || bad "文件管理器缺少统一 JSON 输出"
+if grep -q 'responseXML' "$WEB/vhost/view/default/webftp/utils.js"; then
+  bad "文件管理器脚本仍在解析 XML 响应"
+else
+  ok "文件管理器脚本不再解析 XML 响应"
+fi
+has vhost/view/default/webftp/utils.js 'ep_post_json(' \
+  && ok "压缩/解压与剪切/复制改用 fetch 提交" || bad "文件管理器仍用旧的 XHR 提交"
+if grep -Eq 'XMLHttpRequest|ep_ajax_post|var xmlhttp' "$WEB/style/common.js"; then
+  bad "公共脚本仍保留原生 XHR 通道"
+else
+  ok "公共脚本已移除原生 XHR 通道"
+fi
+has style/common.js 'function ep_post_json' \
+  && has style/common.js 'function ep_post_go' \
+  && has style/common.js 'function ep_serialize_fields' \
+  && ok "公共脚本保留表单 POST 与 JSON POST 两条通道" || bad "公共脚本请求辅助函数缺失"
+
 # 3) 主题静态化（可缓存）
 has admin/view/default/common/head.html 'link rel="stylesheet" href="{{$ep_theme_url}}"' \
   && ok "admin 主题走静态 link" || bad "admin 主题仍内联"

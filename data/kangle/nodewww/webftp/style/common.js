@@ -1,8 +1,7 @@
-/* 公共 XHR / DOM 辅助。
+/* 公共请求 / DOM 辅助。
    注意：这里不再定义全局 $，避免覆盖 jQuery；需要按 id 取元素请用 ep_id()。
-   只读接口请直接用 fetch（管理端节点状态、模板列表等已改用 fetch + JSON），
-   这里仅保留写操作与文件管理器需要的全局 xmlhttp 通道。 */
-var xmlhttp = false;
+   异步接口一律 JSON：只读用 fetch，写操作用 ep_post_json()（带 CSRF token），
+   需要在整页跳转后展示结果时才用 ep_post_go() 提交表单。 */
 
 function xxkf_obj(id)
 {
@@ -12,15 +11,6 @@ function xxkf_obj(id)
 function ep_id(id)
 {
 	return xxkf_obj(id);
-}
-
-function create_xmlhttp()
-{
-	try {
-		return new XMLHttpRequest();
-	} catch (e) {
-		return false;
-	}
 }
 
 /**
@@ -96,27 +86,36 @@ function ep_post_go(url, fields)
 }
 
 /**
- * 以原生 XHR 发 POST；回调读取全局 xmlhttp 的 readyState / responseText。
- * 原生 XHR 不在 csrf.js 的 $.ajaxPrefilter 覆盖范围内，需手动带 token 头/字段。
+ * 以 fetch 发 POST 并解析 JSON，回调收到响应对象（失败时为 {code:0,msg}）。
+ * fetch 不在 csrf.js 的 $.ajaxPrefilter 覆盖范围内，需手动带 token 头/字段。
  */
-function ep_ajax_post(url, fields, result_func)
+function ep_post_json(url, fields, done)
 {
 	var body = ep_serialize_fields(fields);
 	var token = (typeof window.epCsrfToken === 'function') ? window.epCsrfToken() : '';
 	if (token) {
 		body += (body ? '&' : '') + '_csrf=' + encodeURIComponent(token);
 	}
-	xmlhttp = create_xmlhttp();
-	if (!xmlhttp) {
-		return;
-	}
-	xmlhttp.open('POST', url, true);
-	xmlhttp.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded; charset=UTF-8');
+	var headers = {'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8'};
 	if (token) {
-		xmlhttp.setRequestHeader('X-CSRF-Token', token);
+		headers['X-CSRF-Token'] = token;
 	}
-	xmlhttp.onreadystatechange = result_func;
-	xmlhttp.send(body);
+	fetch(url, {
+		method: 'POST',
+		credentials: 'same-origin',
+		headers: headers,
+		body: body
+	}).then(function(resp) {
+		return resp.json();
+	}).then(function(ret) {
+		if (typeof done === 'function') {
+			done(ret);
+		}
+	}).catch(function() {
+		if (typeof done === 'function') {
+			done({code: 0, msg: '请求失败，请刷新后重试'});
+		}
+	});
 }
 
 function show_div(div_name, flag)

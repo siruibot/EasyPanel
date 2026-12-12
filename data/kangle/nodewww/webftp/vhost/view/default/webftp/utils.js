@@ -192,7 +192,7 @@
 			return;
 		}
 		var password = document.getElementById('compresspassword').value;
-		ep_ajax_post('?c=webftp&a=compress', {password: password, dst: filename, files: files}, zipop_result);
+		ep_post_json('?c=webftp&a=compress', {password: password, dst: filename, files: files}, zipop_result);
 		return false;
 	}
 	/**
@@ -253,7 +253,7 @@
 		var file = unzip_target;
 		var password = document.getElementById('decompresspassword').value;
 		var dst = document.getElementById('decompressdst').value;
-		ep_ajax_post('?c=webftp&a=decompress', {password: password, dst: dst, files: [file]}, zipop_result);
+		ep_post_json('?c=webftp&a=decompress', {password: password, dst: dst, files: [file]}, zipop_result);
 		return false;
 	}
 	/**
@@ -326,47 +326,26 @@
 		}
 	}
 	
-	function zipop_result() 
+	// 压缩/解压结果：成功直接刷新目录，失败弹出后端给的 msg。
+	function zipop_result(ret)
 	{
-		if (xmlhttp.readyState == 4) {
-			try {
-				if (xmlhttp.status == 200) {
-					var dataArray = xmlhttp.responseXML
-							.getElementsByTagName('result');
-					var code = dataArray[0].getAttribute('code');
-					var dlog = art.dialog({id:'id22',content:msg,title:''});
-					if (code == 200) {
-						// $('msg').innerHTML = '操作成功,点刷新即可!';
-						refresh();
-					} else {
-						dlog.content("操作失败");
-						dlog.time(2);
-					}
-				}
-			} catch (e) {
-				alert(xmlhttp.responseText);
-			}
+		if (ret && ret.code == 200) {
+			refresh();
+			return;
 		}
+		var dlog = art.dialog({id:'id22',content:'',title:''});
+		dlog.content(ret && ret.msg ? ret.msg : '操作失败');
+		dlog.time(2);
 	}
-	function opfile_result() {
-		if (xmlhttp.readyState == 4) {
-			try {
-				if (xmlhttp.status == 200) {
-					var dataArray = xmlhttp.responseXML
-							.getElementsByTagName('result');
-					var code = dataArray[0].getAttribute('code');
-					var dlog = art.dialog({id:'id22',content:msg,title:'',left:'65%'});
-					if (code == 200) {
-						dlog.content('操作成功，请选择相应目录后点粘贴完成操作!');
-					} else {
-						dlog.content('操作失败');
-					}
-					dlog.time(2);
-				}
-			} catch (e) {
-				alert(xmlhttp.responseText);
-			}
+	// 剪切/复制结果：只是把文件登记到剪贴板，成功后再提示去目标目录粘贴。
+	function opfile_result(ret) {
+		var dlog = art.dialog({id:'id22',content:'',title:'',left:'65%'});
+		if (ret && ret.code == 200) {
+			dlog.content('操作成功，请选择相应目录后点粘贴完成操作!');
+		} else {
+			dlog.content(ret && ret.msg ? ret.msg : '操作失败');
 		}
+		dlog.time(2);
 	}
 	function getfile(file, dir) {
 		window.location = '?c=webftp&a=getfile&dir=' + dir + '&file='
@@ -423,7 +402,7 @@
 			dlog.content('没有选择目录或文件');
 			return;
 		}
-		ep_ajax_post('?c=webftp&a=cut', {files: files}, opfile_result);
+		ep_post_json('?c=webftp&a=cut', {files: files}, opfile_result);
 	}
 	function copyall() 
 	{
@@ -433,7 +412,7 @@
 			dlog.content('没有选择目录或文件');
 			return;
 		}
-		ep_ajax_post('?c=webftp&a=copy', {files: files}, opfile_result);
+		ep_post_json('?c=webftp&a=copy', {files: files}, opfile_result);
 	}
 
 	function refresh() {

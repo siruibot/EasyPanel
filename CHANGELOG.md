@@ -21,6 +21,11 @@
   渲染；此前只有静态 grep，证明的是「代码写了」而非「真的发出来了」。
 
 ### Removed
+- 删除 `style/common.js` 的原生 XHR 通道：全局 `xmlhttp`、`create_xmlhttp()`
+  与 `ep_ajax_post()`。它们只服务于文件管理器那四个 XML 接口，改 JSON 后已无
+  调用方；保留一个可被任意页面改写的全局请求对象，只会让并发回调串响应。
+  写操作现在只有两条明确路径：`ep_post_go()`（表单跳转）与 `ep_post_json()`
+  （`fetch` 读 JSON）。
 - 删除 `style/common.js` 里的 `ajax_open_url()` 与全局 `xmlhttp2` 声明：前者只
   为四处「读一个 XML 接口」存在（节点状态、模板列表、用户名检测），随本轮接口
   改 JSON 后已无调用方；后者与 `vhost` 各页面自己声明的同名变量重复，
@@ -48,6 +53,12 @@
   只是 2013 年「定位浮层」实现的落点，留着会让人误以为页面还有第二种提示方式。
 
 ### Changed
+- 站点端文件管理器的压缩 / 解压与剪切 / 复制改为 JSON：`webftp.ctl.php` 的
+  `compress`、`decompress`、`cut`、`copy` 此前返回 `<result code='200'/>`，
+  页面用全局 `xmlhttp` 发请求、再从 `responseXML` 取结果码。两个操作并发时
+  回调会读到对方的响应，失败也只显示「操作失败」而丢掉节点返回的原因。现在
+  统一由 `exitJson()` 输出，`utils.js` 改用 `ep_post_json()`（`fetch` POST +
+  `X-CSRF-Token`）提交，失败时直接展示后端 `msg`。
 - 用户中心的应用安装 / 下载 / 卸载状态轮询改为 JSON：这三个接口此前由
   `webapp.ctl.php` 手工拼 `<result .../>`，页面各自维护全局 XHR、用
   `responseXML` 取属性；节点返回的错误文案里带尖括号时整段响应不可解析，

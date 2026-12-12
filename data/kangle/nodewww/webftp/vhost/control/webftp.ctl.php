@@ -56,6 +56,13 @@ class WebftpControl extends Control
 		parent::__construct();
 	}
 
+	/** 异步接口统一输出 JSON：前端用 fetch 读取，不再拼/解析 XML。 */
+	private function exitJson(array $data)
+	{
+		header('Content-Type: application/json; charset=utf-8');
+		exit(json_encode($data));
+	}
+
 	/**
 	 * 文件编辑
 	 * Enter description here ...
@@ -733,10 +740,7 @@ class WebftpControl extends Control
 		$files = $this->requestFileList();
 		$clip = array('dir' => $dir, 'op' => $op, 'files' => $files);
 		addClip($clip);
-		header('Content-Type: text/xml; charset=utf-8');
-		$str = '<?xml version="1.0" encoding="utf-8"?>';
-		$str .= '<result code=\'200\'/>';
-		exit($str);
+		$this->exitJson(array('code' => 200));
 	}
 
 	public function rename()
@@ -866,10 +870,9 @@ class WebftpControl extends Control
 		$whm = apicall('nodes', 'makeWhm', array('localhost'));
 
 		// 节点配置缺失时 makeWhm() 返回 false，直接 ->call() 在 PHP 8 致命；
-		// 前端按 XML 解析响应，这里必须返回完整且可解析的失败结果。
+		// 返回 JSON 失败结果，前端才能提示失败而不是解析到空响应。
 		if (!$whm) {
-			header('Content-Type: text/xml; charset=utf-8');
-			exit('<?xml version="1.0" encoding="utf-8"?><result code=\'500\'/>');
+			$this->exitJson(array('code' => 500, 'msg' => '节点连接失败'));
 		}
 
 		$whmCall = new WhmCall('webapp.whm', $op);
@@ -898,16 +901,12 @@ class WebftpControl extends Control
 		}
 
 		$result = $whm->call($whmCall);
-		header('Content-Type: text/xml; charset=utf-8');
-		$str = '<?xml version="1.0" encoding="utf-8"?>';
+
 		if ($result && $result->getCode() == 200) {
-			$str .= '<result code=\'200\'/>';
-		}
-		else {
-			$str .= '<result code=\'500\'/>';
+			$this->exitJson(array('code' => 200));
 		}
 
-		exit($str);
+		$this->exitJson(array('code' => 500, 'msg' => '节点操作失败'));
 	}
 
 	public function fileaccess()
