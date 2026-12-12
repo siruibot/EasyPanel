@@ -678,3 +678,44 @@ function ajax_getdata(url,data)
 		initInteraction();
 	}
 }(window, document));
+
+/* 行内动作分发：模板给元素加 data-ep-call="函数名"（参数按顺序放 data-ep-arg0、data-ep-arg1…）即可替代 javascript: 伪协议——参数是数据属性而不是代码，文件名 / 记录 ID 里出现引号也不会破坏属性或变成可执行内容。data-ep-post="url" 表示用 ep_post_go 提交一个空表单（粘贴、重建属性等）。 */
+(function () {
+	'use strict';
+
+	document.addEventListener('click', function (ev) {
+		var target = ev.target;
+		var el = target && target.closest ? target.closest('[data-ep-call],[data-ep-post]') : null;
+
+		if (!el) {
+			return;
+		}
+
+		var url = el.getAttribute('data-ep-post');
+
+		if (url) {
+			ev.preventDefault();
+
+			if (typeof ep_post_go === 'function') {
+				ep_post_go(url, {});
+			}
+
+			return;
+		}
+
+		var fn = window[el.getAttribute('data-ep-call')];
+
+		if (typeof fn !== 'function') {
+			return;
+		}
+
+		var args = [];
+
+		for (var i = 0; el.hasAttribute('data-ep-arg' + i); i++) {
+			args.push(el.getAttribute('data-ep-arg' + i));
+		}
+
+		ev.preventDefault();
+		fn.apply(el, args);
+	});
+})();

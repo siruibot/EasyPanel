@@ -363,8 +363,8 @@ else
   ok "文件管理页不再使用 javascript: 伪协议"
 fi
 has vhost/view/default/webftp/ls.html 'data-ep-call=' \
-  && has vhost/view/default/webftp/ls.html "addEventListener('click'" \
-  && ok "文件管理页行内操作走事件委托" || bad "文件管理页仍依赖内联 JS 调用"
+  && not_has vhost/view/default/webftp/ls.html "addEventListener('click'" \
+  && ok "文件管理页行内操作走公共事件委托" || bad "文件管理页仍依赖内联 JS 调用"
 not_has vhost/view/default/webftp/ls.html 'setbgcolor' \
   && not_has vhost/view/default/webftp/ls.html 'mousemove' \
   && not_has vhost/view/default/webftp/ls.html "id='panel'" \
@@ -372,6 +372,23 @@ not_has vhost/view/default/webftp/ls.html 'setbgcolor' \
 has vhost/view/default/webftp/ls.html 'ep-linklike' \
   && has style/ep-theme.css '.ep-linklike' \
   && ok "行内操作按钮有对应样式" || bad "行内操作按钮缺少样式"
+
+# 2.13) 行内动作收敛到 /style/public.js 的 [data-ep-call] 委托：动作名写在
+#       data-ep-call，参数按顺序写 data-ep-arg0…，都是数据属性而不是代码。
+#       首批迁移站点端的白/黑名单与 GeoIP 开关、删除按钮。
+grep -Fq "closest('[data-ep-call],[data-ep-post]')" "$WEB/style/public.js" \
+  && grep -Fq "data-ep-arg" "$WEB/style/public.js" \
+  && ok "公共脚本提供 data-ep-call 行内动作委托" || bad "公共脚本缺少行内动作委托"
+for f in vhost/view/default/whitelist/addFrom.html vhost/view/default/banip/addFrom.html \
+         vhost/view/default/geoip/form.html; do
+  if grep -q 'javascript:' "$WEB/$f"; then
+    bad "$f 仍使用 javascript: 伪协议"
+  else
+    has "$f" 'data-ep-call=' && ok "$f 开关/删除改为数据属性动作" || bad "$f 未接入数据属性动作"
+  fi
+done
+has style/ep-theme.css '.ep-action' \
+  && ok "以按钮承载的开关有重置样式" || bad "缺少 .ep-action 重置样式"
 
 # 3) 主题静态化（可缓存）
 has admin/view/default/common/head.html 'link rel="stylesheet" href="{{$ep_theme_url}}"' \

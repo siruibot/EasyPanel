@@ -42,13 +42,13 @@
         <label>地区封禁开关</label>
         <div class="controls"><div>
           {{if $deny_on}}
-          <a href="javascript:geo_switch('deny',2)" title="禁用功能">
+          <button type="button" class="ep-action" data-ep-call="geo_switch" data-ep-arg0="deny" data-ep-arg1="2" title="禁用功能">
             <span class="ep-switch is-on"><span class="track"></span><span>已开启</span></span>
-          </a>
+          </button>
           {{else}}
-          <a href="javascript:geo_switch('deny',1)" title="开启功能">
+          <button type="button" class="ep-action" data-ep-call="geo_switch" data-ep-arg0="deny" data-ep-arg1="1" title="开启功能">
             <span class="ep-switch is-off"><span class="track"></span><span>已关闭</span></span>
-          </a>
+          </button>
           {{/if}}
         </div></div>
       </div>
@@ -71,7 +71,7 @@
           <tbody>
             {{foreach from=$deny_regions item=row}}
             <tr>
-              <td><a href="javascript:geo_del('deny',{{$row.id}})">删除</a></td>
+              <td><button type="button" class="ep-linklike" data-ep-call="geo_del" data-ep-arg0="deny" data-ep-arg1="{{$row.id}}">删除</button></td>
               <td>{{$row.region|escape:'html'}}</td>
             </tr>
             {{foreachelse}}
@@ -93,13 +93,13 @@
         <label>地区放行开关</label>
         <div class="controls"><div>
           {{if $allow_on}}
-          <a href="javascript:geo_switch('allow',2)" title="禁用功能">
+          <button type="button" class="ep-action" data-ep-call="geo_switch" data-ep-arg0="allow" data-ep-arg1="2" title="禁用功能">
             <span class="ep-switch is-on"><span class="track"></span><span>已开启</span></span>
-          </a>
+          </button>
           {{else}}
-          <a href="javascript:geo_switch('allow',1)" title="开启功能">
+          <button type="button" class="ep-action" data-ep-call="geo_switch" data-ep-arg0="allow" data-ep-arg1="1" title="开启功能">
             <span class="ep-switch is-off"><span class="track"></span><span>已关闭</span></span>
-          </a>
+          </button>
           {{/if}}
         </div></div>
       </div>
@@ -123,7 +123,7 @@
           <tbody>
             {{foreach from=$allow_regions item=row}}
             <tr>
-              <td><a href="javascript:geo_del('allow',{{$row.id}})">删除</a></td>
+              <td><button type="button" class="ep-linklike" data-ep-call="geo_del" data-ep-arg0="allow" data-ep-arg1="{{$row.id}}">删除</button></td>
               <td>{{$row.region|escape:'html'}}</td>
             </tr>
             {{foreachelse}}

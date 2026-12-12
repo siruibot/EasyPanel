@@ -13,13 +13,13 @@
           <label>IP黑名单开关</label>
     <div class="controls"><div>
             {{if $banip==0}}
-            <a href="javascript:banip_checkon(1)" title='开启功能'>
+            <button type="button" class="ep-action" data-ep-call="banip_checkon" data-ep-arg0="1" title='开启功能'>
               <span class="ep-switch is-off"><span class="track"></span><span>已关闭</span></span>
-            </a>
+            </button>
             {{else}}
-            <a href="javascript:banip_checkon(2)" title='禁用功能'>
+            <button type="button" class="ep-action" data-ep-call="banip_checkon" data-ep-arg0="2" title='禁用功能'>
               <span class="ep-switch is-on"><span class="track"></span><span>已开启</span></span>
-            </a>
+            </button>
             {{/if}}</div>
         </div>
   </div>
@@ -52,7 +52,7 @@
         <tbody>
           {{foreach from=$ips item=row}}
           <tr>
-            <td><a href="javascript:banip_del({{$row.id}})">删除</a></td>
+            <td><button type="button" class="ep-linklike" data-ep-call="banip_del" data-ep-arg0="{{$row.id}}">删除</button></td>
             <td>{{$row.ip|escape}}</td>
             <td>{{if $row.expire==0}}永久{{else}}{{ceil(($row.expire-time())/60)}}分钟{{/if}}</td>
           </tr>
@@ -72,13 +72,13 @@
           <label>URL黑名单开关</label>
     <div class="controls"><div>
             {{if $banurl==0}}
-            <a href="javascript:banurl_checkon(1)" title='开启功能'>
+            <button type="button" class="ep-action" data-ep-call="banurl_checkon" data-ep-arg0="1" title='开启功能'>
               <span class="ep-switch is-off"><span class="track"></span><span>已关闭</span></span>
-            </a>
+            </button>
             {{else}}
-            <a href="javascript:banurl_checkon(2)" title='禁用功能'>
+            <button type="button" class="ep-action" data-ep-call="banurl_checkon" data-ep-arg0="2" title='禁用功能'>
               <span class="ep-switch is-on"><span class="track"></span><span>已开启</span></span>
-            </a>
+            </button>
             {{/if}}</div>
         </div>
   </div>
@@ -117,7 +117,7 @@
         <tbody>
           {{foreach from=$urls item=row}}
           <tr>
-            <td><a href="javascript:banurl_del({{$row.id}})">删除</a></td>
+            <td><button type="button" class="ep-linklike" data-ep-call="banurl_del" data-ep-arg0="{{$row.id}}">删除</button></td>
             <td>{{$row.meth|escape}}</td>
             <td>{{$row.url|escape}}</td>
           </tr>

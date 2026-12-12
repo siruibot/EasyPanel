@@ -1116,18 +1116,20 @@ input[type="file"]:hover {
 .ep-captcha-img { height: 42px; border-radius: var(--radius-md); border: 1px solid var(--color-border); }
 .ep-card-grid { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
 .ep-form-inline { display: inline-block; }
-/* 表格行内操作：保留链接外观，但用 <button> 承载语义与 data-* 参数，
-   避免把文件名拼进 javascript: 伪协议。 */
-.ep-linklike {
+/* 以按钮承载行内动作（替代 javascript: 伪协议）：视觉由内部元素或修饰类决定，
+   这里只抹掉 button 的默认外观。 */
+.ep-linklike,
+.ep-action {
   padding: 0;
   border: 0;
   background: none;
-  color: var(--color-brand);
   font: inherit;
   line-height: inherit;
   cursor: pointer;
 }
+.ep-linklike { color: var(--color-brand); }
 .ep-linklike:hover { text-decoration: underline; }
+.ep-action { display: inline-flex; align-items: center; color: inherit; }
 .ep-form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--spacing-3, 12px); align-items: center; }
 .ep-chart { height: 360px; margin: 15px 0; }
 .span1 { width: 80px !important; }

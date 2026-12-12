@@ -5,59 +5,11 @@ var cwd = '{{$cwd|escape:'javascript'}}';
 </script>
 <script src='{{$STATIC}}webftp/utils.js?v={{$ep_asset_ver}}'></script>
 <script>
-/* 行内操作统一走事件委托：动作名与参数放 data-*，由这里分发到 utils.js 的函数。
-   旧实现把文件名拼进伪协议 href，只做 JS 字符串转义：文件名里出现双引号就会
-   闭合 HTML 属性，等于把站点上的文件名当代码执行；伪协议本身也会被收紧后的
-   CSP 直接拦掉。 */
+/* 行内操作由 /style/public.js 的 [data-ep-call] 委托统一分发：
+   动作名写在 data-ep-call，参数按顺序写 data-ep-arg0、data-ep-arg1…，
+   文件名因此不会拼进任何可执行字符串。 */
 (function () {
   var msg = '{{$msg|escape:'javascript'}}';
-
-  var rowOps = {
-    file_access: function (el) {
-      file_access(el.getAttribute('data-file'), el.getAttribute('data-dir'), el.getAttribute('data-propty'));
-    },
-    rmfile: function (el) { rmfile(el.getAttribute('data-file')); },
-    rename: function (el) { rename(el.getAttribute('data-file')); },
-    editfrom: function (el) { editfrom(el.getAttribute('data-file')); },
-    decompress: function (el) { decompress(el.getAttribute('data-file')); },
-    mysqldumpin: function (el) { mysqldumpin(el.getAttribute('data-file')); },
-    restoreweb: function (el) { restoreweb(el.getAttribute('data-file')); }
-  };
-  var barOps = {
-    refresh: function () { refresh(); },
-    reversSelectAll: function () { reversSelectAll(); },
-    mkdir: function () { mkdir(); },
-    upload: function () { upload(); },
-    rmall: function () { rmall(); },
-    cutall: function () { cutall(); },
-    copyall: function () { copyall(); },
-    compress: function () { compress(); },
-    addwget: function () { addwget(cwd); },
-    readonly: function (el) { readonly(el.getAttribute('data-ep-ro') === '1' ? 1 : 0); }
-  };
-
-  document.addEventListener('click', function (ev) {
-    var el = ev.target.closest ? ev.target.closest('[data-ep-call],[data-ep-post]') : null;
-
-    if (!el) {
-      return;
-    }
-
-    var post = el.getAttribute('data-ep-post');
-
-    if (post) {
-      ev.preventDefault();
-      ep_post_go(post, {});
-      return;
-    }
-
-    var fn = rowOps[el.getAttribute('data-ep-call')] || barOps[el.getAttribute('data-ep-call')];
-
-    if (fn) {
-      ev.preventDefault();
-      fn(el);
-    }
-  });
 
   if (msg !== '') {
     var dlog = art.dialog({id:'id22',content:msg,title:'提示'});
@@ -90,8 +42,8 @@ var cwd = '{{$cwd|escape:'javascript'}}';
         <button type="button" class="btn btn-sm btn-secondary" data-ep-call="copyall"><i data-lucide="copy"></i> 复制</button>
         <button type="button" class="btn btn-sm btn-secondary" data-ep-post="?c=webftp&amp;a=parse"><i data-lucide="clipboard-paste"></i> 粘贴</button>
         <button type="button" class="btn btn-sm btn-secondary" data-ep-call="compress"><i data-lucide="file-archive"></i> 压缩</button>
-        <button type="button" class="btn btn-sm btn-secondary" data-ep-call="readonly" data-ep-ro="1"><i data-lucide="eye-off"></i> 只读</button>
-        <button type="button" class="btn btn-sm btn-secondary" data-ep-call="readonly" data-ep-ro="0"><i data-lucide="pencil"></i> 可写</button>
+        <button type="button" class="btn btn-sm btn-secondary" data-ep-call="readonly" data-ep-arg0="1"><i data-lucide="eye-off"></i> 只读</button>
+        <button type="button" class="btn btn-sm btn-secondary" data-ep-call="readonly" data-ep-arg0="0"><i data-lucide="pencil"></i> 可写</button>
         <button type="button" class="btn btn-sm btn-secondary" data-ep-call="addwget"><i data-lucide="download-cloud"></i> 远程下载</button>
         <button type="button" class="btn btn-sm btn-secondary" data-ep-post="?c=webftp&amp;a=syncaccess"><i data-lucide="wrench"></i> 重建属性</button>
       </div>
@@ -125,13 +77,13 @@ var cwd = '{{$cwd|escape:'javascript'}}';
               <a href="?c=webftp&amp;a=getfile&amp;file={{$cwd|cat:'/'|cat:$file.filename|urlencode}}">{{$file.filename|escape}}</a>
               {{/if}}
               {{if $file.type=='zip'}}
-              <button type="button" class="ep-linklike" data-ep-call="decompress" data-file="{{$cwd|escape}}/{{$file.filename|escape}}">解压</button>
+              <button type="button" class="ep-linklike" data-ep-call="decompress" data-ep-arg0="{{$cwd|escape}}/{{$file.filename|escape}}">解压</button>
               {{/if}}
               {{if substr($file.filename,-7)=='.sql.7z' || substr($file.filename,-4)=='.sql'}}
-              <button type="button" class="ep-linklike" data-ep-call="mysqldumpin" data-file="{{$cwd|escape}}/{{$file.filename|escape}}">导入</button>
+              <button type="button" class="ep-linklike" data-ep-call="mysqldumpin" data-ep-arg0="{{$cwd|escape}}/{{$file.filename|escape}}">导入</button>
               {{/if}}
               {{if substr($file.filename,-7)=='.web.7z'}}
-              <button type="button" class="ep-linklike" data-ep-call="restoreweb" data-file="{{$cwd|escape}}/{{$file.filename|escape}}">恢复</button>
+              <button type="button" class="ep-linklike" data-ep-call="restoreweb" data-ep-arg0="{{$cwd|escape}}/{{$file.filename|escape}}">恢复</button>
               {{/if}}
             </td>
             <td>
@@ -142,7 +94,7 @@ var cwd = '{{$cwd|escape:'javascript'}}';
               {{/if}}
             </td>
             <td>
-              <button type="button" class="ep-linklike" data-ep-call="file_access" data-file="{{$cwd|escape}}/{{$file.filename|escape}}" data-dir="{{$file.dir}}" data-propty="{{$file.propty|escape}}">属性</button>
+              <button type="button" class="ep-linklike" data-ep-call="file_access" data-ep-arg0="{{$cwd|escape}}/{{$file.filename|escape}}" data-ep-arg1="{{$file.dir}}" data-ep-arg2="{{$file.propty|escape}}">属性</button>
               {{if $file.propty=='deny'}}
               <span class="badge badge-danger">锁定</span>
               {{/if}}
@@ -157,10 +109,10 @@ var cwd = '{{$cwd|escape:'javascript'}}';
               {{/if}}
             </td>
             <td><span class="ep-flex ep-gap-2">
-              <button type="button" class="ep-linklike" data-ep-call="rmfile" data-file="{{$cwd|escape}}/{{$file.filename|escape}}">删除</button>
-              <button type="button" class="ep-linklike" data-ep-call="rename" data-file="{{$cwd|escape}}/{{$file.filename|escape}}">改名</button>
+              <button type="button" class="ep-linklike" data-ep-call="rmfile" data-ep-arg0="{{$cwd|escape}}/{{$file.filename|escape}}">删除</button>
+              <button type="button" class="ep-linklike" data-ep-call="rename" data-ep-arg0="{{$cwd|escape}}/{{$file.filename|escape}}">改名</button>
               {{if !$file.dir}}
-              <button type="button" class="ep-linklike" data-ep-call="editfrom" data-file="{{$cwd|escape}}/{{$file.filename|escape}}">编辑</button>
+              <button type="button" class="ep-linklike" data-ep-call="editfrom" data-ep-arg0="{{$cwd|escape}}/{{$file.filename|escape}}">编辑</button>
               {{/if}}
             </span></td>
             <td>

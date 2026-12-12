@@ -53,6 +53,13 @@
   只是 2013 年「定位浮层」实现的落点，留着会让人误以为页面还有第二种提示方式。
 
 ### Changed
+- 行内动作统一交给 `style/public.js` 的 `[data-ep-call]` 委托：动作名写在
+  `data-ep-call`，参数按顺序写 `data-ep-arg0`、`data-ep-arg1`…，都是数据属性
+  而不是可执行代码；`data-ep-post` 则走 `ep_post_go` 提交空表单。文件管理器
+  页删掉本地那份分发器，白名单 / 黑名单 / GeoIP 三页的开关与删除链接改为
+  `<button class="ep-action">` / `.ep-linklike`，页面不再出现 `javascript:`
+  伪协议——伪协议里的参数只做 JS 字符串转义，出现引号就会闭合 HTML 属性，
+  也会被收紧后的 CSP 拦掉。
 - 站点文件管理页去掉 `javascript:` 伪协议：工具栏与行内操作全部改为
   `<button data-ep-call="…">`，动作参数（文件名、属性、读写位）放 `data-*`，
   由一次事件委托分发。旧写法把文件名拼进 `href="javascript:…"` 且只做 JS
