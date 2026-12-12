@@ -52,7 +52,7 @@
               <td>{{$row.port|escape}}</td>
               <td>
                 <span class="btn-group">
-                  <a href="javascript:epPost('?c=hostcdn&a=delHostcdn&id={{$row.id}}')" class="btn btn-sm btn-danger"><i data-lucide="trash"></i> 删除</a>
+                  <button type="button" class="btn btn-sm btn-danger" data-ep-post="?c=hostcdn&amp;a=delHostcdn&amp;id={{$row.id}}"><i data-lucide="trash"></i> 删除</button>
                 </span>
               </td>
             </tr>

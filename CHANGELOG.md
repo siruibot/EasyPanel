@@ -62,6 +62,12 @@
   只是 2013 年「定位浮层」实现的落点，留着会让人误以为页面还有第二种提示方式。
 
 ### Changed
+- 后台网站详情、产品列表、反向代理、域名服务器、解析记录五页的删除/重设
+  动作改 `data-ep-post` + `data-ep-confirm`（删除空间、重设 FTP/数据库密码、
+  删产品、删反代、删域名、重建解析、删解析记录），逐行参数改 `data-ep-arg*`；
+  网站详情页的状态下拉原来是 `onChange="javascript:status_form.submit()"`，
+  改 `data-ep-change="ep_form_submit"` + 表单名参数（`csrf.js` 重写了
+  `prototype.submit`，原生提交前仍会注入 `_csrf`）。
 - 连接视图（`js/connection.js`）与页面缓存、上传保护两页迁移完成：连接列表
   的表头排序与「禁止」链接是动态拼进 `innerHTML` 的字符串，原本写成
   `javascript:sortrq(3)` 与 `onclick="banip(this.getAttribute('data-ip'))"`；

@@ -201,7 +201,7 @@ done < <(grep -o "onclick='ep_[a-z_]*(this)'" "$WEB/admin/view/default/virtualho
 if has admin/view/default/scripts/dnsdomain.js 'function ep_domain_add()' \
     && has admin/view/default/scripts/dnsdomain.js "class='ep-form'" \
     && not_has admin/view/default/scripts/dnsdomain.js 'dlog.show' \
-    && has admin/view/default/dnsdomain/pagelist.html 'ep_domain_add();'; then
+    && has admin/view/default/dnsdomain/pagelist.html 'data-ep-call="ep_domain_add"'; then
   ok "添加域名走统一表单弹层"
 else
   bad "添加域名弹层仍是旧标记或覆盖了 show 方法"
@@ -543,6 +543,25 @@ for f in vhost/view/default/cache/cachefrom.html vhost/view/default/antiupload/a
     ok "$f 动作改为数据属性"
   fi
 done
+
+# 2.24) 后台这批列表 / 详情页收尾：删除与重设操作走 data-ep-post + data-ep-confirm，
+#       逐行动作走 data-ep-call + data-ep-arg*，状态下拉用 ep_form_submit 提交表单。
+for f in admin/view/default/vhostproduct/showVhost.html \
+         admin/view/default/vhostproduct/pageListProduct.html \
+         admin/view/default/hostcdn/hostcdn.html \
+         admin/view/default/dnsdomain/pagelist.html \
+         admin/view/default/record/pagelist.html; do
+  if grep -qE 'javascript:|onclick=' "$WEB/$f"; then
+    bad "$f 仍有伪协议或内联事件"
+  elif ! grep -qE 'data-ep-call=|data-ep-post=' "$WEB/$f"; then
+    bad "$f 未接入行内动作委托"
+  else
+    ok "$f 动作改为数据属性"
+  fi
+done
+has admin/view/default/vhostproduct/showVhost.html 'data-ep-change="ep_form_submit"' \
+  && has style/public.js 'function ep_form_submit' \
+  && ok "状态下拉改用公共表单提交" || bad "状态下拉仍内联提交"
 
 # 3) 主题静态化（可缓存）
 has admin/view/default/common/head.html 'link rel="stylesheet" href="{{$ep_theme_url}}"' \

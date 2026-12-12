@@ -23,6 +23,17 @@ function ep_dialog_close(id)
 	}
 }
 
+/* 按 name 提交表单：下拉框「选完即提交」这类动作不再写 onChange="javascript:xxx_form.submit()"。
+   csrf.js 重写了 prototype.submit，原生提交前会注入 _csrf，因此这里直接调用即可。 */
+function ep_form_submit(name)
+{
+	var f = document.forms[name];
+
+	if (f) {
+		f.submit();
+	}
+}
+
 /**
  * 以 POST 提交到指定 URL：把「删除 / 重置 / 开关」这类 GET 写操作改为 POST，
    显式携带 CSRF token。注意：form.submit() 不会触发 submit 事件，csrf.js 的

@@ -26,10 +26,10 @@
     <div class="ep-card-header">
       <h3>产品信息</h3>
       <div class="actions">
-        [<a href='javascript:if(confirm("真的要删除空间吗,为将导致数据无法恢复,如果你想关闭空间，可以把该空间的状态改为非0")){ epPost("?c=vhost&a=del&name={{$row.name|escape:'javascript'|escape}}");}'>删除空间</a>]
+        [<button type="button" class="ep-linklike ep-text-danger" data-ep-post="?c=vhost&amp;a=del&amp;name={{$row.name|escape:'url'}}" data-ep-confirm="真的要删除空间吗,为将导致数据无法恢复,如果你想关闭空间，可以把该空间的状态改为非0">删除空间</button>]
         [<a href='?c={{$smarty.request.c|escape:'url'}}&a=resync&name={{$row.name|escape:'url'}}'>重建空间</a>]
-        [<a href='javascript:if(confirm("真的要重设用户密码吗")){ epPost("?c={{$smarty.request.c|escape:'javascript'|escape}}&a=randPassword&name={{$row.name|escape:'javascript'|escape}}");}'>重设FTP密码</a>]
-        [<a href='javascript:if(confirm("真的要重设数据库密码吗")){ epPost("?c={{$smarty.request.c|escape:'javascript'|escape}}&a=randDbPassword&name={{$row.name|escape:'javascript'|escape}}");}'>重设数据库密码</a>]
+        [<button type="button" class="ep-linklike" data-ep-post="?c={{$smarty.request.c|escape:'url'}}&amp;a=randPassword&amp;name={{$row.name|escape:'url'}}" data-ep-confirm="真的要重设用户密码吗">重设FTP密码</button>]
+        [<button type="button" class="ep-linklike" data-ep-post="?c={{$smarty.request.c|escape:'url'}}&amp;a=randDbPassword&amp;name={{$row.name|escape:'url'}}" data-ep-confirm="真的要重设数据库密码吗">重设数据库密码</button>]
         [<a href='?c={{$smarty.request.c|escape:'url'}}&a=impLogin&name={{$row.name|escape:'url'}}'>控制面板</a>]
       </div>
     </div>
@@ -45,7 +45,7 @@
           <tr><td style="width:200px;font-weight:500;">状态</td>
             <td>
               <form action='?c={{$smarty.request.c|escape:'url'}}&a=setStatus&name={{$row.name|escape:'url'}}' method='post' name='status_form' class="ep-form">
-                <select name='status' onChange="javascript:status_form.submit()" style="width:auto;">
+                <select name='status' data-ep-change="ep_form_submit" data-ep-arg0="status_form" style="width:auto;">
                   {{for $i=0; $i<2; $i++}}
                   <option value='{{$i}}' {{if $i==$row.status}} selected {{/if}}>
                   {{if $i==0}}正常{{else}}暂停{{/if}}

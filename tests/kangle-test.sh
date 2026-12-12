@@ -3704,7 +3704,7 @@ ASCRIPT="$ROOT/data/kangle/nodewww/webftp/admin/view/default/scripts"
 AVDIR="$ROOT/data/kangle/nodewww/webftp/admin/view/default"
 grep -Fq 'data-ep-post="?c=vhost&amp;a=delExpireDomain"' "$AVDIR/virtualhost/virtualhost.html" \
   && grep -Fq 'data-ep-post="?c=access&amp;a=delip' "$AVDIR/access/ip.html" \
-  && grep -Fq "epPost('?c=hostcdn&a=delHostcdn" "$AVDIR/hostcdn/hostcdn.html" \
+  && grep -Fq 'data-ep-post="?c=hostcdn&amp;a=delHostcdn' "$AVDIR/hostcdn/hostcdn.html" \
   && ok "管理端删除/清理入口改用 POST 表单（epPost / data-ep-post）" || bad "管理端仍有删除入口走 GET"
 
 # ── 管理端 CSRF 全覆盖 + 3313 入口按组件存在性收敛 ──
@@ -3784,7 +3784,7 @@ grep -Fq '{{$row.value|escape}}' "$ROOT/data/kangle/nodewww/webftp/admin/view/de
   && grep -Fq '{{$row.url|escape}}' "$ROOT/data/kangle/nodewww/webftp/vhost/view/default/whitelist/addFrom.html" \
   && grep -Fq '{{$row.sans|escape}}' "$ROOT/data/kangle/nodewww/webftp/vhost/view/default/certledger/list.html" \
   && ok "列表页自由文本字段已按 HTML 上下文转义" || bad "仍有数据库字段原样输出到 HTML"
-grep -Fq '{{$row.domain|escape:'"'"'javascript'"'"'}}' "$ROOT/data/kangle/nodewww/webftp/admin/view/default/record/pagelist.html" \
+grep -Fq 'data-ep-arg1="{{$row.domain|escape}}"' "$ROOT/data/kangle/nodewww/webftp/admin/view/default/record/pagelist.html" \
   && grep -Fq '{{$row.name|escape:'"'"'javascript'"'"'}}' "$ROOT/data/kangle/nodewww/webftp/vhost/view/default/info/showErrorPage.html" \
   && grep -Fq '{{$file.filename|escape}}' "$ROOT/data/kangle/nodewww/webftp/vhost/view/default/webftp/ls.html" \
   && ok "列表页 JS 字符串与文件名按上下文转义" || bad "JS 上下文中的数据库字段仍可能闭合字符串"

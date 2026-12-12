@@ -14,7 +14,7 @@
             </select>
             <input name='mode_value' placeholder="关键字">
             <button type='submit' class="btn btn-sm"><i data-lucide="search"></i> 查询</button>
-            <button type='button' class="btn btn-sm btn-secondary" onclick='ep_domain_add();'><i data-lucide="plus"></i> 添加域名</button>
+            <button type="button" class="btn btn-sm btn-secondary" data-ep-call="ep_domain_add"><i data-lucide="plus"></i> 添加域名</button>
           </form>
         </div>
       </div>
@@ -28,8 +28,8 @@
             <tr>
               <td>
                 <div class="btn-group">
-                  <a href="javascript:domain_del('{{$row.name|escape:'javascript'}}')" class="btn btn-sm btn-danger"><i data-lucide="trash"></i> 删除</a>
-                  <a href="javascript:domain_init('{{$row.name|escape:'javascript'}}');" class="btn btn-sm">重建解析</a>
+                  <button type="button" class="btn btn-sm btn-danger" data-ep-call="domain_del" data-ep-arg0="{{$row.name|escape}}"><i data-lucide="trash"></i> 删除</button>
+                  <button type="button" class="btn btn-sm" data-ep-call="domain_init" data-ep-arg0="{{$row.name|escape}}">重建解析</button>
                   <a href="?c=dnsdomain&a=imLoginDomain&domain={{$row.name|escape:'url'}}" target=_blank class="btn btn-sm"><i data-lucide="log-in"></i> 登录</a>
                 </div>
               </td>

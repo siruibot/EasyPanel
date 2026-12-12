@@ -26,7 +26,7 @@
           <tbody>
             {{foreach from=$list item=row}}
             <tr>
-              <td><div class="btn-group"><a href="javascript:record_del('{{$row.id}}','{{$row.domain|escape:'javascript'}}','{{$row.name|escape:'javascript'}}')" class="btn btn-sm btn-danger"><i data-lucide="trash"></i> 删除</a></div></td>
+              <td><div class="btn-group"><button type="button" class="btn btn-sm btn-danger" data-ep-call="record_del" data-ep-arg0="{{$row.id}}" data-ep-arg1="{{$row.domain|escape}}" data-ep-arg2="{{$row.name|escape}}"><i data-lucide="trash"></i> 删除</button></div></td>
               <td>{{$row.id}}</td>
               <td>{{$row.name|escape}}&nbsp;{{if $row.type=='MX'}}{{$row.prio}}{{/if}}</td>
               <td>{{$row.domain|escape}}</td>
