@@ -48,17 +48,6 @@ function checkEnt()
 		}
 	});
 }
-function showEntMem()
-{
-	var str = "请将得到的授权信息放在NextPanel安装目录下的nodewww/webftp/config.php文件中\n\n";
-		str += "并且将源index.html文件放在NextPanel安装目录下的/etc/目录\n\n";
-		str += "使用注意:用户访问站点面板/vhost/时必需使用授权的域名才可生效\n\n";
-	str += "再到些处点击验证授权,如果验证通过，则用户在绑定域名的时候\n\n";
-	str += "会自动将源index.html复制到用户绑定的目录下\n\n";
-	str += "这样用户打开域名时将有一个您制定的默认内容显示给用户\n\n";
-	str += "方便用户快速的使用您的空间,更加友好\n";
-	alert(str);
-}
 function testDnsdun()
 {
 	var dnsdundomain = $("#dnsdundomain").val();

@@ -66,7 +66,7 @@ class BackupControl extends control
 				$vhost_arg = ' ' . escapeshellarg($vhost_req);
 			}
 
-			$cmd = '<font color=\'red\'>由于恢复数据时运行时间超过PHP限制，请在命令行下运行以下命令来恢复<a href=javascript:show_vhost()>恢复单个网站</a><br>';
+			$cmd = '<span class="ep-text-danger">由于恢复数据时运行时间超过PHP限制，请在命令行下运行以下命令来恢复<button type="button" class="ep-linklike" data-ep-call="show_vhost">恢复单个网站</button></span><br>';
 
 		if (strncasecmp(PHP_OS, 'WIN', 3) != 0) {
 			$cmd .= 'nohup ';

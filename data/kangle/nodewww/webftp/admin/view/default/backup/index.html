@@ -10,12 +10,6 @@ function test_ftp()
 		if (msg=="success") {alert("连接可用");} else { alert("连接不可用");}
 	});
 }
-function checked_mysql()
-{
-	// 复选框状态必须读 property：用户点过之后 attribute 不再跟随，
-	// 用 attr() 会永远停在 HTML 里的初始值。
-	$("#mm").prop('checked', $("#backup").prop('checked'));
-}
 function check_binlog()
 {
 	if (!$("#mm").prop('checked')) {

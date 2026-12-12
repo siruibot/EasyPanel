@@ -115,10 +115,6 @@ function next_migrate()
 	}	
 	migrate_vh(vhs[cur_vh],cur_step);	
 }
-function convert_line(line)
-{
-	return ReplaceAll(line," ","&nbsp;");
-}
 function push_line(line)
 {	
 	var patten = ['Extracting ','Compressing ','..........'];

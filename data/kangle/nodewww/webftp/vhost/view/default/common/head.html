@@ -96,11 +96,6 @@ document.addEventListener('DOMContentLoaded', function(){
   var themeLabels = {'auto':'{{$lang.theme_auto|default:"Auto"|escape:"javascript"}}', 'light':'{{$lang.theme_light|default:"Light"|escape:"javascript"}}', 'dark':'{{$lang.theme_dark|default:"Dark"|escape:"javascript"}}'};
   var themeIcons = {'auto':'monitor', 'light':'sun', 'dark':'moon'};
   var themeTitle = '{{$lang.header_theme|default:"Toggle theme"|escape:"javascript"}}';
-  function getCurrentTheme(){
-    var saved = localStorage.getItem('ep-theme') || 'auto';
-    if (saved !== 'auto') return saved;
-    return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-  }
   function applyTheme(theme){
     localStorage.setItem('ep-theme', theme);
     var root = document.documentElement;

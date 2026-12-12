@@ -1,17 +1,5 @@
 {{include file='common/head.html'}}
 <script>
-function check_register()
-{
-	if(nodeform.name.value.length<3){
-		alert('用户名长度最小为3个字母');
-		return false;
-	}
-	if(nodeform.name.value=='root'){
-		alert('root为保留账号，请选择其他账号');
-		return false;
-	}
-	return nodeform.submit();
-}
 function open_advance()
 {
 	var adv = document.getElementById('advance');
@@ -26,11 +14,6 @@ function open_advance()
 		adv.style.display = 'none';
 		if (link) { link.innerHTML = '展开'; }
 	}
-}
-function getFirstElementsByName(name)
-{
-	var x=document.getElementsByName(name);
-	return x[0];
 }
 function check_user(va)
 {

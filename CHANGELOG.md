@@ -60,6 +60,23 @@
 - 删除 vhost 剩余四个页面（伪静态、防 CC、缓存、缓存清理）顶部的 `.pro_msg`
   `#msg` 空块，以及伪静态脚本里的 `close_msg()`。这些块从来没有被写入内容，
   只是 2013 年「定位浮层」实现的落点，留着会让人误以为页面还有第二种提示方式。
+- 清理无入口的前端死代码（新增两条离线门禁，防止回流）：
+  - 删除 10 个从未被调用的函数：`ajax_getdata`（`style/public.js`）、
+    `check_register` 与 `getFirstElementsByName`（新增网站页）、`checked_mysql`
+    （备份页，原意是把「备份开关」同步到「MySQL 备份」，但从未绑定到任何控件，
+    该联动一直是失效的）、`convert_line`（依赖早已不存在的 `ReplaceAll`）、
+    `domain_dig`（解析查询入口已下线，函数无人调用）、`echo_title`、
+    `getCurrentTheme`（两套 `head.html` 里读取的 storage 键与实际写入的不一致，
+    且无人调用）、`go_back`（`windows.location` 拼错，还指向不存在的
+    `?c=nodes&a=listNode`）、`showEntMem`（旧授权流程的说明弹窗，无入口）。
+    随 `domain_dig` 一并删除只为它服务的 `.epdlg-pre` 样式。
+  - 备份恢复页里由 PHP 拼出的最后一处 `javascript:show_vhost()` 改为
+    `data-ep-call="show_vhost"` 按钮，`<font color=red>` 换成语义化的
+    `ep-text-danger`。
+  - `ui-test` 新增两条总闸：模板里每个 `?c=X&a=Y` 都必须在同侧控制器里找到
+    对应方法（此前 `?c=nodes&a=listNode` 这类断链点下去只会得到空白页）；
+    页面脚本里定义的函数至少要有一处引用（模板、其它脚本或控制器拼接的 JS
+    都算），无入口函数直接判失败。
 
 ### Changed
 - 伪协议收尾，模板与页面脚本中已无 `javascript:`：

@@ -206,13 +206,15 @@ if has admin/view/default/scripts/dnsdomain.js 'function ep_domain_add()' \
 else
   bad "添加域名弹层仍是旧标记或覆盖了 show 方法"
 fi
-if has admin/view/default/scripts/record.js 'epdlg-pre' \
-    && has admin/view/default/scripts/record.js 'art.dialog' \
-    && not_has admin/view/default/record/pagelist.html "id='msg'" \
-    && grep -q '^\.epdlg-pre {' "$WEB/style/ep-theme.css"; then
-  ok "解析查询结果改为弹层纯文本展示"
+# 解析查询入口与页面隐藏结果块一同下线后，record.js 只保留删除动作；
+# 页面不能再出现 id='msg' 的隐藏结果块，也不应残留只为它服务的弹层样式。
+if not_has admin/view/default/record/pagelist.html "id='msg'" \
+    && not_has admin/view/default/scripts/record.js 'art.dialog' \
+    && has admin/view/default/scripts/record.js 'function record_del(' \
+    && ! grep -q '^\.epdlg-pre {' "$WEB/style/ep-theme.css"; then
+  ok "解析页只保留删除入口，无隐藏结果块与遗留样式"
 else
-  bad "解析查询结果仍写入页面隐藏块"
+  bad "解析页仍残留隐藏结果块、死函数或遗留样式"
 fi
 
 # 2.5) vhost 侧同批清理：帮助/模式说明不再依赖 #msg 隐藏块，域名批量导入
@@ -249,8 +251,7 @@ fi
 # 2.7) 复选框联动必须读 property：备份页的 MySQL 备份开关决定是否启用 bin-log
 #      增量备份，migrate 全选与 MIME 的 gzip 开关同理，读错属性会照旧值提交。
 grep -Fq '$("#mm").prop(' "$WEB/admin/view/default/backup/index.html" \
-  && grep -Fq '$("#backup").prop(' "$WEB/admin/view/default/backup/index.html" \
-  && ok "备份页复选框联动改读 property" || bad "备份页仍用 attr 读复选框"
+  && ok "备份页 MySQL 开关读 property" || bad "备份页仍用 attr 读复选框"
 grep -Fq '$("#gzip").prop(' "$WEB/vhost/view/default/js/mime.js" \
   && ok "MIME gzip 开关读 property" || bad "MIME gzip 仍用 attr 读复选框"
 grep -Fq "\$(this).prop('checked', !\$(this).prop('checked'))" "$WEB/admin/view/default/migrate/product.html" \
@@ -624,6 +625,74 @@ has admin/view/default/acmessl/view.html 'btn = btn || this;' \
 has admin/view/default/vhostproduct/listVhost.html 'function set_pagecount(n)' \
   && has admin/control/vhost.ctl.php 'function setPageCount()' \
   && ok "每页行数选择器已接入后端" || bad "每页行数选择器仍是死控件"
+
+# 2.28) 死链接总闸：模板里每个 ?c=X&a=Y 都必须在同一侧控制器里找到对应方法。
+#       nodes/init.html 的 go_back() 曾指向不存在的 ?c=nodes&a=listNode，
+#       点下去只会拿到空白页；这类断链静态扫描就能拦住。
+missing_actions=0
+for tree in admin vhost; do
+  while IFS='|' read -r ctl_name act_name; do
+    [[ -n "$ctl_name" && -n "$act_name" ]] || continue
+    ctl_file="$WEB/$tree/control/$ctl_name.ctl.php"
+    if [[ ! -f "$ctl_file" ]] || ! grep -qiE "function[[:space:]]+${act_name}[[:space:]]*\(" "$ctl_file"; then
+      bad "模板引用了不存在的动作: ?c=$ctl_name&a=$act_name"
+      missing_actions=$((missing_actions + 1))
+    fi
+  done < <(grep -rhoE "[?&]c=[A-Za-z_0-9]+&(amp;)?a=[A-Za-z_0-9]+" "$WEB/$tree/view" 2>/dev/null \
+    | sed -E 's/^[?&]c=//; s/&(amp;)?a=/|/' | sort -u)
+done
+[[ "$missing_actions" -eq 0 ]] && ok "模板引用的控制器动作全部存在"
+
+# PHP 控制器拼出来的 HTML 同样不允许 javascript: 伪协议
+if grep -rnE "href=javascript:|action=javascript:|location='javascript:" \
+    "$WEB/admin/control" "$WEB/vhost/control" 2>/dev/null | grep -q .; then
+  bad "控制器仍输出 javascript: 伪协议"
+else
+  ok "控制器输出无 javascript: 伪协议"
+fi
+has admin/control/backup.ctl.php 'data-ep-call="show_vhost"' \
+  && ok "备份恢复页「恢复单个网站」改走公共委托" || bad "备份恢复页仍用伪协议链接"
+
+# 2.29) 死函数总闸：页面脚本里定义的函数至少要有一处引用（模板、其它脚本或
+#       控制器拼接的 JS 都算）。无入口的函数只会在升级中腐烂，还会掩盖真正的
+#       入口缺失。
+if command -v python3 >/dev/null 2>&1; then
+  dead_fns="$(python3 - "$WEB" <<'PY'
+import re, os, sys
+web = sys.argv[1]
+files = []
+for base in ('admin/view', 'vhost/view', 'style'):
+    for dp, dn, fn in os.walk(os.path.join(web, base)):
+        for f in fn:
+            if f.endswith(('.html', '.js')):
+                files.append(os.path.join(dp, f))
+texts = {p: open(p, encoding='utf-8', errors='replace').read() for p in files}
+defs = {}
+for p, t in texts.items():
+    for m in re.finditer(r'^\s*function\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(', t, re.M):
+        defs.setdefault(m.group(1), []).append(os.path.relpath(p, web))
+refs = '\n'.join(texts.values())
+for base in ('admin/control', 'vhost/control'):
+    for dp, dn, fn in os.walk(os.path.join(web, base)):
+        for f in fn:
+            if f.endswith(('.php', '.js', '.html')):
+                refs += '\n' + open(os.path.join(dp, f), encoding='utf-8', errors='replace').read()
+out = []
+for name, ps in defs.items():
+    if len(re.findall(r'\b' + re.escape(name) + r'\b', refs)) <= len(ps):
+        out.append(name + ' <- ' + ps[0])
+print('\n'.join(sorted(out)))
+PY
+)"
+  if [[ -z "$dead_fns" ]]; then
+    ok "页面脚本没有无人引用的死函数"
+  else
+    bad "存在无人引用的死函数"
+    printf '%s\n' "$dead_fns" | head -6
+  fi
+else
+  printf '\033[1;33m[SKIP]\033[0m 无 python3，跳过死函数扫描\n'
+fi
 
 # 3) 主题静态化（可缓存）
 has admin/view/default/common/head.html 'link rel="stylesheet" href="{{$ep_theme_url}}"' \
@@ -1154,8 +1223,11 @@ for d in 'function ajaxSync' 'function server_init2' 'function get_event' \
     ok "已清理死函数: ${d#function }"
   fi
 done
-grep -Fq 'function domain_dig' "$WEB/admin/view/default/scripts/record.js" \
-  && ok "DNS 解析函数保留" || bad "误删 DNS 解析函数"
+if grep -rqF 'function domain_dig' "$WEB/admin/view" "$WEB/vhost/view" 2>/dev/null; then
+  bad "无入口的 DNS 解析查询函数又回来了"
+else
+  ok "无入口的 DNS 解析查询函数已清理"
+fi
 
 # 安全 JSON：数组内联进 <script> 必须 HEX 转义，避免 </script> 逃逸
 hasf framework/runtime.php 'function ep_json_for_script' \

@@ -1499,15 +1499,16 @@ grep -Fq "assign('count', \$count)" "$ROOT/data/kangle/nodewww/webftp/admin/cont
 has data/kangle/nodewww/webftp/vhost/control/flow.ctl.php '$t_type = filterParam' \
   && ok "站点流量参数已做标量过滤" || bad "站点流量参数仍直接读 \$_REQUEST"
 
-# DNS 解析页：错误提示拼写与请求参数编码
+# DNS 解析页：查询入口已下线（domain_dig 没有任何调用方），前端只保留删除动作。
+# 后端 domainDig 作为只读接口保留，参数按对象编码由调用方负责。
 RECORD_JS="$ROOT/data/kangle/nodewww/webftp/admin/view/default/scripts/record.js"
-if grep -Fq 'innterHTML' "$RECORD_JS"; then
-  bad "DNS 解析错误提示仍写错属性名（innterHTML）"
+if grep -Fq 'function domain_dig' "$RECORD_JS"; then
+  bad "无入口的 DNS 解析查询函数又回来了"
 else
-  grep -Fq 'textContent' "$RECORD_JS" && ok "DNS 解析错误提示可正常显示" || bad "DNS 解析错误提示缺失"
+  ok "DNS 解析查询前端已随入口下线"
 fi
-grep -Fq 'data:{domain: domain, name: name}' "$RECORD_JS" \
-  && ok "DNS 查询参数按对象编码" || bad "DNS 查询参数未编码，特殊字符会截断"
+grep -Fq 'function record_del(' "$RECORD_JS" \
+  && ok "DNS 解析列表保留删除动作" || bad "DNS 解析列表删除动作缺失"
 grep -Fq "filterParam(isset(\$_REQUEST['domain'])" "$ROOT/data/kangle/nodewww/webftp/admin/control/record.ctl.php" \
   && ok "DNS 记录增删参数已做标量过滤" || bad "DNS 记录参数仍直接读 \$_REQUEST"
 

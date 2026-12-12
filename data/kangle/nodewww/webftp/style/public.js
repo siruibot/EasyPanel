@@ -212,18 +212,6 @@ function functoin_checkon(url,data)
 		}
 	});
 }
-function ajax_getdata(url,data)
-{
-	$.ajax({
-		type:'post',
-		url: url,
-		data: data,
-		success:function(msg) {
-			return msg;
-		}
-	});
-	
-}
 /* =========================================================================
    交互增强层（无第三方依赖，登录页同样加载）
    - epToast：非阻断轻提示，用于网络状态等全局反馈
