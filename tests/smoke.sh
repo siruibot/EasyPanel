@@ -115,6 +115,41 @@ integration_check() {
   # 不使用 -f：面板登录页可能返回 302/401，只要 HTTP 栈有响应即视为存活
   if curl -sS -m 5 -o /dev/null http://127.0.0.1:3311/; then ok "3311 引擎核心管理端口"; else bad "3311"; fi
   if curl -sS -m 5 -o /dev/null http://127.0.0.1:3312/; then ok "3312 NextPanel 后台"; else bad "3312"; fi
+
+  # 面板安全响应头与会话 Cookie：runtime.php 在输出前统一 header()，但只要有任何
+  # 文件先吐出字节（BOM、多余空行、调试 echo），headers_sent() 变真，整组安全头
+  # 会静默丢失而页面照常渲染——静态 grep 只能证明「代码里写了」，这里证明「真的发出来了」。
+  info "面板安全响应头"
+  local sec_hdr=""
+  sec_hdr="$(curl -sS -m 10 -D - -o /dev/null http://127.0.0.1:3312/ 2>/dev/null | tr -d '\r' || true)"
+  local miss_hdr=""
+  local -a want_hdrs=(
+    'X-Content-Type-Options:[[:space:]]*nosniff'
+    'X-Frame-Options:[[:space:]]*SAMEORIGIN'
+    "Content-Security-Policy:[[:space:]]*frame-ancestors 'self'"
+    'Referrer-Policy:[[:space:]]*same-origin'
+    'Cache-Control:.*no-store'
+  )
+  local want
+  for want in "${want_hdrs[@]}"; do
+    grep -Eqi "^${want}" <<<"$sec_hdr" || miss_hdr="${miss_hdr} [${want%%:*}]"
+  done
+  if [[ -z "$miss_hdr" ]]; then
+    ok "面板响应实际携带 nosniff/SAMEORIGIN/CSP-frame-ancestors/Referrer-Policy/no-store"
+  else
+    bad "面板响应缺失安全头:${miss_hdr}（常见原因：有文件在 header() 前输出字节）"
+    printf '%s\n' "$sec_hdr" | sed -n '1,20p' | sed 's/^/    /'
+  fi
+
+  local set_cookie=""
+  set_cookie="$(grep -i '^Set-Cookie:' <<<"$sec_hdr" || true)"
+  if grep -qi 'HttpOnly' <<<"$set_cookie" && grep -qi 'SameSite=Strict' <<<"$set_cookie"; then
+    ok "会话 Cookie 实际带 HttpOnly + SameSite=Strict"
+  else
+    bad "会话 Cookie 缺少 HttpOnly/SameSite=Strict"
+    printf '%s\n' "${set_cookie:-（无 Set-Cookie）}" | sed 's/^/    /'
+  fi
+
   # phpMyAdmin（full 模式 3313）：必须能真正渲染出登录页，才能证明替换后的
   # 整套 PHP 文件、vendor 与 config.inc.php 在该运行时下可加载（仅端口可连
   # 不代表应用正常，缺失类/语法错误同样会返回 500 且有响应）。

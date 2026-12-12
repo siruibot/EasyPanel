@@ -12,6 +12,13 @@
 - 语言包扩展至十种：简体中文、繁體中文、日本語、한국어、Español、Français、
   Deutsch、Português、Русский、English；新增语言注册表与标签归一化，
   未翻译词条自动回退英文，后台顶栏与登录页提供多语言下拉切换。
+- 真实容器冒烟新增面板安全响应头与会话 Cookie 实测断言：请求 3312 后校验
+  `X-Content-Type-Options`、`X-Frame-Options`、`Content-Security-Policy
+  frame-ancestors`、`Referrer-Policy`、`Cache-Control: no-store` 以及
+  `Set-Cookie` 的 `HttpOnly`/`SameSite=Strict` 是否真的出现在响应里。
+  `runtime.php` 只要在 `header()` 之前被任何文件输出过字节（BOM、多余空行、
+  遗留调试 echo），`headers_sent()` 即为真，整组安全头会静默丢失而页面照常
+  渲染；此前只有静态 grep，证明的是「代码写了」而非「真的发出来了」。
 
 ### Removed
 - 删除 `data/kangle/bin/` 下三个永远无法运行的遗留程序 `webalizer`、
