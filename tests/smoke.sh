@@ -119,9 +119,14 @@ integration_check() {
   # 面板安全响应头与会话 Cookie：runtime.php 在输出前统一 header()，但只要有任何
   # 文件先吐出字节（BOM、多余空行、调试 echo），headers_sent() 变真，整组安全头
   # 会静默丢失而页面照常渲染——静态 grep 只能证明「代码里写了」，这里证明「真的发出来了」。
+  # 注意必须跟随跳转：`/` 由引擎 rewrite 直接 302 到 /vhost/?c=session&a=loginForm，
+  # 那个响应是 kangle 自己生成的，只有 /vhost/index.php 才 include runtime.php。
   info "面板安全响应头"
-  local sec_hdr=""
-  sec_hdr="$(curl -sS -m 10 -D - -o /dev/null http://127.0.0.1:3312/ 2>/dev/null | tr -d '\r' || true)"
+  local sec_hdr="" sec_meta=""
+  sec_meta="$(curl -sSL --max-redirs 5 -m 15 -D /tmp/np-hdr.$$ -o /dev/null \
+    -w '%{http_code} %{url_effective}' http://127.0.0.1:3312/ 2>/dev/null || true)"
+  sec_hdr="$(tr -d '\r' < "/tmp/np-hdr.$$" 2>/dev/null || true)"
+  rm -f "/tmp/np-hdr.$$"
   local miss_hdr=""
   local -a want_hdrs=(
     'X-Content-Type-Options:[[:space:]]*nosniff'
@@ -137,8 +142,8 @@ integration_check() {
   if [[ -z "$miss_hdr" ]]; then
     ok "面板响应实际携带 nosniff/SAMEORIGIN/CSP-frame-ancestors/Referrer-Policy/no-store"
   else
-    bad "面板响应缺失安全头:${miss_hdr}（常见原因：有文件在 header() 前输出字节）"
-    printf '%s\n' "$sec_hdr" | sed -n '1,20p' | sed 's/^/    /'
+    bad "面板响应缺失安全头:${miss_hdr}（最终响应: ${sec_meta}；常见原因：有文件在 header() 前输出字节）"
+    printf '%s\n' "$sec_hdr" | tail -20 | sed 's/^/    /'
   fi
 
   local set_cookie=""
@@ -146,7 +151,7 @@ integration_check() {
   if grep -qi 'HttpOnly' <<<"$set_cookie" && grep -qi 'SameSite=Strict' <<<"$set_cookie"; then
     ok "会话 Cookie 实际带 HttpOnly + SameSite=Strict"
   else
-    bad "会话 Cookie 缺少 HttpOnly/SameSite=Strict"
+    bad "会话 Cookie 缺少 HttpOnly/SameSite=Strict（最终响应: ${sec_meta}）"
     printf '%s\n' "${set_cookie:-（无 Set-Cookie）}" | sed 's/^/    /'
   fi
 
