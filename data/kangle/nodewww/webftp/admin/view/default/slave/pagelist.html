@@ -1,15 +1,25 @@
 {{include file='common/head.html'}}
 <script >
+/* 弹层表单不再把调用写进 action：提交按钮直接声明 data-ep-call，
+   由 /style/public.js 的委托调用下面的 slave_add()，字段仍按 id 读取。 */
 function ep_slave_add()
 {
-	var msg = "<form name='slave' action='javascript:slave_add();' method='post' class='ep-form'>";
+	var msg = "<form class='ep-form'>";
 		msg += "<div class='form-group'><label>服务器名称</label><div class='controls'><input id='server' name='server' value='{{$server|escape}}' readonly></div></div>";
 		msg += "<div class='form-group'><label>服务器IP</label><div class='controls'><input name='slave' id='slave'></div></div>";
 		msg += "<div class='form-group'><label>NS</label><div class='controls'><input id='ns' name='ns'></div></div>";
 		msg += "<div class='form-group'><label>安全码</label><div class='controls'><input id='skey' name='skey'></div></div>";
-		msg += "<div class='ep-flex ep-gap-2 ep-mt-4'><button type='submit' class='btn btn-primary'>提交</button><button type='button' class='btn btn-secondary' onclick=\"art.dialog.get('slave_add').close()\">关闭</button></div>";
+		msg += "<div class='ep-flex ep-gap-2 ep-mt-4'><button type='button' class='btn btn-primary' data-ep-call='slave_add'>提交</button><button type='button' class='btn btn-secondary' data-ep-call='slave_close'>关闭</button></div>";
 		msg += "</form>";
 	art.dialog({id:'slave_add', title:'添加域名辅助服务器', content: msg, icon: 'face-smile'});
+}
+function slave_close()
+{
+	var dlog = art.dialog.get('slave_add');
+
+	if (dlog) {
+		dlog.close();
+	}
 }
 function slave_add()
 {
@@ -29,11 +39,9 @@ function slave_add()
 		}
 	});
 }
+/* 确认由按钮的 data-ep-confirm 负责，这里不再重复弹窗。 */
 function slave_del(s,sl)
 {
-	if (confirm("确定要删除?") === false) {
-		return;
-	}
 	$.ajax({
 		type:'post',
 		url: '?c=slave&a=slaveDel',
@@ -52,7 +60,7 @@ function slave_del(s,sl)
     <div class="ep-card-header">
       <h3>辅服务器列表</h3>
       <div class="actions">
-        <a href='javascript:ep_slave_add();' class="btn btn-sm"><i data-lucide="plus"></i> + 增加域名辅助服务器</a>
+        <button type="button" class="btn btn-sm" data-ep-call="ep_slave_add"><i data-lucide="plus"></i> + 增加域名辅助服务器</button>
       </div>
     </div>
     <div class="ep-card-body">
@@ -64,7 +72,7 @@ function slave_del(s,sl)
           <tbody>
             {{foreach from=$list item=row}}
             <tr>
-              <td><div class="btn-group"><a href="javascript:slave_del('{{$row.server|escape:'javascript'}}','{{$row.slave|escape:'javascript'}}')" class="btn btn-sm btn-danger"><i data-lucide="trash"></i> 删除</a></div></td>
+              <td><div class="btn-group"><button type="button" class="btn btn-sm btn-danger" data-ep-call="slave_del" data-ep-arg0="{{$row.server|escape}}" data-ep-arg1="{{$row.slave|escape}}" data-ep-confirm="确定要删除?"><i data-lucide="trash"></i> 删除</button></div></td>
               <td>{{$row.server|escape}}</td>
               <td>{{$row.slave|escape}}</td>
               <td>{{$row.ns|escape}}</td>

@@ -430,6 +430,15 @@ has admin/view/default/health/list.html 'data-ep-call="toggleTarget"' \
   && has admin/view/default/access/ip.html 'data-ep-post=' \
   && ok "健康/过滤/IP 三页动作参数走数据属性" || bad "三页动作尚未全部迁移"
 
+# 2.16) 辅服务器页的弹层表单原先把调用写进 action，按钮还带内联 onclick；
+#       现在提交/关闭按钮都声明 data-ep-call，删除的确认走 data-ep-confirm，
+#       页面里不再有伪协议与内联事件。
+has admin/view/default/slave/pagelist.html "data-ep-call='slave_add'" \
+  && has admin/view/default/slave/pagelist.html 'data-ep-confirm="确定要删除?"' \
+  && not_has admin/view/default/slave/pagelist.html 'onclick=' \
+  && ! grep -q 'javascript:' "$WEB/admin/view/default/slave/pagelist.html" \
+  && ok "辅服务器页动作全部改为数据属性" || bad "辅服务器页仍有伪协议或内联事件"
+
 # 3) 主题静态化（可缓存）
 has admin/view/default/common/head.html 'link rel="stylesheet" href="{{$ep_theme_url}}"' \
   && ok "admin 主题走静态 link" || bad "admin 主题仍内联"

@@ -62,6 +62,11 @@
   只是 2013 年「定位浮层」实现的落点，留着会让人误以为页面还有第二种提示方式。
 
 ### Changed
+- 辅服务器页去掉伪协议与内联事件：弹层表单原来是
+  `<form action='javascript:slave_add();'>` + 按钮 `onclick`，删除链接也把
+  服务器名拼进 `javascript:` URL。现在提交 / 关闭按钮声明 `data-ep-call`，
+  删除的确认交给 `data-ep-confirm`，`slave_del()` 不再自己弹一次确认（否则
+  会连弹两次），字段仍按 id 读取。
 - 公共委托补齐 `data-ep-confirm` 与无 `common.js` 页面的兜底：确认文案从
   `javascript:if(confirm(...)){epPost(...)}` 里搬进数据属性，提交走
   `data-ep-post`；页面没加载 `common.js`（没有 `ep_post_go`）时退回
