@@ -1,13 +1,5 @@
 {{include file='common/head.html'}}
 <script>
-function show(url)
-{
-	window.open(url,'','height=100,width=250,resize=no,scrollbars=no,toolsbar=no,top=200,left=200');
-}
-function check_user_old()
-{
-	show('?c=product&a=check&product_type=vhost&name='+document.nodeform.name.value);
-}
 function check_register()
 {
 	if(nodeform.name.value.length<3){
@@ -19,19 +11,6 @@ function check_register()
 		return false;
 	}
 	return nodeform.submit();
-}
-function check_open_url(va)
-{
-	if(va=='free')
-	{
-		var url='?c=product&a=sellForm&product=vhost';
-		window.location=url;
-		return;
-	}else{
-		var url='?c=product&a=productSellFrom&product_id='+va;
-		window.location=url;
-		return;
-	}
 }
 function open_advance()
 {

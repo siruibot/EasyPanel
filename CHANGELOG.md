@@ -21,6 +21,15 @@
   渲染；此前只有静态 grep，证明的是「代码写了」而非「真的发出来了」。
 
 ### Removed
+- 删除 7 个没有任何入口的孤儿模板：`admin/view/default/nodes/listnode.html`、
+  `admin/view/default/install/step1.html`、`step2.html`、
+  `admin/view/default/vhostproduct/renew.html`、`upgrade.html`、
+  `productSellFrom.html`、`vhost/view/default/noframe.html`。它们既不在任何
+  控制器 `fetch/display` 里，也不被其它模板 `include`，因此永远不会渲染；
+  `listnode.html` 里的「删除主机」还指向根本不存在的 `?c=nodes&a=del`，
+  留着只会让后续维护误以为还有一条可用的节点列表。`sell.html` 里只被这些
+  页面使用的 `show()` / `check_user_old()` / `check_open_url()` 一并删除
+  （最后一个的 `productSellFrom` 分支同样没有对应动作）。
 - 删除 `style/common.js` 的原生 XHR 通道：全局 `xmlhttp`、`create_xmlhttp()`
   与 `ep_ajax_post()`。它们只服务于文件管理器那四个 XML 接口，改 JSON 后已无
   调用方；保留一个可被任意页面改写的全局请求对象，只会让并发回调串响应。

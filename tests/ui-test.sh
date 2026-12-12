@@ -283,10 +283,6 @@ fi
 grep -Fq "'Content-Type: application/json; charset=utf-8'" "$WEB/admin/control/nodes.ctl.php" \
   && grep -Fq "'code' => 0" "$WEB/admin/control/nodes.ctl.php" \
   && ok "节点状态接口返回 JSON" || bad "节点状态接口仍是 XML"
-has admin/view/default/nodes/listnode.html 'fetch(' \
-  && not_has admin/view/default/nodes/listnode.html 'xmlhttp2' \
-  && not_has admin/view/default/nodes/listnode.html 'innerHTML' \
-  && ok "节点列表页用 fetch 读状态并按 DOM 拼装" || bad "节点列表页仍是 XHR + innerHTML"
 has admin/view/default/main.html 'fetch(' \
   && not_has admin/view/default/main.html "dataType: 'xml'" \
   && ok "首页节点状态改用 fetch + JSON" || bad "首页节点状态仍走 jQuery XML"
@@ -389,6 +385,30 @@ for f in vhost/view/default/whitelist/addFrom.html vhost/view/default/banip/addF
 done
 has style/ep-theme.css '.ep-action' \
   && ok "以按钮承载的开关有重置样式" || bad "缺少 .ep-action 重置样式"
+
+# 2.14) 模板必须至少有一个入口：没有入口的页面不报错，只会在升级中静默腐烂——
+#       nodes/listnode.html 的「删除主机」指向根本不存在的 a=del，
+#       vhostproduct/renew.html 等三页与 install/step1-2 也早已没有任何渲染点。
+leftover=0
+for f in admin/view/default/nodes/listnode.html \
+         admin/view/default/install/step1.html admin/view/default/install/step2.html \
+         admin/view/default/vhostproduct/renew.html \
+         admin/view/default/vhostproduct/upgrade.html \
+         admin/view/default/vhostproduct/productSellFrom.html \
+         vhost/view/default/noframe.html; do
+  if [[ -e "$WEB/$f" ]]; then
+    bad "无引用模板回流: $f"
+    leftover=$((leftover + 1))
+  fi
+done
+[[ "$leftover" -eq 0 ]] && ok "无引用模板已清理"
+
+if grep -rq "listnode\|productSellFrom\|install/step" \
+    "$WEB/admin/control" "$WEB/vhost/control" "$WEB/admin/view" "$WEB/vhost/view" 2>/dev/null; then
+  bad "仍存在指向已删除模板/动作的引用"
+else
+  ok "已删除模板无残留引用"
+fi
 
 # 3) 主题静态化（可缓存）
 has admin/view/default/common/head.html 'link rel="stylesheet" href="{{$ep_theme_url}}"' \
