@@ -62,6 +62,11 @@
   只是 2013 年「定位浮层」实现的落点，留着会让人误以为页面还有第二种提示方式。
 
 ### Changed
+- 域名绑定、CDN 禁 IP、防盗链、HTTP 认证四页迁移完成：`domain/show.html` 的
+  表单原本把 `action` 写成 `javascript:domain_add();`（回车提交等于执行脚本），
+  改为普通表单 + 按钮 `data-ep-call`；行内「删除 / 修改 / 修改密码」改按钮并把
+  域名、规则 ID、用户名放 `data-ep-arg*`，HTTP 认证删除的确认改
+  `data-ep-confirm`；CDN 页的禁 IP 开关与删除改 `data-ep-post`。
 - SSL / 域名 SSL / 伪静态 / 限速四页的开关与动作改数据属性：`javascript:ssl_checkon(1)`
   之类换成 `<button class="ep-action" data-ep-call>`，伪静态开关原本是
   `javascript:epPost('…&status=1')`，改 `data-ep-post`；"提交 / 增加 / 删除 / 帮助"

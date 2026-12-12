@@ -3681,8 +3681,8 @@ grep -Fq "\$.post('?c=phpset&a=reset'" "$VDIR/phpset.html" \
   && ok "phpset 重置 / 站点重启改用 POST" || bad "phpset 重置或站点重启仍走 GET"
 grep -Fq 'epPost("?c=ssi&a=del' "$VDIR/ssi.html" \
   && grep -Fq "epPost('?c=info&a=delErrorPage" "$VDIR/info/showErrorPage.html" \
-  && grep -Fq "epPost('?c=banip&a=delBanip" "$VDIR/cdn/addFrom.html" \
-  && grep -Fq "epPost('?c=banip&a=switchIp" "$VDIR/cdn/addFrom.html" \
+  && grep -Fq 'data-ep-post="?c=banip&amp;a=delBanip' "$VDIR/cdn/addFrom.html" \
+  && grep -Fq 'data-ep-post="?c=banip&amp;a=switchIp' "$VDIR/cdn/addFrom.html" \
   && ok "SSI 删除 / 错误页删除 / 禁 IP 开关与删除改用 POST 表单" \
   || bad "仍有删除/开关入口走 GET"
 
@@ -4082,7 +4082,7 @@ grep -B3 'a=testNode' "$WEBROOT/admin/view/default/scripts/manynode.js" | grep -
   && ! grep -Eq "type:\s*'get'" "$WEBROOT/vhost/view/default/js/whitelist.js" \
   && ! grep -Eq "type:\s*'get'" "$WEBROOT/vhost/view/default/js/domain.js" \
   && grep -Fq "jQuery.post('?c=banip&a=addBanip&ajax=1'" "$WEBROOT/vhost/view/default/js/connection.js" \
-  && grep -Fq 'epPost("?c=httpauth&a=sync")' "$WEBROOT/vhost/view/default/httpauth/index.html" \
+  && grep -Fq 'data-ep-post="?c=httpauth&amp;a=sync"' "$WEBROOT/vhost/view/default/httpauth/index.html" \
   && grep -Fq 'epPost("?c=cron&a=sync")' "$WEBROOT/vhost/view/default/cron/index.html" \
   && ok "前端写操作全部改为 POST（含连接页封禁/HTTP认证/计划任务）" \
   || bad "前端仍有 GET 写请求"

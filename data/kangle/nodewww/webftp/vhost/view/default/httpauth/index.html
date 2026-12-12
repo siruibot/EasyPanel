@@ -4,14 +4,14 @@
   <div class="ep-card">
     <div class="ep-card-header">
       <h3>HTTP认证</h3>
-      <a href='javascript:epPost("?c=httpauth&a=sync")' class="btn btn-sm btn-secondary"><i data-lucide="refresh-cw"></i> 重建</a>
+      <button type="button" class="btn btn-sm btn-secondary" data-ep-post="?c=httpauth&amp;a=sync"><i data-lucide="refresh-cw"></i> 重建</button>
     </div>
     <div class="ep-card-body">
       <div class="modal-overlay" id="changePassword" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="changePasswordTitle2">
         <form action='?c=httpauth&a=changePassword' method='POST' class="ep-form modal-content">
           <div class="modal-header">
             <h3 id="changePasswordTitle2"></h3>
-            <button type="button" class="btn btn-sm btn-secondary" onclick='hide_div("changePassword")' aria-label="关闭"><i data-lucide="x"></i></button>
+            <button type="button" class="btn btn-sm btn-secondary" data-ep-call="hide_div" data-ep-arg0="changePassword" aria-label="关闭"><i data-lucide="x"></i></button>
           </div>
           <div class="modal-body">
             <input name='httpuser' type=hidden value='' id='httpuser'>
@@ -24,7 +24,7 @@
             </div>
           </div>
           <div class="modal-footer">
-            <button type="button" class="btn btn-secondary" onclick='hide_div("changePassword")'><i data-lucide="power-off"></i> 关闭</button>
+            <button type="button" class="btn btn-secondary" data-ep-call="hide_div" data-ep-arg0="changePassword"><i data-lucide="power-off"></i> 关闭</button>
             <input type='submit' class="btn" value='修改'>
           </div>
         </form>
@@ -40,8 +40,8 @@
         <tbody>
           {{foreach from=$httpusers item=httpuser}}
           <tr>
-            <td>[<a href='javascript:if(confirm("确定删除该用户？")){epPost("?c=httpauth&a=del&httpuser={{$httpuser.user|escape:"url"}}");}'>删除</a>]
-              [<a href=# onclick="changePassword('{{$httpuser.user|escape:'javascript'}}')">修改密码</a>]
+            <td>[<button type="button" class="ep-linklike ep-text-danger" data-ep-post="?c=httpauth&amp;a=del&amp;httpuser={{$httpuser.user|escape:'url'}}" data-ep-confirm="确定删除该用户？">删除</button>]
+              [<button type="button" class="ep-linklike" data-ep-call="changePassword" data-ep-arg0="{{$httpuser.user|escape}}">修改密码</button>]
             </td>
             <td>{{$httpuser.user|escape}}</td>
           </tr>

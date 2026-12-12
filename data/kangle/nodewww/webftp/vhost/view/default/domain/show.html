@@ -16,18 +16,18 @@
         <tbody>
           {{foreach from=$list item=row}}
           <tr id='{{$row.id}}t'>
-            <td>[<a href="javascript:domain_del('{{$row.name|escape:'javascript'}}',{{$row.id}})">删除</a>]{{if $user.cdn && $ssl}}&nbsp;[<a href="?c=ssl&a=domainSslForm&domain={{$row.name|escape:'url'}}">SSL证书</a>]{{/if}}</td>
+            <td>[<button type="button" class="ep-linklike ep-text-danger" data-ep-call="domain_del" data-ep-arg0="{{$row.name|escape}}" data-ep-arg1="{{$row.id}}">删除</button>]{{if $user.cdn && $ssl}}&nbsp;[<a href="?c=ssl&a=domainSslForm&domain={{$row.name|escape:'url'}}">SSL证书</a>]{{/if}}</td>
             <td>
               {{if $row.ssl>0}}<i data-lucide="lock" style="width:16px;height:16px;margin-left:4px;vertical-align:middle;color:var(--color-success);"></i>{{/if}}
               <a href='http://{{$row.name|escape}}' target='_blank'>{{$row.name|escape}}</a>
             </td>
-            <td>{{$row.value|escape}}{{if $row.proto}}&nbsp;({{$row.proto|escape}}){{/if}}&nbsp;[<a href="javascript:domain_edit('{{$row.name|escape:'javascript'}}')">修改</a>]</td>
+            <td>{{$row.value|escape}}{{if $row.proto}}&nbsp;({{$row.proto|escape}}){{/if}}&nbsp;[<button type="button" class="ep-linklike" data-ep-call="domain_edit" data-ep-arg0="{{$row.name|escape}}">修改</button>]</td>
           </tr>
           {{/foreach}}
         </tbody>
       </table></div>
 
-      <form name='nodeform' action="javascript:domain_add();" method="post" class="ep-form">
+      <form name='nodeform' action="?" method="get" class="ep-form">
         <div class="ep-alert ep-alert-warning ep-mb-4">
           增加域名绑定，在添加绑定之前请先解析域名：<strong>{{$domain_note|escape}}</strong>
         </div>
@@ -54,9 +54,9 @@
         {{/if}}
         <div class="form-group">
           <label></label>
-    <div class="controls"><input type="button" id='button' class="btn" onclick='domain_add();' value="确定" />
-          <input type="button" id='button_import' class="btn btn-secondary" onclick='ep_domain_import();' value="批量增加" />
-          <input type="button" id='button_cancel' class="btn btn-secondary" style="display:none" onclick='cancel_edit();' value="取消编辑" /></div>
+    <div class="controls"><button type="button" id='button' class="btn" data-ep-call="domain_add">确定</button>
+          <button type="button" id='button_import' class="btn btn-secondary" data-ep-call="ep_domain_import">批量增加</button>
+          <button type="button" id='button_cancel' class="btn btn-secondary" style="display:none" data-ep-call="cancel_edit">取消编辑</button></div>
   </div>
       </form>
     </div>

@@ -5,7 +5,7 @@
   <div class="ep-card">
     <div class="ep-card-header">
       <h3>防盗链设置</h3>
-      <button type="button" class="btn btn-sm btn-danger" onclick='protection_empty()'><i data-lucide="trash"></i> 清空</button>
+      <button type="button" class="btn btn-sm btn-danger" data-ep-call="protection_empty"><i data-lucide="trash"></i> 清空</button>
     </div>
     <div class="ep-card-body">
       <form action='?c=protection&a=addPath' method='post' class="ep-form">
@@ -13,13 +13,13 @@
           <label>防盗链开关</label>
     <div class="controls"><div>
             {{if $name}}
-            <a href='javascript:protection_checkon(0)' title='禁用功能'>
+            <button type="button" class="ep-action" data-ep-call="protection_checkon" data-ep-arg0="0" title='禁用功能'>
               <span class="ep-switch is-on"><span class="track"></span><span>已开启</span></span>
-            </a>
+            </button>
             {{else}}
-            <a href="javascript:protection_checkon(1)" title='开启功能'>
+            <button type="button" class="ep-action" data-ep-call="protection_checkon" data-ep-arg0="1" title='开启功能'>
               <span class="ep-switch is-off"><span class="track"></span><span>已关闭</span></span>
-            </a>
+            </button>
             {{/if}}</div>
         </div>
   </div>
@@ -37,7 +37,7 @@
   </div>
         <div class="form-group">
           <label></label>
-    <div class="controls"><input type='button' onclick='protection_add()' value='提交' class="btn" /></div>
+    <div class="controls"><button type="button" class="btn" data-ep-call="protection_add">提交</button></div>
   </div>
       </form>
 
@@ -51,7 +51,7 @@
         <tbody>
           {{foreach from=$paths item=row}}
           <tr>
-            <td>[<a href='javascript:protection_del({{$row.id}})'>删除</a>]</td>
+            <td>[<button type="button" class="ep-linklike ep-text-danger" data-ep-call="protection_del" data-ep-arg0="{{$row.id}}">删除</button>]</td>
             <td>{{$row.path|escape}}</td>
           </tr>
           {{/foreach}}

@@ -479,6 +479,21 @@ for f in vhost/view/default/ssl.html vhost/view/default/domainSsl.html \
   fi
 done
 
+# 2.20) 域名绑定、CDN 禁 IP、防盗链、HTTP 认证四页同样迁移完毕：表单不再把
+#       action 写成 javascript:，行内删除/修改改按钮，需要确认的走 data-ep-confirm。
+for f in vhost/view/default/domain/show.html vhost/view/default/cdn/addFrom.html \
+         vhost/view/default/protection/add.html vhost/view/default/httpauth/index.html; do
+  if grep -qE 'javascript:|onclick=' "$WEB/$f"; then
+    bad "$f 仍有伪协议或内联事件"
+  elif ! grep -qE 'data-ep-call=|data-ep-post=' "$WEB/$f"; then
+    bad "$f 未接入行内动作委托"
+  else
+    ok "$f 动作改为数据属性"
+  fi
+done
+has vhost/view/default/httpauth/index.html 'data-ep-confirm="确定删除该用户？"' \
+  && ok "HTTP 认证删除确认走数据属性" || bad "HTTP 认证删除仍内联确认"
+
 # 3) 主题静态化（可缓存）
 has admin/view/default/common/head.html 'link rel="stylesheet" href="{{$ep_theme_url}}"' \
   && ok "admin 主题走静态 link" || bad "admin 主题仍内联"
