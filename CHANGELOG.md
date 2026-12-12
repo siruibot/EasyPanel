@@ -48,6 +48,13 @@
   只是 2013 年「定位浮层」实现的落点，留着会让人误以为页面还有第二种提示方式。
 
 ### Changed
+- 用户中心的应用安装 / 下载 / 卸载状态轮询改为 JSON：这三个接口此前由
+  `webapp.ctl.php` 手工拼 `<result .../>`，页面各自维护全局 XHR、用
+  `responseXML` 取属性；节点返回的错误文案里带尖括号时整段响应不可解析，
+  安装地址还要手工拼进 HTML 字符串。现在统一由 `exitJson()` 输出，
+  `downinstall.html` / `uninstall.html` 用 `fetch` 读取并按 DOM 生成提示与
+  链接（安装仍走 POST + `X-CSRF-Token`，反安装完成按钮改为 `<button>` 走
+  `epPost`）。随之删除只服务于 XML 属性的 `xmlAttr()` 与页面里的 `epEscHtml()`。
 - 管理端最后三处 XML 异步接口改为 JSON：节点状态检测
   （`?c=nodes&a=ajaxCheckNode`）、模板列表与子模板列表（`ajaxListTemplete` /
   `ajaxListSubTemplete`）。面板其余接口（证书部署、远程备份、通知、文件列表）
@@ -148,6 +155,9 @@
   经冒烟往返验证；静态链接避免依赖宿主 glibc/OpenSSL 版本。
 
 ### Fixed
+- 应用安装失败的原因一直不显示：`installResult()` 把节点返回的错误信息赋给局部
+  变量后没有任何输出，页面永远停在「正在下载中…」。改用 JSON 的 `msg` 字段写进
+  提示框。
 - 新增网站页的用户名可用性检测一直失效：`check_user()` 把纯文本响应（可用返回
   `0`、不可用返回 `1`）当 XML 解析，`responseXML` 为空后回调必然抛 `TypeError`
   并弹出解析错误，检测结果永远显示不出来。改为 `fetch` 读取文本后按

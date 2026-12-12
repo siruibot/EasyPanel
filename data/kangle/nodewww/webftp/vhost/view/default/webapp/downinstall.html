@@ -1,133 +1,112 @@
 {{include file='common/head.html'}}
 <script src='/style/common.js?v={{$ep_asset_ver}}'></script>
 <script>
-var xmlhttp2=[];
-var checkDownInterval = 0;
-var checkInstallInterval = 0;
-var phy_dir = null;
-var install_url = null;
+/* 应用下载 / 安装进度轮询：接口返回 JSON，用 fetch 读取后按 DOM 拼提示。
+   旧实现把 XHR 存在全局变量、把响应当 XML 解析，还要手工把服务端返回
+   的安装地址拼进 HTML 字符串（拼错一个引号就是注入或整段提示消失）。 */
+var phy_dir = '';
+var install_url = '';
 var install_id = 0;
-function epEscHtml(v) {
-  return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
+function epAppMsg(text) {
+  var box = ep_id('msg');
+  if (box) {
+    box.textContent = text;
+  }
+  return box;
 }
-function checkInstallResult() {
-  var msg='';
-  if (xmlhttp2.readyState==4) {
-    try {
-      if(xmlhttp2.status == 200){
-        var dataArray = xmlhttp2.responseXML.getElementsByTagName('result');
-        code = dataArray[0].getAttribute('code');
-        if(code==201){
-          setTimeout("checkInstall()",2000);
-        }else if (code==200) {
-          msg='复制数据完成.';
-          if(install_url){
-            msg += '[<a href="'+ epEscHtml(install_url) +'" target="_blank">点这里继续运行安装程序</a>]';
-          }
-          msg += '[<a href="?id=';
-          msg += epEscHtml(install_id) + '">点这里返回</a>]';
-          ep_id('msg').innerHTML = msg;
-        }else{
-          msg = "复制数据出错,错误号=" + code;
-          ep_id('msg').innerHTML = msg;
-        }
-      }
-    }catch(e){
-      msg='有问题,请联系管理员.';
-      ep_id('msg').innerHTML = msg;
-      alert(xmlhttp2.responseText);
+function epAppLink(href, text, blank) {
+  var a = document.createElement('a');
+  a.href = href;
+  a.textContent = text;
+  if (blank) {
+    a.target = '_blank';
+    a.rel = 'noopener';
+  }
+  return a;
+}
+/* 读接口统一的入口：写操作（安装）是 POST，需从 meta 取 CSRF token 放进请求头，
+   原生 fetch 不在 csrf.js 的 $.ajaxPrefilter 覆盖范围内。 */
+function epAppFetch(url, method) {
+  var headers = {'Accept': 'application/json'};
+  if (method === 'POST') {
+    var meta = document.querySelector('meta[name="csrf-token"]');
+    if (meta && meta.getAttribute('content')) {
+      headers['X-CSRF-Token'] = meta.getAttribute('content');
     }
   }
+  return fetch(url, {
+    method: method || 'GET',
+    headers: headers,
+    credentials: 'same-origin'
+  }).then(function (res) { return res.ok ? res.json() : null; });
 }
-function installResult(node) {
-  var msg='';
-  if (xmlhttp2.readyState==4) {
-    try {
-      if(xmlhttp2.status == 200){
-        var dataArray = xmlhttp2.responseXML.getElementsByTagName('result');
-        code = dataArray[0].getAttribute('code');
-        if (code==200) {
-          install_url = dataArray[0].getAttribute('install');
-          install_id = dataArray[0].getAttribute('id');
-          phy_dir = dataArray[0].getAttribute('phy_dir');
-          setTimeout("checkInstall()",3000);
-        }else{
-          msg = dataArray[0].getAttribute('msg');
-        }
-      }
-    }catch(e){
-      msg='有问题,请联系管理员.';
-      ep_id('msg').innerHTML = msg;
-      alert(xmlhttp2.responseText);
-    }
-  }
-}
+
 function ajaxInstall() {
-  var url = '?c=webapp&a=ajaxInstall&appid={{$appid|escape:'url'}}&appname={{$appname|escape:'url'}}&appver={{$appver|escape:'url'}}&domain={{$domain|escape:'url'}}&dir={{$dir|escape:'url'}}&id={{$id}}';
-  var node = 'msg';
-  xmlhttp2 = create_xmlhttp();
-  // 安装会复制文件（写状态），必须 POST 并携带 CSRF token（原生 XHR 不被 csrf.js 的
-  // $.ajaxPrefilter 覆盖，需手动从 meta 读 token 放进请求头）。
-  xmlhttp2.open("POST",url,true);
-  var csrfMeta = document.querySelector('meta[name="csrf-token"]');
-  if (csrfMeta && csrfMeta.getAttribute('content')) {
-    xmlhttp2.setRequestHeader('X-CSRF-Token', csrfMeta.getAttribute('content'));
-  }
-  xmlhttp2.onreadystatechange=function (){
-    installResult(node);
-  };
-  xmlhttp2.send(null);
-}
-function checkResult() {
-  var msg='';
-  if (xmlhttp2.readyState==4) {
-    try {
-      if(xmlhttp2.status == 200){
-        var dataArray = xmlhttp2.responseXML.getElementsByTagName('result');
-        code = dataArray[0].getAttribute('code');
-        if(code==200){
-          msg='下载完成,正在复制数据...';
-          ep_id('msg').innerHTML = msg;
-          ajaxInstall();
-        }else if(code==201){
-          var total = dataArray[0].getAttribute('total');
-          var finished = dataArray[0].getAttribute('finished');
-          var percent = Math.floor(finished*100/total);
-          msg='&nbsp;&nbsp;正在下载中...总大小:'+epEscHtml(total)+',已完成:'+percent+'%';
-          setTimeout("checkDownload()",2000);
-        }else{
-          msg='下载出错';
-        }
+  epAppFetch('?c=webapp&a=ajaxInstall&appid={{$appid|escape:'url'}}&appname={{$appname|escape:'url'}}&appver={{$appver|escape:'url'}}&domain={{$domain|escape:'url'}}&dir={{$dir|escape:'url'}}&id={{$id}}', 'POST')
+    .then(function (data) {
+      if (!data) {
+        epAppMsg('有问题,请联系管理员.');
+        return;
       }
-      ep_id('msg').innerHTML = msg;
-    }catch(e){
-      msg='有异常，请重新安装过.';
-      ep_id('msg').innerHTML = msg;
-      alert(xmlhttp2.responseText);
-    }
-  }
+      if (data.code != 200) {
+        epAppMsg(data.msg || ('复制数据出错,错误号=' + data.code));
+        return;
+      }
+      install_url = data.install || '';
+      install_id = data.id || 0;
+      phy_dir = data.phy_dir || '';
+      setTimeout(checkInstall, 3000);
+    });
 }
 function checkInstall() {
-  var url = '?c=webapp&a=ajaxCheckAppinstall&op=install&appid={{$appid|escape:'url'}}&phy_dir=' + encodeURIComponent(phy_dir == null ? '' : phy_dir) + '&id=' + encodeURIComponent(install_id == null ? '' : install_id);
-  var node = 'msg';
-  xmlhttp2 = create_xmlhttp();
-  xmlhttp2.open("GET",url,true);
-  xmlhttp2.onreadystatechange=function (){
-    checkInstallResult();
-  };
-  xmlhttp2.send(null);
+  var url = '?c=webapp&a=ajaxCheckAppinstall&op=install&appid={{$appid|escape:'url'}}&phy_dir='
+    + encodeURIComponent(phy_dir) + '&id=' + encodeURIComponent(install_id);
+  epAppFetch(url).then(function (data) {
+    if (!data) {
+      epAppMsg('有问题,请联系管理员.');
+      return;
+    }
+    if (data.code == 201) {
+      setTimeout(checkInstall, 2000);
+      return;
+    }
+    if (data.code != 200) {
+      epAppMsg('复制数据出错,错误号=' + data.code);
+      return;
+    }
+    var box = epAppMsg('复制数据完成.');
+    if (box && install_url) {
+      box.appendChild(epAppLink(install_url, '[点这里继续运行安装程序]', true));
+    }
+    if (box) {
+      box.appendChild(epAppLink('?id=' + encodeURIComponent(install_id), '[点这里返回]'));
+    }
+  });
 }
 function checkDownload() {
-  var url = '?c=webapp&a=ajaxCheckDownload&appid={{$appid|escape:'javascript'}}';
-  var node = 'msg';
-  xmlhttp2 = create_xmlhttp();
-  xmlhttp2.open("GET",url,true);
-  xmlhttp2.onreadystatechange=function (){
-    checkResult();
-  };
-  xmlhttp2.send(null);
+  epAppFetch('?c=webapp&a=ajaxCheckDownload&appid={{$appid|escape:'javascript'}}').then(function (data) {
+    if (!data) {
+      epAppMsg('有异常，请重新安装过.');
+      return;
+    }
+    if (data.code == 200) {
+      epAppMsg('下载完成,正在复制数据...');
+      ajaxInstall();
+      return;
+    }
+    if (data.code == 201) {
+      var total = Number(data.total);
+      var finished = Number(data.finished);
+      var percent = total > 0 ? Math.floor(finished * 100 / total) : 0;
+      epAppMsg('正在下载中...总大小:' + total + ',已完成:' + percent + '%');
+      setTimeout(checkDownload, 2000);
+      return;
+    }
+    epAppMsg('下载出错');
+  });
 }
-setTimeout("checkDownload()",2000);
+setTimeout(checkDownload, 2000);
 </script>
 
 <div class="ep-content">

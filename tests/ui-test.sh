@@ -300,6 +300,31 @@ not_has style/common.js 'function ajax_open_url' \
   && not_has style/common.js 'var xmlhttp2' \
   && ok "公共脚本不再提供 XML 时代的 ajax_open_url" || bad "公共脚本仍保留 ajax_open_url"
 
+# 2.10) 用户中心的应用安装 / 下载 / 卸载进度轮询同样改为 JSON：这三个接口
+#       由同一个控制器输出 XML，前端在页面里维护全局 XHR 并解析属性，节点
+#       返回的错误文案带尖括号时整段响应不可解析，安装地址还要手工拼进 HTML。
+if grep -rq 'text/xml\|xmlAttr' "$WEB/vhost/control/webapp.ctl.php" 2>/dev/null; then
+  bad "应用管理接口仍拼 XML 响应"
+else
+  ok "应用管理接口全部返回 JSON"
+fi
+grep -Fq 'private function exitJson' "$WEB/vhost/control/webapp.ctl.php" \
+  && ok "应用管理接口统一走 JSON 输出" || bad "应用管理接口缺少统一 JSON 输出"
+if grep -rq 'responseXML\|xmlhttp2' "$WEB/vhost/view/default/webapp" 2>/dev/null; then
+  bad "应用管理页面仍在解析 XML 响应"
+else
+  ok "应用管理页面不再解析 XML 响应"
+fi
+for f in downinstall.html uninstall.html; do
+  has "vhost/view/default/webapp/$f" 'fetch(' \
+    && not_has "vhost/view/default/webapp/$f" 'innerHTML' \
+    && ok "webapp/$f 用 fetch 读取并按 DOM 拼装提示" \
+    || bad "webapp/$f 仍是 XHR + 字符串拼 HTML"
+done
+has vhost/view/default/webapp/downinstall.html "'POST'" \
+  && has vhost/view/default/webapp/downinstall.html 'X-CSRF-Token' \
+  && ok "应用安装 POST 仍携带 CSRF 头" || bad "应用安装 POST 丢了 CSRF 头"
+
 # 3) 主题静态化（可缓存）
 has admin/view/default/common/head.html 'link rel="stylesheet" href="{{$ep_theme_url}}"' \
   && ok "admin 主题走静态 link" || bad "admin 主题仍内联"
@@ -767,12 +792,13 @@ hasf admin/view/default/backup/remote.html '{{$setting.sftp_host|escape}}' \
   && ok "远程备份凭据回显已转义" || bad "远程备份凭据回显仍原样输出"
 hasf vhost/view/default/phpset.html 'config[{{$key|escape}}]' \
   && ok "PHP 环境配置键已转义" || bad "PHP 环境配置键仍原样输出"
-hasf vhost/view/default/webapp/downinstall.html 'function epEscHtml' \
-  && ok "应用安装结果提供转义函数" || bad "应用安装结果缺少转义"
-hasf vhost/view/default/webapp/downinstall.html 'epEscHtml(install_url)' \
-  && ok "应用安装跳转链接已转义" || bad "应用安装跳转链接仍原样输出"
-hasf vhost/view/default/webapp/uninstall.html 'epEscHtml(uninstall_url)' \
-  && ok "应用反安装跳转链接已转义" || bad "应用反安装跳转链接仍原样输出"
+hasf vhost/view/default/webapp/downinstall.html 'textContent' \
+  && hasf vhost/view/default/webapp/downinstall.html "createElement('a')" \
+  && ok "应用安装结果按 DOM 写入提示与链接" || bad "应用安装结果仍拼 HTML 字符串"
+hasf vhost/view/default/webapp/downinstall.html 'epAppLink(install_url' \
+  && ok "应用安装跳转链接经 DOM 生成" || bad "应用安装跳转链接仍原样拼接"
+hasf vhost/view/default/webapp/uninstall.html 'epUninstallLink(uninstall_url' \
+  && ok "应用反安装跳转链接经 DOM 生成" || bad "应用反安装跳转链接仍原样拼接"
 hasf admin/view/default/scripts/func.js 'function ep_ftp_usl(' \
   && ! grep -qF 'function piao_msg' "$WEB/admin/view/default/scripts/func.js" \
   && ok "工具操作改用弹层函数且已删除隐藏浮层提示函数" || bad "旧隐藏浮层提示函数仍在"

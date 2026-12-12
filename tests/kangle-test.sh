@@ -1088,9 +1088,14 @@ grep -Fq 'validIpOrCidr' "$ROOT/data/kangle/nodewww/webftp/admin/control/access.
   && ok "封禁 IP 校验 IP/CIDR" || bad "封禁 IP 未校验格式"
 grep -Fq "ep_request_str('c', '', null, false)" "$ROOT/data/kangle/nodewww/webftp/vhost/index.php" \
   && ok "站点入口对 c/a 做标量兜底" || bad "站点入口直接读取 c/a"
+# 应用安装接口已由 XML 改为 JSON：转义责任交给 json_encode，注入面从
+# 「拼 XML 属性」变成「JSON 字段」，因此校验点改为「无 XML 组装 + 走 JSON 输出」。
 grep -Fq 'xmlAttr' "$ROOT/data/kangle/nodewww/webftp/vhost/control/webapp.ctl.php" \
+  && bad "应用安装接口仍拼 XML 属性" || true
+grep -Fq 'private function exitJson' "$ROOT/data/kangle/nodewww/webftp/vhost/control/webapp.ctl.php" \
   && grep -Fq "path_has_traversal" "$ROOT/data/kangle/nodewww/webftp/vhost/control/webapp.ctl.php" \
-  && ok "应用安装输出转义且按段拒绝 .. 穿越（不误伤 .../..x）" || bad "应用安装输出/目录校验缺失"
+  && ok "应用安装按段拒绝 .. 穿越且输出经 json_encode 转义（不误伤 .../..x）" \
+  || bad "应用安装输出/目录校验缺失"
 
 # ── WHM API：迁移文件路径 / 密码字段 / PHP 8 count(false) ──────
 WHM_CTL="$ROOT/data/kangle/nodewww/webftp/api/control/whm.ctl.php"
@@ -1312,7 +1317,7 @@ grep -Fq "function execute(\$host, \$dbname, \$sql, \$type = 'result')" "$ROOT/d
 WEBAPP_CTL="$ROOT/data/kangle/nodewww/webftp/vhost/control/webapp.ctl.php"
 grep -Fq 'if (!$whm) {' "$WEBAPP_CTL" \
   && ok "webapp 控制器校验 makeWhm 返回值" || bad "makeWhm 返回 false 仍直接调用"
-grep -Fq 'if ($result && $result->getCode() == 201) {' "$WEBAPP_CTL" \
+grep -Fq '$code = $result ? intval($result->getCode()) : 500;' "$WEBAPP_CTL" \
   && ok "下载查询在 call 失败时不再解引用结果" || bad "call 返回 false 仍调用 getCode()"
 grep -Fq "ep_request_str('appid')" "$WEBAPP_CTL" \
   && ok "应用安装/查询参数走请求层，数组入参不再告警" || bad "appid 仍直接 strval(\$_REQUEST)"
@@ -2559,7 +2564,7 @@ grep -Fq 'isset($hi[1])' "$ROOT/data/kangle/nodewww/webftp/framework/api/webapp.
 
 grep -Fq "array('appdir' => '', 'install' => '', 'md5' => '', 'url' => '')" \
   "$ROOT/data/kangle/nodewww/webftp/vhost/control/webapp.ctl.php" \
-  && ok "webapp 应用信息缺字段时补默认值，XML 不被告警污染" \
+  && ok "webapp 应用信息缺字段时补默认值，JSON 响应不被告警污染" \
   || bad "webapp 仍直接索引远端缺失节点"
 
 grep -Fq '写入 zone 文件不完整' "$ROOT/data/kangle/nodewww/webftp/framework/api/bind.api.php" \
@@ -3646,9 +3651,9 @@ grep -Fq 'function epPost' "$ROOT/data/kangle/nodewww/webftp/style/public.js" \
   && grep -Fq "epPost('?c=webapp&a=uninstall" "$ROOT/data/kangle/nodewww/webftp/vhost/view/default/webapp/show.html" \
   && grep -Fq "epPost('?c=webapp&a=install&step=1" "$ROOT/data/kangle/nodewww/webftp/vhost/view/default/webapp/show.html" \
   && ok "程序卸载/重新安装入口改用 POST 表单（epPost）" || bad "程序管理入口仍是 GET 链接"
-grep -Fq 'open("POST",url,true)' "$ROOT/data/kangle/nodewww/webftp/vhost/view/default/webapp/downinstall.html" \
+grep -Fq ", 'POST')" "$ROOT/data/kangle/nodewww/webftp/vhost/view/default/webapp/downinstall.html" \
   && grep -Fq 'X-CSRF-Token' "$ROOT/data/kangle/nodewww/webftp/vhost/view/default/webapp/downinstall.html" \
-  && ok "ajaxInstall 改 POST 并手动携带 X-CSRF-Token（原生 XHR 不被 csrf.js 覆盖）" \
+  && ok "ajaxInstall 用 POST 并手动携带 X-CSRF-Token（fetch 不被 csrf.js 覆盖）" \
   || bad "ajaxInstall 仍以 GET 写文件（CSRF）"
 
 # ── 其余写操作同样强制 POST（删除 / 开关 / 重置 / 重启）──

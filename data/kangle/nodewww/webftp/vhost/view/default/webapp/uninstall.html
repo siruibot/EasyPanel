@@ -1,51 +1,67 @@
 {{include file='common/head.html'}}
 <script src='/style/common.js?v={{$ep_asset_ver}}'></script>
 <script>
-var xmlhttp2=[];
-var checkDownInterval = 0;
-var checkInstallInterval = 0;
-var phy_dir = null;
+/* 应用卸载进度轮询：接口返回 JSON，fetch 读取后按 DOM 拼提示。
+   返回按钮必须走 POST（uninstallComplete 要求 POST + CSRF），因此用
+   <button> 交给 epPost，而不是拼一段 javascript: 伪链接。 */
 var uninstall_url = '{{$appinfo.uninstall|escape:'javascript'}}';
-function epEscHtml(v) {
-  return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-}
-function checkUnstallResult() {
-  var msg='';
-  if (xmlhttp2.readyState==4) {
-    try {
-      if(xmlhttp2.status == 200){
-        var dataArray = xmlhttp2.responseXML.getElementsByTagName('result');
-        code = dataArray[0].getAttribute('code');
-        if(code==201){
-          setTimeout("checkUninstall()",2000);
-        }else if (code==200) {
-          msg='删除数据完成.';
-          if(uninstall_url!=''){
-            msg += '[<a href="'+ epEscHtml(uninstall_url) +'" target="_blank">点这里继续反安装</a>]';
-          }
-          msg += '[<a href="javascript:epPost(\'?c=webapp&a=uninstallComplete&id={{$app.id}}\')">点这里返回</a>]';
-          ep_id('msg').innerHTML = msg;
-        }else{
-          msg = "删除数据出错,错误号=" + code;
-          ep_id('msg').innerHTML = msg;
-        }
-      }
-    }catch(e){
-      msg='有问题,请联系管理员.';
-      ep_id('msg').innerHTML = msg;
-      alert(xmlhttp2.responseText);
-    }
+
+function epUninstallMsg(text) {
+  var box = ep_id('msg');
+  if (box) {
+    box.textContent = text;
   }
+  return box;
+}
+function epUninstallLink(href, text, blank) {
+  var a = document.createElement('a');
+  a.href = href;
+  a.textContent = text;
+  if (blank) {
+    a.target = '_blank';
+    a.rel = 'noopener';
+  }
+  return a;
 }
 function checkUninstall() {
   var url = '?c=webapp&a=ajaxCheckAppinstall&op=uninstall&appid={{$app.appid|escape:'url'}}&phy_dir={{$app.phy_dir|escape:'url'}}';
-  var node = 'msg';
-  xmlhttp2 = create_xmlhttp();
-  xmlhttp2.open("GET",url,true);
-  xmlhttp2.onreadystatechange=function (){
-    checkUnstallResult();
-  };
-  xmlhttp2.send(null);
+  fetch(url, {
+    headers: {'Accept': 'application/json'},
+    credentials: 'same-origin'
+  })
+    .then(function (res) { return res.ok ? res.json() : null; })
+    .then(function (data) {
+      if (!data) {
+        epUninstallMsg('有问题,请联系管理员.');
+        return;
+      }
+      if (data.code == 201) {
+        setTimeout(checkUninstall, 2000);
+        return;
+      }
+      if (data.code != 200) {
+        epUninstallMsg('删除数据出错,错误号=' + data.code);
+        return;
+      }
+      var box = epUninstallMsg('删除数据完成.');
+      if (!box) {
+        return;
+      }
+      if (uninstall_url) {
+        box.appendChild(epUninstallLink(uninstall_url, '[点这里继续反安装]', true));
+      }
+      var back = document.createElement('button');
+      back.type = 'button';
+      back.className = 'btn btn-sm btn-secondary';
+      back.textContent = '[点这里返回]';
+      back.addEventListener('click', function () {
+        epPost('?c=webapp&a=uninstallComplete&id={{$app.id}}');
+      });
+      box.appendChild(back);
+    })
+    .catch(function () {
+      epUninstallMsg('有问题,请联系管理员.');
+    });
 }
 checkUninstall();
 </script>

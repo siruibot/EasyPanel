@@ -191,10 +191,8 @@ class WebappControl extends Control
 	public function ajaxInstall()
 	{
 		$this->require_post();
-		header('Content-Type: text/xml; charset=utf-8');
-		echo '<?xml version="1.0" encoding="utf-8"?>';
-		/* 走请求层统一取参：?appid[]=x 这类数组直接 strval() 会触发
-		 * 「Array to string conversion」告警，告警文本混进 text/xml 响应会破坏 XML。 */
+		/* 请求层统一取参：?appid[]=x 这类数组直接 strval() 会触发
+		 * 「Array to string conversion」告警，告警文本混进响应会破坏 JSON。 */
 		$appid = ep_request_str('appid');
 		$appname = ep_request_str('appname');
 		$appver = ep_request_str('appver');
@@ -205,28 +203,28 @@ class WebappControl extends Control
 		// 才拒绝；strstr 子串匹配会误伤 .../..x/a..b 等合法目录名，而真正
 		// 的穿越（../）靠段匹配同样能拦住，getPhyDir() 不会越出站点根。
 		if (path_has_traversal($dir)) {
-			exit('<result code=\'400\' msg=\'安装目录不合法\'/>');
+			$this->exitJson(array('code' => 400, 'msg' => '安装目录不合法'));
 		}
 
 		$phy_dir = apicall('webapp', 'getPhyDir', array(getRole('vhost'), $domain, $dir));
 
 		if (!$phy_dir) {
-			exit('<result code=\'500\' msg=\'不能得到物理路径\'/>');
+			$this->exitJson(array('code' => 500, 'msg' => '不能得到物理路径'));
 		}
 
 		$appinfo = $this->fetchAppInfo($appid);
 
 		if (!$appinfo) {
-			exit('<result code=\'500\' msg=\'不能得到程序信息，请联系管理员\'/>');
+			$this->exitJson(array('code' => 500, 'msg' => '不能得到程序信息，请联系管理员'));
 		}
 
 		$node_name = apicall('vhost', 'getNode', array(getRole('vhost')));
 		$whm = apicall('nodes', 'makeWhm', array($node_name));
 
 		/* makeWhm 在节点配置缺失/握手失败时返回 false，原实现随后直接
-		 * $whm->call() 会在 PHP 8 抛致命错误，前端只得到截断的 XML。 */
+		 * $whm->call() 会在 PHP 8 抛致命错误，前端只得到截断的响应。 */
 		if (!$whm) {
-			exit('<result code=\'500\' msg=\'节点连接失败\'/>');
+			$this->exitJson(array('code' => 500, 'msg' => '节点连接失败'));
 		}
 
 		$whmcall = new WhmCall('webapp.whm', 'install');
@@ -244,11 +242,15 @@ class WebappControl extends Control
 
 		// call() 连接失败返回 false，原实现直接 ->getCode() 致命。
 		if (!$result) {
-			exit('<result code=\'500\' msg=\'节点未响应\'/>');
+			$this->exitJson(array('code' => 500, 'msg' => '节点未响应'));
 		}
 
+		$ret = array(
+			'code' => intval($result->getCode()),
+			'id' => intval($id),
+			'phy_dir' => $phy_dir,
+		);
 		$install = $appinfo['install'];
-		$str = '<result code=\'' . $result->getCode() . '\'';
 
 		if ($install != '') {
 			$url = 'http://' . $domain;
@@ -259,21 +261,18 @@ class WebappControl extends Control
 
 			$url .= $dir;
 			$url .= $install;
-			$str .= ' install=\'' . $this->xmlAttr($url) . '\'';
+			$ret['install'] = $url;
 		}
 
-		$str .= ' id=\'' . intval($id) . '\' ';
-		$str .= ' phy_dir=\'' . $this->xmlAttr($phy_dir) . '\' ';
-		$str .= '/>';
-		exit($str);
+		$this->exitJson($ret);
 	}
 
 	/**
 	 * 取应用信息并补全可选字段。
 	 *
 	 * 远端应用商店的 XML 可能缺少 appdir/install/md5/url 中的任意节点，
-	 * 调用方直接索引会触发 PHP 8 未定义下标告警；告警文本混进 text/xml
-	 * 响应还会破坏 XML 解析。这里统一补空串。
+	 * 调用方直接索引会触发 PHP 8 未定义下标告警；告警文本混进 JSON
+	 * 响应还会让前端 JSON.parse 失败。这里统一补空串。
 	 *
 	 * @param string $appid
 	 * @return array|false
@@ -290,25 +289,26 @@ class WebappControl extends Control
 	}
 
 	/**
-	 * XML 属性转义：请求参数会回显到 text/xml 响应里，
-	 * 未转义的单引号可闭合属性、注入伪造节点。
+	 * 统一以 JSON 输出并结束请求。
+	 *
+	 * 应用安装 / 下载 / 卸载状态轮询此前各自拼 `<result .../>`，前端再用
+	 * responseXML 解析：属性转义漏一处就是把请求参数拼进标记，节点返回的
+	 * 错误信息里只要出现未转义的尖括号，整段响应就不可解析。JSON 由
+	 * json_encode 负责转义，前端直接读字段。
 	 */
-	private function xmlAttr($v)
+	private function exitJson(array $data)
 	{
-		return htmlspecialchars(strval($v), ENT_QUOTES | ENT_XML1 | ENT_SUBSTITUTE, 'UTF-8');
+		header('Content-Type: application/json; charset=utf-8');
+		exit(json_encode($data));
 	}
 
 	public function ajaxCheckAppinstall()
 	{
-		header('Content-Type: text/xml; charset=utf-8');
-		$str = '<?xml version="1.0" encoding="utf-8"?>';
-		$str .= '<result code=\'';
 		$node_name = apicall('vhost', 'getNode', array(getRole('vhost')));
 		$whm = apicall('nodes', 'makeWhm', array($node_name));
 
 		if (!$whm) {
-			$str .= '500\'/>';
-			exit($str);
+			$this->exitJson(array('code' => 500));
 		}
 
 		$op = isset($_REQUEST['op']) && $_REQUEST['op'] === 'install' ? 'install' : 'uninstall';
@@ -318,54 +318,37 @@ class WebappControl extends Control
 		$whmcall->addParam('phy_dir', $phy_dir);
 		$result = $whm->call($whmcall, 10);
 
-		if (!$result) {
-			$str .= '500';
-		}
-		else {
-			$str .= $result->getCode();
-		}
-
-		$str .= '\'/>';
-		exit($str);
+		$this->exitJson(array(
+			'code' => $result ? intval($result->getCode()) : 500,
+			'op' => $op,
+		));
 	}
 
 	public function ajaxCheckDownload()
 	{
-		header('Content-Type: text/xml; charset=utf-8');
-		$str = '<?xml version="1.0" encoding="utf-8"?>';
 		$appid = ep_request_str('appid');
-		$str .= '<result appid=\'' . $this->xmlAttr($appid) . '\' code=\'';
 		$node_name = apicall('vhost', 'getNode', array(getRole('vhost')));
 		$whm = apicall('nodes', 'makeWhm', array($node_name));
 
 		if (!$whm) {
-			$str .= '500\'/>';
-			exit($str);
+			$this->exitJson(array('code' => 500, 'appid' => $appid));
 		}
 
 		$whmcall = new WhmCall('webapp.whm', 'query_download');
 		$whmcall->addParam('appid', $appid);
 		$result = $whm->call($whmcall, 10);
 
-		if (!$result) {
-			$str .= '500';
-		}
-		else {
-			$str .= $result->getCode();
-		}
+		/* call() 失败返回 false，这里必须与成功分支分开取值：否则会执行
+		 * false->getCode()，PHP 8 致命中断，前端拿不到任何响应。 */
+		$code = $result ? intval($result->getCode()) : 500;
+		$ret = array('code' => $code, 'appid' => $appid);
 
-		$str .= '\' ';
-
-		/* 上面失败分支只把 code 记为 500，这里必须一并判空：否则 call() 返回
-		 * false 时会执行 false->getCode()，PHP 8 致命中断，XML 永远闭合不了。 */
-		if ($result && $result->getCode() == 201) {
-			$str .= ' total=\'' . $result->get('total');
-			$str .= '\' finished=\'' . $result->get('finished');
-			$str .= '\'';
+		if ($code === 201) {
+			$ret['total'] = $result->get('total');
+			$ret['finished'] = $result->get('finished');
 		}
 
-		$str .= '/>';
-		exit($str);
+		$this->exitJson($ret);
 	}
 
 	public function installComplete()
