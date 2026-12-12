@@ -1,8 +1,6 @@
 {{include file='common/head.html'}}
 <script src='{{$STATIC}}js/antisql.js?v={{$ep_asset_ver}}'></script>
 
-<div class='piao_msg' align='center' style="display: none" id='msg'></div>
-
 <div class="ep-content">
   <div class="ep-card">
     <div class="ep-card-header"><h3>参数过滤</h3></div>
@@ -27,7 +25,7 @@
           <div class="controls">
             <input name='param_value' id='param' placeholder="参数值正则">
             <span class="inline-item"><label>编码:</label><input name='charset' value='utf-8' id='charset'></span>
-            <a href='javascript:piao_msg();' class="ep-text-danger">帮助?</a>
+            <a href='javascript:ep_antisql_help();' class="ep-text-danger">帮助?</a>
           </div>
         </div>
         <div class="form-group">

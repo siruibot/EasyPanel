@@ -21,7 +21,6 @@ function reset_cron() {
 }
 function del_cache()
 {
-	//close_piao('msg');
 	if (confirm("当NextPanel升级后或出现foot被重复执行的提示时可运行?") == false) {
 		return;
 	}
@@ -41,20 +40,18 @@ function del_cache()
 		}
 	});
 }
-function piao_ftpusl(obj)
+function ep_ftp_usl(obj)
 {
-	//close_piao('msg');
 	if (confirm("这将修改所有网站的设置,确定要继续吗?") === false) {
 		return;
 	}
 	var dlog = art.dialog({id:'id22', icon: 'face-smile',left:'50%',top:'20%',background:'#FF6347'});
 	ddlog = dlog;
 	dlog.follow("#"+obj.id);
-	var html = "<form action='' method='post'>" ;
-		html += "限制:<input name='ftpusl' size='5'>KB";
-		html += "<input type='button' onclick='change_ftpusl(ftpusl.value)' value='确定'>";
+	var html = "<form action='' method='post' class='ep-form'>";
+		html += "<div class='form-group'><label>上传限制</label><div class='controls'><input name='ftpusl' size='5'> KB</div></div>";
+		html += "<div class='ep-flex ep-gap-2 ep-mt-4'><input type='button' class='btn btn-primary' value='确定' onclick='change_ftpusl(this.form.ftpusl.value)'></div>";
 		html += "</form>";
-	//piao_msg(id,html,'160px','60px');
 	dlog.content(html);
 }
 function change_ftpusl(val)
@@ -67,32 +64,28 @@ function change_ftpusl(val)
 			dataType:'json',
 			success:function(ret){
 				var m = ret['code'] == 200 ? "成功" : ret['msg'] ? ret['msg'] : "失败";
-				//close_piao('msg');
 				ddlog.close();
 				alert(m);
 			}
 		});
 	}
 }
-function piao_ftpdsl(obj)
+function ep_ftp_dsl(obj)
 {
-	//close_piao('msg');
 	if (confirm("这将修改所有网站的设置,确定要继续吗?") === false) {
 		return;
 	}
 	var dlog = art.dialog({id:'id22', icon: 'face-smile',left:'50%',top:'20%',background:'#FF6347'});
 	ddlog = dlog;
 	dlog.follow("#"+obj.id);
-	var html = "<form action='' method='post'>" ;
-		html += "限制数:<input name='ftp_dsl'size='5'>KB";
-		html += "&nbsp;&nbsp;<input type='button' onclick='change_ftpdsl(ftp_dsl.value)' value='确定'>";
+	var html = "<form action='' method='post' class='ep-form'>";
+		html += "<div class='form-group'><label>下载限制</label><div class='controls'><input name='ftpdsl' size='5'> KB</div></div>";
+		html += "<div class='ep-flex ep-gap-2 ep-mt-4'><input type='button' class='btn btn-primary' value='确定' onclick='change_ftpdsl(this.form.ftpdsl.value)'></div>";
 		html += "</form>";
-	//piao_msg(id,html,'160px','60px');
 	dlog.content(html);
 }
 function change_ftpdsl(val)
 {
-	//close_piao('msg');
 	if (val != '') {
 		$.ajax({
 			type:'post',
@@ -101,24 +94,18 @@ function change_ftpdsl(val)
 			dataType:'json',
 			success:function(ret){
 				var m = ret['code'] == 200 ? "成功" : ret['msg'] ? ret['msg'] : "失败";
-				//close_piao('msg');
 				ddlog.close();
 				alert(m);
-				
 			}
 		});
 	}
 }
-function piao_htaccess(obj)
+function ep_htaccess_toggle(obj)
 {
 	var dlog = art.dialog({id:'id22', icon: 'face-smile',left:'50%',top:'20%',background:'#FF6347'});
 	dlog.follow("#"+obj.id);
 	ddlog = dlog;
-	//close_piao('msg');
-	//var id = obj.id;
-	//use_msg_id = id;
 	var html = "<ul class='epdlg-list'><li><a href='javascript:change_htaccess(1)'>开启</a></li><li><a href='javascript:change_htaccess(0)'>关闭</a></li></ul>";
-	//piao_msg(id,html);
 	dlog.content(html);
 }
 function change_htaccess(val)
@@ -134,26 +121,23 @@ function change_htaccess(val)
 		dataType : 'json',
 		success : function(ret) {
 			var m = ret['code'] == 200 ? p + "成功" : ret['msg'] ? ret['msg'] : p + "失败";
-			//close_piao('msg');
 			ddlog.close();
 			alert(m);
 		}
 	});
 }
-function piao_ftpconnect(obj)
+function ep_ftp_connect(obj)
 {
-	//close_piao('msg');
 	if (confirm("这将修改所有网站的设置,确定要继续吗?") === false) {
 		return;
 	}
 	var dlog = art.dialog({id:'id22', icon: 'face-smile',left:'50%',top:'20%',background:'#FF6347'});
 	dlog.follow("#"+obj.id);
 	ddlog = dlog;
-	var html = "<form action='' method='post'>" ;
-		html += "限制数:<input name='ftp_connect' size='5'>个";
-		html += "&nbsp;&nbsp;<input type='button' onclick='change_ftpconnect(ftp_connect.value)' value='确定'>";
+	var html = "<form action='' method='post' class='ep-form'>";
+		html += "<div class='form-group'><label>连接数</label><div class='controls'><input name='ftpconnect' size='5'> 个</div></div>";
+		html += "<div class='ep-flex ep-gap-2 ep-mt-4'><input type='button' class='btn btn-primary' value='确定' onclick='change_ftpconnect(this.form.ftpconnect.value)'></div>";
 		html += "</form>";
-	//piao_msg(id,html,'160px','60px');
 	dlog.content(html);
 }
 function change_ftpconnect(val)
@@ -166,46 +150,18 @@ function change_ftpconnect(val)
 			dataType:'json',
 			success:function(ret){
 				var m = ret['code'] == 200 ? "成功" : ret['msg'] ? ret['msg'] : "失败";
-				//close_piao('msg');
 				ddlog.close();
 				alert(m);
-				
 			}
-		
 		});
 	}
 }
-function piao_msg(id,html,w,h)
+function ep_ftp_toggle(obj)
 {
-	// 部分旧模板以无参方式调用（piao_msg()），锚点/内容可能不存在；
-	// 直接取 offset() 会在空 jQuery 对象上抛 TypeError，先判空退化为无操作。
-	if (!id || !html) {
-		return;
-	}
-	var anchor = document.getElementById(id);
-	var msg = document.getElementById('msg');
-	if (!anchor || !msg) {
-		return;
-	}
-	var offset = $(anchor).offset() || {top: 0, left: 0};
-	msg.style.top = offset.top + 54 + 'px';
-	msg.style.left = offset.left + 90 + 'px';
-	msg.style.height = h ? h : '40px';
-	msg.style.width = w ? w :'60px';
-	msg.innerHTML = html;
-	msg.style.display = 'block';
-}
-
-function piao_ftp(obj)
-{
-	//close_piao('msg');
-	//var id = obj.id;
-	//use_msg_id = id;
 	var dlog = art.dialog({id:'id22', icon: 'face-smile',left:'50%',top:'20%',background:'#FF6347'});
 	dlog.follow("#"+obj.id);
 	ddlog = dlog;
-	var html = "<div class='piao_ul'><li><a href='javascript:change_ftp(1)'>开启</></li><br><li><a href='javascript:change_ftp(0)'>关闭</a></li></div>"; 
-	//piao_msg(id,html);
+	var html = "<ul class='epdlg-list'><li><a href='javascript:change_ftp(1)'>开启</a></li><li><a href='javascript:change_ftp(0)'>关闭</a></li></ul>";
 	dlog.content(html);
 }
 function change_ftp(val)
@@ -221,22 +177,17 @@ function change_ftp(val)
 		dataType : 'json',
 		success : function(ret) {
 			var m = ret['code'] == 200 ? p + "成功" : ret['msg'] ? ret['msg'] : p + "失败";
-			//close_piao('msg');
 			ddlog.close();
 			alert(m);
 		}
 	});
 }
-function piao_loghanle(obj)
+function ep_log_handle(obj)
 {
-	//close_piao('msg');
-	//var id = obj.id;
-	//use_msg_id = id;
 	var dlog = art.dialog({id:'id22', icon: 'face-smile',left:'50%',top:'20%',background:'#FF6347'});
 	dlog.follow("#"+obj.id);
 	ddlog = dlog;
-	var html = "<div class='piao_ul'><li><a href='javascript:change_loghanle(1)'>开启</></li><br><li><a href='javascript:change_loghanle(0)'>关闭</a></li></div>";
-	//piao_msg(id,html);
+	var html = "<ul class='epdlg-list'><li><a href='javascript:change_loghanle(1)'>开启</a></li><li><a href='javascript:change_loghanle(0)'>关闭</a></li></ul>";
 	dlog.content(html);
 }
 function change_loghanle(val) {
@@ -252,7 +203,6 @@ function change_loghanle(val) {
 		success : function(ret) {
 			var m = ret['code'] == 200 ? p + "成功" : ret['msg'] ? ret['msg'] : p
 					+ "失败";
-			//close_piao('msg');
 			ddlog.close();
 			alert(m);
 		}

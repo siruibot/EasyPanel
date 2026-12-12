@@ -52,7 +52,7 @@ function check_slave(server,slave) {
     <div class="ep-card-header">
       <h3>服务器设置</h3>
       <div class="actions">
-        <a href='javascript:piao_server_add();' class="btn btn-sm"><i data-lucide="plus"></i> + 增加域名服务器</a>
+        <a href='javascript:ep_server_add();' class="btn btn-sm"><i data-lucide="plus"></i> + 增加域名服务器</a>
         <a href='javascript:server_init();' class="btn btn-sm btn-secondary">初始化域名服务器</a>
       </div>
     </div>
@@ -68,8 +68,8 @@ function check_slave(server,slave) {
               <td>
                 <div class="btn-group">
                   <a href="javascript:server_del('{{$row.server|escape:'javascript'}}')" class="btn btn-sm btn-danger"><i data-lucide="trash"></i> 删除</a>
-                  <a href="javascript:piao_server_update('{{$row.server|escape:'javascript'}}','{{$row.ns|escape:'javascript'}}')" class="btn btn-sm"><i data-lucide="edit"></i> 修改</a>
-                  <a href="javascript:piao_slave_add('{{$row.server|escape:'javascript'}}');" class="btn btn-sm"><i data-lucide="plus"></i> 添加辅服务器</a>
+                  <a href="javascript:ep_server_update('{{$row.server|escape:'javascript'}}','{{$row.ns|escape:'javascript'}}')" class="btn btn-sm"><i data-lucide="edit"></i> 修改</a>
+                  <a href="javascript:ep_slave_add('{{$row.server|escape:'javascript'}}');" class="btn btn-sm"><i data-lucide="plus"></i> 添加辅服务器</a>
                   <a href="?c=servers&a=tools&server={{$row.server|escape:'url'}}" class="btn btn-sm">调试工具</a>
                 </div>
               </td>
@@ -82,7 +82,7 @@ function check_slave(server,slave) {
                     <td>
                       <div class="btn-group">
                         <a href="#" onclick="slave_del('{{$row.slaves[$i].server|escape:'javascript'}}','{{$row.slaves[$i].slave|escape:'javascript'}}')" class="btn btn-sm btn-danger"><i data-lucide="trash"></i> 删除</a>
-                        <a href="#" onclick="piao_slave_update('{{$row.slaves[$i].server|escape:'javascript'}}','{{$row.slaves[$i].slave|escape:'javascript'}}','{{$row.slaves[$i].ns|escape:'javascript'}}','{{$row.slaves[$i].skey|escape:'javascript'}}')" class="btn btn-sm"><i data-lucide="edit"></i> 修改</a>
+                        <a href="#" onclick="ep_slave_update('{{$row.slaves[$i].server|escape:'javascript'}}','{{$row.slaves[$i].slave|escape:'javascript'}}','{{$row.slaves[$i].ns|escape:'javascript'}}','{{$row.slaves[$i].skey|escape:'javascript'}}')" class="btn btn-sm"><i data-lucide="edit"></i> 修改</a>
                       </div>
                     </td>
                     <td>{{$row.slaves[$i].slave|escape}}</td>

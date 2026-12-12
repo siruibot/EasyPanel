@@ -1,6 +1,6 @@
 {{include file='common/head.html'}}
 <script >
-function piao_slave_add()
+function ep_slave_add()
 {
 	var msg = "<form name='slave' action='javascript:slave_add();' method='post' class='ep-form'>";
 		msg += "<div class='form-group'><label>服务器名称</label><div class='controls'><input id='server' name='server' value='{{$server|escape}}' readonly></div></div>";
@@ -52,7 +52,7 @@ function slave_del(s,sl)
     <div class="ep-card-header">
       <h3>辅服务器列表</h3>
       <div class="actions">
-        <a href='javascript:piao_slave_add();' class="btn btn-sm"><i data-lucide="plus"></i> + 增加域名辅助服务器</a>
+        <a href='javascript:ep_slave_add();' class="btn btn-sm"><i data-lucide="plus"></i> + 增加域名辅助服务器</a>
       </div>
     </div>
     <div class="ep-card-body">

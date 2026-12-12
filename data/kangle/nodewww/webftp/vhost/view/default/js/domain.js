@@ -25,42 +25,37 @@ function domain_add()
 		}
 	});
 }
-var dialog = null;
-function piao_domain_import()
+var domain_import_dlg = null;
+function ep_domain_import()
 {
-	var html = '<div>覆盖:<input id="replace" name="replace" type=checkbox value=1 checked></div>';
-		html += '<div class="piao_div">一行一个，域名和IP(或目录)用空格分割</div>';
-		html += '<div class="piao_div"><textarea id="domain_import_value" rows=10 cols=60 placeholder="www.cdn.com 192.168.1.2"></textarea>';
-		html += '<div><input type=button class="btn btn-warning" value="导入" onclick="domain_import()"></div>';
-		var d = art.dialog({id:'domain_import'});
-		d.title('批量添加域名绑定');
-		d.content(html);
-		dialog = d;
+	var html = '<div class="ep-form">';
+		html += '<div class="form-group"><label>覆盖</label><div class="controls"><input id="replace" name="replace" type="checkbox" value="1" checked> 覆盖同名记录</div></div>';
+		html += '<div class="form-group"><label>批量内容</label><div class="controls"><textarea id="domain_import_value" rows="10" cols="60" placeholder="www.cdn.com 192.168.1.2"></textarea><span class="form-hint">一行一个，域名和 IP(或目录) 用空格分割</span></div></div>';
+		html += '<div class="ep-flex ep-gap-2 ep-mt-4"><input type="button" class="btn btn-primary" value="导入" onclick="domain_import()"></div>';
+		html += '</div>';
+	domain_import_dlg = art.dialog({id:'domain_import', title:'批量添加域名绑定', content: html, icon: 'face-smile'});
 }
 function domain_import()
 {
 	var values = $("#domain_import_value").val();
-	var replace = $("#replace").attr('checked');
+	var replace = $("#replace").prop('checked');
 	if (!values) {
 		return false;
 	}
-	dialog.close();
+	domain_import_dlg.close();
 	var addmsg = '';
 	var last = null;
 	var rows = values.split("\n");
 	var idx = 0;
 	function lineText(domain, msg, ok) {
-		addmsg += '<div class="' + (ok ? 'green' : 'red') + '">' + $('<div>').text(domain + msg).html() + '</div>';
+		addmsg += '<div class="' + (ok ? 'text-success' : 'text-danger') + '">' + $('<div>').text(domain + msg).html() + '</div>';
 	}
 	function done() {
 		if (!addmsg) {
 			return;
 		}
-		var pd = art.dialog({id:'domain_import_msg',title:'批量导入',esc:false});
-		pd.content(addmsg);
-		$(".epdlg-close").bind("click",function(){
-			window.location = window.location;
-		});
+		addmsg += '<div class="ep-flex ep-gap-2 ep-mt-4"><input type="button" class="btn btn-primary" value="关闭" onclick="window.location.reload()"></div>';
+		art.dialog({id:'domain_import_msg', title:'批量导入', content: addmsg, icon: 'face-smile', esc:false});
 	}
 	function next() {
 		if (idx >= rows.length) {

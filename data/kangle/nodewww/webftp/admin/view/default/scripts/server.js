@@ -1,7 +1,6 @@
 var appendcount=0;
-function piao_server_add()
+function ep_server_add()
 {
-	//$("#msg").html("");
 	var dlog = art.dialog({id:'id22',content:'', icon: 'face-smile',left:'50%',top:'20%',background:'#FF6347'});
 	dlog.content('');
 	var msg = "<form name='server' action='javascript:server_add();' method='post' class='ep-form'>";
@@ -12,7 +11,6 @@ function piao_server_add()
 	msg += "</form>";
 	
 	$(".epdlg-content").append(msg);
-	//document.getElementById("msg").style.display = 'block';
 }
 function server_add()
 {
@@ -39,7 +37,7 @@ function server_add()
 		window.location = window.location;
 	},2000);
 }
-function piao_server_update(server,ns)
+function ep_server_update(server,ns)
 {
 	var dlog = art.dialog({id:'id22',content:'域名服务器', icon: 'face-smile',left:'50%',top:'20%'});
 	dlog.content('');
@@ -58,7 +56,6 @@ function piao_server_update(server,ns)
 			msg += "<div class='ep-flex ep-gap-2 ep-mt-4'><input type='submit' class='btn btn-primary' value='提交'></div>";
 			msg += "</form>";
 			$(".epdlg-content").append(msg);
-			//document.getElementById("msg").style.display = 'block';
 		}	
 	});
 }
@@ -70,7 +67,6 @@ function server_update(oldserver,oldns)
 	}
 	var ns = $("#ns").val();
 	if (oldns == ns) {
-		close_piao('msg');
 		return ;
 	}
 	var data = 'ns=' + ns + '&oldserver=' + oldserver;
@@ -94,14 +90,6 @@ function server_update(oldserver,oldns)
 	});
 }
 
-function close_piao(id)
-{
-	var el = document.getElementById(id);
-	if (el) {
-		el.style.display = 'none';
-	}
-}
-
 function server_del(s)
 {
 	if (confirm("这将导致删除该服务器下的所有辅助服务器，确定要删除吗?") === false) {
@@ -122,15 +110,6 @@ function server_del(s)
 		}
 	});
 }
-var step = 1;
-var s = new Array(7);
-	s.push('1');
-	s.push('2');
-	s.push('3');
-	s.push('4');
-	s.push('5');
-	s.push('6');
-	s.push('7');
 var busy = "<span class='ep-loader ep-loader-sm'></span>";
 
 function server_init()
@@ -227,9 +206,8 @@ function slave_del(s,sl)
 		}
 	});
 }
-function piao_slave_add(server)
+function ep_slave_add(server)
 {
-	//$("#msg").html("");
 	var dlog = art.dialog({id:'id22',content:'', icon: 'face-smile',left:'50%',top:'20%'});
 	dlog.content('');
 	var msg = "<form name='slave' action='javascript:slave_add();' method='post' class='ep-form'>";
@@ -240,13 +218,10 @@ function piao_slave_add(server)
 		msg += "<div class='ep-flex ep-gap-2 ep-mt-4'><input type='submit' class='btn btn-primary' value='提交'></div>";
 		msg += "</form>";
 	$(".epdlg-content").append(msg);
-	//document.getElementById("server").readOnly = true;
-	//document.getElementById("msg").style.display = 'block';
 }
 var slaveupdate = 0;
-function piao_slave_update(server,slave,ns,skey)
+function ep_slave_update(server,slave,ns,skey)
 {
-	//$("#msg").html("");
 	var dlog = art.dialog({id:'id22',content:'', icon: 'face-smile',left:'50%',top:'20%'});
 	dlog.content('');
 	var msg = "<form name='slave' action='javascript:slave_update(\"" + server + "\",\"" + slave + "\");' method='post' class='ep-form'>";
@@ -256,8 +231,6 @@ function piao_slave_update(server,slave,ns,skey)
 		msg += "<div class='ep-flex ep-gap-2 ep-mt-4'><input type='submit' class='btn btn-primary' value='提交'></div>";
 		msg += "</form>";
 	$(".epdlg-content").append(msg);
-	//document.getElementById("server").readOnly = true;
-	//document.getElementById("msg").style.display = 'block';
 }
 
 function slave_update(server,oldslave)

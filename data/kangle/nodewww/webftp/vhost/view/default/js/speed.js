@@ -31,42 +31,36 @@ function speed_add()
 		}
 	});
 }
-function close_msg()
+function ep_speed_notice(mode)
 {
-	document.getElementById('msg').style.display='none';
-}
-function close_piao()
-{
-	// 仅本地记住“不再提示”：用 localStorage 替代 2013 年的 jq.cookie 插件，
-	// 隐私模式下 setItem 可能抛异常，失败时放弃记忆而不是阻断关闭操作。
-	try { localStorage.setItem('np_speed_notice', '1'); } catch (e) {}
-	close_msg();
-}
-function piao_msg(mode)
-{
-	var notice_seen = false;
-	try { notice_seen = localStorage.getItem('np_speed_notice') === '1'; } catch (e) {}
-	if (notice_seen) {
-		return;
-	}
-	var ddlog = art.dialog({id:'id22',content:msg,icon: 'face-smile',left:'50%',top:'20%'});
+	// 说明只在首次切换模式时展示，localStorage 记住后不再打扰。
+	// 隐私模式下读写可能抛异常：失败时按「每次都提示」处理，不影响功能。
+	var noticed = false;
+	try {
+		noticed = localStorage.getItem('np_speed_notice') === '1';
+		localStorage.setItem('np_speed_notice', '1');
+	} catch (e) {}
+	var text;
 	switch (mode) {
 		case 'speed_limit':
-			ddlog.content("该模式可以将某个目录的<b id='red'>每次请求</b>进行带宽限制<br>");
+			text = "该模式可以将某个目录的<b>每次请求</b>进行带宽限制<br>";
 			break;
 		case 'ip_speed_limit':
-			ddlog.content("该模式可以将<b id='red'>每个IP</b>的连接带宽进行限制<br>");
+			text = "该模式可以将<b>每个IP</b>的连接带宽进行限制<br>";
 			break;
 		case 'gspeed_limit':
 			// 分组限制必须指定目录，清空避免沿用上一次的输入
 			$("#path").val('');
-			ddlog.content("该模式可以将某个目录的<b id='red'>所有请求</b>分为一组，对这一组的总连接带宽进行限制<br>");
+			text = "该模式可以将某个目录的<b>所有请求</b>分为一组，对这一组的总连接带宽进行限制<br>";
 			break;
 		default:
-			ddlog.content("错误哦!!!!!!");
+			text = "错误哦!!!!!!";
 			break;
 	}
-	$("#red").addClass('red');
+	if (noticed) {
+		return;
+	}
+	art.dialog({id:'id22', title:'模式说明', content:text, icon: 'face-smile', left:'50%', top:'20%'});
 }
 function speed_del(id)
 {

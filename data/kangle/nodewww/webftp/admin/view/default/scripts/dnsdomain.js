@@ -66,23 +66,17 @@ function domain_init(domain)
 		}
 	});
 }
-function close_piao(id)
+function ep_domain_add()
 {
-	document.getElementById(id).style.display = 'none';
-}
-function piao_add()
-{
-	//$("#msg").html("");
-	var dlog = art.dialog({id:'id22',content:'', icon: 'face-smile',left:'50%',top:'20%'});
-	dlog.show = false;
+	var dlog = art.dialog({id:'id22', content:'', icon: 'face-smile', left:'50%', top:'20%'});
 	dlog.content('');
-	var msg = "<form name='domain' action='javascript:domain_add();' method='post'>";
-	msg += "<div class='piao_div_22'>主  域名:<input name='domain' id='domain' > </div>";
-	msg += "<div class='piao_div_22'>域名密码:<input id='passwd' name='passwd'></div>";
-	msg += "</div><div class='piao_div_22'>解析条数:<input id='max_record' name='max_record' ></div>";
-	msg += "</div><div class='piao_div_22'>随机  值:<input id='salt' name='salt'></div>";
-	msg += "</div><div class='piao_div_22'>解析服务器:<span  id='select_server'></span></div>";
-	msg += "<div class='piao_submit2'><input type='submit' value='提交'></div>";
+	var msg = "<form name='domain' action='javascript:domain_add();' method='post' class='ep-form'>";
+	msg += "<div class='form-group'><label>主域名</label><div class='controls'><input name='domain' id='domain'></div></div>";
+	msg += "<div class='form-group'><label>域名密码</label><div class='controls'><input id='passwd' name='passwd'></div></div>";
+	msg += "<div class='form-group'><label>解析条数</label><div class='controls'><input id='max_record' name='max_record'></div></div>";
+	msg += "<div class='form-group'><label>随机值</label><div class='controls'><input id='salt' name='salt'></div></div>";
+	msg += "<div class='form-group'><label>解析服务器</label><div class='controls'><span id='select_server'></span></div></div>";
+	msg += "<div class='ep-flex ep-gap-2 ep-mt-4'><input type='submit' class='btn btn-primary' value='提交'></div>";
 	msg += "</form>";
 	dlog.content(msg);
 	$.ajax({
@@ -90,21 +84,21 @@ function piao_add()
 		url : '?c=servers&a=getServers',
 		dataType:'json',
 		data: null,
-		success:function(msg) {
-			var count = msg['count'];
-			var servers = msg['servers'];
-			var str = "<select name='server' id='server'>";
+		success:function(ret) {
+			var count = ret['count'];
+			var servers = ret['servers'];
 			if (count <= 0) {
 				dlog.content("错误:请先行添加域名服务器");
 				return ;
 			}
+			// 服务器名同样来自后台录入，用 DOM 接口拼装而不是字符串拼接，
+			// 避免名字里的引号截断属性或注入标签。
+			var select = $('<select name="server" id="server">');
 			for (var i=0;i<count;i++) {
-				str += "<option value=" + servers[i]['server'] + ">" + servers[i]['server'] + "</option>";
+				select.append($('<option>').val(servers[i]['server']).text(servers[i]['server']));
 			}
-			str += "</select>";
-			$("#select_server").html(str);
-			document.getElementById("salt").value =  getRandStr(16);
-			//document.getElementById("msg").style.display = 'block';
+			$("#select_server").empty().append(select);
+			document.getElementById("salt").value = getRandStr(16);
 		}
 	});
 }

@@ -1144,10 +1144,11 @@ grep -Fq "ep_vhost_user(\$vhost)" "$ROOT/data/kangle/nodewww/webftp/vhost/contro
   && ok "用户布局对会话缺失有回落" || bad "用户布局会话缺失会告警"
 
 # ── 模板元素 ID 唯一性 ──────────────────────────────────
-if [[ "$(grep -c "id='msg'" "$ROOT/data/kangle/nodewww/webftp/vhost/view/default/antisql/antisqlfrom.html" 2>/dev/null || true)" -ne 1 ]]; then
-  bad "防 SQL 注入页存在重复 #msg"
+# 帮助说明已改由弹层展示，页面顶部不再需要这个永远不显示内容的 #msg 块
+if [[ "$(grep -c "id='msg'" "$ROOT/data/kangle/nodewww/webftp/vhost/view/default/antisql/antisqlfrom.html" 2>/dev/null || true)" -ne 0 ]]; then
+  bad "防 SQL 注入页仍残留失效的 #msg 块"
 else
-  ok "防 SQL 注入页 #msg 唯一"
+  ok "防 SQL 注入页已移除失效的 #msg 块"
 fi
 if [[ "$(grep -c "id='passwd'" "$ROOT/data/kangle/nodewww/webftp/vhost/view/default/shell/index.html" 2>/dev/null || true)" -ne 0 ]]; then
   bad "备份页仍存在重复 #passwd"

@@ -91,12 +91,6 @@ function ajax_getdata(url,data)
 	});
 	
 }
-function close_piao(id)
-{
-	document.getElementById(id).style.display = 'none';
-	document.getElementById(id).innerHTML = '';
-}
-
 /* =========================================================================
    交互增强层（无第三方依赖，登录页同样加载）
    - epToast：非阻断轻提示，用于网络状态等全局反馈

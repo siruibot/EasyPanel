@@ -29,8 +29,27 @@
   失败。新增静态断言禁止 `libdb-4.7.so` 依赖回流，真实容器冒烟对
   `/vhs/kangle/bin`、`/vhs/pure-ftpd/sbin` 下所有 ELF 逐个 `ldd`，任何
   「not found」即失败，并顺带验证备份依赖的 `busybox mkdir` 可用。
+- 删除 DOM 里已失效的 `#msg` 固定浮层残留：域名列表页与解析记录页顶部的隐藏
+  `<div>`/`<pre>`、参数过滤页与限速页的隐藏 `#msg`，以及只服务于它们的
+  `piao_msg()` 定位函数和各页重复定义的 `close_piao`/`close_msg`。这些块从不
+  被写入内容（写结果的代码早已改走弹层），却让每页多出一次无意义的 DOM 写入，
+  并让 `server.js` 里未使用的 `step`/`s` 之类的死变量长期留存。
 
 ### Changed
+- 面板前端命名统一：早期模板遗留的 `piao_*` 前缀（`piao_add`、`piao_server_add`、
+  `piao_server_update`、`piao_slave_add`、`piao_slave_update`、`piao_ftp`、
+  `piao_ftpconnect`、`piao_ftpusl`、`piao_ftpdsl`、`piao_htaccess`、`piao_loghanle`、
+  `piao_domain_import`、`close_piao`）全部改为 `ep_*`，并同步 6 处模板 `onclick`。
+  这些名字找不到任何样式或注释解释，容易让维护者误以为还有一套并行实现。
+- 「工具操作」的 FTP 上传/下载限速与连接数弹层改用 `.ep-form` + `.form-group`
+  与 `.btn btn-primary` 统一表单，取值改为 `this.form.xxx.value`，不再依赖
+  「控件名自动成为全局变量」这种浏览器历史行为。
+- 添加域名弹层改用统一表单标记：去掉无样式的 `piao_div_22` / `piao_submit2`
+  与三处多余的 `</div>`，解析服务器下拉改用 DOM 接口拼装，避免后台录入的
+  服务器名截断属性或注入标签。
+- 域名解析查询结果与域名批量导入结果改为弹层展示：解析结果按纯文本写入
+  `.epdlg-pre`（等宽、可滚动、保留换行），批量导入用 `.text-success` /
+  `.text-danger` 标注每行成败，并去掉 jQuery 4 已移除的 `.bind()` 别名。
 - 剩余自绘浮层统一收敛到 `style/dialog.js`：备份「现在备份」结果、远程备份结果、
   单站恢复的网站选择、辅节点新增表单不再各自维护 `position:fixed` 遮罩与
   显示/隐藏逻辑；删除 `.zip` / `.piao_slave` / `.xboxcontent` 样式与
@@ -98,6 +117,13 @@
   经冒烟往返验证；静态链接避免依赖宿主 glibc/OpenSSL 版本。
 
 ### Fixed
+- DNS 域名列表页「添加域名」后再点「删除 / 重建」会抛 TypeError：旧代码在弹层
+  建好后执行 `dlog.show = false`，把实例上的 `show` 方法直接覆盖成布尔值，而
+  随后 `art.dialog({id:'id22'})` 复用同一实例时会调用 `instance.show()`。改用
+  `<dialog>` 实现后 `show` 是方法而非属性，这种写法必然抛错，已删除该赋值。
+- 限速页「模式说明」的「不再提示」此前永远不会生效：写入 localStorage 的
+  `close_piao()` 没有任何调用方。改为说明展示时即记录，隐私模式下读写失败则
+  退回每次都提示，并顺带移除失效的 `#msg` 隐藏块。
 - 修正 acme.sh 升级到 3.1.8 后遗留的**前提描述漂移**：面板中 6 处注释仍以
   「acme.sh 3.1.4」为前提，声明 `dns_xinnet` / `dns_dnsla` 无原生插件、`--eab-kid`
   选项名行号（3.1.4 的 `acme.sh:8035-8036`，3.1.8 已移到 9110），dnsapi 插件数

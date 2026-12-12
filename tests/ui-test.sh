@@ -174,6 +174,64 @@ while IFS= read -r name; do check_icon "$name"; done < <(
 for name in folder file file-text file-archive image; do check_icon "$name"; done
 [[ "$missing_icons" -eq 0 ]] && ok "模板/文件管理器所用图标在 lucide 包内全部存在"
 
+# 2.3) 前端命名统一：早期模板遗留的 piao_* 前缀（连同只服务于已删除 #msg
+#      浮层的 close_piao / piao_msg）必须彻底消失。这些名字既没有样式也没有
+#      调用方，残留只会让后续维护误以为还有一套浮层实现。
+legacy_piao="$(grep -rn 'piao' --include='*.js' --include='*.html' \
+  "$WEB/admin/view" "$WEB/vhost/view" "$WEB/style" 2>/dev/null || true)"
+if [[ -z "$legacy_piao" ]]; then
+  ok "面板前端无 piao_* 遗留命名"
+else
+  bad "仍存在 piao_* 遗留命名"
+  printf '%s\n' "$legacy_piao" | head -10
+fi
+
+# 工具操作按钮的 onclick 必须能对上 func.js 里的函数：改名漏改一处就是
+# 点击即 ReferenceError，而页面加载阶段没有任何报错。
+missing_handler=0
+while IFS= read -r fn; do
+  has admin/view/default/scripts/func.js "function $fn(" \
+    || { bad "工具操作缺少函数: $fn"; missing_handler=$((missing_handler + 1)); }
+done < <(grep -o "onclick='ep_[a-z_]*(this)'" "$WEB/admin/view/default/virtualhost/virtualhost.html" \
+  | sed "s/onclick='//; s/(this)'//" | sort -u)
+[[ "$missing_handler" -eq 0 ]] && ok "工具操作按钮的 onclick 均指向已定义函数"
+
+# 2.4) DNS 模块：添加域名弹层用统一表单标记；解析查询结果不再塞进页面顶部
+#      的 display:none <pre>（用户看不到），改为弹层里按纯文本展示。
+if has admin/view/default/scripts/dnsdomain.js 'function ep_domain_add()' \
+    && has admin/view/default/scripts/dnsdomain.js "class='ep-form'" \
+    && not_has admin/view/default/scripts/dnsdomain.js 'dlog.show' \
+    && has admin/view/default/dnsdomain/pagelist.html 'ep_domain_add();'; then
+  ok "添加域名走统一表单弹层"
+else
+  bad "添加域名弹层仍是旧标记或覆盖了 show 方法"
+fi
+if has admin/view/default/scripts/record.js 'epdlg-pre' \
+    && has admin/view/default/scripts/record.js 'art.dialog' \
+    && not_has admin/view/default/record/pagelist.html "id='msg'" \
+    && grep -q '^\.epdlg-pre {' "$WEB/style/ep-theme.css"; then
+  ok "解析查询结果改为弹层纯文本展示"
+else
+  bad "解析查询结果仍写入页面隐藏块"
+fi
+
+# 2.5) vhost 侧同批清理：帮助/模式说明不再依赖 #msg 隐藏块，域名批量导入
+#      不再使用已删除的 .piao_div 与 jQuery 4 移除的 .bind() 别名。
+for f in vhost/view/default/antisql/antisqlfrom.html vhost/view/default/speed/speedfrom.html; do
+  not_has "$f" "id='msg'" && ok "$f 已移除失效的 #msg 隐藏块" || bad "$f 仍残留 #msg 隐藏块"
+done
+has vhost/view/default/js/antisql.js 'function ep_antisql_help()' \
+  && ok "参数过滤帮助改名为 ep_antisql_help" || bad "参数过滤帮助未改名"
+has vhost/view/default/js/speed.js 'function ep_speed_notice(mode)' \
+  && not_has vhost/view/default/js/speed.js 'close_piao' \
+  && has vhost/view/default/js/speed.js 'localStorage.setItem' \
+  && ok "限速模式说明改名为 ep_speed_notice 且只提示一次" || bad "限速模式说明仍是旧实现"
+has vhost/view/default/js/domain.js 'function ep_domain_import()' \
+  && not_has vhost/view/default/js/domain.js '.bind(' \
+  && not_has vhost/view/default/js/domain.js 'piao_div' \
+  && ok "批量导入改用统一表单且不再用 .bind()" || bad "批量导入仍是旧标记"
+not_has style/public.js 'close_piao' && ok "全局脚本不再导出 close_piao" || bad "public.js 仍导出 close_piao"
+
 # 3) 主题静态化（可缓存）
 has admin/view/default/common/head.html 'link rel="stylesheet" href="{{$ep_theme_url}}"' \
   && ok "admin 主题走静态 link" || bad "admin 主题仍内联"
@@ -647,8 +705,9 @@ hasf vhost/view/default/webapp/downinstall.html 'epEscHtml(install_url)' \
   && ok "应用安装跳转链接已转义" || bad "应用安装跳转链接仍原样输出"
 hasf vhost/view/default/webapp/uninstall.html 'epEscHtml(uninstall_url)' \
   && ok "应用反安装跳转链接已转义" || bad "应用反安装跳转链接仍原样输出"
-hasf admin/view/default/scripts/func.js 'if (!anchor || !msg)' \
-  && ok "旧提示函数对缺失锚点做防守" || bad "旧提示函数仍会在空锚点上抛错"
+hasf admin/view/default/scripts/func.js 'function ep_ftp_usl(' \
+  && ! grep -qF 'function piao_msg' "$WEB/admin/view/default/scripts/func.js" \
+  && ok "工具操作改用弹层函数且已删除隐藏浮层提示函数" || bad "旧隐藏浮层提示函数仍在"
 
 # 同步 XHR / 废弃 API / 死函数清理
 for f in admin/view/default/scripts/vhost.js \

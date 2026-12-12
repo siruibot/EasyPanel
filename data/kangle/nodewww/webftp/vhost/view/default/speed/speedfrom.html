@@ -1,8 +1,6 @@
 {{include file='common/head.html'}}
 <script src='{{$STATIC}}js/speed.js?v={{$ep_asset_ver}}'></script>
 
-<div class='pro_msg' style="display: none" id='msg'></div>
-
 <div class="ep-content">
   <div class="ep-card">
     <div class="ep-card-header"><h3>带宽限制</h3></div>
@@ -24,7 +22,7 @@
   </div>
         <div class="form-group">
           <label>限制模式</label>
-    <div class="controls"><select name='mode' id='mode' onchange='piao_msg(this.value);' class="span2">
+    <div class="controls"><select name='mode' id='mode' onchange='ep_speed_notice(this.value);' class="span2">
             <option value="speed_limit">每个请求限制</option>
             <option value="ip_speed_limit">每IP限制</option>
             <option value='gspeed_limit'>分组限制</option>

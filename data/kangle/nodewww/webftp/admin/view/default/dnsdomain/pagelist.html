@@ -1,6 +1,5 @@
 {{include file='common/head.html'}}
 <script src='{{$STATIC}}scripts/dnsdomain.js?v={{$ep_asset_ver}}'></script>
-<div id='msg' class='piao_server2' style='display:none'></div>
 <div class="ep-content">
   <div class="ep-card">
     <div class="ep-card-header"><h3>域名列表</h3></div>
@@ -15,7 +14,7 @@
             </select>
             <input name='mode_value' placeholder="关键字">
             <button type='submit' class="btn btn-sm"><i data-lucide="search"></i> 查询</button>
-            <button type='button' class="btn btn-sm btn-secondary" onclick='piao_add();'><i data-lucide="plus"></i> 添加域名</button>
+            <button type='button' class="btn btn-sm btn-secondary" onclick='ep_domain_add();'><i data-lucide="plus"></i> 添加域名</button>
           </form>
         </div>
       </div>

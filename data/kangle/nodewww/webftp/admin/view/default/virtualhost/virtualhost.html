@@ -1,7 +1,4 @@
 {{include file='common/head.html'}}
-<script>
-var use_msg_id;
-</script>
 <script src='{{$STATIC}}scripts/func.js?v={{$ep_asset_ver}}'></script>
 <script>
 	$(document).ready(function(){
@@ -61,27 +58,27 @@ var use_msg_id;
           <span class="qa-icon"><i data-lucide="trash"></i></span>
           <span class="qa-label">清理模板缓存</span>
         </a>
-        <a href='#' id='lis' onclick='piao_loghanle(this)' class="quick-action-btn">
+        <a href='#' id='lis' onclick='ep_log_handle(this)' class="quick-action-btn">
           <span class="qa-icon"><i data-lucide="bar-chart"></i></span>
           <span class="qa-label">日志分析</span>
         </a>
-        <a href='#' id='ftp' onclick='piao_ftp(this)' class="quick-action-btn">
+        <a href='#' id='ftp' onclick='ep_ftp_toggle(this)' class="quick-action-btn">
           <span class="qa-icon"><i data-lucide="folder"></i></span>
           <span class="qa-label">ftp开关</span>
         </a>
-        <a href='#' id='ftp_connect' onclick='piao_ftpconnect(this)' class="quick-action-btn">
+        <a href='#' id='ftp_connect' onclick='ep_ftp_connect(this)' class="quick-action-btn">
           <span class="qa-icon"><i data-lucide="link"></i></span>
           <span class="qa-label">ftp连接数</span>
         </a>
-        <a href='#' id='ftp_usl' onclick='piao_ftpusl(this)' class="quick-action-btn">
+        <a href='#' id='ftp_usl' onclick='ep_ftp_usl(this)' class="quick-action-btn">
           <span class="qa-icon"><i data-lucide="arrow-up"></i></span>
           <span class="qa-label">ftp上传速度</span>
         </a>
-        <a href='#' id='ftp_dsl' onclick='piao_ftpdsl(this)' class="quick-action-btn">
+        <a href='#' id='ftp_dsl' onclick='ep_ftp_dsl(this)' class="quick-action-btn">
           <span class="qa-icon"><i data-lucide="arrow-down"></i></span>
           <span class="qa-label">ftp下载速度</span>
         </a>
-        <a href='#' id='htaccess' onclick='piao_htaccess(this)' class="quick-action-btn">
+        <a href='#' id='htaccess' onclick='ep_htaccess_toggle(this)' class="quick-action-btn">
           <span class="qa-icon"><i data-lucide="lock"></i></span>
           <span class="qa-label">htaccess开关</span>
         </a>
