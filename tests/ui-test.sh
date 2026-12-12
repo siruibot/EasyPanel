@@ -694,6 +694,62 @@ else
   printf '\033[1;33m[SKIP]\033[0m 无 python3，跳过死函数扫描\n'
 fi
 
+# 2.30) 模板双向门禁：
+#       正向 —— 控制器 fetch/display 的模板必须真实存在（view/default 或 template_config）；
+#       反向 —— view/default 下每个模板都必须被 include/fetch/display/extends 引用，
+#       否则就是永远渲染不到的孤儿模板（升级中最容易腐烂的一类代码）。
+if command -v python3 >/dev/null 2>&1; then
+  tpl_issues="$(python3 - "$WEB" <<'PY'
+import re, os, sys
+web = sys.argv[1]
+roots = [
+    ('admin/control', ['admin/view/default', 'admin/template_config']),
+    ('vhost/control', ['vhost/view/default']),
+]
+out = []
+for ctl_dir, search in roots:
+    refs = set()
+    for dp, dn, fn in os.walk(os.path.join(web, ctl_dir)):
+        for f in fn:
+            if f.endswith('.php'):
+                t = open(os.path.join(dp, f), encoding='utf-8', errors='replace').read()
+                for m in re.finditer(r"""(?:fetch|display)\s*\(\s*['"]([^'"]+\.html)""", t):
+                    refs.add(m.group(1))
+    for r in sorted(refs):
+        if not any(os.path.isfile(os.path.join(web, d, r)) for d in search):
+            out.append('缺失模板: ' + r)
+text = ''
+for base in ('admin/view', 'vhost/view', 'admin/control', 'vhost/control'):
+    for dp, dn, fn in os.walk(os.path.join(web, base)):
+        for f in fn:
+            if f.endswith(('.html', '.php')):
+                text += '\n' + open(os.path.join(dp, f), encoding='utf-8', errors='replace').read()
+pat = r"""(?:include\s+file\s*=\s*|fetch\s*\(\s*|display\s*\(\s*|extends\s*[:=]\s*)['"]"""
+for view_dir in ('admin/view/default', 'vhost/view/default'):
+    for dp, dn, fn in os.walk(os.path.join(web, view_dir)):
+        for f in fn:
+            if not f.endswith('.html'):
+                continue
+            name = os.path.relpath(os.path.join(dp, f), os.path.join(web, view_dir))
+            base_name = os.path.basename(name)
+            if re.search(pat + re.escape(name) + r"""['"]""", text):
+                continue
+            if re.search(pat + re.escape(base_name) + r"""['"]""", text):
+                continue
+            out.append('孤儿模板: ' + view_dir + '/' + name)
+print('\n'.join(sorted(set(out))))
+PY
+)"
+  if [[ -z "$tpl_issues" ]]; then
+    ok "模板引用双向自洽（无缺失、无孤儿）"
+  else
+    bad "模板引用不一致"
+    printf '%s\n' "$tpl_issues" | head -6
+  fi
+else
+  printf '\033[1;33m[SKIP]\033[0m 无 python3，跳过模板双向扫描\n'
+fi
+
 # 3) 主题静态化（可缓存）
 has admin/view/default/common/head.html 'link rel="stylesheet" href="{{$ep_theme_url}}"' \
   && ok "admin 主题走静态 link" || bad "admin 主题仍内联"
@@ -935,10 +991,13 @@ has vhost/view/default/changePassword.html 'c=session&a=changePassword' \
   && ok "改密使用 POST 且地址正确" || bad "改密请求地址/方法异常"
 not_has admin/view/default/acmessl/list.html '&amp;a=renew' \
   && ok "ACME 续签 URL 未被 HTML 转义" || bad "ACME 续签 URL 含 &amp;（续签静默失败）"
-not_has admin/view/default/kpanel.html "location.href='?c=index&amp;a=main'" \
-  && ok "管理端 kpanel 跳转地址正确" || bad "管理端 kpanel 跳转含 &amp;"
-not_has vhost/view/default/kpanel.html "location.href='?c=index&amp;a=main'" \
-  && ok "用户端 kpanel 跳转地址正确" || bad "用户端 kpanel 跳转含 &amp;"
+# 两套 kpanel.html 跳转页从来没有控制器渲染（纯布局孤儿），已随本轮清理删除；
+# 跳转由 index 控制器直接 header('Location') 完成。
+if [[ -e "$WEB/admin/view/default/kpanel.html" || -e "$WEB/vhost/view/default/kpanel.html" ]]; then
+  bad "孤儿 kpanel 跳转页回流"
+else
+  ok "孤儿 kpanel 跳转页已清理"
+fi
 
 # 旧版脚本动态渲染的弹层表单必须落到主题两列表单，不能是浏览器默认样式
 has admin/view/default/scripts/server.js "class='ep-form'" \

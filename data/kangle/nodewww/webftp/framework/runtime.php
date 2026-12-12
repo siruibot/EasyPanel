@@ -2391,7 +2391,7 @@ function csrf_policy($c, $a)
 
 	/* 管理端（admin/index.php）：所有写请求一律 enforce token。
 	   前端覆盖：73 个管理页均引入 common/head.html（输出 meta 并加载 csrf.js），
-	   仅 common.html / kpanel.html 两个纯布局页不引 head 且无 POST 表单；
+	   仅 common.html 这个纯布局页不引 head 且无 POST 表单；
 	   管理端不存在原生 XHR / fetch 的 POST（已全量检索）。历史实现只对
 	   csrf_enforce_level() 清单内的 c/a enforce，清单外的写操作落到 observe
 	   （仅审计不阻断），是剩余的 CSRF 缺口。 */

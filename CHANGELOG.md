@@ -77,6 +77,21 @@
     对应方法（此前 `?c=nodes&a=listNode` 这类断链点下去只会得到空白页）；
     页面脚本里定义的函数至少要有一处引用（模板、其它脚本或控制器拼接的 JS
     都算），无入口函数直接判失败。
+- 删除 6 个没有任何渲染入口的孤儿模板：
+  - `admin/view/default/kpanel.html` 与 `vhost/view/default/kpanel.html`：两套
+    「正在跳转」页，实际跳转由 index 控制器 `header('Location')` 完成，没有任何
+    控制器渲染它们；`runtime.php` 里「仅 common.html / kpanel.html 两个纯布局页」
+    的注释同步收敛为 `common.html`。
+  - `admin/view/default/dns/set.html`：DNS 设置页，表单 `action=""`、两个选项的
+    value 都是空串，提交也无处落地。
+  - `admin/view/default/dns/add.html`、`dns/list.html`：`DnsControl` 只有
+    `domainAdd` 一个纯文本接口，没有页面动作；`list.html` 的分页还错误地指向
+    `?c=vhost&a=pageVhost`。
+  - `admin/view/default/servers/from.html`：服务器新增表单，真实入口是
+    `servers/pagelist.html` 里的弹层。
+  - `ui-test` 新增模板双向门禁：控制器 `fetch/display` 的模板必须存在
+    （含 `admin/template_config`），`view/default` 下每个模板都必须被
+    `include` / `fetch` / `display` / `extends` 引用，任一方向不成立即失败。
 
 ### Changed
 - 伪协议收尾，模板与页面脚本中已无 `javascript:`：
